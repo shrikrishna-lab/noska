@@ -4,14 +4,38 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { usePages, usePageCount, usePermanentDeletePage, useRealtimeInvalidate } from "@/lib/queries";
+import { usePages, usePageDetail, usePageCount, usePermanentDeletePage, useRealtimeInvalidate } from "@/lib/queries";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatRelativeTime } from "@/lib/utils";
 import { Eye, Trash2, FileText, X } from "lucide-react";
 
+function extractBlockPreview(block: any): string {
+  if (!block || typeof block !== "object") return "";
+  if (typeof block.text === "string" && block.text.trim()) return block.text;
+  if (typeof block.content === "string" && block.content.trim()) return block.content;
+  if (Array.isArray(block.richText)) {
+    const joined = block.richText.map((r: any) => r?.text ?? r?.plain_text ?? "").join("").trim();
+    if (joined) return joined;
+  }
+  if (block.database?.title) return `Database: ${block.database.title} (${block.database.rows?.length ?? 0} rows)`;
+  if (typeof block.properties?.title === "string") return block.properties.title;
+  if (typeof block.properties?.url === "string") return block.properties.url;
+  return "";
+}
+
 function PagePreview({ page, onClose }: { page: any; onClose: () => void }) {
-  const blocks = page.blocks as any[] | null;
+  const { data: detail, isLoading } = usePageDetail(page?.id ?? null);
+  const rawBlocks = detail?.blocks ?? page.blocks;
+  let blocks: any[] = [];
+  if (Array.isArray(rawBlocks)) {
+    blocks = rawBlocks;
+  } else if (typeof rawBlocks === "string") {
+    try {
+      const parsed = JSON.parse(rawBlocks);
+      if (Array.isArray(parsed)) blocks = parsed;
+    } catch { /* ignore */ }
+  }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
       <Card className="w-full max-w-2xl mx-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -28,20 +52,23 @@ function PagePreview({ page, onClose }: { page: any; onClose: () => void }) {
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>User: {page.user_id?.slice(0, 20) || "—"}</span>
             <Badge variant={page.trashed ? "destructive" : "success"}>{page.trashed ? "Trashed" : "Active"}</Badge>
+            <span className="text-xs text-muted-foreground">· {blocks.length} block{blocks.length === 1 ? "" : "s"}</span>
           </div>
-          {blocks && blocks.length > 0 ? (
+          {isLoading ? (
+            <LoadingState count={3} />
+          ) : blocks.length > 0 ? (
             <div className="space-y-3 rounded-lg border p-4 bg-muted/20">
-              {blocks.map((block: any, idx: number) => (
-                <div key={idx} className="text-sm">
-                  <Badge variant="outline" className="mr-2 text-[9px]">{block.type || "block"}</Badge>
-                  {block.content && typeof block.content === "string" && (
-                    <span className="text-muted-foreground">{block.content.slice(0, 200)}{block.content.length > 200 ? "..." : ""}</span>
-                  )}
-                  {block.text && typeof block.text === "string" && (
-                    <span className="text-muted-foreground">{block.text.slice(0, 200)}{block.text.length > 200 ? "..." : ""}</span>
-                  )}
-                </div>
-              ))}
+              {blocks.map((block: any, idx: number) => {
+                const preview = extractBlockPreview(block);
+                return (
+                  <div key={block.id || idx} className="text-sm">
+                    <Badge variant="outline" className="mr-2 text-[9px]">{block.type || "block"}</Badge>
+                    <span className="text-muted-foreground">
+                      {preview ? `${preview.slice(0, 240)}${preview.length > 240 ? "..." : ""}` : "(empty block)"}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground italic">No block content available</p>

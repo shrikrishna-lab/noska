@@ -250,3 +250,44 @@ export function useSmartNotifications(userId: string | null) {
 
   return { batched, batchNotifications };
 }
+
+/**
+ * Generate an AI-powered collaboration summary of a page's current content
+ * and recent collaborators, with a local fallback if no AI key is configured.
+ */
+export async function generateCollabAISummary(
+  pageTitle: string,
+  blocks: Block[],
+  collaborators: string[] = [],
+): Promise<AISummary> {
+  const plain = blocks
+    .filter((b) => !b.isDeleted && b.text)
+    .map((b) => b.text)
+    .join("\n")
+    .slice(0, 6000);
+
+  try {
+    const { aiManager } = await import("../../ai/AIManager");
+    const response = await aiManager.send({
+      system: "You summarize collaborative workspace pages concisely in 2-3 sentences plus bullet key changes.",
+      prompt: `Page: ${pageTitle}\nCollaborators: ${collaborators.join(", ") || "Team"}\n\nContent:\n${plain}`,
+      maxTokens: 300,
+      effort: "low",
+    });
+    return {
+      pageId: pageTitle,
+      summary: response.trim(),
+      keyChanges: response.split("\n").filter((l) => l.trim().startsWith("-")).slice(0, 5),
+      collaborators,
+      generatedAt: new Date().toISOString(),
+    };
+  } catch {
+    return {
+      pageId: pageTitle,
+      summary: `${pageTitle} contains ${blocks.filter((b) => !b.isDeleted).length} active blocks across ${collaborators.length || 1} collaborator(s).`,
+      keyChanges: blocks.filter((b) => !b.isDeleted && b.text).slice(0, 3).map((b) => String(b.text).slice(0, 80)),
+      collaborators,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+}

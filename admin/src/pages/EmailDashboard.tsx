@@ -66,7 +66,7 @@ export function EmailDashboard() {
 
   if (statsLoading) {
     return (
-      <div className="space-y-6">
+      <div className="p-6 space-y-6">
         <PageHeader title="Email Dashboard" description="Overview of your email performance" />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -78,7 +78,7 @@ export function EmailDashboard() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Email Dashboard" description="Overview of your email performance" />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

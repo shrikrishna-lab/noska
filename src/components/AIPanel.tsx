@@ -5,12 +5,16 @@ import {
   X, Loader2, PanelLeftClose, PanelLeft, PanelRightOpen, PanelRightClose,
   Key, Zap, MessageSquarePlus, Check, ExternalLink, Settings2,
   Sparkles, BookOpen, Compass, Sliders, Layers, FileText,
-  ChevronDown, Search, Plus
+  ChevronDown, Search, Plus, Puzzle, Unplug, Trash2
 } from "lucide-react";
 import { aiManager } from "../ai/AIManager";
+import { ecosystemManager } from "../lib/connections/ecosystemManager";
+import { BrandIcon } from "./BrandIcon";
+import type { AIAttachment } from "../ai/multimodal";
 import { AIError, isCancelled } from "../ai/core/AIError";
 import { getAgentList, getAgent, buildAgentPrompt } from "../ai/agents";
 import { buildContext } from "../ai/ContextBuilder";
+import { getMemory, initializeMemory } from "../ai/memory";
 import { textToBlocks, uid, now } from "../utils/helpers";
 import { hasToolCalls, stripToolCalls } from "../ai/tools";
 import { agentRuntime, FULL_AUTO_PERMISSIONS } from "../ai/runtime";
@@ -31,6 +35,7 @@ import ContextPanel from "./ai/ContextPanel";
 import CollabAura from "./ai/CollabAura";
 import ChatMessage from "./ai/ChatMessage";
 import NoskaThinkingIndicator from "./ai/NoskaThinkingIndicator";
+import ImageGeneratingAnimation from "./ai/ImageGeneratingAnimation";
 import ScrollToLatestButton from "./ai/ScrollToLatestButton";
 import { useActivityState } from "./ai/useActivityState";
 import { useChatScroll } from "./ai/useChatScroll";
@@ -127,9 +132,12 @@ export default function AIPanel({
   locked = false
 }: AIPanelProps) {
   const [prompt, setPrompt] = useState("");
+  const [attachments, setAttachments] = useState<AIAttachment[]>([]);
   const [messages, setMessages] = useState<ChatPanelMessage[]>([]);
   const [executingTools, setExecutingTools] = useState(false);
   const [toolResults, setToolResults] = useState<ToolCallResult[]>([]);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [generatingImagePrompt, setGeneratingImagePrompt] = useState<string | undefined>(undefined);
   // AbortController for real cancellation of AI requests
   const abortControllerRef = useRef<AbortController | null>(null);
   const lockedRef = useRef(locked);
@@ -148,6 +156,19 @@ export default function AIPanel({
   // Backwards compat: derive `loading` from activity state
   const loading = activity.isActive;
   const [activeAgent, setActiveAgent] = useState("assistant");
+  const [showSkillsModal, setShowSkillsModal] = useState(false);
+  const [showConnectorsModal, setShowConnectorsModal] = useState(false);
+  const [skillSearch, setSkillSearch] = useState("");
+  const [connectorSearch, setConnectorSearch] = useState("");
+  const [connectorName, setConnectorName] = useState("");
+  const [connectorUrl, setConnectorUrl] = useState("");
+  const [connectorType, setConnectorType] = useState<"http_api" | "webhook" | "mcp_server">("http_api");
+  const [customConnectors, setCustomConnectors] = useState<Array<{ id: string; name: string; type: string; endpoint: string }>>(() => {
+    try {
+      const raw = localStorage.getItem("noska_custom_connectors");
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  });
   const [showSidebar, setShowSidebar] = useState(false);
   const [pageMenuOpen, setPageMenuOpen] = useState(false);
   const [pageSearch, setPageSearch] = useState("");
@@ -296,7 +317,8 @@ export default function AIPanel({
 
   const handleSend = useCallback(
     async (overrideText?: string, selection?: AiModelSelection, customBaseMessages?: ChatPanelMessage[]) => {
-      const text = (overrideText || prompt).trim();
+      const rawText = (overrideText || prompt).trim();
+      const text = rawText || (attachments.length > 0 ? "Analyze the attached file(s)." : "");
       if (!text || loading) return;
       if (lockedRef.current) {
         onToast?.("This workspace is locked and read-only — upgrade your plan to use AI. Import and export still work.");
@@ -318,7 +340,22 @@ export default function AIPanel({
       generatingRef.current = true;
 
       const baseMsgs = customBaseMessages !== undefined ? customBaseMessages : messages;
-      const userMsg: ChatPanelMessage = { role: "user", text };
+      const attBadge = attachments.length > 0 ? `${attachments.map((a) => `📎 ${a.name}`).join("  ")}\n` : "";
+      const userMsg: ChatPanelMessage = { role: "user", text: `${attBadge}${text}` };
+
+      // Guard: if the user attached image(s) while a non-vision model is selected,
+      // surface a clear message immediately instead of sending images to a text-only model.
+      const hasImageAtt = attachments.some((a) => a.kind === "image");
+      const targetModelId = selection?.id || modelName;
+      if (hasImageAtt && !aiManager.supportsVision(targetModelId)) {
+        const notice = `⚠️ **Model does not support image view**\n\nThe selected model (\`${targetModelId}\`) is text-only and cannot view or analyze images. Please switch to a vision-capable model (such as **Gemini**, **GPT-4o**, **Claude**, or **Llama Vision**) in the model selector below and try again.\n\n*(Tip: PDF, Markdown, CSV, JSON, and source code files work with all models.)*`;
+        setMessages([...baseMsgs, userMsg, { role: "ai", text: notice }]);
+        setAttachments([]);
+        setPrompt("");
+        generatingRef.current = false;
+        onToast?.("Selected model does not support image view — switch to a vision model.");
+        return;
+      }
       const updatedMessages: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: "..." }];
       setMessages(updatedMessages);
       activity.setActivity('connecting');
@@ -382,11 +419,12 @@ export default function AIPanel({
       onChatsChange?.(nextChats);
 
       try {
+        await initializeMemory().catch(() => {});
         const contextString = buildContext({
           page: page || undefined,
           pages: (pages || []).slice(0, 15),
           options: { ...currentAgent.context, includeMemory: true, tokenBudget: 1500 },
-          memory: null
+          memory: getMemory()
         });
         const systemPrompt = buildAgentPrompt(activeAgent, contextString, { tools: true, imageGeneration: aiManager.supportsImageGeneration() });
 
@@ -418,9 +456,66 @@ export default function AIPanel({
           .map(m => ({ role: m.role, content: m.text }))
           .slice(-12);
 
+        const pendingAttachments = attachments;
+        if (pendingAttachments.length > 0) setAttachments([]);
+
+        if (aiManager.isActiveModelImageOnly()) {
+          setIsGeneratingImage(true);
+          setGeneratingImagePrompt(text);
+          try {
+            const generated = await aiManager.generateImage({
+              prompt: text,
+              signal: controller.signal,
+            });
+            const latencyMs = Date.now() - startedAt;
+            const activeSelectedModel = selection?.id || modelName;
+            const imageMarkdown = `![${text.replace(/[\[\]\(\)]/g, '') || 'Generated image'}](${generated.dataUrl})`;
+            const finalText = generated.revisedPrompt
+              ? `${imageMarkdown}\n\n*Prompt:* ${generated.revisedPrompt}`
+              : imageMarkdown;
+            setMessages((prev) => {
+              const next = [...prev];
+              const last = next[next.length - 1];
+              if (last?.role === "ai") {
+                next[next.length - 1] = {
+                  ...last,
+                  text: finalText,
+                  model: activeSelectedModel,
+                  provider: generated.provider || providerName,
+                  latencyMs,
+                };
+              } else {
+                next.push({
+                  role: "ai",
+                  text: finalText,
+                  model: activeSelectedModel,
+                  provider: generated.provider || providerName,
+                  latencyMs,
+                });
+              }
+              return next;
+            });
+            activity.setActivity('completed');
+            const finalMessages: ChatPanelMessage[] = [
+              ...baseMsgs,
+              { role: "user", text },
+              { role: "ai", text: finalText, model: activeSelectedModel, provider: generated.provider || providerName, latencyMs },
+            ];
+            if (activeChatId) {
+              const updatedChats = nextChats.map(c => c.id === activeChatId ? { ...c, messages: finalMessages, updatedAt: now() } : c);
+              onChatsChange?.(updatedChats);
+            }
+            return;
+          } finally {
+            setIsGeneratingImage(false);
+            setGeneratingImagePrompt(undefined);
+          }
+        }
+
         const result = await aiManager.stream({
           system: systemPrompt,
           prompt: text,
+          attachments: pendingAttachments,
           messages: priorHistory,
           page: page || undefined,
           pages: pages || undefined,
@@ -481,6 +576,16 @@ export default function AIPanel({
         let cleanedFinalText = stripToolCalls(responseText).trim();
 
         if (hasToolCalls(responseText) && toolContext) {
+          const imgMatch = /<<TOOL:image_generate>>([\s\S]*?)<<\/TOOL>>/i.exec(responseText);
+          if (imgMatch) {
+            setIsGeneratingImage(true);
+            try {
+              const parsed = JSON.parse(imgMatch[1]);
+              setGeneratingImagePrompt(typeof parsed?.prompt === "string" ? parsed.prompt : text);
+            } catch {
+              setGeneratingImagePrompt(text);
+            }
+          }
           activity.setActivity('thinking');
           const results: ToolCallResult[] = await agentRuntime.executeToolCalls(responseText, {
             goal: text,
@@ -488,13 +593,36 @@ export default function AIPanel({
             sourceKind: "ai",
             trigger: "manual",
             permissions: FULL_AUTO_PERMISSIONS,
-            getContext: () => toolContext as { currentPage?: Page; pages: Page[]; actions: Record<string, (...args: unknown[]) => unknown> },
+            getContext: () => {
+              const baseCtx = toolContext as {
+                currentPage?: Page;
+                pages: Page[];
+                actions: Record<string, (...args: unknown[]) => unknown>;
+              };
+              return {
+                ...baseCtx,
+                aiChats,
+                activeChatId,
+                actions: {
+                  ...(baseCtx.actions || {}),
+                  updateChats: (next: AIChat[]) => onChatsChange?.(next),
+                  setActiveChat: (id: string | null) => onActiveChat?.(id),
+                },
+              };
+            },
           });
+          setIsGeneratingImage(false);
+          setGeneratingImagePrompt(undefined);
           setToolResults(results);
 
           const toolResultText = results.map((r: { name: string; error?: string; result?: unknown }) => {
-            const success = r.error ? `Error: ${r.error}` : JSON.stringify(r.result, null, 2);
-            return `Tool: ${r.name}\nResult: ${success}`;
+            if (r.error) return `Tool: ${r.name}\nResult: Error: ${r.error}`;
+            const rawJson = JSON.stringify(r.result, (key, val) =>
+              key === "imageUrl" && typeof val === "string" && val.startsWith("data:image/")
+                ? "[inline generated image]"
+                : val
+            , 2);
+            return `Tool: ${r.name}\nResult: ${rawJson}`;
           }).join("\n\n");
 
           // If the model didn't provide a substantive answer alongside tool calls, generate full synthesis
@@ -521,6 +649,17 @@ export default function AIPanel({
 
           if (!cleanedFinalText) {
             cleanedFinalText = `✨ Analyzed workspace & executed ${results.length} action${results.length > 1 ? 's' : ''}.`;
+          }
+
+          // Ensure any generated images render inline in the chat bubble
+          for (const r of results) {
+            if (r.name === "image_generate" && r.ok && r.result && typeof r.result === "object") {
+              const imgUrl = (r.result as { imageUrl?: string }).imageUrl;
+              if (imgUrl && !cleanedFinalText.includes(imgUrl)) {
+                const safeAlt = (text || "Generated image").replace(/[\[\]\(\)]/g, "");
+                cleanedFinalText = `![${safeAlt}](${imgUrl})\n\n${cleanedFinalText}`;
+              }
+            }
           }
 
           setMessages((prev) => {
@@ -643,9 +782,11 @@ export default function AIPanel({
       } finally {
         generatingRef.current = false;
         abortControllerRef.current = null;
+        setIsGeneratingImage(false);
+        setGeneratingImagePrompt(undefined);
       }
     },
-    [prompt, loading, messages, activeChatId, page, pages, toolContext, currentAgent, activeAgent, modelName, providerName, aiChats, onActiveChat, onChatsChange, onToast]
+    [prompt, attachments, loading, messages, activeChatId, page, pages, toolContext, currentAgent, activeAgent, modelName, providerName, aiChats, onActiveChat, onChatsChange, onToast]
   );
 
   const handleNewChat = () => {
@@ -709,15 +850,27 @@ export default function AIPanel({
 
   const handleInsertBelow = (text: string) => {
     const blocks = textToBlocks(text);
-    if (blocks.length > 0) {
-      onAppend?.(blocks);
-      onToast?.("Inserted into page");
+    if (blocks.length === 0) return;
+    if (page && onAppend) {
+      onAppend(blocks);
+      onToast?.(`Inserted into ${page.title || "page"}`);
+    } else if (onNewPage) {
+      onNewPage();
+      navigator.clipboard?.writeText(text).catch(() => {});
+      onToast?.("Created a new page and copied text to clipboard");
+    } else {
+      navigator.clipboard?.writeText(text).catch(() => {});
+      onToast?.("No page open — copied text to clipboard");
     }
   };
 
   const handleReplace = (text: string) => {
-    onReplaceText?.(text);
-    onToast?.("AI draft added to page");
+    if (page && onReplaceText) {
+      onReplaceText(text);
+      onToast?.(`Replaced content in ${page.title || "page"}`);
+    } else {
+      onToast?.("Open a page first to replace its content");
+    }
   };
 
   const handleCopy = async (text: string) => {
@@ -1224,10 +1377,14 @@ export default function AIPanel({
                     }}
                     currentAgent={currentAgent}
                     page={page}
+                    attachments={attachments}
+                    onAttachmentsChange={setAttachments}
                     onOpenKeySetup={(providerId) => {
                       if (providerId) setKeyProvider(providerId);
                       setShowKeyModal(true);
                     }}
+                    onSkills={() => setShowSkillsModal(true)}
+                    onConnectors={() => setShowConnectorsModal(true)}
                     onToast={onToast}
                   />
                 </div>
@@ -1257,32 +1414,37 @@ export default function AIPanel({
                       onBranch={handleBranch}
                       onReaction={handleReaction}
                       onRetry={() => {
+                        const stripAttBadge = (s: string) => s.replace(/^(?:📎 [^\n]+\n)+/, "").trim();
                         if (m.role === 'user') {
                           const prior = messages.slice(0, i);
-                          handleSend(m.text, undefined, prior);
+                          handleSend(stripAttBadge(m.text), undefined, prior);
                         } else {
                           const lastUser = [...messages.slice(0, i + 1)].reverse().find(msg => msg.role === 'user');
                           if (lastUser?.text) {
                             const userIdx = messages.indexOf(lastUser);
                             const prior = userIdx !== -1 ? messages.slice(0, userIdx) : [];
-                            handleSend(lastUser.text, undefined, prior);
+                            handleSend(stripAttBadge(lastUser.text), undefined, prior);
                           }
                         }
                       }}
                       onEditAndResend={(editIndex, newText) => {
                         const prior = messages.slice(0, editIndex);
-                        handleSend(newText, undefined, prior);
+                        handleSend(newText.replace(/^(?:📎 [^\n]+\n)+/, "").trim(), undefined, prior);
                       }}
                     />
                   </div>
                 );
               })}
 
-              {/* Noska Thinking / Activity Indicator */}
+              {/* Image Generation Animation or Noska Thinking Indicator */}
+              <ImageGeneratingAnimation
+                visible={isGeneratingImage}
+                prompt={generatingImagePrompt}
+              />
               <NoskaThinkingIndicator
                 state={activity.state}
                 agentName={currentAgent.name}
-                visible={activity.isActive}
+                visible={activity.isActive && !isGeneratingImage}
               />
 
               {executingTools && toolResults.length > 0 && (
@@ -1307,15 +1469,13 @@ export default function AIPanel({
             </div>
           )}
 
-          {/* Floating Scroll-to-Latest Button */}
-          <ScrollToLatestButton
-            visible={chatScroll.isDetached && activity.isGenerating}
-            onClick={chatScroll.scrollToLatest}
-          />
-
           {/* Bottom Prompt Composer when in active chat */}
           {hasMessages && (
             <div className="max-w-3xl mx-auto w-full sticky bottom-0 z-30 bg-gradient-to-t from-[#faf9f6] via-[#faf9f6]/95 to-transparent dark:from-[#121214] dark:via-[#121214]/95 pt-2 pb-2">
+              <ScrollToLatestButton
+                visible={chatScroll.isDetached}
+                onClick={chatScroll.scrollToLatest}
+              />
               <PromptComposer
                 prompt={prompt}
                 setPrompt={setPrompt}
@@ -1327,10 +1487,14 @@ export default function AIPanel({
                 }}
                 currentAgent={currentAgent}
                 page={page}
+                attachments={attachments}
+                onAttachmentsChange={setAttachments}
                 onOpenKeySetup={(providerId) => {
                   if (providerId) setKeyProvider(providerId);
                   setShowKeyModal(true);
                 }}
+                onSkills={() => setShowSkillsModal(true)}
+                onConnectors={() => setShowConnectorsModal(true)}
                 onToast={onToast}
               />
             </div>
@@ -1568,6 +1732,305 @@ export default function AIPanel({
                   {testingKey ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                   <span>Save & Connect</span>
                 </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Skills & Specialist Agents Modal */}
+      <AnimatePresence>
+        {showSkillsModal && (
+          <div
+            className={cn(
+              "fixed inset-x-0 bottom-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4",
+              isDesktop() && !isMobile() ? "top-7.5" : "top-0"
+            )}
+            onClick={() => setShowSkillsModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl rounded-3xl bg-[#fcfbf9] dark:bg-[#18181a] border border-[#e8e4db] dark:border-[#2e2e33] p-6 shadow-2xl space-y-4 text-left"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                    <Puzzle size={16} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-[#1c1b18] dark:text-[#ececec]">Skills & Specialist Agents</h3>
+                    <p className="text-xs text-[#706c64] dark:text-[#a09c94]">
+                      Switch active specialist agent or insert a skill workflow prompt.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSkillsModal(false)}
+                  className="p-1.5 rounded-xl text-[#706c64] hover:text-[#1c1b18] dark:hover:text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#706c64]" />
+                <input
+                  value={skillSearch}
+                  onChange={(e) => setSkillSearch(e.target.value)}
+                  placeholder="Search 35+ specialist agents & skills..."
+                  className="w-full rounded-xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white dark:bg-[#232328] pl-8 pr-3 py-2 text-xs text-[#1c1b18] dark:text-[#ececec] outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "Interactive Visual", prompt: "Create an interactive HTML/SVG visual explaining " },
+                  { label: "Animated Scene", prompt: "Create an animated SVG/Canvas scene showing " },
+                  { label: "Run Simulation", prompt: "Create an interactive simulation to model " },
+                  { label: "Agent Swarm Debate", prompt: "Run a multi-agent swarm debate on " },
+                  { label: "Workspace Triage", prompt: "Run autopilot triage across my workspace to find untagged pages, orphans, and open todos." },
+                ].map((q) => (
+                  <button
+                    key={q.label}
+                    type="button"
+                    onClick={() => {
+                      setPrompt((prev) => (prev ? `${prev} ${q.prompt}` : q.prompt));
+                      setShowSkillsModal(false);
+                      onToast?.(`Skill "${q.label}" inserted`);
+                    }}
+                    className="rounded-lg border border-purple-500/25 bg-purple-500/10 px-2.5 py-1 text-[11px] font-medium text-purple-700 dark:text-purple-300 hover:bg-purple-500/20 cursor-pointer"
+                  >
+                    + {q.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                {getAgentList()
+                  .filter((a) => {
+                    const q = skillSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return a.name.toLowerCase().includes(q) || a.description.toLowerCase().includes(q) || a.id.toLowerCase().includes(q);
+                  })
+                  .map((a) => {
+                    const isSelected = activeAgent === a.id;
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveAgent(a.id);
+                          setShowSkillsModal(false);
+                          onToast?.(`Switched to ${a.name}`);
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                          isSelected
+                            ? "border-purple-500/40 bg-purple-500/10"
+                            : "border-[#e8e4db] dark:border-[#2e2e33] bg-white/70 dark:bg-[#232328]/70 hover:bg-[#ede8df]/60 dark:hover:bg-white/5"
+                        }`}
+                      >
+                        <span className="text-base shrink-0">{a.icon}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-semibold text-[#1c1b18] dark:text-[#ececec] truncate">{a.name}</span>
+                            {isSelected && <span className="text-[9px] font-semibold text-purple-600 dark:text-purple-400">Active</span>}
+                          </div>
+                          <p className="text-[11px] text-[#706c64] dark:text-[#a09c94] line-clamp-2 mt-0.5">{a.description}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Connectors & Custom Integrations Modal */}
+      <AnimatePresence>
+        {showConnectorsModal && (
+          <div
+            className={cn(
+              "fixed inset-x-0 bottom-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4",
+              isDesktop() && !isMobile() ? "top-7.5" : "top-0"
+            )}
+            onClick={() => setShowConnectorsModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xl rounded-3xl bg-[#fcfbf9] dark:bg-[#18181a] border border-[#e8e4db] dark:border-[#2e2e33] p-6 shadow-2xl space-y-4 text-left"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-8 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                    <Unplug size={16} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-[#1c1b18] dark:text-[#ececec]">Connectors & MCP Endpoints</h3>
+                    <p className="text-xs text-[#706c64] dark:text-[#a09c94]">
+                      Connect custom HTTPS APIs, Webhooks, or MCP servers for Noska AI to use.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowConnectorsModal(false)}
+                  className="p-1.5 rounded-xl text-[#706c64] hover:text-[#1c1b18] dark:hover:text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Search Integrations & Connectors */}
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#706c64]" />
+                <input
+                  value={connectorSearch}
+                  onChange={(e) => setConnectorSearch(e.target.value)}
+                  placeholder="Search all integrations, connectors & MCP servers..."
+                  className="w-full rounded-xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white dark:bg-[#232328] pl-8 pr-3 py-2 text-xs text-[#1c1b18] dark:text-[#ececec] outline-none"
+                />
+              </div>
+
+              {/* Add Custom Connector Form */}
+              <div className="rounded-2xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white/70 dark:bg-[#232328]/70 p-3 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    value={connectorName}
+                    onChange={(e) => setConnectorName(e.target.value)}
+                    placeholder="Connector name (e.g. Linear)"
+                    className="rounded-xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white dark:bg-[#18181a] px-3 py-1.5 text-xs outline-none"
+                  />
+                  <select
+                    value={connectorType}
+                    onChange={(e) => setConnectorType(e.target.value as "http_api" | "webhook" | "mcp_server")}
+                    className="rounded-xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white dark:bg-[#18181a] px-3 py-1.5 text-xs outline-none"
+                  >
+                    <option value="http_api">HTTPS API</option>
+                    <option value="webhook">Webhook</option>
+                    <option value="mcp_server">MCP Server</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const n = connectorName.trim();
+                      const u = connectorUrl.trim();
+                      if (!n || !u.startsWith("https://")) {
+                        onToast?.("Enter a name and a valid https:// endpoint URL");
+                        return;
+                      }
+                      const next = [
+                        { id: `conn_${Date.now()}`, name: n, type: connectorType, endpoint: u },
+                        ...customConnectors,
+                      ];
+                      setCustomConnectors(next);
+                      try { localStorage.setItem("noska_custom_connectors", JSON.stringify(next)); } catch {}
+                      setConnectorName("");
+                      setConnectorUrl("");
+                      onToast?.(`Connector "${n}" added`);
+                    }}
+                    className="rounded-xl bg-[#1c1b18] dark:bg-white text-white dark:text-[#18181a] px-3 py-1.5 text-xs font-semibold cursor-pointer hover:opacity-90"
+                  >
+                    + Add Connector
+                  </button>
+                </div>
+                <input
+                  value={connectorUrl}
+                  onChange={(e) => setConnectorUrl(e.target.value)}
+                  placeholder="https://api.example.com/v1"
+                  className="w-full rounded-xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white dark:bg-[#18181a] px-3 py-1.5 text-xs font-mono outline-none"
+                />
+              </div>
+
+              {/* All Integrations & Custom Connectors List */}
+              <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+                {customConnectors.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#706c64] dark:text-[#a09c94]">
+                      Custom Connectors ({customConnectors.length})
+                    </div>
+                    {customConnectors
+                      .filter((c) => !connectorSearch.trim() || c.name.toLowerCase().includes(connectorSearch.toLowerCase()) || c.endpoint.toLowerCase().includes(connectorSearch.toLowerCase()))
+                      .map((c) => (
+                        <div
+                          key={c.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white/70 dark:bg-[#232328]/70 px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-[#1c1b18] dark:text-[#ececec]">{c.name}</span>
+                              <span className="text-[10px] rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 px-1.5 py-0.2 font-medium">{c.type}</span>
+                            </div>
+                            <p className="text-[11px] font-mono text-[#706c64] dark:text-[#a09c94] truncate">{c.endpoint}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = customConnectors.filter((x) => x.id !== c.id);
+                              setCustomConnectors(next);
+                              try { localStorage.setItem("noska_custom_connectors", JSON.stringify(next)); } catch {}
+                              onToast?.(`Removed "${c.name}"`);
+                            }}
+                            className="p-1.5 rounded-lg text-[#706c64] hover:text-red-500 cursor-pointer"
+                            title="Remove connector"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#706c64] dark:text-[#a09c94]">
+                    Workspace Integrations ({ecosystemManager.getAllDefinitions().length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {ecosystemManager
+                      .getAllDefinitions()
+                      .filter((def) => {
+                        const q = connectorSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return def.name.toLowerCase().includes(q) || def.description.toLowerCase().includes(q) || def.category.toLowerCase().includes(q);
+                      })
+                      .map((def) => {
+                        const conn = ecosystemManager.getConnection(def.id);
+                        const isConnected = conn?.status === "connected";
+                        return (
+                          <div
+                            key={def.id}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[#e8e4db] dark:border-[#2e2e33] bg-white/70 dark:bg-[#232328]/70 px-3 py-2"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="size-7 rounded-lg bg-white dark:bg-[#18181a] border border-[#e8e4db] dark:border-[#2e2e33] flex items-center justify-center shrink-0">
+                                <BrandIcon id={def.id} name={def.name} className="size-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-[#1c1b18] dark:text-[#ececec] truncate">{def.name}</span>
+                                </div>
+                                <p className="text-[10px] text-[#706c64] dark:text-[#a09c94] truncate">{def.category}</p>
+                              </div>
+                            </div>
+                            <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                              isConnected
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                : "bg-[#ede8df]/60 dark:bg-white/5 text-[#706c64] dark:text-[#a09c94]"
+                            }`}>
+                              {isConnected ? "Connected" : "Available"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
               </div>
             </motion.div>
           </div>

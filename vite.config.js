@@ -123,10 +123,21 @@ export default defineConfig({
         secure: false,
       },
     },
-    // Ignore Rust build artifacts — chokidar crashes with EBUSY on Windows
-    // when tauri build outputs get locked/replaced mid-watch.
+    // Ignore Rust build artifacts and non-app outputs — chokidar crashes with EBUSY on Windows
+    // or wastes CPU watching thousands of non-source files.
     watch: {
-      ignored: ["**/src-tauri/target/**", "**/dist/**", "**/node_modules/**"],
+      ignored: [
+        "**/src-tauri/target/**",
+        "**/dist/**",
+        "**/dist-desktop/**",
+        "**/dist-mobile/**",
+        "**/dist-buildtest/**",
+        "**/dev-artifacts/**",
+        "**/mobile-e2e-out/**",
+        "**/graphify-out/**",
+        "**/admin/**",
+        "**/node_modules/**",
+      ],
     },
   },
   build: {
@@ -144,10 +155,20 @@ export default defineConfig({
     modulePreload: {
       resolveDependencies(filename, deps, { hostType }) {
         if (hostType !== "html") return deps;
-        return deps.filter((dep) => !dep.includes("lucide-react"));
+        return deps.filter(
+          (dep) =>
+            !dep.includes("lucide-react") &&
+            !dep.includes("diagrams") &&
+            !dep.includes("katex") &&
+            !dep.includes("three")
+        );
       },
     },
     rolldownOptions: {
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        widgets: path.resolve(__dirname, "widgets.html"),
+      },
       external: ["@xenova/transformers"],
       output: {
         codeSplitting: {
@@ -157,6 +178,7 @@ export default defineConfig({
             { name: "supabase", test: /node_modules[\\/]@supabase[\\/]/, priority: 25 },
             { name: "sentry", test: /node_modules[\\/]@sentry[\\/]/, priority: 25 },
             { name: "posthog", test: /node_modules[\\/]posthog-js[\\/]/, priority: 25 },
+            { name: "motion", test: /node_modules[\\/](?:framer-motion|motion)[\\/]/, priority: 22 },
             { name: "dnd", test: /node_modules[\\/]@dnd-kit[\\/]/, priority: 20 },
             { name: "ui", test: /node_modules[\\/]@radix-ui[\\/]/, priority: 20 },
             // NOTE: lucide-react is intentionally NOT grouped into a single

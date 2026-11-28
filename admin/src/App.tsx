@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryCache, MutationCache, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -15,7 +15,6 @@ import { Forbidden } from "@/pages/Forbidden";
 import { Loader2 } from "lucide-react";
 
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((m) => ({ default: m.Dashboard })));
-const RoleDashboard = lazy(() => import("@/pages/RoleDashboard").then((m) => ({ default: m.RoleDashboard })));
 const Analytics = lazy(() => import("@/pages/Analytics").then((m) => ({ default: m.Analytics })));
 const UserFunnel = lazy(() => import("@/pages/UserFunnel"));
 const Waitlist = lazy(() => import("@/pages/Waitlist").then((m) => ({ default: m.Waitlist })));
@@ -26,8 +25,6 @@ const BannedUsers = lazy(() => import("@/pages/BannedUsers").then((m) => ({ defa
 const Trash = lazy(() => import("@/pages/Trash").then((m) => ({ default: m.Trash })));
 const Workspaces = lazy(() => import("@/pages/Workspaces").then((m) => ({ default: m.Workspaces })));
 const Teams = lazy(() => import("@/pages/Teams").then((m) => ({ default: m.Teams })));
-const Subscriptions = lazy(() => import("@/pages/Subscriptions").then((m) => ({ default: m.Subscriptions })));
-const Payments = lazy(() => import("@/pages/Payments").then((m) => ({ default: m.Payments })));
 const BillingOverview = lazy(() => import("@/pages/billing/BillingOverview").then((m) => ({ default: m.BillingOverview })));
 const BillingPlans = lazy(() => import("@/pages/billing/BillingPlans").then((m) => ({ default: m.BillingPlans })));
 const BillingSubscriptions = lazy(() => import("@/pages/billing/BillingSubscriptions").then((m) => ({ default: m.BillingSubscriptions })));
@@ -41,7 +38,6 @@ const BillingUsage = lazy(() => import("@/pages/billing/BillingUsage").then((m) 
 const BillingCustomers = lazy(() => import("@/pages/billing/BillingCustomers").then((m) => ({ default: m.BillingCustomers })));
 const BillingTopups = lazy(() => import("@/pages/billing/BillingTopups").then((m) => ({ default: m.BillingTopups })));
 const BillingFailed = lazy(() => import("@/pages/billing/BillingFailed").then((m) => ({ default: m.BillingFailed })));
-const AiUsage = lazy(() => import("@/pages/AiUsage").then((m) => ({ default: m.AiUsage })));
 const Models = lazy(() => import("@/pages/Models").then((m) => ({ default: m.Models })));
 const FeatureFlags = lazy(() => import("@/pages/FeatureFlags").then((m) => ({ default: m.FeatureFlags })));
 const Widgets = lazy(() => import("@/pages/Widgets").then((m) => ({ default: m.Widgets })));
@@ -67,23 +63,14 @@ const BlogPosts = lazy(() => import("@/pages/BlogPosts").then((m) => ({ default:
 const LegalPages = lazy(() => import("@/pages/LegalPages").then((m) => ({ default: m.LegalPages })));
 const InfoCards = lazy(() => import("@/pages/InfoCards").then((m) => ({ default: m.InfoCardsPage })));
 const Broadcasts = lazy(() => import("@/pages/Broadcasts").then((m) => ({ default: m.Broadcasts })));
-const Integrations = lazy(() => import("@/pages/Integrations").then((m) => ({ default: m.Integrations })));
-const ApiKeys = lazy(() => import("@/pages/ApiKeys").then((m) => ({ default: m.ApiKeys })));
-const SystemStatus = lazy(() => import("@/pages/SystemStatus").then((m) => ({ default: m.SystemStatus })));
-const SystemHealth = lazy(() => import("@/pages/SystemHealth").then((m) => ({ default: m.SystemHealth })));
 const EmailAnalytics = lazy(() => import("@/pages/EmailAnalytics").then((m) => ({ default: m.EmailAnalytics })));
 const Settings = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.Settings })));
 const AdminAccounts = lazy(() => import("@/pages/AdminAccounts").then((m) => ({ default: m.AdminAccounts })));
-const RoutesManager = lazy(() => import("@/pages/RoutesManager").then((m) => ({ default: m.RoutesManager })));
-const Webhooks = lazy(() => import("@/pages/Webhooks").then((m) => ({ default: m.Webhooks })));
 const ContentPages = lazy(() => import("@/pages/ContentPages").then((m) => ({ default: m.ContentPages })));
 const ContentFiles = lazy(() => import("@/pages/ContentFiles").then((m) => ({ default: m.ContentFiles })));
 const ContentTemplates = lazy(() => import("@/pages/ContentTemplates").then((m) => ({ default: m.ContentTemplates })));
-const Sentry = lazy(() => import("@/pages/Sentry").then((m) => ({ default: m.Sentry })));
-const PostHog = lazy(() => import("@/pages/PostHog").then((m) => ({ default: m.PostHog })));
 const AnnouncementCards = lazy(() => import("@/pages/AnnouncementCards").then((m) => ({ default: m.AnnouncementCardsPage })));
 const Releases = lazy(() => import("@/pages/Releases").then((m) => ({ default: m.ReleasesPage })));
-const MonitoringHub = lazy(() => import("@/pages/MonitoringHub").then((m) => ({ default: m.MonitoringHub })));
 
 const MonitoringOverview = lazy(() => import("@/pages/monitoring/Overview").then((m) => ({ default: m.MonitoringOverview })));
 const MonitoringErrors = lazy(() => import("@/pages/monitoring/Errors").then((m) => ({ default: m.MonitoringErrors })));
@@ -105,7 +92,17 @@ const Segments = lazy(() => import("@/pages/Segments").then((m) => ({ default: m
 const ScheduledEmails = lazy(() => import("@/pages/ScheduledEmails").then((m) => ({ default: m.ScheduledEmails })));
 const BrandSettings = lazy(() => import("@/pages/BrandSettings").then((m) => ({ default: m.BrandSettings })));
 const EmailHistory = lazy(() => import("@/pages/EmailHistory").then((m) => ({ default: m.EmailHistory })));
-const PerfDashboard = lazy(() => import("@/pages/PerfDashboard"));
+const DatabaseOverview = lazy(() => import("@/pages/database/DatabaseOverview").then((m) => ({ default: m.DatabaseOverview })));
+const DatabaseRollback = lazy(() => import("@/pages/database/DatabaseRollback").then((m) => ({ default: m.DatabaseRollback })));
+const DatabaseInspector = lazy(() => import("@/pages/database/DatabaseInspector").then((m) => ({ default: m.DatabaseInspector })));
+const DatabaseQueryBuilder = lazy(() => import("@/pages/database/DatabaseQueryBuilder").then((m) => ({ default: m.DatabaseQueryBuilder })));
+const DatabaseBackup = lazy(() => import("@/pages/database/DatabaseBackup").then((m) => ({ default: m.DatabaseBackup })));
+const DatabaseLogs = lazy(() => import("@/pages/database/DatabaseLogs"));
+const McpManagement = lazy(() => import("@/pages/platform/McpManagement"));
+const AuthSecurity = lazy(() => import("@/pages/platform/AuthSecurity"));
+const SyncCenter = lazy(() => import("@/pages/platform/SyncCenter"));
+const DeveloperTools = lazy(() => import("@/pages/platform/DeveloperTools"));
+const AgentManagement = lazy(() => import("@/pages/platform/AgentManagement"));
 
 const PageLoading = () => (
   <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
@@ -169,7 +166,7 @@ export default function App() {
                   <Route element={<AuthGate><Shell /></AuthGate>}>
                     <Route element={<RouteGuard />}>
                        <Route index element={<Suspense fallback={<PageLoading />}><Dashboard /></Suspense>} />
-                       <Route path="my-dashboard" element={<Suspense fallback={<PageLoading />}><RoleDashboard /></Suspense>} />
+                       <Route path="my-dashboard" element={<Navigate to="/" replace />} />
                       <Route path="analytics" element={<Suspense fallback={<PageLoading />}><Analytics /></Suspense>} />
                       <Route path="user-funnel" element={<Suspense fallback={<PageLoading />}><UserFunnel /></Suspense>} />
                       <Route path="waitlist" element={<Suspense fallback={<PageLoading />}><Waitlist /></Suspense>} />
@@ -179,8 +176,8 @@ export default function App() {
                       <Route path="trash" element={<Suspense fallback={<PageLoading />}><Trash /></Suspense>} />
                       <Route path="workspaces" element={<Suspense fallback={<PageLoading />}><Workspaces /></Suspense>} />
                       <Route path="teams" element={<Suspense fallback={<PageLoading />}><Teams /></Suspense>} />
-                      <Route path="subscriptions" element={<Suspense fallback={<PageLoading />}><Subscriptions /></Suspense>} />
-                      <Route path="payments" element={<Suspense fallback={<PageLoading />}><Payments /></Suspense>} />
+                      <Route path="subscriptions" element={<Navigate to="/billing/subscriptions" replace />} />
+                      <Route path="payments" element={<Navigate to="/billing/customers" replace />} />
                       <Route path="billing" element={<Suspense fallback={<PageLoading />}><BillingOverview /></Suspense>} />
                       <Route path="billing/plans" element={<Suspense fallback={<PageLoading />}><BillingPlans /></Suspense>} />
                       <Route path="billing/subscriptions" element={<Suspense fallback={<PageLoading />}><BillingSubscriptions /></Suspense>} />
@@ -194,8 +191,8 @@ export default function App() {
                       <Route path="billing/customers" element={<Suspense fallback={<PageLoading />}><BillingCustomers /></Suspense>} />
                       <Route path="billing/topups" element={<Suspense fallback={<PageLoading />}><BillingTopups /></Suspense>} />
                       <Route path="billing/failed" element={<Suspense fallback={<PageLoading />}><BillingFailed /></Suspense>} />
-                      <Route path="ai-usage" element={<Suspense fallback={<PageLoading />}><AiUsage /></Suspense>} />
-                      <Route path="user-ai-dashboard" element={<Suspense fallback={<PageLoading />}><AiUsage /></Suspense>} />
+                      <Route path="ai-usage" element={<Navigate to="/billing/usage" replace />} />
+                      <Route path="user-ai-dashboard" element={<Navigate to="/billing/usage" replace />} />
                       <Route path="models" element={<Suspense fallback={<PageLoading />}><Models /></Suspense>} />
                       <Route path="launch-control" element={<Suspense fallback={<PageLoading />}><LaunchControl /></Suspense>} />
                       <Route path="landing-page" element={<Suspense fallback={<PageLoading />}><LandingPage /></Suspense>} />
@@ -238,17 +235,17 @@ export default function App() {
                       <Route path="blog" element={<Suspense fallback={<PageLoading />}><BlogPosts /></Suspense>} />
                       <Route path="legal" element={<Suspense fallback={<PageLoading />}><LegalPages /></Suspense>} />
                       <Route path="broadcasts" element={<Suspense fallback={<PageLoading />}><Broadcasts /></Suspense>} />
-                      <Route path="integrations" element={<Suspense fallback={<PageLoading />}><Integrations /></Suspense>} />
-                      <Route path="api-keys" element={<Suspense fallback={<PageLoading />}><ApiKeys /></Suspense>} />
-                      <Route path="system-status" element={<Suspense fallback={<PageLoading />}><SystemStatus /></Suspense>} />
-                      <Route path="system-health" element={<Suspense fallback={<PageLoading />}><SystemHealth /></Suspense>} />
+                      <Route path="integrations" element={<Navigate to="/monitoring/integrations" replace />} />
+                      <Route path="api-keys" element={<Navigate to="/security/api-keys" replace />} />
+                      <Route path="system-status" element={<Navigate to="/monitoring/overview" replace />} />
+                      <Route path="system-health" element={<Navigate to="/monitoring/infrastructure" replace />} />
                       <Route path="settings" element={<Suspense fallback={<PageLoading />}><Settings /></Suspense>} />
                       <Route path="admin-accounts" element={<Suspense fallback={<PageLoading />}><AdminAccounts /></Suspense>} />
-                      <Route path="routes-manager" element={<Suspense fallback={<PageLoading />}><RoutesManager /></Suspense>} />
-                      <Route path="webhooks" element={<Suspense fallback={<PageLoading />}><Webhooks /></Suspense>} />
-                      <Route path="sentry" element={<Suspense fallback={<PageLoading />}><Sentry /></Suspense>} />
-                      <Route path="posthog" element={<Suspense fallback={<PageLoading />}><PostHog /></Suspense>} />
-                      <Route path="monitoring" element={<Suspense fallback={<PageLoading />}><MonitoringHub /></Suspense>} />
+                      <Route path="routes-manager" element={<Navigate to="/settings" replace />} />
+                      <Route path="webhooks" element={<Navigate to="/devtools/webhooks" replace />} />
+                      <Route path="sentry" element={<Navigate to="/monitoring/errors" replace />} />
+                      <Route path="posthog" element={<Navigate to="/analytics" replace />} />
+                      <Route path="monitoring" element={<Navigate to="/monitoring/overview" replace />} />
                       <Route path="monitoring/overview" element={<Suspense fallback={<PageLoading />}><MonitoringOverview /></Suspense>} />
                       <Route path="monitoring/errors" element={<Suspense fallback={<PageLoading />}><MonitoringErrors /></Suspense>} />
                       <Route path="monitoring/performance" element={<Suspense fallback={<PageLoading />}><MonitoringPerformance /></Suspense>} />
@@ -258,8 +255,20 @@ export default function App() {
                       <Route path="monitoring/deployments" element={<Suspense fallback={<PageLoading />}><MonitoringDeployments /></Suspense>} />
                       <Route path="monitoring/logs" element={<Suspense fallback={<PageLoading />}><MonitoringLogs /></Suspense>} />
                       <Route path="monitoring/integrations" element={<Suspense fallback={<PageLoading />}><MonitoringIntegrations /></Suspense>} />
-                      <Route path="perf" element={<Suspense fallback={<PageLoading />}><PerfDashboard /></Suspense>} />
+                      <Route path="perf" element={<Navigate to="/monitoring/performance" replace />} />
                       <Route path="releases" element={<Suspense fallback={<PageLoading />}><Releases /></Suspense>} />
+                      <Route path="database/overview" element={<Suspense fallback={<PageLoading />}><DatabaseOverview /></Suspense>} />
+                      <Route path="database/rollback" element={<Suspense fallback={<PageLoading />}><DatabaseRollback /></Suspense>} />
+                      <Route path="database/handlers" element={<Navigate to="/devtools/webhooks" replace />} />
+                      <Route path="database/inspector" element={<Suspense fallback={<PageLoading />}><DatabaseInspector /></Suspense>} />
+                      <Route path="database/queries" element={<Suspense fallback={<PageLoading />}><DatabaseQueryBuilder /></Suspense>} />
+                      <Route path="database/backup" element={<Suspense fallback={<PageLoading />}><DatabaseBackup /></Suspense>} />
+                      <Route path="database/logs" element={<Suspense fallback={<PageLoading />}><DatabaseLogs /></Suspense>} />
+                      <Route path="mcp/*" element={<Suspense fallback={<PageLoading />}><McpManagement /></Suspense>} />
+                      <Route path="security/*" element={<Suspense fallback={<PageLoading />}><AuthSecurity /></Suspense>} />
+                      <Route path="sync/*" element={<Suspense fallback={<PageLoading />}><SyncCenter /></Suspense>} />
+                      <Route path="devtools/*" element={<Suspense fallback={<PageLoading />}><DeveloperTools /></Suspense>} />
+                      <Route path="agents/*" element={<Suspense fallback={<PageLoading />}><AgentManagement /></Suspense>} />
                     </Route>
                   </Route>
                   <Route path="*" element={<Forbidden />} />

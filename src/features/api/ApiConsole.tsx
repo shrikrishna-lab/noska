@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { isEmojiIcon } from "@/components/PageIcon";
 import { motion, AnimatePresence } from "framer-motion";
 import { SPRING_PRESETS } from "../motion/MotionSystem";
+import { FloatingPortal } from "../../components/ui/FloatingPortal";
 import {
   Terminal,
   Play,
@@ -9,7 +10,7 @@ import {
   Copy,
   Check,
   X,
-  Info,
+  Search,
   BookOpen,
   FlaskConical,
   Loader2,
@@ -17,6 +18,10 @@ import {
   Gauge,
   Braces,
   ExternalLink,
+  ArrowUpRight,
+  ChevronRight,
+  RotateCcw,
+  Sparkles,
 } from "lucide-react";
 import ApiKeysManager from "./ApiKeysManager";
 import {
@@ -30,16 +35,15 @@ import {
   SCOPES,
   type EndpointDoc,
 } from "./apiContract";
-
 import { resolvePublicSupabaseUrl } from "./mcpConnect";
 
 const SUPABASE_URL = resolvePublicSupabaseUrl(import.meta.env.VITE_SUPABASE_URL, import.meta.env.PROD);
 
 const METHOD_COLORS: Record<string, string> = {
-  GET: "bg-[var(--success)]/10 text-[var(--success)] border-[var(--success)]/20",
-  POST: "bg-[var(--noska-blue-soft)] text-[var(--noska-blue)] border-[var(--noska-blue)]/20",
-  PATCH: "bg-[var(--warning)]/10 text-[var(--warning)] border-[var(--warning)]/20",
-  DELETE: "bg-[var(--danger)]/10 text-[var(--danger)] border-[var(--danger)]/20",
+  GET: "bg-emerald-500/10 text-emerald-500 border-emerald-500/25",
+  POST: "bg-sky-500/10 text-sky-500 border-sky-500/25",
+  PATCH: "bg-amber-500/10 text-amber-500 border-amber-500/25",
+  DELETE: "bg-rose-500/10 text-rose-500 border-rose-500/25",
 };
 
 interface RequestLog {
@@ -50,11 +54,35 @@ interface RequestLog {
   responseStatus: number;
   statusText: string;
   responseBody: string;
+  isJson: boolean;
+  byteLength: number;
   latencyMs: number;
 }
 
-export default function ApiConsole({ pages, activePageId, currentUserId, onClose, onToast }: {
-  /** Used only to prefill path/query ids in the playground picker. */
+function groupEndpoints(list: EndpointDoc[]): Array<{ group: string; items: EndpointDoc[] }> {
+  const map = new Map<string, EndpointDoc[]>();
+  for (const ep of list) {
+    const seg = ep.path.split("/").filter(Boolean)[0] ?? "general";
+    const label = seg.charAt(0).toUpperCase() + seg.slice(1);
+    const arr = map.get(label);
+    if (arr) arr.push(ep);
+    else map.set(label, [ep]);
+  }
+  return Array.from(map.entries()).map(([group, items]) => ({ group, items }));
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+export default function ApiConsole({
+  pages,
+  activePageId,
+  currentUserId,
+  onClose,
+  onToast,
+}: {
   pages?: Array<{ id: string; title?: string; icon?: string }>;
   activePageId?: string | null;
   currentUserId?: string | null;
@@ -62,6 +90,7 @@ export default function ApiConsole({ pages, activePageId, currentUserId, onClose
   onToast?: (message: string) => void;
 }) {
   const [tab, setTab] = useState<"playground" | "docs" | "keys">("playground");
+  const [selectedEndpointId, setSelectedEndpointId] = useState(ENDPOINTS[0].id);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [showKey, setShowKey] = useState(false);
 
@@ -73,52 +102,82 @@ export default function ApiConsole({ pages, activePageId, currentUserId, onClose
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const openInPlayground = useCallback((id: string) => {
+    setSelectedEndpointId(id);
+    setTab("playground");
+  }, []);
+
+  const base = apiBase(SUPABASE_URL);
+
   return (
+    <FloatingPortal onClose={onClose}>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[4px] flex items-center justify-center p-4 sm:p-6"
-      onMouseDown={onClose}
+      className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center bg-black/50 p-4 backdrop-blur-[8px] saturate-[120%] sm:p-6"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
         initial={{ scale: 0.96, opacity: 0, y: 15 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.96, opacity: 0, y: 10 }}
         transition={SPRING_PRESETS.soft}
-        className="w-[900px] max-w-full h-[min(720px,calc(100vh-32px))] flex flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] shadow-2xl"
+        className="flex h-[min(calc(100vh-40px),780px)] w-[1080px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-[#e8e4db] bg-white text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-3.5 shrink-0">
-          <Terminal size={18} className="text-[var(--accent)]" />
-          <h2 className="flex-1 font-semibold text-[var(--text)]">Developer Platform</h2>
-          <div className="flex gap-1 rounded-lg bg-[var(--surface)] p-0.5">
+        <header className="flex shrink-0 items-center gap-3 border-b border-[#e8e4db] bg-[#f8f6f0] px-5 py-3.5">
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#1c1b18] text-white">
+            <Terminal size={15} />
+          </div>
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <h2 className="truncate font-serif text-xl font-normal tracking-tight text-[#1c1b18]">Developer Platform</h2>
+            <span className="rounded-lg border border-[#e8e4db] bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-[#706c64]">
+              v1
+            </span>
+          </div>
+
+          <nav className="flex items-center gap-1 rounded-xl bg-[#ede8df] p-1">
             {([
               ["playground", "Playground", FlaskConical],
               ["docs", "Docs", BookOpen],
               ["keys", "API Keys", Key],
-            ] as const).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium ${
-                  tab === id ? "bg-[var(--hover)] text-[var(--text)]" : "text-[var(--secondary)]"
-                }`}
-              >
-                <Icon size={12} />
-                {label}
-              </button>
-            ))}
-          </div>
-          <button onClick={onClose} className="grid h-7 w-7 place-items-center rounded-md text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)]">
+            ] as const).map(([id, label, Icon]) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "bg-white text-[#1c1b18] shadow-xs"
+                      : "text-[#706c64] hover:text-[#1c1b18]"
+                  }`}
+                >
+                  <Icon size={12} />
+                  {label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Developer Platform"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] transition hover:bg-[#e4ded3] hover:text-[#1c1b18] cursor-pointer"
+          >
             <X size={16} />
           </button>
-        </div>
+        </header>
 
         {tab === "playground" && (
           <Playground
-            base={apiBase(SUPABASE_URL)}
+            base={base}
+            endpointId={selectedEndpointId}
+            setEndpointId={setSelectedEndpointId}
             apiKeyInput={apiKeyInput}
             setApiKeyInput={setApiKeyInput}
             showKey={showKey}
@@ -129,25 +188,40 @@ export default function ApiConsole({ pages, activePageId, currentUserId, onClose
             onToast={onToast}
           />
         )}
-        {tab === "docs" && <DocsPanel base={apiBase(SUPABASE_URL)} onToast={onToast} />}
+
+        {tab === "docs" && (
+          <DocsPanel base={base} onTryEndpoint={openInPlayground} onToast={onToast} />
+        )}
+
         {tab === "keys" && (
           <div className="flex-1 overflow-y-auto p-5">
-            <p className="mb-4 max-w-xl text-xs leading-relaxed text-[var(--secondary)]">
-              Keys authenticate with <code className="rounded bg-[var(--surface)] px-1 font-mono">Authorization: Bearer nsk_…</code>.
-              Secrets are shown once at creation — Noska stores only SHA-256 hashes.
-            </p>
             <ApiKeysManager userId={currentUserId} onToast={onToast} />
           </div>
         )}
       </motion.div>
     </motion.div>
+    </FloatingPortal>
   );
 }
 
 /* ═══ Playground ═══ */
 
-function Playground({ base, apiKeyInput, setApiKeyInput, showKey, setShowKey, pages, activePageId, onOpenKeys, onToast }: {
+function Playground({
+  base,
+  endpointId,
+  setEndpointId,
+  apiKeyInput,
+  setApiKeyInput,
+  showKey,
+  setShowKey,
+  pages,
+  activePageId,
+  onOpenKeys,
+  onToast,
+}: {
   base: string;
+  endpointId: string;
+  setEndpointId: (id: string) => void;
   apiKeyInput: string;
   setApiKeyInput: (v: string) => void;
   showKey: boolean;
@@ -157,15 +231,43 @@ function Playground({ base, apiKeyInput, setApiKeyInput, showKey, setShowKey, pa
   onOpenKeys: () => void;
   onToast?: (m: string) => void;
 }) {
-  const [endpointId, setEndpointId] = useState(ENDPOINTS[0].id);
-  const endpoint = useMemo(() => ENDPOINTS.find((e) => e.id === endpointId)!, [endpointId]);
+  const [endpointSearch, setEndpointSearch] = useState("");
+  const endpoint = useMemo(
+    () => ENDPOINTS.find((e) => e.id === endpointId) ?? ENDPOINTS[0],
+    [endpointId],
+  );
+
+  const groupedEndpoints = useMemo(() => {
+    const q = endpointSearch.trim().toLowerCase();
+    const list = q
+      ? ENDPOINTS.filter(
+          (e) =>
+            e.path.toLowerCase().includes(q) ||
+            e.method.toLowerCase().includes(q) ||
+            e.summary.toLowerCase().includes(q),
+        )
+      : ENDPOINTS;
+    return groupEndpoints(list);
+  }, [endpointSearch]);
+
+  const nonBodyParams = useMemo(
+    () => (endpoint.params ?? []).filter((p) => p.in !== "body"),
+    [endpoint],
+  );
+  const hasBody = useMemo(
+    () => (endpoint.params ?? []).some((p) => p.in === "body") || Boolean(endpoint.sampleBody),
+    [endpoint],
+  );
+
   const [params, setParams] = useState<Record<string, string>>({});
   const [bodyText, setBodyText] = useState(endpoint.sampleBody ?? "");
+  const [reqTab, setReqTab] = useState<"params" | "body" | "code">("params");
+  const [codeLang, setCodeLang] = useState<"curl" | "js" | "python" | "ts">("curl");
+  const [resTab, setResTab] = useState<"body" | "headers">("body");
   const [sending, setSending] = useState(false);
   const [log, setLog] = useState<RequestLog | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Reset per-endpoint state when switching routes.
   useEffect(() => {
     setBodyText(endpoint.sampleBody ?? "");
     const defaults: Record<string, string> = {};
@@ -175,32 +277,60 @@ function Playground({ base, apiKeyInput, setApiKeyInput, showKey, setShowKey, pa
     }
     setParams(defaults);
     setLog(null);
+    setResTab("body");
+    if ((endpoint.params ?? []).some((p) => p.in !== "body")) {
+      setReqTab("params");
+    } else if (endpoint.sampleBody) {
+      setReqTab("body");
+    } else {
+      setReqTab("code");
+    }
   }, [endpointId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const resolvedPath = endpoint.path.replace(/:(\w+)/g, (_, name) => params[name]?.trim() || `{${name}}`);
-  const queryPairs = (endpoint.params ?? []).filter((p) => p.in === "query" && (params[p.name] ?? "") !== "");
-  const fullUrl = `${base}${resolvedPath}${queryPairs.length ? "?" + queryPairs.map((p) => `${p.name}=${encodeURIComponent(params[p.name])}`).join("&") : ""}`;
+  const resolvedPath = endpoint.path.replace(
+    /:(\w+)/g,
+    (_, name) => params[name]?.trim() || `{${name}}`,
+  );
+  const queryPairs = (endpoint.params ?? []).filter(
+    (p) => p.in === "query" && (params[p.name] ?? "") !== "",
+  );
+  const fullUrl = `${base}${resolvedPath}${
+    queryPairs.length
+      ? "?" + queryPairs.map((p) => `${p.name}=${encodeURIComponent(params[p.name])}`).join("&")
+      : ""
+  }`;
 
-  const send = async () => {
+  const copyText = async (id: string, text: string, label: string) => {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1600);
+    onToast?.(`${label} copied`);
+  };
+
+  const send = useCallback(async () => {
+    if (sending) return;
     if (!apiKeyInput.trim()) {
-      onToast?.("Paste an API key first — create one under API Keys.");
+      onToast?.("Paste an API key first — or create one in API Keys.");
       return;
     }
     for (const p of endpoint.params ?? []) {
       if (p.in === "path" && p.required && !params[p.name]?.trim()) {
         onToast?.(`Fill in :${p.name}`);
+        setReqTab("params");
         return;
       }
     }
     let parsedBody: string | undefined;
-    if (bodyText.trim()) {
+    if (bodyText.trim() && endpoint.method !== "GET") {
       try {
         parsedBody = JSON.stringify(JSON.parse(bodyText));
       } catch {
         onToast?.("Request body is not valid JSON.");
+        setReqTab("body");
         return;
       }
     }
+
     setSending(true);
     setLog(null);
     const started = performance.now();
@@ -216,13 +346,19 @@ function Playground({ base, apiKeyInput, setApiKeyInput, showKey, setShowKey, pa
       const latencyMs = Math.round(performance.now() - started);
       const headers: Array<[string, string]> = [];
       res.headers.forEach((value, name) => {
-        if (/ratelimit|content-type|retry-after|x-noska/i.test(name)) headers.push([name, value]);
+        headers.push([name, value]);
       });
+      headers.sort((a, b) => a[0].localeCompare(b[0]));
       const text = await res.text();
+      const byteLength = new Blob([text]).size;
       let pretty = text;
+      let isJson = false;
       try {
         pretty = JSON.stringify(JSON.parse(text), null, 2);
-      } catch { /* non-JSON body */ }
+        isJson = true;
+      } catch {
+        // plain text response
+      }
       setLog({
         requestUrl: fullUrl,
         method: endpoint.method,
@@ -231,9 +367,12 @@ function Playground({ base, apiKeyInput, setApiKeyInput, showKey, setShowKey, pa
         responseStatus: res.status,
         statusText: res.statusText || String(res.status),
         responseBody: pretty || "(empty)",
+        isJson,
+        byteLength,
         latencyMs,
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "The request could not be completed.";
       setLog({
         requestUrl: fullUrl,
         method: endpoint.method,
@@ -241,356 +380,724 @@ function Playground({ base, apiKeyInput, setApiKeyInput, showKey, setShowKey, pa
         responseHeaders: [],
         responseStatus: 0,
         statusText: "Network error",
-        responseBody: err instanceof Error ? err.message : "The request could not be completed.",
+        responseBody: msg,
+        isJson: false,
+        byteLength: msg.length,
         latencyMs: Math.round(performance.now() - started),
       });
     } finally {
       setSending(false);
     }
-  };
+  }, [sending, apiKeyInput, endpoint, params, bodyText, fullUrl, onToast]);
 
-  const copySnippet = async (kind: "curl" | "js" | "python" | "ts") => {
-    const body = bodyText.trim() ? bodyText : undefined;
-    const snippets = {
-      curl: () => buildCurl(base, endpoint, params, "<your-api-key>", body),
-      js: () => buildJavaScript(base, endpoint, params, "<your-api-key>", body),
-      python: () => buildPython(base, endpoint, params, "<your-api-key>", body),
-      ts: () => buildTypeScript(base, endpoint, params, "${process.env.NOSKA_API_KEY}", body),
+  // Cmd/Ctrl + Enter sends the request
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        send();
+      }
     };
-    await navigator.clipboard.writeText(snippets[kind]()).catch(() => {});
-    setCopied(kind);
-    setTimeout(() => setCopied(null), 1800);
-    onToast?.(`${kind.toUpperCase()} snippet copied`);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [send]);
+
+  const codeSnippet = useMemo(() => {
+    const body = bodyText.trim() && endpoint.method !== "GET" ? bodyText : undefined;
+    if (codeLang === "curl") return buildCurl(base, endpoint, params, "<your-api-key>", body);
+    if (codeLang === "js") return buildJavaScript(base, endpoint, params, "<your-api-key>", body);
+    if (codeLang === "python") return buildPython(base, endpoint, params, "<your-api-key>", body);
+    return buildTypeScript(base, endpoint, params, "${process.env.NOSKA_API_KEY}", body);
+  }, [codeLang, base, endpoint, params, bodyText]);
+
+  const formatBodyJson = () => {
+    if (!bodyText.trim()) return;
+    try {
+      setBodyText(JSON.stringify(JSON.parse(bodyText), null, 2));
+    } catch {
+      onToast?.("Invalid JSON — fix syntax before formatting.");
+    }
   };
 
   return (
-    <div className="flex flex-1 min-h-0">
-      {/* Endpoint list */}
-      <div className="hidden w-[228px] shrink-0 border-r border-[var(--border)] overflow-y-auto p-2.5 md:block">
-        <div className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Endpoints</div>
-        {ENDPOINTS.map((e) => (
-          <button
-            key={e.id}
-            onClick={() => setEndpointId(e.id)}
-            className={`mb-0.5 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
-              e.id === endpointId ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]/50"
-            }`}
-          >
-            <span className={`shrink-0 rounded border px-1 py-0.5 font-mono text-[9px] font-bold ${METHOD_COLORS[e.method]}`}>
-              {e.method}
-            </span>
-            <span className={`truncate font-mono text-[11px] ${e.id === endpointId ? "font-semibold text-[var(--text)]" : "text-[var(--secondary)]"}`}>
-              {e.path.replace(/:(\w+)/g, "{$1}")}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Request / response */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          {/* Auth */}
-          <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Authorization</label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <input
-                  type={showKey ? "text" : "password"}
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="nsk_…"
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 pr-14 font-mono text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
-                />
-                <button
-                  onClick={() => setShowKey(!showKey)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-[var(--secondary)] hover:text-[var(--text)]"
-                >
-                  {showKey ? "Hide" : "Show"}
-                </button>
-              </div>
+    <div className="flex min-h-0 flex-1 bg-white text-[#1c1b18]">
+      {/* Left Sidebar: Grouped Endpoints */}
+      <aside className="hidden w-[256px] shrink-0 flex-col border-r border-[#e8e4db] bg-[#f8f6f0] md:flex select-none">
+        <div className="border-b border-[#e8e4db] p-3">
+          <div className="relative">
+            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8c887f]" />
+            <input
+              value={endpointSearch}
+              onChange={(e) => setEndpointSearch(e.target.value)}
+              placeholder="Filter endpoints..."
+              className="w-full rounded-xl border border-[#e8e4db] bg-white py-1.5 pl-8 pr-7 text-xs text-[#1c1b18] placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:outline-none"
+            />
+            {endpointSearch && (
               <button
-                onClick={onOpenKeys}
-                className="flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--secondary)] hover:bg-[var(--hover)]"
+                type="button"
+                onClick={() => setEndpointSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8c887f] hover:text-[#1c1b18]"
               >
-                <Key size={12} /> Keys
+                <X size={12} />
               </button>
-            </div>
-            <p className="mt-1 text-[10px] text-[var(--muted)]">
-              Kept in memory only — never stored by the console.
-            </p>
-          </div>
-
-          {/* Route summary */}
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${METHOD_COLORS[endpoint.method]}`}>{endpoint.method}</span>
-              <code className="break-all font-mono text-xs text-[var(--text)]">{fullUrl}</code>
-            </div>
-            <p className="mt-1 text-xs text-[var(--secondary)]">{endpoint.description}</p>
-          </div>
-
-          {/* Params */}
-          {(endpoint.params ?? []).filter((p) => p.in !== "body").length > 0 && (
-            <div className="space-y-2">
-              {(endpoint.params ?? []).filter((p) => p.in !== "body").map((p) => (
-                <div key={p.name} className="flex items-center gap-2">
-                  <code className={`w-28 shrink-0 truncate font-mono text-[11px] ${p.required ? "font-bold text-[var(--text)]" : "text-[var(--secondary)]"}`}>
-                    {p.in === "path" ? ":" : ""}{p.name}
-                    {p.required && "*"}
-                  </code>
-                  <input
-                    value={params[p.name] ?? ""}
-                    onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
-                    placeholder={p.description}
-                    className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none"
-                  />
-                  {["id", "page_id"].includes(p.name) && pages.length > 0 && (
-                    <select
-                      value={params[p.name] ?? ""}
-                      onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
-                      className="max-w-[140px] rounded-lg border border-[var(--border)] bg-[var(--surface)] px-1.5 py-1.5 text-[11px] text-[var(--secondary)] focus:outline-none"
-                    >
-                      <option value="">Pick page…</option>
-                      {pages.slice(0, 50).map((pg) => (
-                        <option key={pg.id} value={pg.id}>{isEmojiIcon(pg.icon) ? pg.icon : "📄"} {pg.title || "(Untitled)"}</option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Body */}
-          {(endpoint.params ?? []).some((p) => p.in === "body") && (
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Request body (JSON)</label>
-              <textarea
-                value={bodyText}
-                onChange={(e) => setBodyText(e.target.value)}
-                rows={6}
-                spellCheck={false}
-                className="w-full resize-none rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
-          )}
-
-          {/* Snippets */}
-          <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Copy request as</label>
-            <div className="flex flex-wrap gap-1.5">
-              {([["curl", "cURL"], ["js", "JavaScript"], ["python", "Python"], ["ts", "TypeScript"]] as const).map(([kind, label]) => (
-                <button
-                  key={kind}
-                  onClick={() => copySnippet(kind)}
-                  className="flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)]"
-                >
-                  {copied === kind ? <Check size={11} className="text-[var(--success)]" /> : <Copy size={11} />}
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Response */}
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Response</label>
-              {log && (
-                <div className="flex items-center gap-2 text-[10px] font-mono">
-                  <span
-                    className={`rounded px-1.5 py-0.5 font-bold ${
-                      log.responseStatus >= 200 && log.responseStatus < 300
-                        ? "bg-[var(--success)]/10 text-[var(--success)]"
-                        : "bg-[var(--danger)]/10 text-[var(--danger)]"
-                    }`}
-                  >
-                    {log.responseStatus === 0 ? "ERR" : `${log.responseStatus}`} · {log.statusText}
-                  </span>
-                  <span className="text-[var(--muted)]">{log.latencyMs} ms</span>
-                </div>
-              )}
-            </div>
-            <div className="max-h-[240px] min-h-[120px] overflow-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-xs text-[var(--text)]">
-              {sending ? (
-                <div className="flex h-full items-center justify-center gap-2 pt-8 text-[var(--muted)]">
-                  <Loader2 size={14} className="animate-spin" />
-                  Sending…
-                </div>
-              ) : log ? (
-                <>
-                  {log.responseHeaders.length > 0 && (
-                    <div className="mb-3 rounded-md bg-[var(--bg)] p-2 text-[10px] leading-relaxed text-[var(--secondary)]">
-                      {log.responseHeaders.map(([k, v]) => (
-                        <div key={k}><span className="text-[var(--accent)]">{k}</span>: {v}</div>
-                      ))}
-                    </div>
-                  )}
-                  {log.requestBody && (
-                    <details className="mb-3">
-                      <summary className="cursor-pointer select-none text-[10px] uppercase tracking-wider text-[var(--muted)]">Request body</summary>
-                      <pre className="mt-1 whitespace-pre-wrap text-[11px] text-[var(--secondary)]">{log.requestBody}</pre>
-                    </details>
-                  )}
-                  <pre className="whitespace-pre-wrap">{log.responseBody}</pre>
-                </>
-              ) : (
-                <div className="grid h-full place-items-center pt-10 text-[var(--muted)]">
-                  <span className="flex items-center gap-1.5"><Info size={13} /> Send a request to see the live response</span>
-                </div>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Execute bar */}
-        <div className="flex shrink-0 items-center justify-between border-t border-[var(--border)] p-3.5">
-          <span className="flex items-center gap-1.5 text-[10px] text-[var(--muted)]">
-            <ShieldCheck size={12} />
-            Requests hit the real API — writes affect your workspace.
-          </span>
-          <button
-            onClick={send}
-            disabled={sending}
-            className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50"
-          >
-            {sending ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
-            Send request
-          </button>
+        <div className="flex-1 space-y-4 overflow-y-auto p-3 scrollbar-none">
+          {groupedEndpoints.length === 0 ? (
+            <div className="px-2 py-6 text-center text-xs text-[#8c887f]">
+              No matching endpoints
+            </div>
+          ) : (
+            groupedEndpoints.map(({ group, items }) => (
+              <div key={group}>
+                <div className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-[#8c887f]">
+                  {group}
+                </div>
+                <div className="space-y-0.5">
+                  {items.map((e) => {
+                    const active = e.id === endpointId;
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => setEndpointId(e.id)}
+                        className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#ede8df] text-[#1c1b18]"
+                            : "text-[#706c64] hover:bg-[#ede8df]/60 hover:text-[#1c1b18]"
+                        }`}
+                      >
+                        <span
+                          className={`w-11 shrink-0 rounded-md border px-1 py-0.5 text-center font-mono text-[9px] font-bold ${METHOD_COLORS[e.method]}`}
+                        >
+                          {e.method}
+                        </span>
+                        <span className={`truncate font-mono text-[11px] ${active ? "font-semibold" : ""}`}>
+                          {e.path.replace(/:(\w+)/g, "{$1}")}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </aside>
+
+      {/* Main Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col bg-white">
+        {/* Top URL Bar + Auth Strip */}
+        <div className="shrink-0 space-y-2.5 border-b border-[#e8e4db] bg-[#f8f6f0]/60 p-4">
+          {/* Mobile selector */}
+          <div className="md:hidden">
+            <select
+              value={endpointId}
+              onChange={(e) => setEndpointId(e.target.value)}
+              className="w-full rounded-xl border border-[#e8e4db] bg-white px-3 py-2 font-mono text-xs text-[#1c1b18]"
+            >
+              {ENDPOINTS.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.method} {e.path.replace(/:(\w+)/g, "{$1}")}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Method + URL + Send */}
+          <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#e8e4db] bg-white px-3 py-1.5 focus-within:border-[#1c1b18]/40">
+              <span
+                className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${METHOD_COLORS[endpoint.method]}`}
+              >
+                {endpoint.method}
+              </span>
+              <code className="min-w-0 flex-1 truncate font-mono text-xs text-[#1c1b18]" title={fullUrl}>
+                {fullUrl}
+              </code>
+              <button
+                type="button"
+                onClick={() => copyText("url", fullUrl, "URL")}
+                title="Copy full URL"
+                className="shrink-0 rounded-lg p-1 text-[#8c887f] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+              >
+                {copiedId === "url" ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={send}
+              disabled={sending}
+              className="flex shrink-0 items-center gap-2 rounded-xl bg-[#1c1b18] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#33312c] disabled:opacity-50 cursor-pointer"
+            >
+              {sending ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
+              <span>Send</span>
+              <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[9px] font-normal sm:inline">
+                ⌘↵
+              </kbd>
+            </button>
+          </div>
+
+          {/* Compact Auth Strip */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex min-w-[220px] flex-1 items-center">
+              <Key size={12} className="pointer-events-none absolute left-2.5 text-[#8c887f]" />
+              <input
+                type={showKey ? "text" : "password"}
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Bearer token (nsk_…)"
+                autoComplete="off"
+                spellCheck={false}
+                className="w-full rounded-xl border border-[#e8e4db] bg-white py-1.5 pl-7 pr-14 font-mono text-[11px] text-[#1c1b18] placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey(!showKey)}
+                className="absolute right-1.5 rounded-lg px-1.5 py-0.5 text-[10px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+              >
+                {showKey ? "Hide" : "Show"}
+              </button>
+            </div>
+
+            {apiKeyInput.trim() ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-600/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-700">
+                <ShieldCheck size={11} /> Ready
+              </span>
+            ) : (
+              <span className="text-[10px] text-[#8c887f]">In-memory only</span>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenKeys}
+              className="flex items-center gap-1 rounded-xl border border-[#e8e4db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+            >
+              <Key size={11} /> Manage keys
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Request + Response Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-5 scrollbar-thin">
+          {/* Endpoint summary + scope */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[#706c64]">{endpoint.description}</p>
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[#e8e4db] bg-[#f8f6f0] px-2.5 py-0.5 font-mono text-[10px] text-[#706c64]">
+              scope: <strong className="text-[#1c1b18]">{endpoint.scope}</strong>
+            </span>
+          </div>
+
+          {/* Request Configuration Tabs */}
+          <div className="overflow-hidden rounded-2xl border border-[#e8e4db] bg-[#f8f6f0]">
+            <div className="flex items-center justify-between border-b border-[#e8e4db] bg-[#f8f6f0] px-3.5 py-2">
+              <div className="flex items-center gap-1 rounded-xl bg-[#ede8df] p-0.5">
+                {nonBodyParams.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setReqTab("params")}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      reqTab === "params"
+                        ? "bg-white text-[#1c1b18] shadow-xs"
+                        : "text-[#706c64] hover:text-[#1c1b18]"
+                    }`}
+                  >
+                    Params{" "}
+                    <span className="ml-0.5 font-mono text-[10px] text-[#8c887f]">
+                      ({nonBodyParams.length})
+                    </span>
+                  </button>
+                )}
+                {hasBody && (
+                  <button
+                    type="button"
+                    onClick={() => setReqTab("body")}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      reqTab === "body"
+                        ? "bg-white text-[#1c1b18] shadow-xs"
+                        : "text-[#706c64] hover:text-[#1c1b18]"
+                    }`}
+                  >
+                    Body
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReqTab("code")}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                    reqTab === "code"
+                      ? "bg-white text-[#1c1b18] shadow-xs"
+                      : "text-[#706c64] hover:text-[#1c1b18]"
+                  }`}
+                >
+                  Code
+                </button>
+              </div>
+
+              {reqTab === "body" && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={formatBodyJson}
+                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+                  >
+                    <Sparkles size={10} /> Format
+                  </button>
+                  {endpoint.sampleBody && (
+                    <button
+                      type="button"
+                      onClick={() => setBodyText(endpoint.sampleBody ?? "")}
+                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+                    >
+                      <RotateCcw size={10} /> Reset
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {reqTab === "code" && (
+                <div className="flex items-center gap-1">
+                  {([
+                    ["curl", "cURL"],
+                    ["js", "JS"],
+                    ["python", "Python"],
+                    ["ts", "TS"],
+                  ] as const).map(([lang, label]) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setCodeLang(lang)}
+                      className={`rounded-lg px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
+                        codeLang === lang
+                          ? "bg-[#1c1b18] text-white"
+                          : "text-[#706c64] hover:bg-[#ede8df]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => copyText("snippet", codeSnippet, codeLang.toUpperCase())}
+                    className="ml-1 flex items-center gap-1 rounded-lg border border-[#e8e4db] bg-white px-2 py-0.5 text-[10px] font-medium text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                  >
+                    {copiedId === "snippet" ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
+                    Copy
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white p-4">
+              {reqTab === "params" && nonBodyParams.length > 0 && (
+                <div className="divide-y divide-[#e8e4db]">
+                  {nonBodyParams.map((p) => (
+                    <div key={p.name} className="grid grid-cols-1 gap-2 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[150px_1fr] sm:items-start">
+                      <div className="pt-1">
+                        <div className="flex items-center gap-1.5">
+                          <code className="font-mono text-xs font-semibold text-[#1c1b18]">
+                            {p.in === "path" ? `:${p.name}` : p.name}
+                          </code>
+                          {p.required && <span className="text-[10px] font-bold text-rose-600">*</span>}
+                        </div>
+                        <span className="font-mono text-[10px] text-[#8c887f]">
+                          {p.in} · {p.type}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex gap-2">
+                          {p.type === "boolean" ? (
+                            <select
+                              value={params[p.name] ?? ""}
+                              onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
+                              className="w-full rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-2.5 py-1.5 font-mono text-xs text-[#1c1b18] focus:border-[#1c1b18]/40 focus:outline-none"
+                            >
+                              <option value="">(unset)</option>
+                              <option value="true">true</option>
+                              <option value="false">false</option>
+                            </select>
+                          ) : (
+                            <input
+                              value={params[p.name] ?? ""}
+                              onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
+                              placeholder={`Enter ${p.name}…`}
+                              className="w-full rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-2.5 py-1.5 font-mono text-xs text-[#1c1b18] placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:outline-none"
+                            />
+                          )}
+
+                          {["id", "page_id"].includes(p.name) && pages.length > 0 && (
+                            <select
+                              value={params[p.name] ?? ""}
+                              onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
+                              className="max-w-[160px] shrink-0 rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-2 py-1.5 text-[11px] text-[#706c64] focus:outline-none"
+                            >
+                              <option value="">Pick page…</option>
+                              {pages.slice(0, 50).map((pg) => (
+                                <option key={pg.id} value={pg.id}>
+                                  {isEmojiIcon(pg.icon) ? pg.icon : "📄"} {pg.title || "(Untitled)"}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                        <p className="text-[11px] leading-snug text-[#706c64]">{p.description}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {reqTab === "body" && hasBody && (
+                <textarea
+                  value={bodyText}
+                  onChange={(e) => setBodyText(e.target.value)}
+                  rows={6}
+                  spellCheck={false}
+                  className="w-full resize-y rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-3 font-mono text-xs leading-relaxed text-[#1c1b18] focus:border-[#1c1b18]/40 focus:outline-none"
+                />
+              )}
+
+              {reqTab === "code" && (
+                <pre className="overflow-x-auto rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-3 font-mono text-[11px] leading-relaxed text-[#1c1b18]">
+                  {codeSnippet}
+                </pre>
+              )}
+            </div>
+          </div>
+
+          {/* Response Viewer */}
+          <div className="overflow-hidden rounded-2xl border border-[#e8e4db] bg-[#f8f6f0]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e8e4db] bg-[#f8f6f0] px-3.5 py-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">
+                  Response
+                </span>
+                {log && (
+                  <div className="flex items-center gap-1 rounded-lg bg-[#ede8df] p-0.5 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setResTab("body")}
+                      className={`rounded-md px-2 py-0.5 font-medium cursor-pointer ${
+                        resTab === "body" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64]"
+                      }`}
+                    >
+                      Body
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setResTab("headers")}
+                      className={`rounded-md px-2 py-0.5 font-medium cursor-pointer ${
+                        resTab === "headers" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64]"
+                      }`}
+                    >
+                      Headers ({log.responseHeaders.length})
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {log && (
+                <div className="flex items-center gap-2 font-mono text-[10px]">
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-bold ${
+                      log.responseStatus >= 200 && log.responseStatus < 300
+                        ? "border-emerald-600/20 bg-emerald-500/10 text-emerald-700"
+                        : "border-rose-600/20 bg-rose-500/10 text-rose-700"
+                    }`}
+                  >
+                    {log.responseStatus === 0 ? "ERR" : log.responseStatus} · {log.statusText}
+                  </span>
+                  <span className="text-[#8c887f]">{log.latencyMs} ms</span>
+                  <span className="text-[#8c887f]">{formatBytes(log.byteLength)}</span>
+                  <button
+                    type="button"
+                    onClick={() => copyText("res", log.responseBody, "Response")}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#e8e4db] bg-white px-2 py-0.5 font-sans text-[10px] font-medium text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                  >
+                    {copiedId === "res" ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
+                    Copy
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="max-h-[300px] min-h-[150px] overflow-auto bg-white p-4 font-mono text-xs">
+              {sending ? (
+                <div className="flex h-[120px] items-center justify-center gap-2 text-[#8c887f]">
+                  <Loader2 size={14} className="animate-spin" />
+                  Sending request…
+                </div>
+              ) : log ? (
+                resTab === "headers" ? (
+                  log.responseHeaders.length === 0 ? (
+                    <div className="py-8 text-center text-[#8c887f]">No response headers exposed.</div>
+                  ) : (
+                    <div className="space-y-1 text-[11px]">
+                      {log.responseHeaders.map(([k, v]) => (
+                        <div key={k} className="flex gap-3 border-b border-[#e8e4db]/70 py-1 last:border-0">
+                          <span className="w-48 shrink-0 font-semibold text-[#1c1b18]">{k}</span>
+                          <span className="break-all text-[#706c64]">{v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <>
+                    {log.responseStatus === 0 && (
+                      <div className="mb-3 rounded-xl border border-rose-500/25 bg-rose-500/5 p-3 font-sans text-[11px] text-rose-700">
+                        Network or CORS preflight failed. Verify your connection and that{" "}
+                        <code className="font-mono">api-v1</code> is reachable from this origin.
+                      </div>
+                    )}
+                    {log.isJson ? (
+                      <JsonHighlight text={log.responseBody} />
+                    ) : (
+                      <pre className="whitespace-pre-wrap leading-relaxed text-[#1c1b18]">{log.responseBody}</pre>
+                    )}
+                  </>
+                )
+              ) : (
+                <div className="flex h-[120px] flex-col items-center justify-center gap-1 text-center font-sans text-xs text-[#8c887f]">
+                  <span>
+                    Click <strong className="text-[#1c1b18]">Send</strong> or press{" "}
+                    <kbd className="rounded-md border border-[#e8e4db] bg-[#f8f6f0] px-1.5 py-0.5 font-mono text-[10px] text-[#1c1b18]">
+                      ⌘↵
+                    </kbd>{" "}
+                    to run <code className="font-mono text-[#1c1b18]">{endpoint.method} {endpoint.path}</code>
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/* ═══ Docs (developer portal) ═══ */
+/* ═══ Lightweight JSON Syntax Highlighter ═══ */
 
-function DocsPanel({ base, onToast }: { base: string; onToast?: (m: string) => void }) {
-  const [openId, setOpenId] = useState<string | null>(ENDPOINTS[0].id);
-
-  const copyOpenApi = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(buildOpenApiSpec(base), null, 2)).catch(() => {});
-    onToast?.("OpenAPI spec copied");
-  };
+function JsonHighlight({ text }: { text: string }) {
+  const tokens = useMemo(() => {
+    const regex = /("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
+    const parts: Array<{ text: string; cls?: string }> = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ text: text.slice(lastIndex, match.index) });
+      }
+      const val = match[0];
+      let cls = "text-amber-700"; // number
+      if (val.startsWith('"')) {
+        cls = match[2] ? "text-sky-700" : "text-emerald-700";
+      } else if (val === "true" || val === "false") {
+        cls = "text-violet-700";
+      } else if (val === "null") {
+        cls = "text-[#8c887f]";
+      }
+      parts.push({ text: val, cls });
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      parts.push({ text: text.slice(lastIndex) });
+    }
+    return parts;
+  }, [text]);
 
   return (
-    <div className="flex-1 overflow-y-auto p-5">
-      <div className="mx-auto max-w-3xl space-y-6">
-        {/* Auth */}
-        <Section icon={<ShieldCheck size={14} />} title="Authentication">
-          <p className="text-xs leading-relaxed text-[var(--secondary)]">
-            Every request needs a key created under <strong className="text-[var(--text)]">API Keys</strong>:
-          </p>
-          <Code>Authorization: Bearer nsk_yourkeyhere</Code>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[var(--secondary)]">
-            <li>Scopes limit what each key can touch (<code className="font-mono text-[11px]">pages:read</code>, <code className="font-mono text-[11px]">tasks:write</code>, …).</li>
-            <li>Keys expire on schedule and stop working the moment you revoke them.</li>
-            <li>All data is scoped to the key's owner — keys can never read another workspace.</li>
-          </ul>
-        </Section>
+    <pre className="whitespace-pre-wrap leading-relaxed text-[var(--text)]">
+      {tokens.map((t, i) =>
+        t.cls ? (
+          <span key={i} className={t.cls}>
+            {t.text}
+          </span>
+        ) : (
+          <React.Fragment key={i}>{t.text}</React.Fragment>
+        ),
+      )}
+    </pre>
+  );
+}
 
-        {/* Rate limits */}
-        <Section icon={<Gauge size={14} />} title="Rate limits & pagination">
-          <p className="text-xs leading-relaxed text-[var(--secondary)]">
-            <strong className="text-[var(--text)]">60 requests per minute</strong> per key (fixed window).
-            Every response carries <code className="font-mono text-[11px]">X-RateLimit-Limit</code>,
-            <code className="ml-1 font-mono text-[11px]">X-RateLimit-Remaining</code> and
-            <code className="ml-1 font-mono text-[11px]">X-RateLimit-Reset</code>; exceeding it returns
-            <code className="ml-1 font-mono text-[11px]">429</code> with a <code className="font-mono text-[11px]">Retry-After</code> header.
-          </p>
-          <p className="mt-2 text-xs leading-relaxed text-[var(--secondary)]">
-            List endpoints accept <code className="font-mono text-[11px]">limit</code> (1–100) and
-            <code className="ml-1 font-mono text-[11px]">offset</code>, returning{" "}
-            <code className="font-mono text-[11px]">{`{ data, meta: { has_more } }`}</code>. POST endpoints honor an
-            <code className="ml-1 font-mono text-[11px]">Idempotency-Key</code> header (24h replay cache).
-          </p>
-        </Section>
+/* ═══ Docs ═══ */
 
-        {/* Errors */}
-        <Section icon={<Braces size={14} />} title="Errors">
-          <Code>{`{ "error": { "code": "insufficient_scope", "message": "This endpoint requires the \\"tasks:write\\" scope…" } }`}</Code>
-          <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] text-[var(--secondary)] sm:grid-cols-3">
-            {[["401", "unauthorized"], ["401", "invalid_key / key_revoked / key_expired"], ["403", "insufficient_scope"],
-              ["404", "not_found"], ["400", "invalid_request"], ["429", "rate_limited"]].map(([status, code]) => (
-              <div key={code} className="flex gap-2">
-                <span className="font-mono font-bold text-[var(--noska-blue)]">{status}</span>
-                <span className="font-mono">{code}</span>
-              </div>
-            ))}
-          </div>
-        </Section>
+function DocsPanel({
+  base,
+  onTryEndpoint,
+  onToast,
+}: {
+  base: string;
+  onTryEndpoint: (id: string) => void;
+  onToast?: (m: string) => void;
+}) {
+  const [openId, setOpenId] = useState<string | null>(ENDPOINTS[0].id);
+  const grouped = useMemo(() => groupEndpoints(ENDPOINTS), []);
 
-        {/* MCP */}
-        <Section icon={<ExternalLink size={14} />} title="Connect AI clients (MCP)">
-          <p className="text-xs leading-relaxed text-[var(--secondary)]">
-            Noska speaks the Model Context Protocol — point Claude Desktop, Cursor or any MCP client at this endpoint and give it a key with the scopes you want it to have.
-          </p>
-          <Code>{`{
+  const copy = async (text: string, label: string) => {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    onToast?.(`${label} copied`);
+  };
+
+  const mcpSnippet = `{
   "mcpServers": {
     "noska": {
       "url": "${base.replace("/api-v1", "")}/mcp",
       "headers": { "Authorization": "Bearer nsk_…" }
     }
   }
-}`}</Code>
-          <p className="mt-2 text-[11px] text-[var(--muted)]">
-            Tools: search_pages · read_page · create_page · update_page · list_tasks · create_task · list_reviews · add_study_card — each enforced by your key's scopes.
-          </p>
-        </Section>
+}`;
 
-        {/* Endpoints */}
-        <Section icon={<Terminal size={14} />} title="Endpoints">
-          <div className="space-y-1.5">
-            {ENDPOINTS.map((ep) => (
-              <EndpointDocRow key={ep.id} ep={ep} open={openId === ep.id} onToggle={() => setOpenId(openId === ep.id ? null : ep.id)} />
-            ))}
-          </div>
-        </Section>
+  return (
+    <div className="flex-1 overflow-y-auto bg-white p-6 text-[#1c1b18] scrollbar-thin">
+      <div className="mx-auto max-w-4xl space-y-6">
+        {/* Top grid: Auth + MCP */}
+        <div className="grid gap-4 md:grid-cols-2">
+          <Section icon={<ShieldCheck size={14} />} title="Authentication & Base URL">
+            <CopyableCode label="Base URL" code={base} onCopy={() => copy(base, "Base URL")} />
+            <CopyableCode
+              label="Header"
+              code="Authorization: Bearer nsk_yourkeyhere"
+              onCopy={() => copy("Authorization: Bearer nsk_yourkeyhere", "Auth header")}
+            />
+            <p className="mt-2.5 text-[11px] leading-relaxed text-[#706c64]">
+              Keys are scoped to your workspace and permissions (<code className="font-mono text-[#1c1b18]">pages:read</code>,{" "}
+              <code className="font-mono text-[#1c1b18]">tasks:write</code>) and take effect immediately on revoke or expiry.
+            </p>
+          </Section>
 
-        {/* OpenAPI */}
-        <Section icon={<ExternalLink size={14} />} title="OpenAPI specification">
-          <p className="text-xs leading-relaxed text-[var(--secondary)]">
-            The full OpenAPI 3.1 document is generated from this exact contract — import it into Postman, Insomnia or your generator of choice.
-          </p>
-          <div className="mt-2 flex gap-2">
-            <button
-              onClick={() => {
-                const blob = new Blob([JSON.stringify(buildOpenApiSpec(base), null, 2)], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "noska-openapi.json";
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-            >
-              Download noska-openapi.json
-            </button>
-            <button
-              onClick={copyOpenApi}
-              className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--secondary)] hover:bg-[var(--hover)]"
-            >
-              Copy JSON
-            </button>
-          </div>
-        </Section>
+          <Section icon={<ExternalLink size={14} />} title="MCP Client Setup">
+            <p className="text-[11px] leading-relaxed text-[#706c64]">
+              Connect Claude Desktop, Cursor, or any MCP client using your API key:
+            </p>
+            <CopyableCode label="mcpServers" code={mcpSnippet} onCopy={() => copy(mcpSnippet, "MCP config")} />
+          </Section>
+        </div>
 
-        {/* Scopes reference */}
-        <Section icon={<Key size={14} />} title="Scopes">
-          <div className="space-y-1">
-            {SCOPES.map((s) => (
-              <div key={s.id} className="flex items-baseline gap-3 text-xs">
-                <code className={`shrink-0 rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] ${s.id.endsWith("write") ? "text-[var(--warning)]" : "text-[var(--success)]"}`}>
-                  {s.id}
-                </code>
-                <span className="text-[var(--secondary)]">{s.description}</span>
+        {/* Rate limits & Errors */}
+        <div className="grid gap-4 md:grid-cols-2">
+          <Section icon={<Gauge size={14} />} title="Rate Limits & Pagination">
+            <ul className="space-y-1.5 text-xs text-[#706c64]">
+              <li>
+                <strong className="text-[#1c1b18]">60 req/min</strong> per key · headers:{" "}
+                <code className="font-mono text-[11px] text-[#1c1b18]">X-RateLimit-Remaining</code>,{" "}
+                <code className="font-mono text-[11px] text-[#1c1b18]">Retry-After</code>
+              </li>
+              <li>
+                Pagination: <code className="font-mono text-[11px] text-[#1c1b18]">limit</code> (1–100) &{" "}
+                <code className="font-mono text-[11px] text-[#1c1b18]">offset</code> →{" "}
+                <code className="font-mono text-[11px] text-[#1c1b18]">{`{ data, meta: { has_more } }`}</code>
+              </li>
+              <li>
+                Idempotency: <code className="font-mono text-[11px] text-[#1c1b18]">Idempotency-Key</code> header on{" "}
+                <code className="font-mono text-[11px] text-[#1c1b18]">POST</code> (24h replay cache)
+              </li>
+            </ul>
+          </Section>
+
+          <Section icon={<Braces size={14} />} title="Error Codes">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+              {[
+                ["400", "invalid_request"],
+                ["401", "unauthorized / invalid_key"],
+                ["403", "insufficient_scope"],
+                ["404", "not_found"],
+                ["429", "rate_limited"],
+              ].map(([status, code]) => (
+                <div key={code} className="flex items-center gap-2">
+                  <span className="rounded-md border border-[#e8e4db] bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1c1b18]">
+                    {status}
+                  </span>
+                  <span className="truncate font-mono text-[#706c64]">{code}</span>
+                </div>
+              ))}
+            </div>
+          </Section>
+        </div>
+
+        {/* Endpoints grouped */}
+        <Section icon={<Terminal size={14} />} title={`Endpoints (${ENDPOINTS.length})`}>
+          <div className="space-y-4">
+            {grouped.map(({ group, items }) => (
+              <div key={group}>
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8c887f]">
+                  {group}
+                </div>
+                <div className="space-y-1.5">
+                  {items.map((ep) => (
+                    <EndpointDocRow
+                      key={ep.id}
+                      ep={ep}
+                      open={openId === ep.id}
+                      onToggle={() => setOpenId(openId === ep.id ? null : ep.id)}
+                      onTry={() => onTryEndpoint(ep.id)}
+                    />
+                  ))}
+                </div>
               </div>
             ))}
           </div>
         </Section>
+
+        {/* OpenAPI & Scopes */}
+        <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
+          <Section icon={<ExternalLink size={14} />} title="OpenAPI 3.1">
+            <p className="text-xs leading-relaxed text-[#706c64]">
+              Export the machine-readable schema for Postman, Insomnia, or SDK generation.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const blob = new Blob([JSON.stringify(buildOpenApiSpec(base), null, 2)], {
+                    type: "application/json",
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "noska-openapi.json";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="rounded-xl bg-[#1c1b18] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#33312c] cursor-pointer"
+              >
+                Download JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => copy(JSON.stringify(buildOpenApiSpec(base), null, 2), "OpenAPI spec")}
+                className="rounded-xl border border-[#e8e4db] bg-white px-3.5 py-1.5 text-xs font-medium text-[#1c1b18] hover:bg-[#ede8df] cursor-pointer"
+              >
+                Copy JSON
+              </button>
+            </div>
+          </Section>
+
+          <Section icon={<Key size={14} />} title="Scopes">
+            <div className="grid max-h-[220px] gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+              {SCOPES.map((s) => (
+                <div key={s.id} className="flex items-baseline gap-2 text-[11px]">
+                  <code
+                    className={`shrink-0 rounded-md border border-[#e8e4db] bg-white px-1.5 py-0.5 font-mono text-[10px] ${
+                      s.id.endsWith("write") || s.id.endsWith("run")
+                        ? "text-amber-700"
+                        : "text-emerald-700"
+                    }`}
+                  >
+                    {s.id}
+                  </code>
+                  <span className="truncate text-[#706c64]" title={s.description}>
+                    {s.description}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Section>
+        </div>
       </div>
     </div>
   );
@@ -598,9 +1105,9 @@ function DocsPanel({ base, onToast }: { base: string; onToast?: (m: string) => v
 
 function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-      <h3 className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-        <span className="text-[var(--accent)]">{icon}</span>
+    <section className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4">
+      <h3 className="mb-2.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#1c1b18]">
+        <span className="text-[#706c64]">{icon}</span>
         {title}
       </h3>
       {children}
@@ -608,22 +1115,62 @@ function Section({ icon, title, children }: { icon: React.ReactNode; title: stri
   );
 }
 
-function Code({ children }: { children: React.ReactNode }) {
+function CopyableCode({ label, code, onCopy }: { label: string; code: string; onCopy: () => void }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <pre className="mt-2 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text)]">
-      {children}
-    </pre>
+    <div className="group relative mt-2 overflow-hidden rounded-xl border border-[#e8e4db] bg-white">
+      <div className="flex items-center justify-between border-b border-[#e8e4db] bg-[#f8f6f0]/60 px-3 py-1 text-[10px] text-[#8c887f]">
+        <span className="font-mono">{label}</span>
+        <button
+          type="button"
+          onClick={() => {
+            onCopy();
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          className="flex items-center gap-1 text-[10px] text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+        >
+          {copied ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-[#1c1b18]">{code}</pre>
+    </div>
   );
 }
 
-function EndpointDocRow({ ep, open, onToggle }: { ep: EndpointDoc; open: boolean; onToggle: () => void }) {
+function EndpointDocRow({
+  ep,
+  open,
+  onToggle,
+  onTry,
+}: {
+  ep: EndpointDoc;
+  open: boolean;
+  onToggle: () => void;
+  onTry: () => void;
+}) {
   return (
-    <div className="overflow-hidden rounded-lg border border-[var(--border)]">
-      <button onClick={onToggle} className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-[var(--hover)]/50">
-        <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${METHOD_COLORS[ep.method]}`}>{ep.method}</span>
-        <code className="font-mono text-xs font-semibold text-[var(--text)]">{ep.path.replace(/:(\w+)/g, "{$1}")}</code>
-        <span className="ml-auto hidden truncate text-[11px] text-[var(--muted)] sm:block">{ep.summary}</span>
-        <code className="ml-2 hidden shrink-0 rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--accent)] sm:block">{ep.scope}</code>
+    <div className="overflow-hidden rounded-xl border border-[#e8e4db] bg-white">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[#f8f6f0] cursor-pointer"
+      >
+        <ChevronRight
+          size={12}
+          className={`shrink-0 text-[#8c887f] transition-transform ${open ? "rotate-90" : ""}`}
+        />
+        <span className={`w-12 shrink-0 rounded-md border px-1.5 py-0.5 text-center font-mono text-[9px] font-bold ${METHOD_COLORS[ep.method]}`}>
+          {ep.method}
+        </span>
+        <code className="font-mono text-xs font-semibold text-[#1c1b18]">
+          {ep.path.replace(/:(\w+)/g, "{$1}")}
+        </code>
+        <span className="ml-auto hidden truncate text-[11px] text-[#8c887f] sm:block">{ep.summary}</span>
+        <code className="ml-2 hidden shrink-0 rounded-md bg-[#f8f6f0] px-1.5 py-0.5 font-mono text-[9px] text-[#706c64] sm:block">
+          {ep.scope}
+        </code>
       </button>
       <AnimatePresence initial={false}>
         {open && (
@@ -633,12 +1180,21 @@ function EndpointDocRow({ ep, open, onToggle }: { ep: EndpointDoc; open: boolean
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.15 }}
           >
-            <div className="border-t border-[var(--border)] px-3 py-2.5">
-              <p className="text-xs leading-relaxed text-[var(--secondary)]">{ep.description}</p>
+            <div className="border-t border-[#e8e4db] bg-white px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs leading-relaxed text-[#706c64]">{ep.description}</p>
+                <button
+                  type="button"
+                  onClick={onTry}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#1c1b18] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#33312c] cursor-pointer"
+                >
+                  Try in Playground <ArrowUpRight size={11} />
+                </button>
+              </div>
               {(ep.params ?? []).length > 0 && (
-                <table className="mt-2 w-full text-left text-[11px]">
+                <table className="mt-2.5 w-full text-left text-[11px]">
                   <thead>
-                    <tr className="text-[9px] uppercase tracking-wider text-[var(--muted)]">
+                    <tr className="text-[9px] uppercase tracking-wider text-[#8c887f]">
                       <th className="py-1 pr-3 font-semibold">Param</th>
                       <th className="py-1 pr-3 font-semibold">In</th>
                       <th className="py-1 pr-3 font-semibold">Type</th>
@@ -647,19 +1203,24 @@ function EndpointDocRow({ ep, open, onToggle }: { ep: EndpointDoc; open: boolean
                   </thead>
                   <tbody>
                     {(ep.params ?? []).map((p) => (
-                      <tr key={`${p.in}-${p.name}`} className="border-t border-[var(--border)]/50 align-top">
-                        <td className="py-1.5 pr-3 font-mono font-semibold text-[var(--text)]">
-                          {p.name}{p.required ? "*" : ""}
+                      <tr key={`${p.in}-${p.name}`} className="border-t border-[#e8e4db]/70 align-top">
+                        <td className="py-1.5 pr-3 font-mono font-semibold text-[#1c1b18]">
+                          {p.name}
+                          {p.required ? "*" : ""}
                         </td>
-                        <td className="py-1.5 pr-3 text-[var(--secondary)]">{p.in}</td>
-                        <td className="py-1.5 pr-3 font-mono text-[var(--secondary)]">{p.type}</td>
-                        <td className="py-1.5 text-[var(--secondary)]">{p.description}</td>
+                        <td className="py-1.5 pr-3 text-[#706c64]">{p.in}</td>
+                        <td className="py-1.5 pr-3 font-mono text-[#706c64]">{p.type}</td>
+                        <td className="py-1.5 text-[#706c64]">{p.description}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               )}
-              {ep.sampleBody && <Code>{ep.sampleBody}</Code>}
+              {ep.sampleBody && (
+                <pre className="mt-2.5 overflow-x-auto rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-3 font-mono text-[11px] leading-relaxed text-[#1c1b18]">
+                  {ep.sampleBody}
+                </pre>
+              )}
             </div>
           </motion.div>
         )}

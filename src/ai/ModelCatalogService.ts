@@ -285,9 +285,10 @@ export class ModelCatalogService {
 
   constructor() {
     this._loadFromStorage();
-    // Revalidate live in the background on startup
-    if (typeof window !== "undefined") {
-      setTimeout(() => this.fetchRealtimeCatalog(), 1000);
+    // Revalidate live in the background on startup (skip in test runners)
+    const isTest = typeof process !== "undefined" && (process.env?.VITEST || process.env?.NODE_ENV === "test");
+    if (typeof window !== "undefined" && !isTest) {
+      setTimeout(() => { void this.fetchRealtimeCatalog().catch(() => {}); }, 1000);
     }
   }
 
@@ -355,7 +356,8 @@ export class ModelCatalogService {
   public async fetchRealtimeCatalog(force = false): Promise<LiveCatalogModel[]> {
     if (this._isFetching) return this._cachedModels;
 
-    const lastTs = Number(typeof window !== "undefined" ? localStorage.getItem(CACHE_TIMESTAMP_KEY) : 0);
+    const hasStorage = typeof localStorage !== "undefined" && typeof localStorage?.getItem === "function";
+    const lastTs = Number(hasStorage ? localStorage.getItem(CACHE_TIMESTAMP_KEY) : 0);
     if (!force && this._cachedModels.length > 0 && Date.now() - lastTs < CACHE_TTL_MS) {
       return this._cachedModels;
     }

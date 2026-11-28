@@ -60,7 +60,7 @@ export function StatsFloat() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-60px' }}
           transition={{ duration: 0.5 }}
-          style={{ fontSize: 13, fontWeight: 600, color: 'var(--nl-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 18 }}
+          style={{ fontSize: 15, fontWeight: 500, color: 'var(--nl-text-muted)', marginBottom: 14 }}
         >
           A workspace built with
         </motion.p>

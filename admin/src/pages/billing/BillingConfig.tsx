@@ -36,18 +36,20 @@ export function BillingConfig() {
 
   async function save(key: string) {
     const raw = drafts[key];
-    if (raw === undefined) { toast.error("No change"); return; }
-    let value: unknown = raw;
-    try { value = JSON.parse(raw); } catch { value = raw; }
+    if (raw === undefined || raw === "") { toast.error("No change"); return; }
+    // Send raw string — the admin_set_billing_config RPC stores it as JSONB
+    // and Postgres handles type coercion. Avoid JSON.parse here because it
+    // silently turns "true"/"false"/"null" into booleans/null, corrupting
+    // plain-string config values like currency codes.
     try {
-      await setCfg.mutateAsync({ key, value, reason });
+      await setCfg.mutateAsync({ key, value: raw, reason });
       toast.success(`${key} updated`);
       setDrafts((d) => { const n = { ...d }; delete n[key]; return n; });
     } catch { toast.error("Save failed"); }
   }
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Billing Configuration" description="Monetization rules editable without changing source code." />
       <div className="grid max-w-4xl gap-4">
         <Card>

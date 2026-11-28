@@ -141,7 +141,13 @@ export default function ApiKeysManager({ userId, onToast }: { userId?: string | 
     try {
       setKeys(await listApiKeys(id));
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Failed to load API keys.");
+      const msg =
+        e instanceof Error
+          ? e.message
+          : typeof e === "object" && e !== null && "message" in e && typeof (e as { message?: unknown }).message === "string"
+            ? (e as { message: string }).message
+            : "Failed to load API keys.";
+      setLoadError(msg);
     } finally {
       setLoading(false);
     }
@@ -325,7 +331,7 @@ export default function ApiKeysManager({ userId, onToast }: { userId?: string | 
   };
 
   return (
-    <div className="space-y-6 font-sans text-xs max-w-2xl pb-12">
+    <div className="space-y-6 font-sans text-xs max-w-4xl mx-auto pb-12">
       {/* ── Top Status Strip & Endpoint Bar ──────────────────── */}
       <div className="rounded-2xl bg-[#f8f6f0] dark:bg-[#181b24] border border-[#e8e4db] dark:border-white/10 p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Star, Type, Heading1, Heading2, Heading3, List, CheckSquare, Image as ImageIcon,
@@ -116,39 +117,164 @@ export function OrganizeMockup() {
 /* ---------------------------------------------------------------- */
 /* 3. Connect — the Thought Graph mind-map canvas                     */
 /* ---------------------------------------------------------------- */
-const GRAPH_MOCK_NODES = [
-  { icon: Sparkles, label: 'Getting Started', x: 18, y: 30, primary: true },
-  { icon: FileText, label: 'Test', x: 68, y: 20 },
-  { icon: FileText, label: 'New page', x: 10, y: 68 },
-  { icon: FileText, label: 'New page', x: 58, y: 78 },
+type ObsidianNode = {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  links: string[];
+};
+
+const OBSIDIAN_NODES: ObsidianNode[] = [
+  { id: 'spec', label: 'Product Spec', x: 50, y: 52, r: 8.5, color: '#c27042', links: ['roadmap', 'tokens', 'mcp', 'launch', 'api'] },
+  { id: 'roadmap', label: 'Q4 Roadmap', x: 26, y: 34, r: 6.5, color: '#8a6d46', links: ['spec', 'launch', 'sprint', 'metrics'] },
+  { id: 'tokens', label: 'Design System', x: 74, y: 32, r: 6, color: '#2f7d5b', links: ['spec', 'ui', 'launch'] },
+  { id: 'mcp', label: 'MCP Gateway', x: 26, y: 72, r: 6.5, color: '#3b6fd8', links: ['spec', 'api', 'oauth'] },
+  { id: 'launch', label: 'Launch Notes', x: 73, y: 70, r: 6.5, color: '#c27042', links: ['spec', 'roadmap', 'tokens', 'press'] },
+  { id: 'api', label: 'Open API', x: 48, y: 80, r: 5, color: '#3b6fd8', links: ['spec', 'mcp'] },
+  { id: 'sprint', label: 'Sprint 14', x: 14, y: 50, r: 4.2, color: '#706c64', links: ['roadmap'] },
+  { id: 'metrics', label: 'Retention', x: 35, y: 20, r: 4.2, color: '#706c64', links: ['roadmap'] },
+  { id: 'ui', label: 'Components', x: 86, y: 48, r: 4.2, color: '#2f7d5b', links: ['tokens'] },
+  { id: 'oauth', label: 'Auth Vault', x: 16, y: 84, r: 4.2, color: '#706c64', links: ['mcp'] },
+  { id: 'press', label: 'Changelog', x: 84, y: 84, r: 4.2, color: '#706c64', links: ['launch'] },
+];
+
+const OBSIDIAN_EDGES: Array<[string, string]> = [
+  ['spec', 'roadmap'],
+  ['spec', 'tokens'],
+  ['spec', 'mcp'],
+  ['spec', 'launch'],
+  ['spec', 'api'],
+  ['roadmap', 'launch'],
+  ['roadmap', 'sprint'],
+  ['roadmap', 'metrics'],
+  ['tokens', 'ui'],
+  ['tokens', 'launch'],
+  ['mcp', 'api'],
+  ['mcp', 'oauth'],
+  ['launch', 'press'],
 ];
 
 export function ConnectMockup() {
+  const [activeId, setActiveId] = useState<string>('spec');
+  const [zoomed, setZoomed] = useState(false);
+  const activeNode = OBSIDIAN_NODES.find((n) => n.id === activeId) || OBSIDIAN_NODES[0];
+  const nodeMap = new Map(OBSIDIAN_NODES.map((n) => [n.id, n]));
+  const linkCount = activeNode.links.length;
+
   return (
-    <div className="story-graph-canvas">
+    <div
+      className="story-graph-canvas"
+      style={{
+        background: 'radial-gradient(circle at 50% 52%, #ffffff 0%, #f4f1ea 100%)',
+        borderColor: '#e4ded2',
+      }}
+    >
       <div className="story-graph-toolbar">
-        <span className="story-graph-toolbar-label">General Notes <span>4 nodes</span></span>
-        <span className="story-graph-toolbar-actions">
-          <Sparkles size={12} /> <SearchIcon size={12} /> <ZoomIn size={12} />
+        <span className="story-graph-toolbar-label">
+          {activeNode.label}{' '}
+          <span>
+            {linkCount} {linkCount === 1 ? 'link' : 'links'}
+          </span>
         </span>
-      </div>
-      <svg className="story-graph-edges" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <line x1="24" y1="34" x2="64" y2="72" className="story-graph-edge" />
-      </svg>
-      {GRAPH_MOCK_NODES.map(({ icon: Icon, label, x, y, primary }) => (
-        <motion.div
-          key={label + x}
-          className={`story-graph-node ${primary ? 'primary' : ''}`}
-          style={{ left: `${x}%`, top: `${y}%` }}
-          initial={{ opacity: 0, scale: 0.8 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.4 }}
+        <button
+          type="button"
+          onClick={() => setZoomed((z) => !z)}
+          className="story-graph-toolbar-actions"
+          title="Toggle graph zoom"
+          style={{ cursor: 'pointer' }}
         >
-          <Icon size={12} strokeWidth={1.8} />
-          <span>{label}</span>
-        </motion.div>
-      ))}
+          <SearchIcon size={11} />
+          <ZoomIn size={11} />
+        </button>
+      </div>
+
+      <motion.svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="xMidYMid meet"
+        style={{ width: '100%', height: '100%', display: 'block' }}
+        animate={{ scale: zoomed ? 1.12 : 1 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+      >
+        {/* Subtle dot grid */}
+        <defs>
+          <pattern id="obsidian-grid" width="8" height="8" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="0.28" fill="rgba(28, 27, 24, 0.1)" />
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="100" height="100" fill="url(#obsidian-grid)" />
+
+        {/* Edges */}
+        {OBSIDIAN_EDGES.map(([fromId, toId]) => {
+          const from = nodeMap.get(fromId);
+          const to = nodeMap.get(toId);
+          if (!from || !to) return null;
+          const isLinked = fromId === activeId || toId === activeId;
+          return (
+            <line
+              key={`${fromId}-${toId}`}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+              stroke={isLinked ? '#c27042' : '#cfc8ba'}
+              strokeWidth={isLinked ? 0.55 : 0.32}
+              strokeOpacity={isLinked ? 0.95 : 0.65}
+              style={{ transition: 'stroke 0.2s ease, stroke-opacity 0.2s ease' }}
+            />
+          );
+        })}
+
+        {/* Nodes + Labels */}
+        {OBSIDIAN_NODES.map((node) => {
+          const isSelected = node.id === activeId;
+          const isNeighbor = activeNode.links.includes(node.id);
+          const dimmed = !isSelected && !isNeighbor;
+          return (
+            <g
+              key={node.id}
+              onClick={() => setActiveId(node.id)}
+              onMouseEnter={() => setActiveId(node.id)}
+              style={{
+                cursor: 'pointer',
+                opacity: dimmed ? 0.38 : 1,
+                transition: 'opacity 0.2s ease',
+              }}
+            >
+              {isSelected && (
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={node.r * 0.42 + 1.8}
+                  fill="none"
+                  stroke={node.color}
+                  strokeWidth={0.45}
+                  strokeOpacity={0.75}
+                />
+              )}
+              <circle
+                cx={node.x}
+                cy={node.y}
+                r={isSelected ? node.r * 0.42 : node.r * 0.34}
+                fill={node.color}
+              />
+              <text
+                x={node.x}
+                y={node.y + node.r * 0.42 + 3.8}
+                textAnchor="middle"
+                fill={isSelected ? '#1c1b18' : '#57534a'}
+                fontSize={isSelected ? 3.1 : 2.6}
+                fontWeight={isSelected ? 600 : 500}
+                fontFamily="Inter, system-ui, sans-serif"
+              >
+                {node.label}
+              </text>
+            </g>
+          );
+        })}
+      </motion.svg>
     </div>
   );
 }

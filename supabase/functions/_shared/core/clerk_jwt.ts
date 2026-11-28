@@ -1,0 +1,122 @@
+/**
+ * Shared Clerk RS256 JWT verification (via allowlisted JWKS) and Noska origin
+ * allowlist helpers for Edge Functions.
+ */
+
+const DEFAULT_CLERK_ISSUERS = "https://clerk.noska.me,https://ruling-ladybird-3.clerk.accounts.dev";
+const JWKS_CACHE_TTL_MS = 60 * 60_000;
+const jwksCache = new Map<string, { key: CryptoKey; expires: number }>();
+
+function getClerkIssuers(): string[] {
+  const denoEnv = (globalThis as { Deno?: { env?: { get(k: string): string | undefined } } }).Deno?.env;
+  const raw = denoEnv?.get("CLERK_JWT_ISSUERS") ?? DEFAULT_CLERK_ISSUERS;
+  return raw.split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
+}
+
+function base64UrlToBytes(s: string): Uint8Array {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = (4 - (b64.length % 4)) % 4;
+  const bin = atob(b64 + "=".repeat(pad));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function parseJwt(token: string) {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
+    const payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
+    return { header, payload, parts };
+  } catch {
+    return null;
+  }
+}
+
+async function getClerkVerificationKey(kid: string, issuer: string): Promise<CryptoKey | null> {
+  const cached = jwksCache.get(kid);
+  if (cached && cached.expires > Date.now()) return cached.key;
+  const issuers = getClerkIssuers();
+  if (!issuers.includes(issuer)) return null;
+
+  for (const iss of issuers) {
+    try {
+      const res = await fetch(`${iss}/.well-known/jwks.json`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!res.ok) continue;
+      const { keys } = await res.json() as { keys?: Array<JsonWebKey & { kid?: string; alg?: string }> };
+      const jwk = (keys ?? []).find((k) => k.kid === kid && (k.alg === "RS256" || !k.alg));
+      if (!jwk) continue;
+      const key = await crypto.subtle.importKey(
+        "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"],
+      );
+      jwksCache.set(kid, { key, expires: Date.now() + JWKS_CACHE_TTL_MS });
+      return key;
+    } catch {
+      // unreachable issuer — try the next one
+    }
+  }
+  return null;
+}
+
+/**
+ * Verify a Clerk RS256 JWT (signature via allowlisted JWKS, issuer, expiry).
+ * Returns the `sub` claim if valid, or `null` otherwise.
+ */
+export async function verifyClerkJwt(token: string): Promise<string | null> {
+  const parsed = parseJwt(token);
+  if (!parsed) return null;
+  const { header, payload, parts } = parsed;
+
+  const sub = String(payload.sub ?? "").trim();
+  if (!sub) return null;
+  if (typeof payload.exp === "number" && payload.exp * 1000 < Date.now()) return null;
+  if (header?.alg !== "RS256") return null;
+
+  const iss = typeof payload.iss === "string" ? payload.iss.replace(/\/$/, "") : "";
+  const isClerk = sub.startsWith("user_") || (iss && iss.includes("clerk"));
+  if (!isClerk) return null;
+
+  const issuers = getClerkIssuers();
+  if (!iss || !issuers.includes(iss) || !header?.kid) return null;
+
+  try {
+    const key = await getClerkVerificationKey(String(header.kid), iss);
+    if (!key) return null;
+    const signature = base64UrlToBytes(parts[2]);
+    const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+    const valid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5", key, signature as BufferSource, signed as BufferSource,
+    );
+    return valid ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve an allowed CORS origin for Noska web/desktop apps.
+ * Returns null if the origin is not allowlisted.
+ */
+export function resolveNoskaCorsOrigin(origin: string | null): string | null {
+  if (!origin) return null;
+  if (origin === "tauri://localhost" || origin === "https://tauri.localhost") return origin;
+  try {
+    const u = new URL(origin);
+    if (
+      u.hostname === "noska.me" ||
+      u.hostname.endsWith(".noska.me") ||
+      u.hostname === "localhost" ||
+      u.hostname === "127.0.0.1"
+    ) {
+      return origin;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

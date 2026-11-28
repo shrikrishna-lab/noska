@@ -28,10 +28,30 @@ function parseInline(text: string): string {
   out = out.replace(/&lt;br\s*\/?&gt;/gi, '<br />');
   out = out.replace(/<br\s*\/?>/gi, '<br />');
 
+  // Protect inline code, images, and links from bold/italic regexes (URLs often contain _ or *)
+  const protectedTokens: string[] = [];
+  const hold = (html: string) => {
+    const idx = protectedTokens.length;
+    protectedTokens.push(html);
+    return `\u0000TOK${idx}\u0000`;
+  };
+
   // Inline code (escape content inside)
-  out = out.replace(/`([^`]+)`/g, (_, code) => {
-    return `<code class="px-1.5 py-0.5 rounded-md bg-[var(--surface-3)] border border-[var(--border)] font-mono text-[12px] text-[var(--accent)]">${escapeHtml(code)}</code>`;
+  out = out.replace(/`([^`]+)`/g, (_, code) =>
+    hold(`<code class="px-1.5 py-0.5 rounded-md bg-[var(--surface-3)] border border-[var(--border)] font-mono text-[12px] text-[var(--accent)]">${escapeHtml(code)}</code>`)
+  );
+
+  // Images (![alt](url)) — allow https://, http://, and data:image/ URLs
+  out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+    const cleanSrc = String(src || '').trim();
+    if (!/^(https?:\/\/|data:image\/)/i.test(cleanSrc)) return alt || '';
+    return hold(`<img src="${cleanSrc}" alt="${alt || 'Generated image'}" loading="lazy" class="my-2.5 max-w-full rounded-xl border border-[var(--border)] shadow-sm block" />`);
   });
+
+  // Links
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) =>
+    hold(`<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-[var(--accent)] underline hover:opacity-80 transition-opacity">${label}</a>`)
+  );
 
   // Bold + Italic
   out = out.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
@@ -48,8 +68,8 @@ function parseInline(text: string): string {
   // Strikethrough
   out = out.replace(/~~(.+?)~~/g, '<del class="opacity-60">$1</del>');
 
-  // Links
-  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-[var(--accent)] underline hover:opacity-80 transition-opacity">$1</a>');
+  // Restore protected tokens
+  out = out.replace(/\u0000TOK(\d+)\u0000/g, (_, idx) => protectedTokens[Number(idx)] ?? '');
 
   return out;
 }

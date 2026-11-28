@@ -2,7 +2,7 @@ import { Sparkles } from 'lucide-react';
 
 const ITEMS = [
   'AI Workspace', 'Collaborative Docs', 'Databases', 'Thought Graph',
-  'Infinite Canvas', 'Real-Time Sync', 'Encrypted Pages', 'Second Brain',
+  'Infinite Canvas', 'Real-Time Sync', 'Encrypted Pages', 'Structured Notes',
 ];
 
 /**

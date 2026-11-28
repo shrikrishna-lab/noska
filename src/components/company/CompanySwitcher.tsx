@@ -128,11 +128,11 @@ export function CompanySwitcher({ onView }: CompanySwitcherProps) {
                     width: menuCoords.width,
                     zIndex: 99999
                   }}
-                  className="bg-white/95 dark:bg-[#161a23]/95 backdrop-blur-2xl border border-black/10 dark:border-white/10 rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.35)] overflow-hidden select-none"
+                  className="bg-white border border-[#e8e4db] rounded-2xl shadow-[0_20px_50px_-12px_rgba(28,27,24,0.16)] overflow-hidden select-none text-[#1c1b18]"
                 >
                   {/* Header Info */}
-                  <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between bg-black/[0.015] dark:bg-white/[0.02]">
-                    <span className="text-[10.5px] font-bold tracking-wider text-neutral-400 uppercase">
+                  <div className="px-3.5 py-2.5 border-b border-[#e8e4db] flex items-center justify-between bg-[#f8f6f0]">
+                    <span className="text-xs font-medium text-[#706c64]">
                       Organizations
                     </span>
                     <button
@@ -140,7 +140,7 @@ export function CompanySwitcher({ onView }: CompanySwitcherProps) {
                         setOpen(false)
                         setShowJoin(true)
                       }}
-                      className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer flex items-center gap-1"
+                      className="text-xs font-medium text-[#1c1b18] hover:text-[#706c64] cursor-pointer flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
                     >
                       <Users size={11} />
                       <span>Browse All ({companies.length})</span>
@@ -183,14 +183,14 @@ export function CompanySwitcher({ onView }: CompanySwitcherProps) {
                           <button
                             key={company.id}
                             onClick={() => handleSelectCompany(company.id)}
-                            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-all cursor-pointer text-left select-none ${
+                            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-colors cursor-pointer text-left select-none focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
                               isCurrent
-                                ? "bg-indigo-500/10 text-neutral-900 dark:text-white font-semibold border border-indigo-500/20 shadow-2xs"
-                                : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-neutral-600 dark:text-neutral-300"
+                                ? "bg-[#f8f6f0] text-[#1c1b18] font-medium border border-[#e8e4db]"
+                                : "hover:bg-[#f8f6f0]/70 text-[#706c64] hover:text-[#1c1b18] border border-transparent"
                             }`}
                           >
-                            <div className="w-7 h-7 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center text-sm shrink-0">
-                              {company.logo_url || "🏢"}
+                            <div className="w-7 h-7 rounded-lg bg-[#ede8df]/60 border border-[#e8e4db] flex items-center justify-center text-sm shrink-0 text-[#1c1b18]">
+                              {company.logo_url || <Building2 size={14} className="text-[#706c64]" />}
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate">
@@ -201,7 +201,7 @@ export function CompanySwitcher({ onView }: CompanySwitcherProps) {
                               </div>
                             </div>
                             {isCurrent && (
-                              <Check size={13} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                              <Check size={13} className="text-[#1c1b18] shrink-0" />
                             )}
                           </button>
                         )
@@ -240,7 +240,7 @@ export function CompanySwitcher({ onView }: CompanySwitcherProps) {
                         setShowCreate(true)
                         setOpen(false)
                       }}
-                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-neutral-900 dark:bg-white hover:bg-neutral-800 dark:hover:bg-neutral-100 text-white dark:text-neutral-900 text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
+                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1b18] hover:bg-[#33312b] text-white text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c1b18]"
                     >
                       <Plus size={13} strokeWidth={2.2} />
                       <span>Create Organization</span>

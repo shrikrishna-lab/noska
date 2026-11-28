@@ -45,10 +45,16 @@ export function isLimitKey(k: string): boolean {
   return /^(max_|monthly_|daily_)/.test(k);
 }
 
-export function PricingCards() {
+export function PricingCards({ initialCoupon }: { initialCoupon?: string | null } = {}) {
   const [plans, setPlans] = useState<PublicPlan[]>(OFFICIAL_PUBLIC_PLANS);
   const [cycle, setCycle] = useState<"monthly" | "yearly">("yearly");
-  const [coupon, setCoupon] = useState("");
+  const [coupon, setCoupon] = useState(() => {
+    if (initialCoupon) return initialCoupon;
+    try { return sessionStorage.getItem("noska_pending_coupon") || ""; } catch { return ""; }
+  });
+  useEffect(() => {
+    if (initialCoupon) setCoupon(initialCoupon);
+  }, [initialCoupon]);
   const [seats, setSeats] = useState(3);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);

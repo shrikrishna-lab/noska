@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Globe, ArrowRight, Check, ChevronDown } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Globe, ArrowRight, Check, ChevronDown, Search } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useSocialLinks, useLaunchSettings } from '../../../hooks/useLaunchSettings';
 import { useLanguage, type LanguageCode } from '../../../contexts/LanguageContext';
 import './Footer.css';
@@ -44,6 +44,33 @@ export default function Footer() {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const [langQuery, setLangQuery] = useState('');
+  const langMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!langOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [langOpen]);
+
+  const filteredLanguages = supportedLanguages.filter((l) => {
+    const q = langQuery.trim().toLowerCase();
+    if (!q) return true;
+    return l.label.toLowerCase().includes(q) || l.nativeLabel.toLowerCase().includes(q) || l.code.toLowerCase().includes(q);
+  });
 
   const currentLanguageOption = supportedLanguages.find((l) => l.code === language) || supportedLanguages[0];
 
@@ -124,25 +151,76 @@ export default function Footer() {
                   </div>
                 </form>
 
-                {/* Language Selector Pill with Live Language Change */}
-                <div className="liquid-glass-pills-row">
-                  <div className="liquid-glass-lang-pill" title="Select language">
+                {/* Custom Warm-Editorial Language Selector Popover */}
+                <div className="liquid-glass-pills-row relative" ref={langMenuRef}>
+                  <button
+                    type="button"
+                    aria-label="Select Language"
+                    aria-expanded={langOpen}
+                    onClick={() => setLangOpen((o) => !o)}
+                    className="liquid-glass-lang-pill cursor-pointer"
+                    title="Select language"
+                  >
                     <Globe size={13} className="liquid-glass-lang-icon shrink-0" />
-                    <span className="liquid-glass-lang-name">{currentLanguageOption.label}</span>
-                    <ChevronDown size={12} className="liquid-glass-lang-chevron shrink-0" />
-                    <select
-                      aria-label="Select Language"
-                      value={language}
-                      onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                      className="liquid-glass-lang-select-hidden"
-                    >
-                      {supportedLanguages.map((lang) => (
-                        <option key={lang.code} value={lang.code}>
-                          {lang.nativeLabel} {lang.nativeLabel !== lang.label ? `(${lang.label})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                    <span className="liquid-glass-lang-name">{currentLanguageOption.nativeLabel}</span>
+                    <ChevronDown
+                      size={12}
+                      className={`liquid-glass-lang-chevron shrink-0 transition-transform duration-200 ${langOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {langOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute bottom-full left-0 mb-2 z-[90] w-64 rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-2 shadow-[0_20px_48px_rgba(28,27,24,0.18)] backdrop-blur-xl text-[#1c1b18]"
+                      >
+                        <div className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-2.5 py-1.5 mb-1.5">
+                          <Search size={12} className="text-[#8c887f] shrink-0" />
+                          <input
+                            type="text"
+                            value={langQuery}
+                            onChange={(e) => setLangQuery(e.target.value)}
+                            placeholder="Search language..."
+                            autoFocus
+                            className="w-full bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+                          />
+                        </div>
+                        <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
+                          {filteredLanguages.map((lang) => {
+                            const selected = lang.code === language;
+                            return (
+                              <button
+                                key={lang.code}
+                                type="button"
+                                onClick={() => {
+                                  setLanguage(lang.code as LanguageCode);
+                                  setLangOpen(false);
+                                  setLangQuery('');
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                                  selected
+                                    ? 'bg-[#E3CFB3]/55 font-semibold text-[#1c1b18]'
+                                    : 'text-[#1c1b18]/80 hover:bg-[#ede8df]'
+                                }`}
+                              >
+                                <div className="min-w-0 truncate">
+                                  <span>{lang.nativeLabel}</span>
+                                  {lang.nativeLabel !== lang.label && (
+                                    <span className="ml-1.5 text-[11px] text-[#706c64]">({lang.label})</span>
+                                  )}
+                                </div>
+                                {selected && <Check size={12} className="shrink-0 text-[#1c1b18]" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
 
@@ -180,7 +258,7 @@ export default function Footer() {
                   <p className="liquid-glass-col-header">{t('footer.resources', 'Resources')}</p>
                   <ul className="liquid-glass-link-list">
                     <li><Link to="/docs" className="liquid-link-item">{t('footer.documentation', 'Documentation')}</Link></li>
-                    <li><Link to="/resources" className="liquid-link-item">{t('footer.templatesGuides', 'Templates & Guides')}</Link></li>
+                    <li><Link to="/guide" className="liquid-link-item">{t('footer.templatesGuides', 'Templates & Guides')}</Link></li>
                     <li><Link to="/changelog" className="liquid-link-item">{t('footer.changelog', 'Changelog')}</Link></li>
                     <li><Link to="/roadmap" className="liquid-link-item">{t('footer.roadmap', 'Roadmap')}</Link></li>
                     <li><Link to="/blog" className="liquid-link-item">{t('footer.blog', 'Blog')}</Link></li>

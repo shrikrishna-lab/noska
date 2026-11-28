@@ -1,18 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Copy, Check, Terminal, ArrowRight, ShieldAlert, Zap,
+  Copy, Check, Terminal, ArrowRight, ShieldAlert, Zap, Search, KeyRound, Plug, Play, ShieldCheck, Layers, Cpu,
 } from 'lucide-react';
-import { Reveal, Stagger, staggerItem, WordReveal } from './components/Reveal';
-import { Counter } from './components/Counter';
-import { McpAtmosphere, ScrollProgress, ScrollCue } from './components/McpAtmosphere';
 import { HoldToConfirm } from './components/HoldToConfirm';
-import './McpLanding.css';
+import { resolvePublicSupabaseUrl, mcpEndpoint, oneLinkUrl, isValidKeyInput } from '../../features/api/mcpConnect';
 
-/* ─── Real V5.1 tool catalog (group · count) ───
- *  Mirrors supabase/functions/mcp: TOOLS (47) + TOOLS_V5 + TOOLS_V6,
- *  deduped by name (V5 run-agent/run-automation win over V4 stubs). */
 const TOOL_GROUPS = [
   { g: 'content', n: 17, tools: ['search', 'fetch', 'create-pages', 'update-page', 'archive-page', 'restore-page', 'duplicate-page', 'move-page', 'list-pages', 'list-child-pages', 'get-parent-page', 'get-page-tree', 'append-blocks', 'get-block', 'update-block', 'delete-block', 'bulk-archive-pages'] },
   { g: 'commands', n: 4, tools: ['list-commands', 'search-commands', 'get-command', 'execute-command'] },
@@ -30,459 +24,469 @@ const TOOL_GROUPS = [
 ];
 const TOTAL_TOOLS = TOOL_GROUPS.reduce((a, t) => a + t.n, 0);
 
-import { resolvePublicSupabaseUrl, mcpEndpoint, oneLinkUrl, isValidKeyInput } from '../../features/api/mcpConnect';
-
 const MCP_ENDPOINT = mcpEndpoint(resolvePublicSupabaseUrl(import.meta.env.VITE_SUPABASE_URL, import.meta.env.PROD));
 const PROD_MCP_ENDPOINT = mcpEndpoint('https://yxgtmzksnyarlivgxujf.supabase.co');
-const IS_LOCAL_ENDPOINT = MCP_ENDPOINT.startsWith('http://127.0.0.1') || MCP_ENDPOINT.startsWith('http://localhost');
-
-const b64url = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 const CLIENT_META = [
-  { id: "claude-desktop", name: "Claude Desktop" },
-  { id: "claude-code", name: "Claude Code" },
-  { id: "cursor", name: "Cursor" },
-  { id: "vscode", name: "VS Code" },
-  { id: "chatgpt", name: "ChatGPT & agents" },
-  { id: "notion", name: "Notion → Noska" },
-  { id: "agents", name: "Custom agents" },
-  { id: "universal", name: "Any client" },
-];
-/* Scripted session — what Claude actually speaks to Noska */
-const SESSION = [
-  { dir: 'in', body: '{ "method": "initialize", "params": { "protocolVersion": "2025-06-18" } }' },
-  { dir: 'out', body: '{ "serverInfo": { "name": "noska", "version": "5.1.0" } }' },
-  { dir: 'in', body: '{ "method": "tools/list" }' },
-  { dir: 'out', body: `{ "tools": [ … ${TOTAL_TOOLS} capability tools ] }` },
-  { dir: 'in', body: '{ "method": "tools/call", "params": { "name": "run-agent", … } }' },
-  { dir: 'out', body: '{ "runId": "…", "status": "running" }' },
-  { dir: 'out', body: '{ "verified": true }' },
-];
+  { id: 'claude-desktop', name: 'Claude Desktop' },
+  { id: 'claude-code', name: 'Claude Code' },
+  { id: 'cursor', name: 'Cursor' },
+  { id: 'vscode', name: 'VS Code' },
+  { id: 'chatgpt', name: 'ChatGPT & agents' },
+  { id: 'universal', name: 'Any client' },
+] as const;
 
-function useTypedSession(started) {
-  const [lines, setLines] = useState<any[]>([]);
-  const timer = useRef<ReturnType<typeof setTimeout> | number>(0);
-  useEffect(() => {
-    if (!started) return;
-    let li = 0, ci = 0, alive = true;
-    const step = () => {
-      if (!alive) return;
-      if (li >= SESSION.length) { timer.current = setTimeout(step, 4200); li = 0; ci = 0; setLines([]); return; }
-      const target = SESSION[li].body;
-      ci += Math.ceil(target.length / 24);
-      if (ci >= target.length) {
-        setLines((prev) => [...prev.slice(-8), SESSION[li]]);
-        li++; ci = 0;
-        timer.current = setTimeout(step, 520);
-      } else {
-        const partial = SESSION[li];
-        setLines((prev) => {
-          const next = prev.filter((l) => l !== prev[prev.length - 1] || l.done);
-          return [...next.slice(-8), { ...partial, partial: target.slice(0, ci), done: false }];
-        });
-        timer.current = setTimeout(step, 26);
-      }
-    };
-    timer.current = setTimeout(step, 400);
-    return () => { alive = false; clearTimeout(timer.current); };
-  }, [started]);
-  return lines;
-}
+const PLAYGROUND_PRESETS = [
+  {
+    name: 'search',
+    risk: 'GREEN',
+    req: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search', arguments: { query: 'Q3 architecture' } } },
+    res: { ok: true, count: 4, hits: [{ id: 'pg_91a', title: 'Q3 Architecture Spec', score: 0.96 }] },
+  },
+  {
+    name: 'create-pages',
+    risk: 'YELLOW',
+    req: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'create-pages', arguments: { title: 'Sprint 14 Plan', markdown: '## Goals\n- [ ] Ship MCP v5.1' } } },
+    res: { ok: true, verified: true, id: 'pg_7c4b', url: 'https://www.noska.me/app/pg_7c4b' },
+  },
+  {
+    name: 'execute-command',
+    risk: 'YELLOW',
+    req: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'execute-command', arguments: { page_id: 'pg_7c4b', command: '/todo Review security' } } },
+    res: { ok: true, verified: true, block_type: 'to_do', id: 'blk_3e9f' },
+  },
+  {
+    name: 'run-agent',
+    risk: 'YELLOW',
+    req: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'run-agent', arguments: { agent_id: 'ag_research', input: 'Summarize open blockers' } } },
+    res: { runId: 'run_8f2a', status: 'completed', verified: true, durationMs: 412 },
+  },
+  {
+    name: 'archive-page',
+    risk: 'RED',
+    req: { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'archive-page', arguments: { page_id: 'pg_old' } } },
+    res: { status: 'awaiting_confirmation', code: 'CONFIRM_REQUIRED', message: 'Re-call with confirm: true to archive.' },
+  },
+] as const;
 
 export default function McpLanding() {
-  const [booted, setBooted] = useState(false);
-  const lines = useTypedSession(booted);
-  const [client, setClient] = useState('claude-desktop');
-  const [copied, setCopied] = useState(false);
-  const [riskDemo, setRiskDemo] = useState('idle'); // idle → awaiting → confirmed
-  const [keyInput, setKeyInput] = useState('');
-  const [showKey, setShowKey] = useState(false);
-  const [withKeyInUrl, setWithKeyInUrl] = useState(false);
+  const [client, setClient] = useState<(typeof CLIENT_META)[number]['id']>('claude-desktop');
+  const [apiKey, setApiKey] = useState('');
+  const [copiedConfig, setCopiedConfig] = useState(false);
+  const [copiedTool, setCopiedTool] = useState<string | null>(null);
+  const [activeGroup, setActiveGroup] = useState<string>('content');
+  const [toolFilter, setToolFilter] = useState('');
+  const [confirmedGate, setConfirmedGate] = useState(false);
 
-  const hasKey = isValidKeyInput(keyInput);
+  // Interactive Playground State
+  const [presetIdx, setPresetIdx] = useState(0);
+  const [runningCall, setRunningCall] = useState(false);
+  const [lastRunPreset, setLastRunPreset] = useState(0);
 
-  // On a local/dev build, external clients can't open 127.0.0.1 — point them
-  // at the hosted endpoint for copy-paste while keeping local testing intact.
-  const baseEndpoint = IS_LOCAL_ENDPOINT ? PROD_MCP_ENDPOINT : MCP_ENDPOINT;
+  const preset = PLAYGROUND_PRESETS[presetIdx];
+  const effectiveKey = isValidKeyInput(apiKey) ? apiKey.trim() : 'nsk_your_api_key_here';
 
-  const personalizedLink = useMemo(() => {
-    if (hasKey && withKeyInUrl) return oneLinkUrl(baseEndpoint, keyInput);
-    return baseEndpoint;
-  }, [baseEndpoint, hasKey, withKeyInUrl, keyInput]);
+  const configSnippet = useMemo(() => {
+    if (client === 'chatgpt') return oneLinkUrl(PROD_MCP_ENDPOINT, effectiveKey);
+    if (client === 'claude-code') {
+      return `claude mcp add --transport http noska ${MCP_ENDPOINT} --header "Authorization: Bearer ${effectiveKey}"`;
+    }
+    return JSON.stringify(
+      {
+        mcpServers: {
+          noska: {
+            url: MCP_ENDPOINT,
+            headers: { Authorization: `Bearer ${effectiveKey}` },
+          },
+        },
+      },
+      null,
+      2
+    );
+  }, [client, effectiveKey]);
 
-  const activeClient = useMemo(() => {
-    const url = hasKey && withKeyInUrl ? oneLinkUrl(baseEndpoint, keyInput) : baseEndpoint;
-    const header = hasKey && !withKeyInUrl
-      ? `"Authorization": "Bearer ${keyInput}"`
-      : null;
-    const jsonCfg = header
-      ? JSON.stringify({ mcpServers: { noska: { url, headers: { Authorization: `Bearer ${keyInput}` } } } }, null, 2)
-      : JSON.stringify({ mcpServers: { noska: { url } } }, null, 2);
+  const filteredGroups = useMemo(() => {
+    const q = toolFilter.trim().toLowerCase();
+    if (!q) return TOOL_GROUPS;
+    return TOOL_GROUPS.map((grp) => ({
+      ...grp,
+      tools: grp.tools.filter((t) => t.toLowerCase().includes(q) || grp.g.toLowerCase().includes(q)),
+    })).filter((grp) => grp.tools.length > 0);
+  }, [toolFilter]);
 
-    const meta = {
-      'claude-desktop': {
-        name: 'Claude Desktop',
-        steps: [
-          'Open Claude Desktop → Settings → Developer → Edit Config',
-          'Paste this into claude_desktop_config.json and restart Claude',
-        ],
-        copy: jsonCfg,
-      },
-      'claude-code': {
-        name: 'Claude Code',
-        steps: [
-          'Run this in any terminal — Claude Code registers Noska instantly',
-          header ? 'Headers travel with the command; nothing is stored by us' : 'Add your key as a header for full access (recommended)',
-        ],
-        copy: `claude mcp add --transport http noska ${url}` + (header ? ` \\\n  --header ${JSON.stringify('Authorization: Bearer ' + keyInput)}` : ''),
-      },
-      cursor: {
-        name: 'Cursor',
-        steps: [
-          'Click the one-click button below, or paste this into .cursor/mcp.json',
-          header ? 'Your key rides in the Authorization header' : 'Add your key for full access (recommended)',
-        ],
-        copy: jsonCfg,
-        deeplink: `cursor://anysphere.cursor-deeplink/mcp/install?name=Noska&config=${b64url(jsonCfg)}`,
-      },
-      vscode: {
-        name: 'VS Code',
-        steps: [
-          'VS Code 1.101+ — click the one-click button, or add this to mcp.json',
-          'Works in VS Code, Insiders and VS Code-based forks',
-        ],
-        copy: JSON.stringify({ name: 'noska', type: 'http', url, ...(header ? { headers: { Authorization: `Bearer ${keyInput}` } } : {}) }, null, 2),
-        deeplink: `vscode:mcp/install?${b64url(JSON.stringify({ name: 'noska', type: 'http', url, ...(header ? { headers: { Authorization: `Bearer ${keyInput}` } } : {}) }))}`,
-      },
-      chatgpt: {
-        name: 'ChatGPT & agents',
-        steps: [
-          'ChatGPT → Settings → Connectors → Create → Add custom connector',
-          'Paste the one-link URL (key included) — header-less clients need it',
-          'OAuth apps can use noska_at_… tokens; discovery lives at /.well-known/oauth-protected-resource',
-        ],
-        copy: hasKey && withKeyInUrl ? url : `${url}?key=YOUR_NSK_KEY`,
-      },
-      notion: {
-        name: 'Notion → Noska',
-        steps: [
-          'Notion cannot call out to MCP servers — connect it inside Noska instead',
-          'Noska → Settings → Integrations → Notion → OAuth or paste an internal integration secret',
-          'Agents then call Notion tools server-side; mirror pages as markdown both ways',
-        ],
-        copy: 'Noska → Settings → Integrations → Notion → Connect',
-      },
-      agents: {
-        name: 'Custom agents',
-        steps: [
-          'Any runtime speaking JSON-RPC 2.0 over streamable HTTP works',
-          'Send MCP-Protocol-Version (2025-06-18, 2025-03-26 or 2024-11-05) + Bearer nsk_…',
-          'Keep the Mcp-Session-Id response header and send it back on later calls',
-        ],
-        copy: `curl -X POST "${url}" \\\n  -H "Authorization: Bearer ${hasKey ? keyInput : 'nsk_…'}" \\\n  -H "Content-Type: application/json" \\\n  -H "MCP-Protocol-Version: 2025-06-18" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
-      },
-      universal: {
-        name: 'Any client',
-        steps: [
-          'Stdio-only client? mcp-remote bridges it to our HTTP endpoint',
-          'Or speak raw JSON-RPC 2.0 over HTTP — that is the whole protocol',
-        ],
-        copy: `npx -y mcp-remote ${url}` + (header ? ` --header "Authorization: Bearer ${keyInput}"` : ''),
-      },
-    };
-    return meta[client] ?? meta['claude-desktop'];
-  }, [client, personalizedLink, baseEndpoint, hasKey, withKeyInUrl, keyInput]);
+  const currentGroup = filteredGroups.find((x) => x.g === activeGroup) ?? filteredGroups[0];
 
-  const copyText = async (text) => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* noop */ }
+  const handleCopyConfig = () => {
+    navigator.clipboard?.writeText(configSnippet);
+    setCopiedConfig(true);
+    setTimeout(() => setCopiedConfig(false), 2000);
   };
-  const copyLink = () => copyText(personalizedLink);
+
+  const handleRunPlayground = (idx: number) => {
+    setPresetIdx(idx);
+    setRunningCall(true);
+    setTimeout(() => {
+      setRunningCall(false);
+      setLastRunPreset(idx);
+    }, 450);
+  };
+
   return (
-    <div className="mcp-page">
-      <McpAtmosphere />
-      <ScrollProgress />
-
-      {/* ══ Boot gate + hero terminal ══ */}
-      <section className="mcp-hero">
-        <div className="mcp-wrap">
-          <Reveal><span className="mcp-eyebrow"><Terminal size={13} /> NOSKA MCP · v5.1.0 · streamable-http</span></Reveal>
-          <Reveal delay={0.08} blur>
-            <h1 className="mcp-title">
-              Your workspace,<br /><span className="mcp-green">native</span> in every AI client.
+    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18] font-sans selection:bg-[#E3CFB3]">
+      <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24 space-y-20">
+        {/* Hero + Interactive JSON-RPC Playground */}
+        <section className="grid gap-10 lg:grid-cols-12 lg:items-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
+            className="lg:col-span-5 space-y-6"
+          >
+            <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-normal tracking-tight text-[#1c1b18] leading-[1.06]">
+              Your workspace, agent-native.
             </h1>
-          </Reveal>
-          <Reveal delay={0.14}>
-            <p className="mcp-sub">
-              One JSON-RPC endpoint. {TOTAL_TOOLS} verified tools. Every mutation checked
-              against persisted state before Noska will say it happened.
-              The fastest setup never leaves the app: Settings → Developer → Connect AI Clients.
+            <p className="text-sm sm:text-base text-[#706c64] leading-relaxed">
+              Connect Claude Desktop, Cursor, or ChatGPT to Noska over streamable HTTP with {TOTAL_TOOLS} verified tools.
             </p>
-          </Reveal>
-
-          <Reveal delay={0.2} y={44}>
-            <div className="mcp-console-frame">
-              <div className="mcp-console-bar">
-                <span className="mcp-dot r" /><span className="mcp-dot y" /><span className="mcp-dot g" />
-                <span className="mcp-console-title">noska — jsonrpc 2.0</span>
-                {!booted && <span className="mcp-halted">SESSION HALTED</span>}
-              </div>
-              <div className="mcp-console-body">
-                {!booted ? (
-                  <div className="mcp-boot">
-                    <p>The session is halted. Nothing runs until you say so.</p>
-                    <HoldToConfirm
-                      className="mcp-boot-btn"
-                      label="Hold to boot"
-                      doneLabel="session live"
-                      duration={1000}
-                      onComplete={() => setBooted(true)}
-                      accent="#E0AC3F"
-                    />
-                  </div>
-                ) : (
-                  <div className="mcp-session" aria-live="polite">
-                    {lines.map((l, i) => (
-                      <motion.div
-                        key={`${i}-${l.body?.slice(0, 12)}`}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className={`mcp-line ${l.dir === 'in' ? 'in' : 'out'} ${l.done === false ? 'typing' : ''}`}
-                      >
-                        <span className="mcp-dir">{l.dir === 'in' ? '← recv' : '→ send'}</span>
-                        <code>{l.partial ?? l.body}</code>
-                        {l.done !== false && <span className="mcp-ok">ok</span>}
-                      </motion.div>
-                    ))}
-                    <span className="mcp-caret" />
-                  </div>
-                )}
-              </div>
-            </div>
-          </Reveal>
-
-          <Stagger className="mcp-stats">
-            {[
-              [`${TOTAL_TOOLS}`, 'tools'],
-              ['9+', 'capability groups'],
-              ['2025-06-18', 'protocol'],
-              ['100%', 'owner-scoped'],
-            ].map(([v, k]) => (
-              <motion.div key={k} className="mcp-stat" variants={staggerItem}>
-                <b>{k === 'tools' ? <Counter value={TOTAL_TOOLS} /> : k === 'capability groups' ? <Counter value={9} suffix="+" /> : v}</b><span>{k}</span>
-              </motion.div>
-            ))}
-          </Stagger>
-        </div>
-        <ScrollCue />
-      </section>
-
-      {/* ══ Connect — one link, any client ══ */}
-      <section className="mcp-clients" id="connect">
-        <div className="mcp-wrap">
-          <Reveal><span className="mcp-kicker">// connect</span></Reveal>
-          <WordReveal className="mcp-h2line" text="One link. Any client." />
-
-          {/* Step 1 — your key personalizes everything below */}
-          <Reveal delay={0.06}>
-            <div className="mcp-keybox">
-              <div className="mcp-keybox-head">
-                <span className="mcp-stepnum">01</span>
-                <div>
-                  <b>Paste a key to personalize</b>
-                  <span>Stays in this tab — nothing is sent anywhere until you connect a client. Faster: Settings → Developer → Connect AI Clients fills and tests everything in-app.</span>
-                </div>
-                <Link to="/docs" className="mcp-mini-link">Create a key in Settings → Developer →</Link>
-              </div>
-              <div className="mcp-keyrow">
-                <input
-                  type={showKey ? 'text' : 'password'}
-                  className="mcp-keyinput"
-                  placeholder="nsk_…"
-                  value={keyInput}
-                  onChange={(e) => setKeyInput(e.target.value.trim())}
-                  spellCheck={false}
-                  autoComplete="off"
-                />
-                <button className="mcp-ghostbtn" onClick={() => setShowKey((s) => !s)}>
-                  {showKey ? 'hide' : 'show'}
-                </button>
-                {keyInput && (
-                  <button className="mcp-ghostbtn danger" onClick={() => setKeyInput('')}>clear</button>
-                )}
-              </div>
-              <label className="mcp-urltoggle">
-                <input type="checkbox" checked={withKeyInUrl} onChange={(e) => setWithKeyInUrl(e.target.checked)} />
-                <span>Put the key in the link itself <code>?key=…</code> — needed for ChatGPT connectors &amp; header-less agents.</span>
-              </label>
-            </div>
-          </Reveal>
-
-          {/* Step 2 — the link */}
-          <Reveal delay={0.08}>
-            <div className="mcp-linkbox">
-              <div className="mcp-linkbox-head">
-                <span className="mcp-stepnum">02</span>
-                <b>{keyInput ? 'Your endpoint' : 'The endpoint'}</b>
-                {keyInput && withKeyInUrl && <span className="mcp-pill-gold">one-link mode</span>}
-              </div>
-              <div className="mcp-linkrow">
-                <code className="mcp-linkval">{personalizedLink}</code>
-                <button className="mcp-copybtn gold" onClick={copyLink}>
-                  {copied ? <Check size={14} /> : <Copy size={14} />}{copied ? 'copied' : 'copy link'}
-                </button>
-              </div>
-              <p className="mcp-linkhint">
-                JSON-RPC 2.0 · streamable HTTP · every request owner-scoped to this key.
-              </p>
-            </div>
-          </Reveal>
-
-          {/* Step 3 — per-client install */}
-          <Reveal delay={0.1}>
-            <div className="mcp-clients-head">
-              <span className="mcp-stepnum">03</span>
-              <b>Pick your client</b>
-            </div>
-            <LayoutGroup id="mcpClientTabs">
-              <div className="mcp-tabs" role="tablist">
-                {CLIENT_META.map((cl) => {
-                  const isSelected = client === cl.id;
-                  return (
-                    <button
-                      key={cl.id}
-                      role="tab"
-                      aria-selected={isSelected}
-                      className={`mcp-tab relative ${isSelected ? 'on' : ''}`}
-                      onClick={() => setClient(cl.id)}
-                    >
-                      {isSelected && (
-                        <motion.div
-                          layoutId="mcpActiveTabPill"
-                          className="mcp-tab-pill-active"
-                          transition={{ type: "spring", stiffness: 480, damping: 32, mass: 0.5 }}
-                        />
-                      )}
-                      <span className="relative z-10">{cl.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </LayoutGroup>
-          </Reveal>
-
-          <AnimatePresence mode="wait">
-            <motion.div key={client + (keyInput ? '1' : '0')}
-              initial={{ opacity: 0, y: 10, scale: 0.99 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.99 }}
-              transition={{ type: "spring", stiffness: 420, damping: 28 }}>
-              <div className="mcp-cfg">
-                <button className="mcp-copybtn" onClick={() => copyText(activeClient.copy)}>
-                  {copied ? <Check size={13} /> : <Copy size={13} />}{copied ? 'copied' : 'copy'}
-                </button>
-                {activeClient.steps.map((st, i) => (
-                  <div className="mcp-cfg-step" key={i}>
-                    <span className="mcp-cfg-stepnum">{i + 1}</span>
-                    <p>{st}</p>
-                  </div>
-                ))}
-                <pre>{activeClient.copy}</pre>
-              </div>
-              {activeClient.deeplink && (
-                <a className="mcp-deeplink" href={activeClient.deeplink}>
-                  <Zap size={15} /> One-click install in {activeClient.name}
-                </a>
-              )}
-            </motion.div>
-          </AnimatePresence>
-
-          <Reveal>
-            <p className="mcp-note">
-              Security: prefer the Authorization header where the client supports it.
-              The <code>?key=…</code> link variant is for header-less clients — treat it like a
-              password (it can be revoked anytime in Settings → Developer).
-            </p>
-          </Reveal>
-        </div>
-      </section>
-      {/* ══ Tool catalog ══ */}
-      <section className="mcp-tools">
-        <div className="mcp-wrap">
-          <Reveal><span className="mcp-kicker">// tools/list</span></Reveal>
-          <WordReveal className="mcp-h2line" text="Every capability, one protocol." />
-          <Stagger className="mcp-groups">
-            {TOOL_GROUPS.map((t) => (
-              <motion.div
-                key={t.g}
-                className="mcp-group"
-                variants={staggerItem}
-                whileHover={{ y: -3, scale: 1.01 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/docs/mcp"
+                style={{ color: '#ffffff' }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1c1b18] hover:bg-black active:scale-[0.98] px-5 py-2.5 text-xs font-semibold text-white transition"
               >
-                <header><b>{t.g}</b><span>{t.n}</span></header>
-                <div className="mcp-chips">
-                  {t.tools.map((tool) => <code key={tool}>{tool}</code>)}
-                </div>
-              </motion.div>
-            ))}
-          </Stagger>
-        </div>
-      </section>
+                Read MCP Docs <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                to="/api-keys"
+                style={{ color: '#1c1b18' }}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#dcd0bc] bg-white hover:bg-[#ede8df] active:scale-[0.98] px-5 py-2.5 text-xs font-semibold text-[#1c1b18] transition"
+              >
+                <KeyRound className="h-3.5 w-3.5" /> Get API Key
+              </Link>
+            </div>
+          </motion.div>
 
-      {/* ══ Risk gate ══ */}
-      <section className="mcp-risk">
-        <div className="mcp-wrap mcp-split">
-          <div>
-            <Reveal><span className="mcp-kicker">// risk gate</span></Reveal>
-            <WordReveal className="mcp-h2line" text="Destructive is a state machine." />
-            <Reveal delay={0.1}>
-              <p className="mcp-note big">
-                RED-risk capabilities refuse to run on faith. The model gets told to ask again
-                with <code>confirm:true</code> — after a human actually agrees.
-              </p>
-            </Reveal>
-          </div>
-          <Reveal delay={0.15}>
-            <div className="mcp-risk-demo">
+          {/* Interactive App-Frame Playground */}
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="lg:col-span-7 rounded-3xl border border-[#e8e4db] bg-[#1c1b18] p-5 sm:p-6 text-[#faf9f6] shadow-[0_24px_60px_rgba(28,27,24,0.16)] space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Terminal className="h-4 w-4 text-[#E3CFB3]" />
+                <span className="font-mono text-xs text-[#E3CFB3]">Interactive JSON-RPC Sandbox</span>
+              </div>
               <button
-                className={`mcp-pill ${riskDemo !== 'idle' ? 'red' : ''}`}
-                onClick={() => riskDemo === 'idle' && setRiskDemo('awaiting')}
-                disabled={riskDemo !== 'idle'}
+                type="button"
+                onClick={() => handleRunPlayground(presetIdx)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#E3CFB3] hover:bg-[#eddcc4] active:scale-95 px-3 py-1 text-[11px] font-semibold text-[#1c1b18] transition cursor-pointer"
               >
-                archive-page <ShieldAlert size={13} />
+                <Play className="h-3 w-3" /> {runningCall ? 'Running...' : 'Run Tool Call'}
               </button>
-              <AnimatePresence mode="wait">
-                {riskDemo === 'awaiting' && (
-                  <motion.div key="await" className="mcp-await"
-                    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                    <Zap size={13} />
-                    <span>status: <b>awaiting_confirmation</b> — re-call with confirm:true once approved.</span>
-                    <button className="mcp-confirm" onClick={() => setRiskDemo('confirmed')}>confirm:true</button>
-                  </motion.div>
-                )}
-                {riskDemo === 'confirmed' && (
-                  <motion.div key="done" className="mcp-done"
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                    {'{ archived: true, verified: true }'}
-                    <button className="mcp-reset" onClick={() => setRiskDemo('idle')}>reset</button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
-          </Reveal>
-        </div>
-      </section>
 
-      {/* ══ CTA ══ */}
-      <section className="mcp-cta">
-        <Reveal blur>
-          <h2>Stop describing your workspace.<br /><span className="mcp-green">Let them use it.</span></h2>
-          <div className="mcp-cta-row">
-            <Link to="/docs/mcp" className="mcp-btn-solid">Full MCP docs <ArrowRight size={15} /></Link>
-            <Link to="/api-keys" className="mcp-btn-line">Prefer REST? API keys</Link>
+            {/* Tool Selector Pills */}
+            <div className="flex flex-wrap gap-1.5">
+              {PLAYGROUND_PRESETS.map((p, i) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => handleRunPlayground(i)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-[11px] transition cursor-pointer ${
+                    presetIdx === i
+                      ? 'bg-white/15 text-white border border-[#E3CFB3]/50'
+                      : 'bg-white/5 text-white/60 hover:text-white border border-transparent'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      p.risk === 'GREEN' ? 'bg-emerald-400' : p.risk === 'YELLOW' ? 'bg-amber-400' : 'bg-rose-400'
+                    }`}
+                  />
+                  {p.name}
+                </button>
+              ))}
+            </div>
+
+            {/* Request & Verified Response */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-white/45">→ Request</p>
+                <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-[#E3CFB3]">
+                  {JSON.stringify(preset.req, null, 2)}
+                </pre>
+              </div>
+              <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 space-y-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-white/45">← Response</p>
+                <AnimatePresence mode="wait">
+                  <motion.pre
+                    key={`${lastRunPreset}-${runningCall}`}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.18 }}
+                    className="overflow-x-auto font-mono text-[11px] leading-relaxed text-emerald-300"
+                  >
+                    {runningCall ? '// dispatching over streamable HTTP…' : JSON.stringify(preset.res, null, 2)}
+                  </motion.pre>
+                </AnimatePresence>
+              </div>
+            </div>
+          </motion.div>
+        </section>
+
+        {/* Animated Architecture Diagram (Hub → Processor → 3 Parallel Lanes) */}
+        <section className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-6 sm:p-10 space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">Verified execution pipeline</h2>
+              <p className="text-xs sm:text-sm text-[#706c64] mt-1">
+                Every request flows through key hashing, scope checks, and post-write database verification.
+              </p>
+            </div>
           </div>
-        </Reveal>
-      </section>
+
+          <div className="grid gap-4 md:grid-cols-3 items-stretch">
+            <motion.div
+              whileHover={{ y: -2 }}
+              className="rounded-2xl border border-[#e8e4db] bg-white p-5 space-y-2 transition"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10.5px] text-[#8c887f]">01 INPUT</span>
+                <KeyRound className="h-4 w-4 text-[#1c1b18]" />
+              </div>
+              <h3 className="text-sm font-semibold text-[#1c1b18]">AI Client + API Key</h3>
+              <p className="text-xs text-[#706c64] leading-relaxed">
+                Bearer <code className="font-mono">nsk_…</code> or OAuth token verified via SHA-256 hash & per-minute rate limiter.
+              </p>
+              <div className="h-1 w-full overflow-hidden rounded-full bg-[#ede8df]">
+                <motion.div
+                  animate={{ x: ['-100%', '100%'] }}
+                  transition={{ repeat: Infinity, duration: 2.2, ease: 'linear' }}
+                  className="h-full w-1/3 rounded-full bg-[#1c1b18]"
+                />
+              </div>
+            </motion.div>
+
+            <motion.div
+              whileHover={{ y: -2 }}
+              className="rounded-2xl border border-[#dcd0bc] bg-[#E3CFB3]/30 p-5 space-y-2 transition"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10.5px] text-[#1c1b18]">02 GATEWAY</span>
+                <Cpu className="h-4 w-4 text-[#1c1b18]" />
+              </div>
+              <h3 className="text-sm font-semibold text-[#1c1b18]">Scope & Risk Router</h3>
+              <p className="text-xs text-[#706c64] leading-relaxed">
+                Routes GREEN reads, YELLOW verified writes, and RED destructive gates with idempotency replay.
+              </p>
+              <div className="h-1 w-full overflow-hidden rounded-full bg-[#dcd0bc]/50">
+                <motion.div
+                  animate={{ x: ['-100%', '100%'] }}
+                  transition={{ repeat: Infinity, duration: 2.2, delay: 0.4, ease: 'linear' }}
+                  className="h-full w-1/3 rounded-full bg-[#1c1b18]"
+                />
+              </div>
+            </motion.div>
+
+            <motion.div
+              whileHover={{ y: -2 }}
+              className="rounded-2xl border border-[#e8e4db] bg-white p-5 space-y-2 transition"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10.5px] text-[#8c887f]">03 LANES</span>
+                <Layers className="h-4 w-4 text-[#1c1b18]" />
+              </div>
+              <h3 className="text-sm font-semibold text-[#1c1b18]">3 Parallel Execution Lanes</h3>
+              <p className="text-xs text-[#706c64] leading-relaxed">
+                Pages & Knowledge, Tasks & Databases, and Agents & Webhooks — all re-read from DB before returning <code className="font-mono">verified: true</code>.
+              </p>
+              <div className="h-1 w-full overflow-hidden rounded-full bg-[#ede8df]">
+                <motion.div
+                  animate={{ x: ['-100%', '100%'] }}
+                  transition={{ repeat: Infinity, duration: 2.2, delay: 0.8, ease: 'linear' }}
+                  className="h-full w-1/3 rounded-full bg-emerald-600"
+                />
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Interactive Client Configurator */}
+        <section className="rounded-3xl border border-[#e8e4db] bg-white p-6 sm:p-10 space-y-6 shadow-xs">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">Connect in 30 seconds</h2>
+              <p className="text-xs sm:text-sm text-[#706c64] mt-1">
+                Pick your AI client and optionally paste an <code className="font-mono">nsk_…</code> key to generate a ready-to-paste snippet.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-[#dcd0bc] bg-[#faf9f6] px-3 py-2 md:w-72">
+              <KeyRound className="h-3.5 w-3.5 text-[#8c887f] shrink-0" />
+              <input
+                type="text"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="Optional: paste nsk_... key"
+                className="w-full bg-transparent font-mono text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {CLIENT_META.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setClient(c.id)}
+                style={client === c.id ? { color: '#ffffff' } : undefined}
+                className={`relative rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                  client === c.id
+                    ? 'bg-[#1c1b18] text-white'
+                    : 'bg-[#f8f6f0] border border-[#e8e4db] text-[#706c64] hover:text-[#1c1b18]'
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative rounded-2xl bg-[#1c1b18] p-5 text-[#E3CFB3]">
+            <button
+              type="button"
+              onClick={handleCopyConfig}
+              className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-medium text-white transition cursor-pointer"
+            >
+              {copiedConfig ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedConfig ? 'Copied' : 'Copy'}
+            </button>
+            <pre className="overflow-x-auto pr-20 font-mono text-xs leading-relaxed">
+              {configSnippet}
+            </pre>
+          </div>
+        </section>
+
+        {/* Interactive 13-Group Tool Explorer */}
+        <section className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">
+                {TOTAL_TOOLS} tools across {TOOL_GROUPS.length} capability groups
+              </h2>
+              <p className="text-xs sm:text-sm text-[#706c64] mt-1">
+                Click any tool chip to copy its name, or filter across all 13 groups.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-[#e8e4db] bg-white px-3 py-2 sm:w-64">
+              <Search className="h-3.5 w-3.5 text-[#8c887f] shrink-0" />
+              <input
+                type="text"
+                value={toolFilter}
+                onChange={(e) => setToolFilter(e.target.value)}
+                placeholder="Search tools..."
+                className="w-full bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-3">
+            <div className="flex flex-wrap lg:flex-col gap-1.5">
+              {filteredGroups.map((grp) => {
+                const selected = currentGroup?.g === grp.g;
+                return (
+                  <button
+                    key={grp.g}
+                    type="button"
+                    onClick={() => setActiveGroup(grp.g)}
+                    style={selected ? { color: '#ffffff' } : undefined}
+                    className={`flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-medium transition cursor-pointer ${
+                      selected
+                        ? 'bg-[#1c1b18] text-white'
+                        : 'bg-white border border-[#e8e4db] text-[#1c1b18] hover:bg-[#f8f6f0]'
+                    }`}
+                  >
+                    <span className="capitalize">{grp.g}</span>
+                    <span className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${selected ? 'bg-white/15 text-white' : 'bg-[#f8f6f0] text-[#706c64]'}`}>
+                      {grp.tools.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="lg:col-span-2 rounded-2xl border border-[#e8e4db] bg-white p-6">
+              {currentGroup ? (
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentGroup.g}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16 }}
+                    className="space-y-4"
+                  >
+                    <div className="flex items-center justify-between border-b border-[#e8e4db] pb-3">
+                      <h3 className="font-serif text-xl capitalize text-[#1c1b18]">{currentGroup.g} tools</h3>
+                      <span className="inline-flex items-center gap-1 font-mono text-xs text-[#706c64]">
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                        {currentGroup.tools.length} verified
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {currentGroup.tools.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(t);
+                            setCopiedTool(t);
+                            setTimeout(() => setCopiedTool(null), 1400);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e8e4db] bg-[#faf9f6] hover:bg-[#E3CFB3]/40 hover:border-[#dcd0bc] px-3 py-1.5 font-mono text-xs text-[#1c1b18] transition cursor-pointer"
+                          title="Click to copy tool name"
+                        >
+                          <span>{t}</span>
+                          {copiedTool === t && <Check className="h-3 w-3 text-emerald-700" />}
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              ) : (
+                <p className="text-xs text-[#706c64]">No tools match "{toolFilter}".</p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Safety & Confirmation Gate Demo */}
+        <section className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-6 sm:p-10 grid gap-6 md:grid-cols-2 md:items-center">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 px-3 py-1 text-[11px] font-semibold text-amber-800">
+              <ShieldAlert className="h-3.5 w-3.5" /> Confirmation Gate
+            </div>
+            <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">
+              Destructive actions require human confirmation.
+            </h2>
+            <p className="text-xs sm:text-sm text-[#706c64] leading-relaxed">
+              RED-tier operations like archiving pages or workspaces refuse without <code className="font-mono">confirm: true</code> — keeping autonomous agents safe by default.
+            </p>
+          </div>
+          <div className="flex flex-col items-start md:items-end gap-3">
+            <HoldToConfirm
+              label={confirmedGate ? 'Confirmed ✓' : 'Hold to confirm destructive op'}
+              onComplete={() => setConfirmedGate(true)}
+            />
+            {confirmedGate && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                <Zap className="h-3.5 w-3.5" /> Gate passed — write verified.
+              </span>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

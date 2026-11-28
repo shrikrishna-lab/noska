@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { IntegrationErrorNotice } from "@/components/ui/IntegrationErrorNotice";
 import { useDeployments } from "@/lib/monitoring/hooks";
 
 const STATUS_ICON: Record<string, typeof CheckCircle> = {
@@ -25,13 +26,37 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export function MonitoringDeployments() {
-  const { data: deployments, isLoading, refetch, isRefetching } = useDeployments();
+  const { data: deployments, isLoading, isError, error, refetch, isRefetching } = useDeployments();
 
   if (isLoading) {
     return (
       <div className="p-6">
         <PageHeader title="Deployments" description="Track production and preview deployments" />
         <LoadingState count={5} />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="p-6">
+        <PageHeader
+          title="Deployments"
+          description="Track production and preview deployments"
+          actions={
+            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          }
+        />
+        <IntegrationErrorNotice
+          service="Vercel"
+          error={error}
+          notConfiguredHint="Set VERCEL_TOKEN and VERCEL_PROJECT_ID on the monitoring-vercel edge function to view live deployments."
+          onRetry={() => refetch()}
+          isRetrying={isRefetching}
+        />
       </div>
     );
   }

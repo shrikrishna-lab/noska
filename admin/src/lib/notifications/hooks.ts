@@ -475,7 +475,7 @@ export function useRealtimeNotificationPopups() {
 
   useEffect(() => {
     return subscribeRealtime(async (row) => {
-      if (row.table_name !== "notifications" || row.event !== "INSERT" || !row.record_id) return;
+      if ((row.table_name !== "notifications" && row.table_name !== "admin_notifications") || row.event !== "INSERT" || !row.record_id) return;
 
       try {
         const notif = await getNotification(row.record_id);

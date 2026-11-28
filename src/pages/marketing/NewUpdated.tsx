@@ -1,35 +1,9 @@
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
-import { 
-  Sparkles, 
-  Mic, 
-  Layers, 
-  Cpu, 
-  ShieldCheck, 
-  Terminal, 
-  ArrowRight, 
-  Check, 
-  Zap, 
-  Search, 
-  Clock, 
-  ChevronDown, 
-  ExternalLink,
-  Code2,
-  Copy,
-  ThumbsUp,
-  GitBranch,
-  Calendar,
-  BellRing,
-  Sliders,
-  Volume2,
-  Play,
-  Share2,
-  Tag
+import { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
+import {
+  Sparkles, Search, Check, Copy, ThumbsUp, Tag, Sliders, Mic, Terminal, X,
 } from 'lucide-react';
 import SEOHead from '../../components/SEOHead';
-import { useLanguage } from '../../contexts/LanguageContext';
-import './NewUpdated.css';
 
 interface ChangelogItem {
   id: string;
@@ -39,7 +13,6 @@ interface ChangelogItem {
   badge: string;
   badgeType: 'major' | 'feature' | 'patch';
   summary: string;
-  heroImage?: string;
   interactiveType?: 'reasoning' | 'voice' | 'mcp';
   categories: ('ai' | 'voice' | 'canvas' | 'mcp' | 'security' | 'infra')[];
   changes: {
@@ -57,609 +30,358 @@ const CHANGELOG_DATA: ChangelogItem[] = [
   {
     id: 'v2-5-2',
     version: 'v2.5.2',
-    releaseName: 'Claude 3.7 Hybrid Reasoning & Live Model Catalog',
+    releaseName: 'Hybrid Reasoning & 17-Language Editorial Experience',
     date: 'March 13, 2026',
     badge: 'LATEST RELEASE',
     badgeType: 'major',
     interactiveType: 'reasoning',
-    summary: 'Introducing Claude 3.7 Sonnet hybrid reasoning with dynamic thinking budget controls, automated OpenRouter & provider catalog discovery, and reactive 17-language internationalization.',
-    heroImage: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+    summary: 'Dynamic thinking budget controls, automated model catalog discovery, and reactive 17-language internationalization across the web platform.',
     categories: ['ai', 'infra'],
     metricsSummary: [
-      { label: 'Reasoning Budget', value: '1K - 64K Tokens' },
-      { label: 'Catalog Discovery', value: '<50ms' },
-      { label: 'Supported Locales', value: '17 Languages' }
+      { label: 'Reasoning Budget', value: '1K – 64K Tokens' },
+      { label: 'Catalog Sync', value: '<50ms' },
+      { label: 'Locales', value: '17 Languages' },
     ],
     reactionsCount: 142,
     changes: [
       {
         type: 'new',
-        title: 'Claude 3.7 Sonnet with Reasoning Budget Control',
-        description: 'Dial from zero-delay instant responses to deep step-by-step thinking graphs with visible reasoning blocks and token limits.',
-        affectedFiles: ['src/services/ModelCatalogService.ts', 'src/components/AIRightPanel.tsx'],
-        codeSnippet: `// Dynamic Thinking Budget Configuration
-export const REASONING_MODELS = {
-  'anthropic/claude-3.7-sonnet:thinking': {
-    maxThinkingTokens: 32768,
-    supportsStreaming: true,
-    supportsArtifacts: true,
-  }
-};`
+        title: 'Hybrid Reasoning Budget Control',
+        description: 'Dial from zero-delay instant responses to deep step-by-step thinking graphs with visible reasoning blocks.',
+        codeSnippet: `export const REASONING_MODELS = {\n  'anthropic/claude-3.7-sonnet:thinking': {\n    maxThinkingTokens: 32768,\n    supportsStreaming: true,\n  }\n};`,
       },
       {
         type: 'new',
         title: 'Reactive 17-Language Multilingual System',
-        description: 'Engineered a client-side reactive i18n system supporting 17 world languages with instant navbar and footer translation.',
-        affectedFiles: ['src/contexts/LanguageContext.tsx', 'src/pages/marketing/components/Footer.tsx']
+        description: 'Client-side reactive i18n supporting 17 world languages with instant translation and RTL support.',
       },
       {
         type: 'improved',
-        title: 'Liquid Glass Footer Geometry & Column Alignment',
-        description: 'Broadened marketing footer container to 1380px with balanced 6-column grid spacing and zero header wrapping.',
-        affectedFiles: ['src/pages/marketing/components/Footer.css']
+        title: 'Warm Editorial Design System',
+        description: 'Unified Sidebars, AI Analytics, Referrals, and Marketing pages under Noska’s warm paper-and-ink aesthetic.',
       },
-      {
-        type: 'fixed',
-        title: 'Language Selector Sizing & Scroll Reset',
-        description: 'Refined compact language pill geometry and restored smooth top-scroll reset on route transitions.',
-        affectedFiles: ['src/pages/marketing/MarketingLayout.tsx']
-      }
-    ]
+    ],
   },
   {
     id: 'v2-5-0',
     version: 'v2.5.0',
-    releaseName: 'Noska Flow: Continuous Voice Dictation & Audio Rewind',
+    releaseName: 'Noska Flow: Continuous Voice Dictation & Cleanup',
     date: 'February 28, 2026',
     badge: 'FEATURE',
     badgeType: 'feature',
     interactiveType: 'voice',
-    summary: 'Fluid voice-to-text dictation engine powered by WebAudio worklet streams, natural voice commands, and intelligent auto-punctuation.',
-    heroImage: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=1200&q=80',
+    summary: 'Fluid voice-to-text dictation engine powered by WebAudio worklet streams, natural voice commands, and automatic filler removal.',
     categories: ['voice', 'ai'],
     metricsSummary: [
       { label: 'Stream Latency', value: '<220ms' },
-      { label: 'Voice Parsers', value: '45+ Commands' },
-      { label: 'Acoustic Accuracy', value: '99.4%' }
+      { label: 'Voice Commands', value: '45+' },
+      { label: 'Accuracy', value: '99.4%' },
     ],
     reactionsCount: 98,
     changes: [
       {
         type: 'new',
         title: 'Low-Latency Streaming Audio Worklet',
-        description: 'Streams voice input directly to acoustic transcription models with background noise filtering and zero dropped chunks.',
-        affectedFiles: ['src/lib/voice/voice-controller.ts', 'src/components/ui/voice-input.tsx'],
-        codeSnippet: `const controller = new VoiceController({
-  vadThreshold: 0.85,
-  sampleRate: 16000,
-  enableAutoPunctuation: true
-});`
+        description: 'Streams voice input directly to acoustic transcription models with background noise filtering.',
+        codeSnippet: `const controller = new VoiceController({\n  vadThreshold: 0.85,\n  sampleRate: 16000,\n  enableAutoPunctuation: true\n});`,
       },
       {
         type: 'new',
         title: 'Voice-Driven Markdown Formatting',
-        description: 'Speak commands like "make heading two", "add bullet", or "create table" to format documentation hands-free.',
-        affectedFiles: ['src/lib/voice/rewind-engine.ts']
-      },
-      {
-        type: 'improved',
-        title: 'Neural Energy Voice Activity Detection (VAD)',
-        description: 'Tuned energy thresholding to reject ambient keyboard clicks and mouse movements.',
-        affectedFiles: ['src/lib/voice/voice-controller.ts']
+        description: 'Speak commands like "make heading two" or "add bullet" to format notes hands-free.',
       },
       {
         type: 'fixed',
-        title: 'Background Tab Audio Buffer Synchronization',
-        description: 'Resolved desync issues when browser tabs are backgrounded using SharedWorker audio ring buffers.',
-        affectedFiles: ['src/lib/voice/active-input.ts']
-      }
-    ]
+        title: 'Background Tab Audio Buffer Sync',
+        description: 'Resolved audio ring-buffer desync when tabs run in the background.',
+      },
+    ],
   },
   {
     id: 'v2-4-8',
     version: 'v2.4.8',
-    releaseName: 'Spatial Canvas Engine 2.0 & 120 FPS WebGL Rendering',
+    releaseName: 'Spatial Canvas 2.0 & 120 FPS Rendering',
     date: 'February 14, 2026',
     badge: 'PERFORMANCE',
     badgeType: 'patch',
-    summary: 'Complete architectural rewrite of the 2D infinite spatial canvas with hardware-accelerated WebGL 2.0 and quadtree spatial partitioning.',
-    heroImage: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1200&q=80',
+    summary: 'Architectural upgrade to the 2D infinite spatial canvas with quadtree viewport culling and smooth magnetic connectors.',
     categories: ['canvas'],
     metricsSummary: [
       { label: 'Frame Rate', value: '120 FPS' },
-      { label: 'Viewport Capacity', value: '10,000+ Cards' },
-      { label: 'Memory Usage', value: '-42% RAM' }
+      { label: 'Capacity', value: '10,000+ Cards' },
+      { label: 'Memory', value: '-42% RAM' },
     ],
     reactionsCount: 115,
     changes: [
       {
         type: 'new',
         title: 'Quadtree Spatial Partitioning Viewport',
-        description: 'Only visible canvas nodes are drawn, allowing massive whiteboards with 10,000+ nodes to pan and zoom at 120 FPS.',
-        affectedFiles: ['src/features/canvas/CanvasView.tsx'],
-        codeSnippet: `const visibleNodes = quadtree.query(camera.viewportBounds);
-renderWebGLPass(visibleNodes, camera.transformMatrix);`
+        description: 'Only visible canvas nodes are rendered, keeping massive boards fast at 120 FPS.',
       },
       {
         type: 'improved',
-        title: 'Bi-Directional Thought Graph Bezier Routing',
+        title: 'Thought Graph Bezier Routing',
         description: 'Interactive connection lines with smart collision avoidance and relationship tags.',
-        affectedFiles: ['src/features/canvas/CanvasLinks.tsx']
       },
-      {
-        type: 'fixed',
-        title: 'Precision Touchpad Zoom Scaling Factor',
-        description: 'Smoothed logarithmic zoom curves on macOS and Windows 11 precision touchpads.',
-        affectedFiles: ['src/features/canvas/CanvasView.tsx']
-      }
-    ]
+    ],
   },
   {
     id: 'v2-4-4',
     version: 'v2.4.4',
-    releaseName: 'Model Context Protocol (MCP) Server Architecture',
+    releaseName: 'Model Context Protocol (MCP) v5.1 Server',
     date: 'January 26, 2026',
     badge: 'DEVELOPER',
     badgeType: 'feature',
     interactiveType: 'mcp',
-    summary: 'Standardized Model Context Protocol (MCP) server endpoints allowing Cursor, Claude Desktop, and CLI tools to query and edit Noska notes.',
-    heroImage: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?auto=format&fit=crop&w=1200&q=80',
+    summary: 'Standardized MCP server endpoints allowing Claude Desktop, Cursor, and custom agents to query and edit Noska workspaces safely.',
     categories: ['mcp', 'security'],
     metricsSummary: [
-      { label: 'Protocol', value: 'MCP 1.0 JSON-RPC' },
-      { label: 'IDE Support', value: 'Cursor, Claude, Windsurf' },
-      { label: 'Security', value: 'Scoped API Keys' }
+      { label: 'Protocol', value: 'MCP JSON-RPC 2.0' },
+      { label: 'Tools', value: '91 Verified Tools' },
+      { label: 'Security', value: 'Scoped SHA-256 Keys' },
     ],
     reactionsCount: 84,
     changes: [
       {
         type: 'new',
-        title: 'Native MCP Server Daemon',
-        description: 'Exposes tools (search_notes, read_document, append_content) to external AI clients over SSE and stdio transport.',
-        affectedFiles: ['src/platform/mcp/server.ts', 'src/pages/marketing/McpDocs.tsx'],
-        codeSnippet: `{
-  "mcpServers": {
-    "noska": {
-      "command": "noska-mcp",
-      "args": ["--vault", "primary"],
-      "env": { "NOSKA_API_KEY": "nsk_live_..." }
-    }
-  }
-}`
+        title: 'Streamable HTTP MCP Endpoint',
+        description: 'Exposes workspace search, markdown page CRUD, tasks, databases, and agents with confirmation gates.',
+        codeSnippet: `{\n  "mcpServers": {\n    "noska": { "url": "https://<project>.supabase.co/functions/v1/mcp" }\n  }\n}`,
       },
-      {
-        type: 'improved',
-        title: 'Scoped Token Least-Privilege Permissions',
-        description: 'Create restricted API keys limited to specific workspaces or read-only access.',
-        affectedFiles: ['src/pages/marketing/ApiKeys.tsx']
-      },
-      {
-        type: 'fixed',
-        title: 'Persistent SSE Heartbeat Auto-Reconnect',
-        description: 'Added exponential backoff heartbeats to maintain persistent streams during long agent workflows.',
-        affectedFiles: ['src/platform/mcp/transport.ts']
-      }
-    ]
-  },
-  {
-    id: 'v2-4-0',
-    version: 'v2.4.0',
-    releaseName: 'Zero-Knowledge Encrypted Vaults & Local SQLite Sync',
-    date: 'January 10, 2026',
-    badge: 'SECURITY',
-    badgeType: 'patch',
-    summary: 'Client-side hardware AES-256-GCM encryption with Argon2id key derivation and sub-15ms offline SQLite synchronization.',
-    heroImage: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=1200&q=80',
-    categories: ['security', 'infra'],
-    metricsSummary: [
-      { label: 'Cipher', value: 'AES-256-GCM' },
-      { label: 'KDF Hardening', value: 'Argon2id' },
-      { label: 'Write Latency', value: '<2ms Local SQLite' }
     ],
-    reactionsCount: 167,
-    changes: [
-      {
-        type: 'new',
-        title: 'Zero-Knowledge WebCrypto Vaults',
-        description: 'All notes and canvas diagrams are encrypted client-side before sync. Master keys are never transmitted.',
-        affectedFiles: ['src/features/encryption/Encryption.tsx', 'src/lib/crypto/vault.ts']
-      },
-      {
-        type: 'new',
-        title: 'Local-First SQLite Persistence',
-        description: 'Sub-2ms local writes to on-device SQLite storage with automatic background CRDT delta streaming.',
-        affectedFiles: ['src/lib/sync/sqlite-engine.ts']
-      },
-      {
-        type: 'improved',
-        title: '64MB Memory Hardened Key Derivation',
-        description: 'Upgraded passphrase derivation to high-security Argon2id parameters in a dedicated WebWorker.',
-        affectedFiles: ['src/lib/crypto/kdf.ts']
-      },
-      {
-        type: 'fixed',
-        title: 'Multi-Device Timestamp Conflict Resolution',
-        description: 'Integrated Lamport logical clocks to resolve multi-device sync collisions.',
-        affectedFiles: ['src/lib/sync/crdt.ts']
-      }
-    ]
-  }
+  },
 ];
 
-const FILTER_TAGS = [
+const CATEGORIES = [
   { id: 'all', label: 'All' },
-  { id: 'ai', label: 'AI & Models' },
-  { id: 'voice', label: 'Voice Flow' },
+  { id: 'ai', label: 'AI' },
+  { id: 'voice', label: 'Voice' },
   { id: 'canvas', label: 'Canvas' },
-  { id: 'mcp', label: 'MCP & Dev' },
+  { id: 'mcp', label: 'MCP' },
   { id: 'security', label: 'Security' },
-];
+  { id: 'infra', label: 'Infra' },
+] as const;
 
 export default function NewUpdated() {
-  const { t } = useLanguage();
-  const [selectedTag, setSelectedTag] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [expandedSnippets, setExpandedSnippets] = useState<Record<string, boolean>>({});
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [likedReleases, setLikedReleases] = useState<Record<string, boolean>>({});
-  const [subscribedEmail, setSubscribedEmail] = useState('');
-  const [subscribedSuccess, setSubscribedSuccess] = useState(false);
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]['id']>('all');
+  const [query, setQuery] = useState('');
+  const [upvoted, setUpvoted] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [reasoningTokens, setReasoningTokens] = useState(16384);
 
-  // Minimalist Simulator States
-  const [thinkingBudget, setThinkingBudget] = useState<number>(16384);
-  const [isPlayingVoice, setIsPlayingVoice] = useState(false);
-  const [mcpProtocolTab, setMcpProtocolTab] = useState<'claude' | 'cursor'>('claude');
-
-  const filteredChangelogs = useMemo(() => {
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return CHANGELOG_DATA.filter((item) => {
-      const matchesCategory = selectedTag === 'all' || item.categories.includes(selectedTag as any);
-      const searchLower = searchQuery.toLowerCase();
-      const matchesSearch = searchQuery === '' ||
-        item.version.toLowerCase().includes(searchLower) ||
-        item.releaseName.toLowerCase().includes(searchLower) ||
-        item.summary.toLowerCase().includes(searchLower) ||
-        item.changes.some(c => 
-          c.title.toLowerCase().includes(searchLower) || 
-          c.description.toLowerCase().includes(searchLower)
-        );
-
-      return matchesCategory && matchesSearch;
+      if (category !== 'all' && !item.categories.includes(category)) return false;
+      if (!q) return true;
+      return (
+        item.releaseName.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.version.toLowerCase().includes(q) ||
+        item.changes.some((c) => c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q))
+      );
     });
-  }, [selectedTag, searchQuery]);
+  }, [category, query]);
 
-  const handleCopyCode = (code: string, id: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(id);
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
-
-  const handleToggleLike = (id: string) => {
-    setLikedReleases(prev => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!subscribedEmail || !subscribedEmail.includes('@')) return;
-    setSubscribedSuccess(true);
-    setTimeout(() => {
-      setSubscribedEmail('');
-      setSubscribedSuccess(false);
-    }, 4000);
+  const copySnippet = (id: string, code: string) => {
+    navigator.clipboard?.writeText(code);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1800);
   };
 
   return (
-    <div className="new-updated-page">
-      <SEOHead 
-        path="/new-updated" 
-        title="What's New in Noska | Product Updates & Changelog"
-        description="Explore the latest features, releases, AI models (Claude 3.7 Sonnet, GPT-4.5), spatial canvas improvements, and MCP integrations in Noska."
-      />
+    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18] font-sans selection:bg-[#E3CFB3]">
+      <SEOHead path="/new-updated" title="What's New — Noska" description="Latest releases, features, and improvements in Noska." />
 
-      {/* Header Container */}
-      <header className="nu-minimal-header">
-        <div className="nu-header-inner">
-          <div className="nu-header-badge">
-            <span className="nu-live-dot" />
-            <span>Noska Release Stream</span>
-          </div>
-          <h1 className="nu-page-title">What's New</h1>
-          <p className="nu-page-subtitle">
-            A continuous log of updates, architectural improvements, and new capabilities in Noska.
+      <div className="mx-auto max-w-4xl px-6 py-16 sm:py-24 space-y-12">
+        {/* Header */}
+        <motion.section
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center space-y-4"
+        >
+          <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[#1c1b18] leading-[1.06]">
+            What’s new in Noska.
+          </h1>
+          <p className="mx-auto max-w-xl text-sm sm:text-base text-[#706c64]">
+            Product releases, performance milestones, and developer updates.
           </p>
+        </motion.section>
 
-          {/* Minimalist Filter Navigation */}
-          <div className="nu-minimal-nav">
-            <div className="nu-filter-pills">
-              {FILTER_TAGS.map((tag) => (
-                <button
-                  key={tag.id}
-                  onClick={() => setSelectedTag(tag.id)}
-                  className={`nu-pill-btn ${selectedTag === tag.id ? 'active' : ''}`}
-                >
-                  {tag.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="nu-minimal-search">
-              <Search size={14} className="nu-search-ico" />
-              <input
-                type="text"
-                placeholder="Search updates…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="nu-search-inp"
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="nu-search-clr">
-                  ×
-                </button>
-              )}
-            </div>
+        {/* Filter & Search Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-y border-[#e8e4db] py-4">
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategory(c.id)}
+                style={category === c.id ? { color: '#ffffff' } : undefined}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  category === c.id
+                    ? 'bg-[#1c1b18] text-white'
+                    : 'bg-[#f8f6f0] border border-[#e8e4db] text-[#706c64] hover:text-[#1c1b18]'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 rounded-xl border border-[#e8e4db] bg-white px-3 py-2 sm:w-56">
+            <Search className="h-3.5 w-3.5 text-[#8c887f] shrink-0" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter releases..."
+              className="w-full bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} className="text-[#8c887f] hover:text-[#1c1b18] cursor-pointer">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
-      </header>
 
-      {/* Main Stream Feed */}
-      <main className="nu-stream-main">
-        <div className="nu-stream-container">
-          {filteredChangelogs.length === 0 ? (
-            <div className="nu-clean-empty">
-              <p>No updates found matching your search.</p>
-              <button 
-                onClick={() => { setSelectedTag('all'); setSearchQuery(''); }}
-                className="nu-clean-reset-btn"
+        {/* Releases Timeline */}
+        <div className="space-y-8">
+          {filtered.map((item) => {
+            const liked = Boolean(upvoted[item.id]);
+            return (
+              <motion.article
+                key={item.id}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                className="rounded-3xl border border-[#e8e4db] bg-white p-6 sm:p-8 shadow-xs space-y-6"
               >
-                Clear filter
-              </button>
-            </div>
-          ) : (
-            <div className="nu-timeline-flow">
-              {filteredChangelogs.map((item) => {
-                const isLiked = likedReleases[item.id];
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="rounded-lg bg-[#1c1b18] px-2.5 py-1 font-mono text-xs font-semibold text-[#E3CFB3]">
+                      {item.version}
+                    </span>
+                    <span className="rounded-full bg-[#E3CFB3]/50 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1c1b18]">
+                      {item.badge}
+                    </span>
+                    <span className="text-xs text-[#8c887f]">{item.date}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setUpvoted((u) => ({ ...u, [item.id]: !u[item.id] }))}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                      liked
+                        ? 'border-[#1c1b18] bg-[#E3CFB3]/45 text-[#1c1b18]'
+                        : 'border-[#e8e4db] bg-[#faf9f6] text-[#706c64] hover:text-[#1c1b18]'
+                    }`}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <span>{item.reactionsCount + (liked ? 1 : 0)}</span>
+                  </button>
+                </div>
 
-                return (
-                  <article key={item.id} className="nu-stream-article">
-                    {/* Left Timeline Rail (Date & Version) */}
-                    <div className="nu-rail-col">
-                      <div className="nu-rail-sticky">
-                        <span className="nu-rail-date">{item.date}</span>
-                        <span className="nu-rail-ver-badge">{item.version}</span>
-                      </div>
+                <div className="space-y-2">
+                  <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">
+                    {item.releaseName}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#706c64] leading-relaxed">{item.summary}</p>
+                </div>
+
+                {/* Metrics */}
+                <div className="grid grid-cols-3 gap-3">
+                  {item.metricsSummary.map((m) => (
+                    <div key={m.label} className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-3.5">
+                      <p className="text-[10.5px] text-[#8c887f]">{m.label}</p>
+                      <p className="mt-0.5 font-serif text-lg text-[#1c1b18]">{m.value}</p>
                     </div>
+                  ))}
+                </div>
 
-                    {/* Right Content Body */}
-                    <div className="nu-content-col">
-                      <div className="nu-post-card">
-                        {/* Title Header */}
-                        <div className="nu-post-top">
-                          <h2 className="nu-post-title">{item.releaseName}</h2>
-                          <button 
-                            onClick={() => handleToggleLike(item.id)}
-                            className={`nu-minimal-like ${isLiked ? 'liked' : ''}`}
-                            aria-label="Like this release"
+                {/* Interactive Mini-Demo */}
+                {item.interactiveType === 'reasoning' && (
+                  <div className="rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-4 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#1c1b18]">
+                        <Sliders className="h-3.5 w-3.5" /> Interactive Reasoning Budget
+                      </span>
+                      <span className="font-mono text-[#706c64]">{reasoningTokens.toLocaleString()} tokens</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1024}
+                      max={65536}
+                      step={1024}
+                      value={reasoningTokens}
+                      onChange={(e) => setReasoningTokens(Number(e.target.value))}
+                      className="w-full accent-[#1c1b18] cursor-pointer"
+                    />
+                  </div>
+                )}
+
+                {item.interactiveType === 'voice' && (
+                  <div className="rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-4 flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 text-[#1c1b18]">
+                      <Mic className="h-4 w-4" />
+                      <span>“uhh make heading two quarterly roadmap” → <strong>## Quarterly Roadmap</strong></span>
+                    </div>
+                  </div>
+                )}
+
+                {item.interactiveType === 'mcp' && (
+                  <div className="rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-4 flex items-center gap-2 text-xs text-[#1c1b18]">
+                    <Terminal className="h-4 w-4" />
+                    <span className="font-mono">tools/call → execute-command("/todo Ship v2.4.4") ✓ verified</span>
+                  </div>
+                )}
+
+                {/* Changes */}
+                <div className="space-y-3 pt-2 border-t border-[#e8e4db]">
+                  {item.changes.map((chg) => (
+                    <div key={chg.title} className="space-y-2">
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          className={`mt-0.5 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                            chg.type === 'new'
+                              ? 'bg-emerald-500/15 text-emerald-800'
+                              : chg.type === 'improved'
+                              ? 'bg-[#E3CFB3]/60 text-[#1c1b18]'
+                              : 'bg-amber-500/15 text-amber-800'
+                          }`}
+                        >
+                          {chg.type}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold text-[#1c1b18]">{chg.title}</h3>
+                          <p className="text-xs text-[#706c64] leading-relaxed mt-0.5">{chg.description}</p>
+                        </div>
+                      </div>
+                      {chg.codeSnippet && (
+                        <div className="relative rounded-xl bg-[#1c1b18] p-4 text-[#E3CFB3]">
+                          <button
+                            type="button"
+                            onClick={() => copySnippet(`${item.id}-${chg.title}`, chg.codeSnippet!)}
+                            className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] text-white cursor-pointer"
                           >
-                            <ThumbsUp size={13} />
-                            <span>{item.reactionsCount + (isLiked ? 1 : 0)}</span>
+                            {copiedId === `${item.id}-${chg.title}` ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                            {copiedId === `${item.id}-${chg.title}` ? 'Copied' : 'Copy'}
                           </button>
+                          <pre className="overflow-x-auto pr-16 font-mono text-[11.5px] leading-relaxed">{chg.codeSnippet}</pre>
                         </div>
-
-                        <p className="nu-post-lead">{item.summary}</p>
-
-                        {/* Optional Hero Media */}
-                        {item.heroImage && (
-                          <div className="nu-media-frame">
-                            <img src={item.heroImage} alt={item.releaseName} width={1200} height={800} decoding="async" loading="lazy" />
-                          </div>
-                        )}
-
-                        {/* Minimalist Metrics Strip */}
-                        <div className="nu-stats-strip">
-                          {item.metricsSummary.map((metric, idx) => (
-                            <div key={idx} className="nu-stat-item">
-                              <span className="nu-stat-value">{metric.value}</span>
-                              <span className="nu-stat-label">{metric.label}</span>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Interactive Reasoning Budget Slider Demo (v2.5.2) */}
-                        {item.interactiveType === 'reasoning' && (
-                          <div className="nu-mini-simulator">
-                            <div className="nu-sim-top">
-                              <span className="nu-sim-title">
-                                <Sliders size={13} className="text-purple-500 inline mr-1.5" />
-                                Reasoning Tokens Controller
-                              </span>
-                              <span className="nu-sim-val">{thinkingBudget.toLocaleString()} tokens</span>
-                            </div>
-                            <input 
-                              type="range" 
-                              min="1024" 
-                              max="65536" 
-                              step="1024"
-                              value={thinkingBudget} 
-                              onChange={(e) => setThinkingBudget(Number(e.target.value))}
-                              className="nu-range-slider"
-                            />
-                            <div className="nu-sim-note">
-                              {thinkingBudget < 8000 
-                                ? 'Fast mode: zero extra latency, instant streaming output.' 
-                                : 'Deep reasoning: generates formal step-by-step logic and verification graphs.'
-                              }
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Interactive Voice Stream Demo (v2.5.0) */}
-                        {item.interactiveType === 'voice' && (
-                          <div className="nu-mini-simulator">
-                            <div className="nu-sim-top">
-                              <span className="nu-sim-title">
-                                <Volume2 size={13} className="text-emerald-500 inline mr-1.5" />
-                                Continuous Audio Stream
-                              </span>
-                              <button 
-                                onClick={() => setIsPlayingVoice(!isPlayingVoice)} 
-                                className={`nu-sim-play-btn ${isPlayingVoice ? 'active' : ''}`}
-                              >
-                                {isPlayingVoice ? 'Pause' : 'Play Demo'}
-                              </button>
-                            </div>
-                            <div className={`nu-audio-bars ${isPlayingVoice ? 'playing' : ''}`}>
-                              {[...Array(24)].map((_, i) => (
-                                <span key={i} className="nu-bar" style={{ animationDelay: `${(i % 6) * 0.1}s` }} />
-                              ))}
-                            </div>
-                            <p className="nu-audio-text">
-                              {isPlayingVoice 
-                                ? '"Create a high-level sprint architecture plan with Claude 3.7 and link database records..."'
-                                : 'Real-time WebAudio worklet transcription with background noise rejection.'
-                              }
-                            </p>
-                          </div>
-                        )}
-
-                        {/* Interactive MCP Config Demo (v2.4.4) */}
-                        {item.interactiveType === 'mcp' && (
-                          <div className="nu-mini-simulator">
-                            <div className="nu-sim-top">
-                              <span className="nu-sim-title">
-                                <Terminal size={13} className="text-amber-500 inline mr-1.5" />
-                                Model Context Protocol Config
-                              </span>
-                              <div className="nu-mcp-switch">
-                                <button 
-                                  className={mcpProtocolTab === 'claude' ? 'active' : ''} 
-                                  onClick={() => setMcpProtocolTab('claude')}
-                                >
-                                  Claude
-                                </button>
-                                <button 
-                                  className={mcpProtocolTab === 'cursor' ? 'active' : ''} 
-                                  onClick={() => setMcpProtocolTab('cursor')}
-                                >
-                                  Cursor
-                                </button>
-                              </div>
-                            </div>
-                            <pre className="nu-mcp-snippet">
-                              <code>
-                                {mcpProtocolTab === 'claude' && `// claude_desktop_config.json
-{
-  "mcpServers": {
-    "noska": {
-      "command": "npx",
-      "args": ["-y", "@noska/mcp-server"],
-      "env": { "NOSKA_API_KEY": "nsk_live_..." }
-    }
-  }
-}`}
-                                {mcpProtocolTab === 'cursor' && `// .cursor/settings.json
-{
-  "cursor.mcp.servers": {
-    "noska": {
-      "type": "stdio",
-      "command": "noska-mcp"
-    }
-  }
-}`}
-                              </code>
-                            </pre>
-                          </div>
-                        )}
-
-                        {/* Granular Changes List */}
-                        <div className="nu-changes-sublist">
-                          {item.changes.map((change, changeIdx) => {
-                            const snippetKey = `${item.id}-${changeIdx}`;
-                            const isSnippetOpen = expandedSnippets[snippetKey];
-
-                            return (
-                              <div key={changeIdx} className="nu-change-row">
-                                <div className="nu-change-badge-cell">
-                                  <span className={`nu-pill-type ${change.type}`}>
-                                    {change.type === 'new' && 'New'}
-                                    {change.type === 'improved' && 'Improved'}
-                                    {change.type === 'fixed' && 'Fix'}
-                                  </span>
-                                </div>
-                                <div className="nu-change-content-cell">
-                                  <h3 className="nu-change-heading">{change.title}</h3>
-                                  <p className="nu-change-paragraph">{change.description}</p>
-
-                                  {/* Code implementation accordion */}
-                                  {change.codeSnippet && (
-                                    <div className="nu-code-accordion">
-                                      <button 
-                                        onClick={() => setExpandedSnippets(prev => ({ ...prev, [snippetKey]: !prev[snippetKey] }))}
-                                        className="nu-code-toggle"
-                                      >
-                                        <Code2 size={12} />
-                                        <span>{isSnippetOpen ? 'Hide code' : 'View code'}</span>
-                                      </button>
-                                      {isSnippetOpen && (
-                                        <div className="nu-clean-code-block">
-                                          <div className="nu-code-topbar">
-                                            <span>Implementation</span>
-                                            <button 
-                                              onClick={() => handleCopyCode(change.codeSnippet!, snippetKey)}
-                                              className="nu-copy-btn"
-                                            >
-                                              {copiedCode === snippetKey ? 'Copied' : 'Copy'}
-                                            </button>
-                                          </div>
-                                          <pre><code>{change.codeSnippet}</code></pre>
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {/* Footer Action */}
-                        <div className="nu-card-foot">
-                          <Link to="/dashboard" className="nu-open-app-link">
-                            <span>Open in Noska</span>
-                            <ArrowRight size={12} />
-                          </Link>
-                        </div>
-                      </div>
+                      )}
                     </div>
-                  </article>
-                );
-              })}
+                  ))}
+                </div>
+              </motion.article>
+            );
+          })}
+          {filtered.length === 0 && (
+            <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-10 text-center text-xs text-[#706c64]">
+              <Tag className="mx-auto mb-2 h-5 w-5" />
+              No releases match your filter.
             </div>
           )}
         </div>
-      </main>
-
-      {/* Minimalist Newsletter Subscribe Footer */}
-      <section className="nu-minimal-subscribe">
-        <div className="nu-sub-inner">
-          <div className="nu-sub-text">
-            <h3>Stay updated on new releases</h3>
-            <p>Get notified when new AI models, voice capabilities, or spatial features land.</p>
-          </div>
-          <form onSubmit={handleSubscribe} className="nu-clean-form">
-            <input
-              type="email"
-              placeholder="Your email address…"
-              value={subscribedEmail}
-              onChange={(e) => setSubscribedEmail(e.target.value)}
-              required
-              disabled={subscribedSuccess}
-              className="nu-clean-input"
-            />
-            <button type="submit" className={`nu-clean-btn ${subscribedSuccess ? 'done' : ''}`}>
-              {subscribedSuccess ? 'Subscribed!' : 'Subscribe'}
-            </button>
-          </form>
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

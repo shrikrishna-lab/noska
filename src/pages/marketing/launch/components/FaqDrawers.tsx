@@ -24,7 +24,6 @@ export function FaqDrawers() {
   return (
     <section id="faq" className="nl-faq nl-container">
       <div className="nl-section-header">
-        <span className="nl-eyebrow"><HelpCircle size={12} /> Questions</span>
         <h2>Good to know before you join.</h2>
       </div>
 

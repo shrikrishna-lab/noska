@@ -204,7 +204,7 @@ export default function Navbar() {
                               <p className="liquid-dropdown-desc">Windows, macOS &amp; Linux</p>
                             </div>
                           </Link>
-                          <Link to="/resources" className="liquid-dropdown-item">
+                          <Link to="/guide" className="liquid-dropdown-item">
                             <div className="liquid-dropdown-icon-box orange">
                               <BookOpen size={16} />
                             </div>
@@ -387,7 +387,7 @@ export default function Navbar() {
                 <div className="liquid-mobile-group">
                   <p className="liquid-mobile-group-header">Resources</p>
                   <Link to="/download" className="liquid-mobile-item">Download for Desktop</Link>
-                  <Link to="/resources" className="liquid-mobile-item">Guides & Shortcuts</Link>
+                  <Link to="/guide" className="liquid-mobile-item">Guides & Shortcuts</Link>
                   {settings.show_docs !== false && <Link to="/docs" className="liquid-mobile-item">Documentation</Link>}
                   {settings.show_changelog !== false && <Link to="/changelog" className="liquid-mobile-item">Changelog</Link>}
                   {settings.show_pricing !== false && <Link to="/pricing" className="liquid-mobile-item">Pricing</Link>}

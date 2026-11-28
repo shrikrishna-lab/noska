@@ -1,6 +1,6 @@
 import { uid, textToBlocks, now, plainText, blockFor, makeEmptyDatabase } from '../utils/helpers';
 import type { Block } from '../../types/blocks';
-import { setMemory, getMemory, type MemoryEntry } from './memory.js';
+import { setMemory, getMemory, forgetMemory, initializeMemory, type MemoryEntry } from './memory.js';
 import { saveUserPreference, saveUserFact } from './userProfile.js';
 import { getBacklinks, getOutgoingLinks } from '../utils/pageLinks';
 import * as StudyCardsNS from '../features/study/studyCards';
@@ -15,6 +15,10 @@ import {
 } from './integrationTools';
 import { resolveViewTarget, VIEW_TARGETS } from '../lib/viewTargets';
 import { categoryForTool } from './runtime/permissions';
+import { registerCustomAgent } from './agents';
+import { AGI_TOOL_DEFINITIONS, executeAgiTool } from './agiCapabilities';
+import { ADVANCED_TOOL_DEFINITIONS, executeAdvancedTool } from './advancedCapabilities';
+import { VISUAL_AND_CONNECTOR_TOOL_DEFINITIONS, executeVisualOrConnectorTool } from './visualAndConnectorCapabilities';
 
 const TOOL_SOURCE = '<<TOOL:(\\w+)>>([\\s\\S]*?)<</TOOL>>';
 const TOOL_PATTERN = new RegExp(TOOL_SOURCE, 'g');
@@ -346,6 +350,54 @@ const DEFINITIONS = [
     }
   },
   {
+    name: "create_pdf",
+    description: "Generate a styled, print-ready PDF document from markdown content or an existing workspace page.",
+    params: {
+      title: { type: "string", desc: "PDF document title", required: true },
+      markdown: { type: "string", desc: "Markdown body to render into PDF (optional if page_id is provided)", required: false },
+      page_id: { type: "string", desc: "Optional page ID or title to export as PDF", required: false }
+    }
+  },
+  {
+    name: "create_video",
+    description: "Generate an animated WebM video / multi-scene storyboard from scenes and optionally insert it into a page.",
+    params: {
+      title: { type: "string", desc: "Video title", required: true },
+      scenes: { type: "string", desc: "JSON array of scenes: [{ heading, caption?, bg?, accent?, durationMs? }]", required: true },
+      page_id: { type: "string", desc: "Optional page ID or title to insert a video block into", required: false }
+    }
+  },
+  {
+    name: "create_artifact",
+    description: "Create a runnable HTML/SVG/JS code artifact that renders in a sandboxed live preview and can be saved to a page.",
+    params: {
+      title: { type: "string", desc: "Artifact title", required: true },
+      language: { type: "string", desc: "html | svg | javascript", required: true },
+      code: { type: "string", desc: "Source code for the artifact", required: true },
+      page_id: { type: "string", desc: "Optional page ID or title to insert the artifact block into", required: false }
+    }
+  },
+  {
+    name: "autofill_database",
+    description: "Fill empty cells in a page's database block with structured values (e.g. summaries, statuses, priorities, or AI-derived tags).",
+    params: {
+      database_title: { type: "string", desc: "Database title or block ID", required: false },
+      page_id: { type: "string", desc: "Page ID or title (defaults to current page)", required: false },
+      updates: { type: "string", desc: "JSON array of { rowIndex, column, value } updates", required: true }
+    }
+  },
+  {
+    name: "synthesize_workspace",
+    description: "Cross-reference multiple pages by topic/query and return structured excerpts, tags, and backlinks for deep multi-page synthesis.",
+    params: {
+      query: { type: "string", desc: "Topic or keywords to synthesize across workspace pages", required: true },
+      limit: { type: "number", desc: "Max pages to include (default 8, max 20)", required: false }
+    }
+  },
+  ...AGI_TOOL_DEFINITIONS,
+  ...ADVANCED_TOOL_DEFINITIONS,
+  ...VISUAL_AND_CONNECTOR_TOOL_DEFINITIONS,
+  {
     name: "create_database",
     description: "Create an interactive database view on a page (table, board, gallery, list, calendar, timeline) with columns and initial records.",
     params: {
@@ -454,6 +506,61 @@ const DEFINITIONS = [
       status: { type: "string", desc: "Filter by status: 'completed', 'failed', 'running', 'queued', 'paused'", required: false },
       limit: { type: "number", desc: "Max runs to return (default 20, max 100)", required: false }
     }
+  },
+  {
+    name: "list_generated_images",
+    description: "Browse, search, and retrieve previously generated or embedded images across all AI chats and workspace pages.",
+    params: {
+      query: { type: "string", desc: "Optional keyword to filter images by prompt, alt text, caption, chat title, or page title", required: false },
+      source: { type: "string", desc: "Filter source: 'all', 'chat', or 'page' (default 'all')", required: false },
+      limit: { type: "number", desc: "Max images to return (default 20, max 50)", required: false }
+    }
+  },
+  {
+    name: "list_ai_chats",
+    description: "List all AI chats in the workspace with their ID, title, message count, pinned/archived status, linked page, and latest message preview.",
+    params: {
+      filter: { type: "string", desc: "Filter chats: 'all', 'pinned', 'archived', or 'active' (default 'all')", required: false },
+      limit: { type: "number", desc: "Max chats to return (default 30)", required: false }
+    }
+  },
+  {
+    name: "read_ai_chat",
+    description: "Read the full message history (and any generated images) of any AI chat by chat_id or title.",
+    params: {
+      chat_id: { type: "string", desc: "Chat ID or title (or 'current' for active chat)", required: true },
+      limit: { type: "number", desc: "Max recent messages to return (default 40)", required: false }
+    }
+  },
+  {
+    name: "search_ai_chats",
+    description: "Search across all AI chats and their messages for any keyword, topic, decision, or generated image prompt.",
+    params: {
+      query: { type: "string", desc: "Search query to match against chat titles and message text", required: true },
+      limit: { type: "number", desc: "Max matching results to return (default 20)", required: false }
+    }
+  },
+  {
+    name: "manage_ai_chat",
+    description: "Act on any AI chat like an agent: create a new chat, rename, pin, unpin, archive, unarchive, delete, open/switch to it, or append a message.",
+    params: {
+      action: { type: "string", desc: "Action: 'create', 'rename', 'pin', 'unpin', 'archive', 'unarchive', 'delete', 'open', 'append_message'", required: true },
+      chat_id: { type: "string", desc: "Target chat ID or title (required for all actions except 'create')", required: false },
+      title: { type: "string", desc: "New chat title (for 'create' or 'rename')", required: false },
+      message: { type: "string", desc: "Message text (for 'append_message' or initial message on 'create')", required: false },
+      role: { type: "string", desc: "Message role for 'append_message': 'ai' or 'user' (default 'ai')", required: false }
+    }
+  },
+  {
+    name: "chat_memory",
+    description: "Persistent cross-chat brain/memory: remember facts, decisions, user context, or recall/list/forget stored memories across all chats.",
+    params: {
+      action: { type: "string", desc: "Action: 'remember', 'recall', 'list', or 'forget'", required: true },
+      key: { type: "string", desc: "Memory key or topic (required for 'remember' and 'forget', optional for 'recall')", required: false },
+      value: { type: "string", desc: "Fact or context to remember (required for 'remember')", required: false },
+      category: { type: "string", desc: "Optional category e.g. 'chat', 'project', 'preference', 'fact' (default 'chat')", required: false },
+      query: { type: "string", desc: "Search keyword for 'recall'", required: false }
+    }
   }
 ];
 
@@ -485,6 +592,7 @@ export const AVAILABLE_TOOLS_TAXONOMY = [
       { name: "Layouts & Containers", description: "Insert responsive 2-5 column layouts and multi-tabbed containers", tools: ["create_columns", "create_tabs"] },
       { name: "Interactive widgets", description: "Embed sandboxed interactive HTML/JS widgets (calculators, forms, timers) — only when the request genuinely needs an interactive app", tools: ["create_interactive"] },
       { name: "Image generation", description: "Generate an image with the selected image-capable model and insert it into a page", tools: ["image_generate"] },
+      { name: "Generated images & media", description: "Browse, search, and retrieve previously generated or embedded images across all chats and pages", tools: ["list_generated_images"] },
       { name: "Page discovery", description: "Search, list, open, and inspect pages", tools: ["search_pages", "list_pages", "get_page_content", "open_page"] },
       { name: "Hierarchy", description: "Create parent/child relationships and view backlinks", tools: ["get_page_hierarchy", "move_page"] },
       { name: "Organization", description: "Add, remove, and replace tags; manage favorites", tools: ["set_page_tags", "batch_tag", "favorite_page", "get_workspace_stats"] },
@@ -512,6 +620,8 @@ export const AVAILABLE_TOOLS_TAXONOMY = [
       { name: "Execution Monitoring", description: "Monitor execution runs, logs, durations, and health across agents and automations", tools: ["monitor_runs"] },
       { name: "Daily briefing", description: "Summarize recent activity, open tasks, and reminders", tools: ["daily_briefing"] },
       { name: "Personalization", description: "Save and retrieve writing preferences and learned habits", tools: ["remember_preference", "get_user_profile"] },
+      { name: "Chat brain & memory", description: "Remember, recall, list, and search persistent memory across all AI chats", tools: ["chat_memory"] },
+      { name: "Chat agent access", description: "List, read, search, create, rename, pin, archive, delete, and message any AI chat", tools: ["list_ai_chats", "read_ai_chat", "search_ai_chats", "manage_ai_chat"] },
       { name: "Notifications", description: "Send an in-app notification", tools: ["send_notification"] },
     ],
   },
@@ -525,12 +635,8 @@ export const AVAILABLE_TOOLS_TAXONOMY = [
 ];
 
 export const CURRENTLY_UNAVAILABLE = [
-  "Direct file generation",
-  "File uploads",
-  "Email and calendar access",
-  "External integrations such as Slack, GitHub, Gmail, and Notion",
-  "Full real-time collaboration",
-  "Complete audit trails",
+  "Direct shell/OS execution outside the browser sandbox",
+  "Unconfigured external integrations (unless connected via Workspace Connectors)",
 ];
 
 export function getAvailableToolsMarkdown(): string {
@@ -574,13 +680,12 @@ export function getAvailableToolsMarkdown(): string {
     "- **Web search**: Available only after configuring a supported web-search key",
     "- **Capabilities check**: Display connected, partial, and unavailable tools",
     "",
+    "### 🎨 Multimodal Vision, Files & Artifacts",
+    "- **Image & PDF Vision**: Users can upload images, PDFs, markdown, and code files directly into chat for you to inspect and analyze",
+    "- **Media & Document Creation**: Generate images, animated WebM videos (`create_video`), styled PDFs (`create_pdf`), and runnable HTML/SVG/JS artifacts (`create_artifact`)",
+    "",
     "### ⚠️ Currently Unavailable",
-    "- Direct file generation",
-    "- File uploads",
-    "- Email and calendar access",
-    "- External integrations such as Slack, GitHub, Gmail, and Notion",
-    "- Full real-time collaboration",
-    "- Complete audit trails",
+    ...CURRENTLY_UNAVAILABLE.map((item) => `- ${item}`),
   ].join("\n");
 }
 
@@ -601,6 +706,7 @@ export function getToolInstructions(options: { compact?: boolean; imageGeneratio
     "- **Layouts & Containers**: Insert responsive 2-5 column layouts and multi-tabbed containers (`create_columns`, `create_tabs`)",
     "- **Interactive widgets**: Embed sandboxed interactive HTML/JS blocks — reserved for genuinely interactive apps/widgets, not regular content (`create_interactive`)",
     ...(imageGenerationAvailable ? ["- **Image generation**: Generate an image with the selected image-capable model and insert it into a page (`image_generate`)"] : []),
+    "- **Generated images & media**: Browse and retrieve previously generated images across all chats and pages (`list_generated_images`)",
     "- **Page discovery**: Search, list, open, and inspect pages (`search_pages`, `list_pages`, `get_page_content`, `open_page`)",
     "- **Hierarchy**: Create parent/child relationships and view backlinks (`get_page_hierarchy`, `move_page`)",
     "- **Organization**: Add, remove, and replace tags; manage favorites (`set_page_tags`, `batch_tag`, `favorite_page`, `get_workspace_stats`)",
@@ -631,19 +737,20 @@ export function getToolInstructions(options: { compact?: boolean; imageGeneratio
     "- **Execution Monitoring**: Monitor execution runs, logs, durations, and health across agents and automations (`monitor_runs`)",
     "- **Daily briefing**: Summarize recent activity, open tasks, and reminders (`daily_briefing`)",
     "- **Personalization**: Save and retrieve writing preferences and learned habits (`remember_preference`, `get_user_profile`)",
+    "- **Chat brain & memory**: Remember, recall, list, and forget facts across all chats (`chat_memory`)",
+    "- **Chat agent access**: List, read, search, create, rename, pin, archive, delete, open, or message any AI chat (`list_ai_chats`, `read_ai_chat`, `search_ai_chats`, `manage_ai_chat`)",
     "- **Notifications**: Send an in-app notification (`send_notification`)",
     "",
     "### 🌐 Integrations & Information",
     "- **Web search**: Available only after configuring a supported web-search key (`web_search`)",
     "- **Capabilities check**: Display connected, partial, and unavailable tools (`capabilities`)",
     "",
+    "### 🎨 Multimodal Vision, Files & Artifacts",
+    "- **Image & PDF Vision**: Users can upload images, PDFs, markdown, and code files directly into chat for you to inspect and analyze",
+    "- **Media & Document Creation**: Generate images, animated WebM videos (`create_video`), styled PDFs (`create_pdf`), and runnable HTML/SVG/JS artifacts (`create_artifact`)",
+    "",
     "### ⚠️ Currently Unavailable",
-    "- Direct file generation",
-    "- File uploads",
-    "- Email and calendar access",
-    "- External integrations such as Slack, GitHub, Gmail, and Notion",
-    "- Full real-time collaboration",
-    "- Complete audit trails",
+    ...CURRENTLY_UNAVAILABLE.map((item) => `- ${item}`),
     "",
     "### TOOL FORMAT (MUST USE EXACTLY)",
     "Write the tool block directly in your response like this:",
@@ -711,6 +818,13 @@ export function getToolInstructions(options: { compact?: boolean; imageGeneratio
       lines.push(`- **${def.name}**: ${def.description} ${params ? `— ${params}` : ""}`);
     }
   }
+  lines.push(
+    "",
+    "### Specialist Agents (`call_subagent`)",
+    "Core: `assistant`, `agi`, `writer`, `researcher`, `analyst`, `coder`, `organizer`, `architect`, `designer`, `editor`, `pm`, `tutor`",
+    "Engineering & Security: `frontend`, `backend`, `db_architect`, `code_reviewer`, `devops`, `sre`, `mobile`, `security`, `red_team`, `qa`, `a11y`, `compliance`",
+    "Product, Growth & Ops: `prd_writer`, `ux_researcher`, `copywriter`, `seo`, `growth`, `docs_writer`, `data_scientist`, `finops`, `legal_ops`, `hr_ops`, `debate_moderator`",
+  );
   if (!options.compact) {
     const capabilities = getCapabilities(imageGenerationAvailable);
     lines.push("", "### Capability Status");
@@ -764,7 +878,7 @@ export function getCapabilities(imageGeneration = true) {
     { name: "Capabilities Check", description: "Display connected, partial, and unavailable tools", status: "✓" },
     { name: "External Integrations", description: integrationDesc, status: integrationStatus },
     { name: "Image generation", description: imageGeneration ? "Generate images with the selected image-capable model" : "Select an image-capable model to enable image generation", status: imageGeneration ? "✓" : "✕" },
-    { name: "File Uploads", description: "Direct file uploads into chat", status: "✕" },
+    { name: "File Uploads & Vision", description: "Direct image, PDF, markdown, and code uploads into chat", status: "✓" },
     { name: "Email and calendar access", description: "Direct native mailbox/calendar access", status: (connectedSlugs.has("gmail") && connectedSlugs.has("google-calendar")) ? "✓" : "✕" },
     { name: "External integrations (Slack, GitHub, Gmail, Notion)", description: integrationDesc, status: integrationStatus },
     { name: "Full real-time collaboration", description: "Multi-user live cursor co-authoring", status: "⚠" },
@@ -854,6 +968,37 @@ export function parseToolCalls(text) {
  * Network-dependent tools get ONE bounded retry on transient errors —
  * a dropped connection shouldn't fail an otherwise-correct run.
  */
+/** Read AI chats from live context first, falling back to localStorage (`noska_ai_chats`). */
+function readStoredChats(context: any): any[] {
+  if (Array.isArray(context?.aiChats)) return context.aiChats;
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem("noska_ai_chats");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    }
+  } catch {
+    // ignore storage read errors
+  }
+  return [];
+}
+
+/** Persist AI chats to live React state via `actions.updateChats` and localStorage. */
+function persistStoredChats(nextChats: any[], context: any): void {
+  if (typeof context?.actions?.updateChats === "function") {
+    context.actions.updateChats(nextChats);
+  }
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem("noska_ai_chats", JSON.stringify(nextChats));
+    }
+  } catch {
+    // ignore storage write errors
+  }
+}
+
 const RETRYABLE_TOOLS = new Set(["send_notification", "web_search"]);
 
 function isTransientToolError(err: unknown): boolean {
@@ -1473,7 +1618,6 @@ async function executeTool(name, params, context) {
       const icon = params.icon || "🤖";
       const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
-      const { registerCustomAgent } = await import("./agents");
       registerCustomAgent({
         id,
         name,
@@ -1629,37 +1773,56 @@ async function executeTool(name, params, context) {
     case "image_generate": {
       const { aiManager } = await import("./AIManager");
       const { uploadImage } = await import("../lib/supabaseService");
-      const targetPage = findPageByIdOrTitle(params.page_id, pages, currentPage);
-      if (!targetPage) throw new Error(`Page not found: "${params.page_id || "current"}"`);
+      const targetPage = params.page_id
+        ? findPageByIdOrTitle(params.page_id, pages, currentPage)
+        : (currentPage || null);
       const generated = await aiManager.generateImage({
         prompt: String(params.prompt || ""),
         size: params.size ? String(params.size) : undefined,
         quality: params.quality ? String(params.quality) : undefined,
       });
-      const imageResponse = await fetch(generated.dataUrl);
-      if (!imageResponse.ok) throw new Error("Generated image could not be read");
-      const blob = await imageResponse.blob();
-      const extension = generated.mimeType.includes("png") ? "png" : generated.mimeType.includes("webp") ? "webp" : "jpg";
-      const file = new File([blob], `ai-image-${Date.now()}.${extension}`, { type: generated.mimeType });
-      const storageUrl = await uploadImage(file, String(targetPage.userId || targetPage.workspaceId || "ai"));
-      const imageBlock = {
-        ...blockFor("image", storageUrl),
-        text: storageUrl,
-        properties: {
-          ...(blockFor("image", storageUrl).properties || {}),
-          url: storageUrl,
-          ...(params.caption ? { caption: String(params.caption) } : {}),
-        },
-      } as Block;
-      if (targetPage.id !== currentPage?.id) {
-        actions.updateAnyPage(targetPage.id, { blocks: [...(targetPage.blocks || []), imageBlock] });
-      } else {
-        actions.appendBlocks([imageBlock]);
+      let imageUrl = generated.dataUrl;
+      if (targetPage) {
+        try {
+          const imageResponse = await fetch(generated.dataUrl);
+          if (imageResponse.ok) {
+            const blob = await imageResponse.blob();
+            const extension = generated.mimeType.includes("png") ? "png" : generated.mimeType.includes("webp") ? "webp" : "jpg";
+            const file = new File([blob], `ai-image-${Date.now()}.${extension}`, { type: generated.mimeType });
+            const uploaded = await Promise.race([
+              uploadImage(file, String(targetPage.userId || targetPage.workspaceId || "ai")),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
+            ]);
+            if (uploaded) imageUrl = uploaded;
+          }
+        } catch (uploadErr) {
+          console.warn("[image_generate] Storage upload failed, using inline data URL:", uploadErr);
+        }
+        const imageBlock = {
+          ...blockFor("image", imageUrl),
+          text: imageUrl,
+          properties: {
+            ...(blockFor("image", imageUrl).properties || {}),
+            url: imageUrl,
+            ...(params.caption ? { caption: String(params.caption) } : {}),
+          },
+        } as Block;
+        if (targetPage.id !== currentPage?.id) {
+          actions.updateAnyPage(targetPage.id, { blocks: [...(targetPage.blocks || []), imageBlock] });
+        } else {
+          actions.appendBlocks([imageBlock]);
+        }
+        return {
+          pageId: targetPage.id,
+          blockId: imageBlock.id,
+          imageUrl,
+          provider: generated.provider,
+          model: generated.model,
+          revisedPrompt: generated.revisedPrompt,
+        };
       }
       return {
-        pageId: targetPage.id,
-        blockId: imageBlock.id,
-        imageUrl: storageUrl,
+        imageUrl,
         provider: generated.provider,
         model: generated.model,
         revisedPrompt: generated.revisedPrompt,
@@ -2245,8 +2408,438 @@ async function executeTool(name, params, context) {
       };
     }
 
-    default:
+    case "create_pdf": {
+      const { exportMarkdownAsPdf } = await import("./artifacts");
+      const targetPage = params.page_id ? findPageByIdOrTitle(params.page_id, pages, currentPage) : null;
+      const title = String(params.title || targetPage?.title || "Noska Document");
+      let md = params.markdown ? String(params.markdown) : "";
+      if (!md && targetPage) {
+        md = (targetPage.blocks || []).map((b: Block) => plainText(b)).filter(Boolean).join("\n\n");
+      }
+      const res = exportMarkdownAsPdf(title, md);
+      return { title, exported: res.exported, bytes: res.html.length };
+    }
+
+    case "create_video": {
+      const { generateCanvasVideo } = await import("./artifacts");
+      const title = String(params.title || "Noska Video");
+      let scenes: Array<{ heading: string; caption?: string; bg?: string; accent?: string; durationMs?: number }> = [];
+      try {
+        const parsed = typeof params.scenes === "string" ? JSON.parse(params.scenes) : params.scenes;
+        if (Array.isArray(parsed)) scenes = parsed;
+      } catch {
+        scenes = [{ heading: title, caption: String(params.scenes || "") }];
+      }
+      const video = await generateCanvasVideo(title, scenes);
+      if (params.page_id && video.blobUrl) {
+        const targetPage = findPageByIdOrTitle(params.page_id, pages, currentPage);
+        if (targetPage) {
+          const videoBlock = {
+            ...blockFor("video", video.blobUrl),
+            text: video.blobUrl,
+            properties: { url: video.blobUrl, caption: title },
+          } as Block;
+          if (targetPage.id !== currentPage?.id) {
+            actions.updateAnyPage(targetPage.id, { blocks: [...(targetPage.blocks || []), videoBlock] });
+          } else {
+            actions.appendBlocks([videoBlock]);
+          }
+        }
+      }
+      return {
+        title: video.title,
+        format: video.format,
+        mimeType: video.mimeType,
+        durationMs: video.durationMs,
+        sceneCount: video.scenes.length,
+        blobUrl: video.blobUrl,
+      };
+    }
+
+    case "create_artifact": {
+      const title = String(params.title || "Artifact");
+      const language = String(params.language || "html").toLowerCase();
+      const code = String(params.code || "");
+      if (params.page_id) {
+        const targetPage = findPageByIdOrTitle(params.page_id, pages, currentPage);
+        if (!targetPage) throw new Error(`Page not found: "${params.page_id}"`);
+        const codeBlock = {
+          ...blockFor("code", code),
+          properties: { language, title },
+        } as Block;
+        if (targetPage.id !== currentPage?.id) {
+          actions.updateAnyPage(targetPage.id, { blocks: [...(targetPage.blocks || []), codeBlock] });
+        } else {
+          actions.appendBlocks([codeBlock]);
+        }
+      }
+      return { title, language, codeLength: code.length, previewable: ["html", "htm", "svg", "javascript", "js"].includes(language) };
+    }
+
+    case "autofill_database": {
+      const targetPage = findPageByIdOrTitle(params.page_id, pages, currentPage);
+      if (!targetPage) throw new Error(`Page not found: "${params.page_id || "current"}"`);
+      const blocks = [...(targetPage.blocks || [])];
+      const dbIdx = blocks.findIndex((b: any) =>
+        b.type === "database" && (!params.database_title || String(b.database?.title || b.text || "").toLowerCase().includes(String(params.database_title).toLowerCase())),
+      );
+      if (dbIdx < 0) throw new Error("Database not found on page.");
+      const dbBlock: any = { ...blocks[dbIdx] };
+      const dbData = { ...(dbBlock.database || {}) };
+      const rows = Array.isArray(dbData.rows) ? dbData.rows.map((r: any) => ({ ...r })) : [];
+      const updates: Array<{ rowIndex: number; column: string; value: unknown }> =
+        typeof params.updates === "string" ? JSON.parse(params.updates) : (params.updates || []);
+      let applied = 0;
+      for (const u of updates) {
+        if (rows[u.rowIndex]) {
+          rows[u.rowIndex].cells = { ...(rows[u.rowIndex].cells || {}), [u.column]: u.value };
+          applied++;
+        }
+      }
+      dbData.rows = rows;
+      dbBlock.database = dbData;
+      blocks[dbIdx] = dbBlock;
+      actions.updateAnyPage(targetPage.id, { blocks });
+      return { pageId: targetPage.id, updatedCells: applied };
+    }
+
+    case "synthesize_workspace": {
+      const query = String(params.query || "").toLowerCase().trim();
+      const limit = Math.min(Math.max(Number(params.limit) || 8, 1), 20);
+      const terms = query.split(/\s+/).filter(Boolean);
+      const scored = (pages || [])
+        .filter((p: any) => !p.trashed)
+        .map((p: any) => {
+          const title = String(p.title || "");
+          const body = (p.blocks || []).map((b: Block) => plainText(b) || String((b as { text?: string }).text || "")).join(" ");
+          const tags = Array.isArray(p.tags) ? p.tags.join(" ") : "";
+          const hay = `${title} ${tags} ${body}`.toLowerCase();
+          const score = terms.reduce((s, t) => s + (hay.includes(t) ? 1 : 0) + (title.toLowerCase().includes(t) ? 2 : 0), 0);
+          return { p, score, body };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+      return {
+        query: params.query,
+        matchedCount: scored.length,
+        sources: scored.map(({ p, body }) => ({
+          id: p.id,
+          title: p.title,
+          tags: p.tags || [],
+          backlinks: getBacklinks(p.id, pages).length,
+          outgoingLinks: getOutgoingLinks(p.id, pages).length,
+          excerpt: body.slice(0, 600),
+        })),
+      };
+    }
+
+    case "list_generated_images": {
+      const q = String(params.query || "").trim().toLowerCase();
+      const sourceFilter = String(params.source || "all").toLowerCase();
+      const maxResults = Math.min(Math.max(Number(params.limit) || 20, 1), 50);
+      const collected: Array<{
+        source: "chat" | "page";
+        chatId?: string;
+        chatTitle?: string;
+        pageId?: string;
+        pageTitle?: string;
+        promptOrAlt: string;
+        imageUrl: string;
+        timestamp?: string | null;
+      }> = [];
+
+      if (sourceFilter === "all" || sourceFilter === "chat") {
+        const chats = readStoredChats(context);
+        for (const chat of chats) {
+          const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+          for (const msg of msgs) {
+            const text = String(msg?.text || msg?.content || "");
+            const mdImgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+            let m: RegExpExecArray | null;
+            while ((m = mdImgRegex.exec(text)) !== null) {
+              const alt = (m[1] || "Generated image").trim();
+              const url = (m[2] || "").trim();
+              if (!url) continue;
+              if (q && !alt.toLowerCase().includes(q) && !String(chat.title || "").toLowerCase().includes(q)) continue;
+              collected.push({
+                source: "chat",
+                chatId: chat.id,
+                chatTitle: chat.title || "Untitled Chat",
+                promptOrAlt: alt,
+                imageUrl: url,
+                timestamp: chat.updatedAt || chat.createdAt || null,
+              });
+            }
+          }
+        }
+      }
+
+      if (sourceFilter === "all" || sourceFilter === "page") {
+        for (const p of pages) {
+          if (p.trashed) continue;
+          for (const b of p.blocks || []) {
+            if (b.type !== "image") continue;
+            const props = (b.properties || {}) as Record<string, unknown>;
+            const url = String(props.url || b.text || "").trim();
+            if (!url) continue;
+            const caption = String(props.caption || "Page image").trim();
+            if (q && !caption.toLowerCase().includes(q) && !String(p.title || "").toLowerCase().includes(q)) continue;
+            collected.push({
+              source: "page",
+              pageId: p.id,
+              pageTitle: p.title || "Untitled Page",
+              promptOrAlt: caption,
+              imageUrl: url,
+              timestamp: p.updatedAt || p.createdAt || null,
+            });
+          }
+        }
+      }
+
+      return {
+        total: collected.length,
+        images: collected.slice(0, maxResults),
+      };
+    }
+
+    case "list_ai_chats": {
+      const filter = String(params.filter || "all").toLowerCase();
+      const maxResults = Math.min(Math.max(Number(params.limit) || 30, 1), 100);
+      let chats = readStoredChats(context);
+      if (filter === "pinned") chats = chats.filter((c) => Boolean(c.pinned));
+      else if (filter === "archived") chats = chats.filter((c) => Boolean(c.archived));
+      else if (filter === "active") chats = chats.filter((c) => !c.archived);
+
+      return {
+        total: chats.length,
+        activeChatId: context?.activeChatId || null,
+        chats: chats.slice(0, maxResults).map((c) => {
+          const msgs = Array.isArray(c.messages) ? c.messages : [];
+          const last = msgs[msgs.length - 1];
+          return {
+            id: c.id,
+            title: c.title || "New Chat",
+            pinned: Boolean(c.pinned),
+            archived: Boolean(c.archived),
+            pageTitle: c.pageTitle || null,
+            messageCount: msgs.length,
+            lastMessagePreview: String(last?.text || last?.content || "").slice(0, 140),
+            updatedAt: c.updatedAt || c.createdAt || null,
+          };
+        }),
+      };
+    }
+
+    case "read_ai_chat": {
+      const chats = readStoredChats(context);
+      const ref = String(params.chat_id || "current").trim();
+      const target =
+        ref === "current" && context?.activeChatId
+          ? chats.find((c) => c.id === context.activeChatId)
+          : chats.find((c) => c.id === ref) ||
+            chats.find((c) => String(c.title || "").toLowerCase().includes(ref.toLowerCase()));
+      if (!target) throw new Error(`Chat not found: "${ref}"`);
+      const limit = Math.min(Math.max(Number(params.limit) || 40, 1), 200);
+      const msgs = Array.isArray(target.messages) ? target.messages.slice(-limit) : [];
+      return {
+        id: target.id,
+        title: target.title || "New Chat",
+        pinned: Boolean(target.pinned),
+        archived: Boolean(target.archived),
+        pageTitle: target.pageTitle || null,
+        totalMessages: Array.isArray(target.messages) ? target.messages.length : 0,
+        messages: msgs.map((m: any) => ({
+          role: m.role,
+          text: String(m.text || m.content || ""),
+          model: m.model,
+          provider: m.provider,
+        })),
+      };
+    }
+
+    case "search_ai_chats": {
+      const q = String(params.query || "").trim().toLowerCase();
+      if (!q) throw new Error("Search query is required");
+      const limit = Math.min(Math.max(Number(params.limit) || 20, 1), 50);
+      const chats = readStoredChats(context);
+      const matches: Array<{
+        chatId: string;
+        chatTitle: string;
+        role: string;
+        snippet: string;
+        updatedAt?: string | null;
+      }> = [];
+
+      for (const chat of chats) {
+        const titleMatch = String(chat.title || "").toLowerCase().includes(q);
+        const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+        if (titleMatch && msgs.length === 0) {
+          matches.push({
+            chatId: chat.id,
+            chatTitle: chat.title || "New Chat",
+            role: "title",
+            snippet: chat.title || "",
+            updatedAt: chat.updatedAt || null,
+          });
+        }
+        for (const msg of msgs) {
+          const text = String(msg?.text || msg?.content || "");
+          if (text.toLowerCase().includes(q) || titleMatch) {
+            matches.push({
+              chatId: chat.id,
+              chatTitle: chat.title || "New Chat",
+              role: String(msg?.role || "ai"),
+              snippet: text.slice(0, 260),
+              updatedAt: chat.updatedAt || null,
+            });
+            if (matches.length >= limit) break;
+          }
+        }
+        if (matches.length >= limit) break;
+      }
+
+      return { query: params.query, count: matches.length, matches };
+    }
+
+    case "manage_ai_chat": {
+      const action = String(params.action || "").toLowerCase();
+      const chats = [...readStoredChats(context)];
+      const ref = String(params.chat_id || "current").trim();
+
+      if (action === "create") {
+        const newId = uid();
+        const title = String(params.title || "New Chat").trim();
+        const initialMessages = params.message
+          ? [{ role: params.role === "user" ? "user" : "ai", text: String(params.message) }]
+          : [];
+        const created = {
+          id: newId,
+          title,
+          pinned: false,
+          archived: false,
+          chatType: "private",
+          updatedAt: now(),
+          createdAt: now(),
+          messages: initialMessages,
+          pageId: currentPage?.id ?? null,
+          pageTitle: currentPage?.title ?? null,
+          collaborators: [],
+        };
+        const next = [created, ...chats];
+        persistStoredChats(next, context);
+        if (typeof actions.setActiveChat === "function") actions.setActiveChat(newId);
+        return { action: "create", chatId: newId, title };
+      }
+
+      const idx =
+        ref === "current" && context?.activeChatId
+          ? chats.findIndex((c) => c.id === context.activeChatId)
+          : chats.findIndex((c) => c.id === ref || String(c.title || "").toLowerCase() === ref.toLowerCase());
+      if (idx === -1) throw new Error(`Chat not found: "${ref}"`);
+      const target = { ...chats[idx] };
+
+      switch (action) {
+        case "rename": {
+          if (!params.title) throw new Error("title is required for rename");
+          target.title = String(params.title).trim();
+          target.updatedAt = now();
+          chats[idx] = target;
+          persistStoredChats(chats, context);
+          return { action: "rename", chatId: target.id, title: target.title };
+        }
+        case "pin":
+        case "unpin": {
+          target.pinned = action === "pin";
+          target.updatedAt = now();
+          chats[idx] = target;
+          persistStoredChats(chats, context);
+          return { action, chatId: target.id, pinned: target.pinned };
+        }
+        case "archive":
+        case "unarchive": {
+          target.archived = action === "archive";
+          target.updatedAt = now();
+          chats[idx] = target;
+          persistStoredChats(chats, context);
+          return { action, chatId: target.id, archived: target.archived };
+        }
+        case "delete": {
+          const next = chats.filter((c) => c.id !== target.id);
+          persistStoredChats(next, context);
+          if (context?.activeChatId === target.id && typeof actions.setActiveChat === "function") {
+            actions.setActiveChat(next[0]?.id || null);
+          }
+          return { action: "delete", chatId: target.id, title: target.title };
+        }
+        case "open": {
+          if (typeof actions.setActiveChat === "function") actions.setActiveChat(target.id);
+          return { action: "open", chatId: target.id, title: target.title };
+        }
+        case "append_message": {
+          if (!params.message) throw new Error("message is required for append_message");
+          const msgs = Array.isArray(target.messages) ? [...target.messages] : [];
+          msgs.push({ role: params.role === "user" ? "user" : "ai", text: String(params.message) });
+          target.messages = msgs;
+          target.updatedAt = now();
+          chats[idx] = target;
+          persistStoredChats(chats, context);
+          return { action: "append_message", chatId: target.id, messageCount: msgs.length };
+        }
+        default:
+          throw new Error(`Unsupported manage_ai_chat action: "${action}"`);
+      }
+    }
+
+    case "chat_memory": {
+      await initializeMemory().catch(() => {});
+      const action = String(params.action || "list").toLowerCase();
+      if (action === "remember") {
+        const key = String(params.key || "").trim();
+        const value = String(params.value || "").trim();
+        if (!key || !value) throw new Error("key and value are required for remember");
+        const category = String(params.category || "chat");
+        await setMemory(key, { text: value }, { category, importance: 0.85 });
+        return { remembered: true, key, category, value };
+      }
+      if (action === "forget") {
+        const key = String(params.key || "").trim();
+        if (!key) throw new Error("key is required for forget");
+        await forgetMemory(key);
+        return { forgotten: true, key };
+      }
+      const mem = getMemory();
+      const entries = Object.entries(mem).map(([key, entry]) => ({
+        key,
+        category: entry._category || "general",
+        value: entry.text || entry.content || JSON.stringify(entry),
+        updatedAt: entry._updated || null,
+      }));
+      if (action === "recall") {
+        const q = String(params.query || params.key || "").trim().toLowerCase();
+        const filtered = q
+          ? entries.filter((e) => e.key.toLowerCase().includes(q) || String(e.value).toLowerCase().includes(q))
+          : entries;
+        return { count: filtered.length, memories: filtered };
+      }
+      return { count: entries.length, memories: entries };
+    }
+
+    default: {
+      const toolCtx = {
+        pages,
+        currentPage,
+        actions,
+        findPage: (ref: unknown) => findPageByIdOrTitle(ref, pages, currentPage),
+      };
+      const agiResult = executeAgiTool(name, params, toolCtx);
+      if (agiResult !== undefined) return agiResult;
+      const advResult = await executeAdvancedTool(name, params, toolCtx);
+      if (advResult !== undefined) return advResult;
+      const visResult = await executeVisualOrConnectorTool(name, params, toolCtx);
+      if (visResult !== undefined) return visResult;
       throw new Error(`Unknown tool: "${name}"`);
+    }
   }
 }
 

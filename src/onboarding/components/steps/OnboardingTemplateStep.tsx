@@ -10,25 +10,32 @@ export default function OnboardingTemplateStep() {
   const { form, setFormField, next, back } = useOnboarding();
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-[22px] font-bold tracking-[-0.4px]" style={{ color: C.text }}>Start with a template</h2>
-        <p className="text-sm leading-relaxed" style={{ color: C.muted }}>Choose a starting point for your first page.</p>
+        <h2 className="text-[24px] font-bold tracking-[-0.5px]" style={{ color: C.text }}>
+          Pick your starter kit
+        </h2>
+        <p className="text-sm leading-relaxed" style={{ color: C.muted }}>
+          Click a template to preview its pages in the sidebar on the left.
+        </p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {TEMPLATES.map((tpl) => {
+
+      <div className="grid grid-cols-2 gap-2.5">
+        {TEMPLATES.map((tpl, idx) => {
           const on = form.template === tpl.id;
           return (
             <motion.button
               key={tpl.id}
               type="button"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.04, type: "spring", stiffness: 420, damping: 28 }}
               onClick={() => setFormField("template", tpl.id)}
               whileHover={{ y: -2, scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              transition={{ type: "spring", stiffness: 450, damping: 28 }}
-              className="flex flex-col gap-2.5 p-4 rounded-xl text-left transition-colors duration-150 cursor-pointer shadow-xs select-none"
+              whileTap={{ scale: 0.97 }}
+              className="flex flex-col gap-2.5 p-4 rounded-2xl text-left cursor-pointer select-none"
               style={{
-                background: on ? "rgba(227,207,179,0.25)" : "#fff",
+                background: on ? C.beige : "#FFFFFF",
                 border: on ? `1.5px solid ${C.beigeDark}` : `1.5px solid ${C.border}`,
               }}
             >
@@ -40,24 +47,24 @@ export default function OnboardingTemplateStep() {
                   {tpl.icon}
                 </span>
                 <div
-                  className="w-4 h-4 rounded-full flex items-center justify-center transition-all duration-300"
+                  className="w-4 h-4 rounded-full flex items-center justify-center transition-transform duration-200"
                   style={{
-                    background: on ? C.beige : "#fff",
-                    border: on ? `1.5px solid ${C.beigeDark}` : `1.5px solid ${C.border}`,
-                    transform: on ? "scale(1)" : "scale(0.85)",
+                    background: on ? "#181714" : "#FFFFFF",
+                    border: on ? "1.5px solid #181714" : `1.5px solid ${C.border}`,
                   }}
                 >
-                  {on && <Check size={9} strokeWidth={3.5} style={{ color: "#5a3e20" }} />}
+                  {on && <Check size={9} strokeWidth={3.5} className="text-white" />}
                 </div>
               </div>
               <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-semibold" style={{ color: on ? "#5a3e20" : C.text }}>{tpl.label}</span>
-                <span className="text-xs leading-relaxed" style={{ color: C.muted }}>{tpl.desc}</span>
+                <span className="text-sm font-semibold" style={{ color: C.text }}>{tpl.label}</span>
+                <span className="text-xs leading-relaxed" style={{ color: on ? "#4a4338" : C.muted }}>{tpl.desc}</span>
               </div>
             </motion.button>
           );
         })}
       </div>
+
       <div className="flex items-center justify-between pt-1">
         <SecondaryBtn onClick={back}>Back</SecondaryBtn>
         <PrimaryBtn onClick={next} disabled={!form.template}>Continue <ChevronRight size={15} /></PrimaryBtn>

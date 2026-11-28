@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Gift, Users, Trophy, Star, Zap, Plus, Pencil, Trash2, Copy, CheckCircle2,
-  Award, Brain, Palette, Infinity, Paintbrush, X, Loader2, ExternalLink, Sparkles
+  Award, Brain, Palette, Infinity, Paintbrush, X, Loader2, Sparkles
 } from "lucide-react";
 import { useConfirmDialog } from "@/components/ui/ConfirmationDialog";
 import { showToast } from "@/components/ui/Toast";
@@ -16,10 +16,13 @@ import { Switch } from "@/components/ui/switch";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Portal } from "@/components/ui/Portal";
+import { supabase, SUPABASE_ENABLED } from "@/lib/supabase";
 import {
   useReferralCodes, useReferralRewards, useUserReferrals, useRealtimeInvalidate,
   useCreateReferralReward, useUpdateReferralReward, useDeleteReferralReward,
+  type DbReferralReward,
 } from "@/lib/queries";
+import { useQueryClient } from "@tanstack/react-query";
 
 const iconMap: Record<string, typeof Zap> = {
   Zap, Brain, Palette, Award, Star, Infinity, Paintbrush, Sparkles,
@@ -31,60 +34,79 @@ const rewardColors: Record<string, string> = {
   workspace_skin: "#E6D5B8", founder_badge: "#F59E0B", lifetime_beta: "#6366F1",
 };
 
-function CreateRewardModal({ onClose }: { onClose: () => void }) {
+function RewardModal({ reward, onClose }: { reward?: DbReferralReward | null; onClose: () => void }) {
   const create = useCreateReferralReward();
-  const [form, setForm] = useState({ name: "", description: "", type: "pro_days", value: 7, min_referrals: 1, active: true });
+  const update = useUpdateReferralReward();
+  const [form, setForm] = useState({
+    name: reward?.name ?? "",
+    description: reward?.description ?? "",
+    type: reward?.type ?? "pro_days",
+    value: reward?.value ?? 7,
+    min_referrals: reward?.min_referrals ?? 1,
+    active: reward?.active ?? true,
+  });
 
   const handleSubmit = async () => {
-    if (!form.name) return;
-    await create.mutateAsync(form as unknown as Record<string, unknown>);
-    showToast("Reward created", "success");
-    onClose();
+    if (!form.name.trim()) return;
+    try {
+      if (reward) {
+        await update.mutateAsync({ id: reward.id, data: form as unknown as Record<string, unknown> });
+        showToast("Reward updated", "success");
+      } else {
+        await create.mutateAsync(form as unknown as Record<string, unknown>);
+        showToast("Reward created", "success");
+      }
+      onClose();
+    } catch {
+      showToast("Failed to save reward", "error");
+    }
   };
+
+  const saving = create.isPending || update.isPending;
 
   return (
     <Portal>
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-        <div className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="w-full max-w-md rounded-2xl border bg-background p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Create Reward</h2>
-            <button onClick={onClose} className="flex h-7 w-7 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600"><X className="h-4 w-4" /></button>
+            <h2 className="text-lg font-semibold">{reward ? "Edit Reward" : "Create Reward"}</h2>
+            <button onClick={onClose} className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
           </div>
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-500">Name</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Name</label>
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. 7 Days Pro" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-500">Description</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Description</label>
               <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Get 7 days of Pro" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-500">Type</label>
-                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="flex h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-300">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">Type</label>
+                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="flex h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none">
                   {Object.keys(rewardColors).map((t) => <option key={t} value={t}>{t.replace("_", " ")}</option>)}
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-500">Value</label>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">Value</label>
                 <Input type="number" value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-gray-500">Min Referrals</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Min Referrals</label>
               <Input type="number" value={form.min_referrals} onChange={(e) => setForm({ ...form, min_referrals: Number(e.target.value) })} />
             </div>
             <div className="flex items-center gap-2">
               <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
-              <span className="text-sm text-gray-600">Active</span>
+              <span className="text-sm text-muted-foreground">Active</span>
             </div>
           </div>
           <div className="mt-6 flex gap-2">
             <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
-            <Button onClick={handleSubmit} disabled={!form.name || create.isPending} className="flex-1">
-              {create.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-              Create Reward
+            <Button onClick={handleSubmit} disabled={!form.name.trim() || saving} className="flex-1">
+              {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
+              {reward ? "Save Changes" : "Create Reward"}
             </Button>
           </div>
         </div>
@@ -93,25 +115,25 @@ function CreateRewardModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function RewardCard({ reward, onEdit, onDelete }: { reward: import("@/lib/queries").DbReferralReward; onEdit: () => void; onDelete: () => void }) {
+function RewardCard({ reward, onEdit, onDelete }: { reward: DbReferralReward; onEdit: () => void; onDelete: () => void }) {
   const color = reward.color || rewardColors[reward.type] || "#7CC8FF";
   const Icon = iconMap[reward.icon as string] || Gift;
 
   return (
-    <motion.div layout className="group relative overflow-hidden rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-all hover:shadow-md">
+    <motion.div layout className="group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:shadow-md">
       <div className="absolute right-3 top-3 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-        <button onClick={onEdit} className="flex h-7 w-7 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600"><Pencil className="h-3.5 w-3.5" /></button>
-        <button onClick={onDelete} className="flex h-7 w-7 items-center justify-center rounded-full text-gray-400 hover:bg-red-50 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+        <button onClick={onEdit} className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
+        <button onClick={onDelete} className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
       <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: `${color}20` }}>
         <Icon className="h-5 w-5" style={{ color }} />
       </div>
-      <h3 className="text-sm font-semibold text-gray-900">{reward.name}</h3>
-      {reward.description && <p className="mt-1 text-xs text-gray-500">{reward.description}</p>}
+      <h3 className="text-sm font-semibold">{reward.name}</h3>
+      {reward.description && <p className="mt-1 text-xs text-muted-foreground">{reward.description}</p>}
       <div className="mt-3 flex items-center gap-2">
         <Badge variant="secondary" className="text-[10px]">{reward.type.replace("_", " ")}</Badge>
         <Badge variant="outline" className="text-[10px]">{reward.min_referrals} refs</Badge>
-        {!reward.active && <Badge variant="secondary" className="text-[10px] text-gray-400">Inactive</Badge>}
+        {!reward.active && <Badge variant="secondary" className="text-[10px] text-muted-foreground">Inactive</Badge>}
       </div>
     </motion.div>
   );
@@ -119,15 +141,15 @@ function RewardCard({ reward, onEdit, onDelete }: { reward: import("@/lib/querie
 
 function KpiCard({ icon: Icon, label, value, sub, color }: { icon: typeof Zap; label: string; value: string | number; sub?: string; color?: string }) {
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border bg-card p-5 shadow-sm">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: `${color || "#7CC8FF"}20` }}>
           <Icon className="h-5 w-5" style={{ color: color || "#7CC8FF" }} />
         </div>
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-gray-400">{label}</p>
-          <p className="text-2xl font-bold tracking-tight text-gray-900">{value}</p>
-          {sub && <p className="text-xs text-gray-500">{sub}</p>}
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+          <p className="text-2xl font-bold tracking-tight">{value}</p>
+          {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         </div>
       </div>
     </div>
@@ -136,8 +158,11 @@ function KpiCard({ icon: Icon, label, value, sub, color }: { icon: typeof Zap; l
 
 export function Referrals() {
   const { confirm } = useConfirmDialog();
+  const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
+  const [editReward, setEditReward] = useState<DbReferralReward | null>(null);
   const [tab, setTab] = useState("overview");
+  const [codeQuery, setCodeQuery] = useState("");
 
   const { data: codes, isLoading: codesLoading } = useReferralCodes();
   const { data: rewards, isLoading: rewardsLoading } = useReferralRewards();
@@ -147,6 +172,17 @@ export function Referrals() {
   useRealtimeInvalidate(["admin", "referral-rewards"], "referral_rewards");
   useRealtimeInvalidate(["admin", "user-referrals"], "user_referrals");
 
+  const filteredCodes = useMemo(() => {
+    const list = codes ?? [];
+    if (!codeQuery.trim()) return list;
+    const q = codeQuery.toLowerCase();
+    return list.filter((c) =>
+      c.code.toLowerCase().includes(q) ||
+      (c.user_name ?? "").toLowerCase().includes(q) ||
+      (c.email ?? "").toLowerCase().includes(q)
+    );
+  }, [codes, codeQuery]);
+
   const totalRefs = codes?.reduce((s, c) => s + c.total_referrals, 0) ?? 0;
   const activeRefs = codes?.reduce((s, c) => s + c.active_referrals, 0) ?? 0;
   const totalRewards = codes?.reduce((s, c) => s + c.rewards_earned, 0) ?? 0;
@@ -154,22 +190,40 @@ export function Referrals() {
   const totalCredits = codes?.reduce((s, c) => s + c.ai_credits, 0) ?? 0;
   const uniqueReferrers = codes?.length ?? 0;
 
-  const handleDeleteReward = async (reward: import("@/lib/queries").DbReferralReward) => {
+  const handleDeleteReward = async (reward: DbReferralReward) => {
     if (!await confirm({ title: "Delete Reward", description: `Delete "${reward.name}"? This cannot be undone.`, variant: "delete", confirmText: "Delete" })) return;
     try { await deleteReward.mutateAsync(reward.id); showToast("Reward deleted", "success"); }
     catch { showToast("Failed to delete", "error"); }
   };
 
+  const handleToggleReferralClaimed = async (refId: string, currentClaimed: boolean) => {
+    if (!SUPABASE_ENABLED || !supabase) return;
+    const token = localStorage.getItem("noska_admin_token") || "";
+    const { error } = await supabase.rpc("admin_update", {
+      p_session_token: token,
+      p_table: "user_referrals",
+      p_id: refId,
+      p_data: { reward_claimed: !currentClaimed, status: !currentClaimed ? "active" : "joined" },
+      p_min_role: "support",
+    });
+    if (error) {
+      showToast(error.message || "Update failed", "error");
+    } else {
+      showToast(!currentClaimed ? "Marked reward claimed" : "Unmarked reward", "success");
+      qc.invalidateQueries({ queryKey: ["admin", "user-referrals"] });
+    }
+  };
+
   return (
     <div className="p-6">
-      <PageHeader title="Referrals & Rewards" description="Manage the referral system and rewards" />
+      <PageHeader title="Referrals & Rewards" description="Manage the referral system, reward tiers, and referral codes" />
 
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="rewards">Rewards</TabsTrigger>
-          <TabsTrigger value="referrals">Referrals</TabsTrigger>
-          <TabsTrigger value="codes">Referral Codes</TabsTrigger>
+          <TabsTrigger value="referrals">Referrals ({userRefs?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="codes">Referral Codes ({codes?.length ?? 0})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-6 space-y-6">
@@ -191,7 +245,7 @@ export function Referrals() {
               {rewardsLoading ? <LoadingState count={3} /> : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {rewards?.filter(r => r.active).map((r) => (
-                    <RewardCard key={r.id} reward={r} onEdit={() => {}} onDelete={() => handleDeleteReward(r)} />
+                    <RewardCard key={r.id} reward={r} onEdit={() => setEditReward(r)} onDelete={() => handleDeleteReward(r)} />
                   ))}
                 </div>
               )}
@@ -211,7 +265,7 @@ export function Referrals() {
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {rewards?.map((r) => (
-                    <RewardCard key={r.id} reward={r} onEdit={() => {}} onDelete={() => handleDeleteReward(r)} />
+                    <RewardCard key={r.id} reward={r} onEdit={() => setEditReward(r)} onDelete={() => handleDeleteReward(r)} />
                   ))}
                 </div>
               )}
@@ -230,20 +284,23 @@ export function Referrals() {
               ) : (
                 <div className="space-y-2">
                   {userRefs.map((ref) => (
-                    <div key={ref.id} className="flex items-center justify-between rounded-xl border border-gray-100 px-4 py-3">
+                    <div key={ref.id} className="flex items-center justify-between rounded-xl border px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-600">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-xs font-medium">
                           {(ref.referred_name ?? ref.referred_id).slice(0, 2).toUpperCase()}
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-gray-900">{ref.referred_name ?? "Unknown"}</p>
-                          <p className="text-xs text-gray-400">{ref.referred_email ?? ""}</p>
-                          <p className="text-xs text-gray-400">Referred by: {ref.referrer_name ?? "Unknown"} ({ref.referrer_email ?? ""})</p>
+                          <p className="text-sm font-medium">{ref.referred_name ?? "Unknown"}</p>
+                          <p className="text-xs text-muted-foreground">{ref.referred_email ?? ""}</p>
+                          <p className="text-xs text-muted-foreground">Referred by: {ref.referrer_name ?? "Unknown"} ({ref.referrer_email ?? ""})</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge variant={ref.status === "active" ? "default" : ref.status === "joined" ? "secondary" : "outline"} className="text-[10px]">{ref.status}</Badge>
-                        {ref.reward_claimed && <CheckCircle2 className="h-4 w-4 text-green-500" />}
+                        {ref.reward_claimed && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
+                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void handleToggleReferralClaimed(ref.id, Boolean(ref.reward_claimed))}>
+                          {ref.reward_claimed ? "Unclaim" : "Mark Claimed"}
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -255,27 +312,41 @@ export function Referrals() {
 
         <TabsContent value="codes" className="mt-6">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold">Referral Codes</CardTitle>
+              <Input
+                value={codeQuery}
+                onChange={(e) => setCodeQuery(e.target.value)}
+                placeholder="Search code, user, email..."
+                className="max-w-xs h-8 text-xs"
+              />
             </CardHeader>
             <CardContent>
-              {codesLoading ? <LoadingState count={8} /> : !codes || codes.length === 0 ? (
-                <EmptyState title="No codes generated" description="Users will generate codes when they access the referral page" />
+              {codesLoading ? <LoadingState count={8} /> : filteredCodes.length === 0 ? (
+                <EmptyState title="No codes found" description="Users will generate codes when they access the referral page" />
               ) : (
                 <div className="space-y-2">
-                  {codes.map((code) => (
-                    <div key={code.id} className="flex items-center justify-between rounded-xl border border-gray-100 px-4 py-3">
+                  {filteredCodes.map((code) => (
+                    <div key={code.id} className="flex items-center justify-between rounded-xl border px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="rounded-lg bg-blue-50 px-3 py-1 font-mono text-sm font-bold tracking-wider text-blue-600">
-                          {code.code}
+                        <div className="flex items-center gap-1.5 rounded-lg bg-blue-500/10 px-3 py-1 font-mono text-sm font-bold tracking-wider text-blue-500">
+                          <span>{code.code}</span>
+                          <button
+                            type="button"
+                            onClick={() => { void navigator.clipboard?.writeText(code.code); showToast(`Copied ${code.code}`, "success"); }}
+                            className="hover:text-blue-400"
+                            title="Copy referral code"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-gray-900">{code.user_name ?? "Unknown"}</p>
-                          <p className="text-xs text-gray-400">{code.email ?? ""}</p>
-                          <p className="text-xs text-gray-400">Level {code.level} · {code.xp} XP</p>
+                          <p className="text-sm font-medium">{code.user_name ?? "Unknown"}</p>
+                          <p className="text-xs text-muted-foreground">{code.email ?? ""}</p>
+                          <p className="text-xs text-muted-foreground">Level {code.level} · {code.xp} XP</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 text-sm text-gray-500">
+                      <div className="flex items-center gap-3 text-sm text-muted-foreground">
                         <span>{code.total_referrals} refs</span>
                         <span>{code.active_referrals} active</span>
                         <span>{code.rewards_earned} rewards</span>
@@ -290,7 +361,15 @@ export function Referrals() {
       </Tabs>
 
       <AnimatePresence>
-        {showCreate && <CreateRewardModal onClose={() => setShowCreate(false)} />}
+        {(showCreate || editReward) && (
+          <RewardModal
+            reward={editReward}
+            onClose={() => {
+              setShowCreate(false);
+              setEditReward(null);
+            }}
+          />
+        )}
       </AnimatePresence>
     </div>
   );

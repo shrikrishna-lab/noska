@@ -146,7 +146,9 @@ export function useOverviewMetrics() {
         posthog.liveUsers().then((r) => {
           out.usersOnline = r.liveUsers;
           out.posthogStatus = "operational";
+          out.posthogError = null;
         }).catch((err) => {
+          out.posthogError = err instanceof Error ? err.message : "PostHog request failed";
           if (isNotConfigured(err)) out.posthogStatus = "unknown";
           else out.posthogStatus = "degraded";
         }),

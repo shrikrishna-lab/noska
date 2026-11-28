@@ -2,26 +2,19 @@ import React, { useState, useEffect, useRef, useImperativeHandle } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Eye, EyeOff } from "lucide-react";
 
-// Premium Spring Presets
+// Apple-grade responsive spring presets (snappy onset, silky deceleration, no sticky lag)
 export const SPRING_PRESETS = {
-  soft: { type: "spring", stiffness: 120, damping: 18, mass: 1 },
-  stiff: { type: "spring", stiffness: 350, damping: 28, mass: 0.8 },
-  bouncy: { type: "spring", stiffness: 220, damping: 12, mass: 0.7 },
-  gentle: { type: "spring", stiffness: 90, damping: 16, mass: 1.2 },
-  /**
-   * Tuned to match the feel of a system side panel: a firm initial impulse
-   * that settles without overshoot. `stiff` above overshoots slightly and
-   * `gentle` is slow enough to read as lag on a 410px rail, which is why
-   * surfaces that slide in from an edge had been hand-rolling their own
-   * spring constants instead of using a shared token.
-   */
-  panel: { type: "spring", stiffness: 400, damping: 40, mass: 1 },
+  soft: { type: "spring", stiffness: 360, damping: 32, mass: 0.8 },
+  stiff: { type: "spring", stiffness: 480, damping: 34, mass: 0.75 },
+  bouncy: { type: "spring", stiffness: 340, damping: 20, mass: 0.7 },
+  gentle: { type: "spring", stiffness: 260, damping: 28, mass: 0.9 },
+  panel: { type: "spring", stiffness: 440, damping: 40, mass: 0.85 },
   /** Micro-interaction for press/release on tappable controls. */
   press: { type: "spring", stiffness: 700, damping: 34, mass: 0.6 },
 } as const;
 
 /** Cross-fade used when content swaps without a directional slide. */
-export const FADE_TRANSITION = { duration: 0.18, ease: [0.16, 1, 0.3, 1] } as const;
+export const FADE_TRANSITION = { duration: 0.16, ease: [0.22, 1, 0.36, 1] } as const;
 
 /**
  * Resolve a transition, collapsing to an instant cross-fade when the user has

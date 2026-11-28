@@ -191,9 +191,31 @@ export default function MobileAuthScreen() {
       )}
       {error && <p className="mobile-auth-error" role="alert">{error}</p>}
       <div className="mobile-auth-legal">
-        <a href={TERMS_URL} onClick={(e) => { e.preventDefault(); void openExternal(TERMS_URL); }}>Terms</a>
+        <a
+          href={TERMS_URL}
+          onClick={(e) => {
+            e.preventDefault();
+            openExternal(TERMS_URL).catch((err) => {
+              console.error("Failed to open link:", err);
+              window.open(TERMS_URL, "_blank");
+            });
+          }}
+        >
+          Terms
+        </a>
         <span>·</span>
-        <a href={PRIVACY_URL} onClick={(e) => { e.preventDefault(); void openExternal(PRIVACY_URL); }}>Privacy</a>
+        <a
+          href={PRIVACY_URL}
+          onClick={(e) => {
+            e.preventDefault();
+            openExternal(PRIVACY_URL).catch((err) => {
+              console.error("Failed to open link:", err);
+              window.open(PRIVACY_URL, "_blank");
+            });
+          }}
+        >
+          Privacy
+        </a>
       </div>
     </div>
   );

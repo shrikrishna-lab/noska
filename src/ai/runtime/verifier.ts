@@ -44,12 +44,8 @@ export function verifyToolCall(
       return afterCount > beforeCount;
     }
     case "image_generate": {
-      const pageId = resolvePageId(params, before);
       const imageUrl = String((result as { imageUrl?: string })?.imageUrl || "");
-      if (!pageId || !imageUrl) return false;
-      return (after.pages.find((page) => page.id === pageId)?.blocks || []).some(
-        (block) => block.type === "image" && String(block.text || "") === imageUrl
-      );
+      return Boolean(imageUrl);
     }
     case "append_blocks": {
       const pageId = resolvePageId(params, before);

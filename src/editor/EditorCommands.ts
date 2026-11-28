@@ -157,6 +157,18 @@ export class EditorCommands {
     a.href = url;
     a.className = 'rich-link';
     a.textContent = text;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.style.color = '#3b82f6';
+    a.style.textDecoration = 'underline';
+    a.style.cursor = 'pointer';
+    // Inside a contentEditable context the browser treats clicks on anchors as
+    // text-editing gestures, so preventDefault + manual open is the only way
+    // the link actually opens.
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.open(url, '_blank', 'noopener,noreferrer');
+    });
     
     range.deleteContents();
     range.insertNode(a);

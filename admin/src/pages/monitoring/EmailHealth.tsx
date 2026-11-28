@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/DataTable";
+import { IntegrationErrorNotice } from "@/components/ui/IntegrationErrorNotice";
 import { useEmailMetrics, useRecentEmails, useEmailCampaigns } from "@/lib/monitoring/hooks";
 import { formatNumber } from "@/lib/utils";
 import type { Column } from "@/components/ui/DataTable";
@@ -21,7 +22,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export function MonitoringEmailHealth() {
-  const { data: emailMetrics, isLoading: mLoading, refetch, isRefetching } = useEmailMetrics();
+  const { data: emailMetrics, isLoading: mLoading, isError, error, refetch, isRefetching } = useEmailMetrics();
   const { data: recent } = useRecentEmails();
   const { data: campaigns } = useEmailCampaigns();
 
@@ -34,7 +35,29 @@ export function MonitoringEmailHealth() {
     );
   }
 
-  if (!emailMetrics) return null;
+  if (isError || !emailMetrics) {
+    return (
+      <div className="p-6">
+        <PageHeader
+          title="Email Health"
+          description="Delivery rates, opens, clicks, and campaign performance"
+          actions={
+            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          }
+        />
+        <IntegrationErrorNotice
+          service="Resend"
+          error={error}
+          notConfiguredHint="Set RESEND_API_KEY on the monitoring-resend edge function to view live email delivery metrics."
+          onRetry={() => refetch()}
+          isRetrying={isRefetching}
+        />
+      </div>
+    );
+  }
 
   const deliveryRate = emailMetrics.sent > 0 ? Math.round((emailMetrics.delivered / emailMetrics.sent) * 100) : 0;
   const openRate = emailMetrics.delivered > 0 ? Math.round((emailMetrics.opened / emailMetrics.delivered) * 100) : 0;

@@ -1,5 +1,5 @@
 // Admin → Billing → Plans (§22): plan builder + feature/limit matrix. Live DB writes, no code deploys.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,35 @@ export function BillingPlans() {
   const plan = plans.data?.find((p) => p.id === selected) ?? null;
   const featMap = new Map((features.data ?? []).map((f) => [f.feature_key, f]));
 
+  useEffect(() => {
+    if (plan) {
+      setForm({
+        name: plan.name ?? "",
+        description: plan.description ?? "",
+        monthly_price: String(plan.monthly_price ?? ""),
+        yearly_price: String(plan.yearly_price ?? ""),
+        trial_days: String(plan.trial_days ?? ""),
+        grace_period_days: String(plan.grace_period_days ?? ""),
+        display_order: String(plan.display_order ?? ""),
+        badge: plan.badge ?? "",
+        cta_text: plan.cta_text ?? "",
+        provider_monthly_plan_id: plan.provider_monthly_plan_id ?? "",
+        provider_yearly_plan_id: plan.provider_yearly_plan_id ?? "",
+      });
+    } else {
+      setForm({});
+    }
+  }, [plan]);
+
   async function savePlan() {
     if (!plan) return;
     const patch: Record<string, unknown> = {};
     for (const k of ["name", "description", "monthly_price", "yearly_price", "trial_days", "grace_period_days", "display_order", "badge", "cta_text", "provider_monthly_plan_id", "provider_yearly_plan_id"]) {
-      if (form[k] !== undefined && form[k] !== "") {
-        patch[k] = ["monthly_price", "yearly_price", "trial_days", "grace_period_days", "display_order"].includes(k) ? Number(form[k]) : form[k];
+      const v = form[k];
+      if (k === "monthly_price" || k === "yearly_price" || k === "trial_days" || k === "grace_period_days" || k === "display_order") {
+        patch[k] = v === "" ? null : Number(v);
+      } else {
+        patch[k] = v;
       }
     }
     if (!Object.keys(patch).length) { toast.error("No changes"); return; }
@@ -65,7 +88,7 @@ export function BillingPlans() {
   const boolKeys = (catalog.data ?? []).map((c) => c.feature_key);
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Plans" description="Create and configure subscription plans. Changes take effect without a code deploy." />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-3">

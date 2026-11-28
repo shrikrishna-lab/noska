@@ -24,7 +24,7 @@ const STATUS_CONFIG: Record<string, { label: string; variant: "secondary" | "def
 };
 
 export function DemoRequests() {
-  const { data: requests, isLoading } = useDemoRequests();
+  const { data: requests, isLoading, refetch, isFetching } = useDemoRequests();
   const updateMutation = useUpdateDemoRequest();
   const deleteMutation = useDeleteDemoRequest();
   const { confirm } = useConfirmDialog();
@@ -108,7 +108,7 @@ export function DemoRequests() {
       key: "id", label: "", sortable: false, className: "w-[80px] text-right",
       render: (row) => (
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon" onClick={() => setSelectedRequest(row.id)}>
+          <Button variant="ghost" size="icon" onClick={() => { setSelectedRequest(row.id); setDetailNotes(row.notes ?? ""); }}>
             <Eye className="h-4 w-4" />
           </Button>
           <Button variant="ghost" size="icon" onClick={() => handleDelete(row.id, row.name)}>
@@ -127,8 +127,8 @@ export function DemoRequests() {
         title="Demo Requests"
         description="Manage incoming sales demo requests"
         actions={
-          <Button variant="outline" size="sm" onClick={() => toast.success("Refreshing...")}>
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
+          <Button variant="outline" size="sm" onClick={() => { void refetch(); toast.success("Refreshed"); }} disabled={isFetching}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </Button>
         }
       />

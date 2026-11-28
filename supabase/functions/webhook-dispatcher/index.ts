@@ -22,6 +22,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js";
+import { assertSafePublicHttpsUrl } from "../_shared/core/ssrf.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -176,8 +177,10 @@ async function deliverDue(): Promise<{ attempted: number; delivered: number; fai
     let responseStatus: number | null = null;
     let errText: string | null = null;
     try {
+      await assertSafePublicHttpsUrl(endpoint.url);
       const res = await fetch(endpoint.url, {
         method: "POST",
+        redirect: "error",
         headers: {
           "Content-Type": "application/json",
           "User-Agent": "Noska-Webhooks/1.0",

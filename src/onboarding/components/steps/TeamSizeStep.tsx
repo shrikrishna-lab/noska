@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { ChevronRight, Users } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { C } from "../../theme";
 import { useOnboarding } from "../../hooks/useOnboarding";
 import { PrimaryBtn, SecondaryBtn } from "../Buttons";
@@ -9,8 +9,8 @@ const TEAM_SIZES = [
   { id: "1", label: "Just me", icon: "🙋" },
   { id: "2-5", label: "2–5 people", icon: "👥" },
   { id: "6-20", label: "6–20 people", icon: "🏢" },
-  { id: "21-100", label: "21–100 people", icon: "🏛️" },
-  { id: "100+", label: "100+ people", icon: "🌐" },
+  { id: "21-100", label: "21–100", icon: "🏛️" },
+  { id: "100+", label: "100+ crew", icon: "🌐" },
 ];
 
 const GOALS = [
@@ -18,8 +18,8 @@ const GOALS = [
   { id: "knowledge", label: "Team knowledge base" },
   { id: "projects", label: "Project management" },
   { id: "wiki", label: "Internal wiki" },
-  { id: "docs", label: "Documentation" },
-  { id: "productivity", label: "Personal productivity" },
+  { id: "docs", label: "Product docs" },
+  { id: "productivity", label: "Daily focus & tasks" },
 ];
 
 export default function TeamSizeStep() {
@@ -31,35 +31,47 @@ export default function TeamSizeStep() {
   };
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-[22px] font-bold tracking-[-0.4px]" style={{ color: C.text }}>Tell us about your team</h2>
-        <p className="text-sm leading-relaxed" style={{ color: C.muted }}>Help us tailor the experience for you.</p>
+        <h2 className="text-[24px] font-bold tracking-[-0.5px]" style={{ color: C.text }}>
+          Who&apos;s building with you?
+        </h2>
+        <p className="text-sm leading-relaxed" style={{ color: C.muted }}>
+          Pick your squad size and what you want to ship first.
+        </p>
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: C.muted }}>
+        <label className="text-[11px] font-mono font-semibold uppercase tracking-widest" style={{ color: C.muted }}>
           Team size
         </label>
-        <div className="grid grid-cols-3 gap-1.5">
-          {TEAM_SIZES.map((s) => {
+        <div className="grid grid-cols-3 gap-2">
+          {TEAM_SIZES.map((s, idx) => {
             const on = form.teamSize === s.id;
             return (
               <motion.button
                 key={s.id}
                 type="button"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.04, type: "spring", stiffness: 420, damping: 28 }}
                 onClick={() => setFormField("teamSize", s.id)}
                 whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                className="flex flex-col items-center gap-1.5 px-3 py-3 text-sm rounded-xl text-left transition-colors duration-150 cursor-pointer shadow-xs select-none"
+                whileTap={{ scale: 0.96 }}
+                className="relative flex flex-col items-center gap-1.5 px-3 py-3 text-sm rounded-2xl cursor-pointer select-none"
                 style={{
-                  background: on ? C.beige : "#fff",
+                  background: on ? C.beige : "#FFFFFF",
                   border: on ? `1.5px solid ${C.beigeDark}` : `1.5px solid ${C.border}`,
                 }}
               >
+                {on && (
+                  <span
+                    className="absolute top-2 right-2 w-2 h-2 rounded-full"
+                    style={{ background: C.accent }}
+                  />
+                )}
                 <span className="text-xl">{s.icon}</span>
-                <span style={{ color: on ? "#5a3e20" : C.text, fontWeight: on ? 600 : 400 }}>{s.label}</span>
+                <span className="text-xs font-semibold" style={{ color: C.text }}>{s.label}</span>
               </motion.button>
             );
           })}
@@ -67,10 +79,10 @@ export default function TeamSizeStep() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: C.muted }}>
-          What are your main goals? <span className="normal-case font-normal">Select all that apply</span>
+        <label className="text-[11px] font-mono font-semibold uppercase tracking-widest" style={{ color: C.muted }}>
+          Main goals <span className="normal-case font-normal">· pick any</span>
         </label>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           {GOALS.map((g) => {
             const on = (form.goals || []).includes(g.id);
             return (
@@ -79,17 +91,17 @@ export default function TeamSizeStep() {
                 type="button"
                 onClick={() => toggleGoal(g.id)}
                 whileHover={{ y: -1, scale: 1.015 }}
-                whileTap={{ scale: 0.98 }}
+                whileTap={{ scale: 0.97 }}
                 transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                className="px-3.5 py-2.5 text-sm rounded-xl text-left transition-colors duration-150 cursor-pointer shadow-xs select-none"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-medium rounded-xl text-left cursor-pointer select-none"
                 style={{
-                  background: on ? C.beige : "#fff",
-                  border: on ? `1.5px solid ${C.beigeDark}` : `1.5px solid ${C.border}`,
-                  color: on ? "#5a3e20" : C.text,
-                  fontWeight: on ? 600 : 400,
+                  background: on ? "#181714" : "#FFFFFF",
+                  border: on ? "1.5px solid #181714" : `1.5px solid ${C.border}`,
+                  color: on ? "#FAF8F4" : C.text,
                 }}
               >
-                {g.label}
+                <span>{g.label}</span>
+                {on && <Check size={12} strokeWidth={3} />}
               </motion.button>
             );
           })}

@@ -170,5 +170,6 @@ gw_logs*.json
 agent/
 data/
 skills/
+dev-artifacts/
 
 

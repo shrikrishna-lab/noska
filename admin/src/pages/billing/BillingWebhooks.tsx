@@ -24,7 +24,7 @@ export function BillingWebhooks() {
   const sanitized = sel ? JSON.stringify(sanitize(sel.payload), null, 2).slice(0, 4000) : "";
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Webhook Monitor" description="Stripe + Razorpay event deliveries. Click a row for the sanitized payload." />
       <div className="mb-4 flex flex-wrap gap-2">
         {[undefined, "processed", "failed", "received", "processing"].map((s) => (

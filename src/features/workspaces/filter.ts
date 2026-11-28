@@ -33,7 +33,11 @@ export function filterByWorkspace<T extends WorkspaceScoped>(
   activeId: string | null,
   rows: WorkspaceRow[],
 ): T[] {
-  if (!rows.length || !activeId) return items;
+  if (!rows.length) {
+    // When the user has 0 active workspaces, hide items belonging to deleted/missing workspace IDs
+    return items.filter(item => isUnscopedWorkspaceId(item.workspaceId));
+  }
+  if (!activeId) return items;
   const oldest = oldestWorkspaceId(rows);
   return items.filter(item => {
     const wid = itemWorkspaceId(item, oldest);

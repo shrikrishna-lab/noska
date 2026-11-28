@@ -273,7 +273,7 @@ export function Segments() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Segments" description="Build audience segments with location & profile filters, then email them">
         <Button onClick={() => { setEditing(null); setEditorOpen(true); }}><Plus className="mr-1 h-4 w-4" /> New Segment</Button>
       </PageHeader>

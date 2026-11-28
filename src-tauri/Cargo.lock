@@ -2770,7 +2770,7 @@ dependencies = [
 
 [[package]]
 name = "noska"
-version = "1.1.1"
+version = "1.2.500"
 dependencies = [
  "arboard",
  "cpal",

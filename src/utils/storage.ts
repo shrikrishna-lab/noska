@@ -1,8 +1,16 @@
-import { savePages, saveAIChats } from "../lib/supabaseService";
+import { savePages, saveAIChats, savePageOptimistic, type Page } from "../lib/supabaseService";
 import { EgressMonitor } from "../lib/egressMonitor";
+import {
+  enqueueSyncOp,
+  generateOpId,
+  mergePageThreeWay,
+  removeSyncOp,
+  setSyncStatus,
+} from "../lib/syncEngine";
 
 // Baseline sync state maps to track exact content signatures
 const syncedPagesMap = new Map<string, string>();
+const syncedPageObjectsMap = new Map<string, Page>();
 const dirtyPagesMap = new Map<string, any>();
 let isSavingPages = false;
 let pageSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -33,6 +41,7 @@ export function initStorageSyncBaseline(pages?: any[], chats?: any[]) {
     for (const p of pages) {
       if (p?.id) {
         syncedPagesMap.set(p.id, JSON.stringify(p));
+        syncedPageObjectsMap.set(p.id, p as Page);
         dirtyPagesMap.delete(p.id);
       }
     }
@@ -57,22 +66,66 @@ async function performPagesSync(userId: string) {
   }
 
   isSavingPages = true;
+  setSyncStatus({ kind: "syncing", pendingCount: batch.length });
   EgressMonitor.logEvent("dirty_sync", "pages", { count: batch.length, pageIds: batch.map((p) => p.id) });
 
   try {
-    await savePages(batch, userId);
+    let hadConflict = false;
+    for (const p of batch as Page[]) {
+      const opId = generateOpId();
+      const basePage = syncedPageObjectsMap.get(p.id);
+      const expectedVersion = basePage?.version ?? p.version ?? null;
 
-    // Mark saved pages clean if not modified during in-flight save
-    for (const p of batch) {
+      enqueueSyncOp(userId, {
+        opId,
+        entityType: "page",
+        entityId: p.id,
+        baseVersion: expectedVersion,
+        payload: p as unknown as Record<string, unknown>,
+        createdAt: Date.now(),
+        attempts: 1,
+        status: "pending",
+      });
+
+      const result = await savePageOptimistic(p, userId, expectedVersion, opId);
+
+      if (result.status === "conflict" && result.row) {
+        hadConflict = true;
+        const { merged } = mergePageThreeWay(basePage, p, result.row);
+        const retryOpId = generateOpId();
+        const retryRes = await savePageOptimistic(merged, userId, result.row.version ?? null, retryOpId);
+        const finalRow = retryRes.row ?? merged;
+        const finalSig = JSON.stringify(finalRow);
+        dirtyPagesMap.delete(p.id);
+        syncedPagesMap.set(p.id, finalSig);
+        syncedPageObjectsMap.set(p.id, finalRow);
+        removeSyncOp(userId, opId);
+        continue;
+      }
+
+      const savedRow = result.row ?? p;
       const currentDirty = dirtyPagesMap.get(p.id);
       if (currentDirty && JSON.stringify(currentDirty) === batchSignatures.get(p.id)) {
         dirtyPagesMap.delete(p.id);
-        syncedPagesMap.set(p.id, batchSignatures.get(p.id)!);
+        syncedPagesMap.set(p.id, JSON.stringify(savedRow));
+        syncedPageObjectsMap.set(p.id, savedRow);
       }
+      removeSyncOp(userId, opId);
     }
     pageRetryCount = 0;
+    setSyncStatus({
+      kind: hadConflict ? "conflict" : "synced",
+      pendingCount: dirtyPagesMap.size,
+      lastSyncedAt: Date.now(),
+      message: hadConflict ? "Merged concurrent edit" : undefined,
+    });
   } catch (err) {
     console.warn("[storage] Supabase pages save failed, will retry:", err);
+    setSyncStatus({
+      kind: typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "failed",
+      pendingCount: dirtyPagesMap.size,
+      message: err instanceof Error ? err.message : "Sync failed",
+    });
     pageRetryCount = Math.min(pageRetryCount + 1, 5);
     const backoff = Math.min(1000 * Math.pow(2, pageRetryCount), 10000);
     if (pageSyncTimer) clearTimeout(pageSyncTimer);
@@ -208,6 +261,14 @@ export async function flushStorageSyncVerified(timeoutMs = 1200): Promise<boolea
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", () => {
     void flushStorageSync();
+  });
+  window.addEventListener("online", () => {
+    void flushStorageSync();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      void flushStorageSync();
+    }
   });
 }
 

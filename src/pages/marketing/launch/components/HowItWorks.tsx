@@ -31,7 +31,6 @@ export function HowItWorks() {
     <section className="nl-how">
       <div className="nl-container">
         <div className="nl-section-header">
-          <span className="nl-eyebrow">How Noska works</span>
           <h2>Three steps. One workspace.</h2>
         </div>
 

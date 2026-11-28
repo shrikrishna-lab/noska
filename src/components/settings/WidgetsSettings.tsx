@@ -5,6 +5,9 @@
  * and customize behavior in Noska's signature warm editorial aesthetic.
  */
 import React, { useState, useMemo } from "react";
+import { isNoskaSpacesEnabled } from "../../features/spaces/spacesClient";
+
+const SpacesManager = React.lazy(() => import("../../features/spaces/SpacesManager"));
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutGrid,
@@ -178,6 +181,8 @@ function getWidgetVisual(widgetId: string, category: string): WidgetVisual {
 
 export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
   const allDefinitions = useMemo(() => getAllWidgetDefinitions(), []);
+  const spacesEnabled = isNoskaSpacesEnabled();
+  const [activeSurfaceTab, setActiveSurfaceTab] = useState<"dashboard" | "spaces">("dashboard");
   const [selectedWidgetId, setSelectedWidgetId] = useState<string>("streak-tracker");
   const [previewSize, setPreviewSize] = useState<WidgetSize>("small");
   const [deviceSurface, setDeviceSurface] = useState<"desktop" | "mobile">("desktop");
@@ -336,16 +341,68 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        {activeSurfaceTab === "dashboard" && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => handleApplyPreset(BEST_MATCH_PRESETS[3])}
+              className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] hover:bg-[#ede8df] dark:hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-[#1c1b18] dark:text-white transition cursor-pointer shadow-xs"
+            >
+              <RotateCcw size={13} />
+              <span>Reset Defaults</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {spacesEnabled && (
+        <div
+          role="tablist"
+          aria-label="Widget Surface"
+          className="inline-flex items-center gap-1 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] p-1"
+        >
           <button
-            onClick={() => handleApplyPreset(BEST_MATCH_PRESETS[3])}
-            className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] hover:bg-[#ede8df] dark:hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-[#1c1b18] dark:text-white transition cursor-pointer shadow-xs"
+            type="button"
+            role="tab"
+            aria-selected={activeSurfaceTab === "dashboard"}
+            onClick={() => setActiveSurfaceTab("dashboard")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+              activeSurfaceTab === "dashboard"
+                ? "bg-white dark:bg-white/15 text-[#1c1b18] dark:text-white shadow-xs"
+                : "text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white"
+            }`}
           >
-            <RotateCcw size={13} />
-            <span>Reset Defaults</span>
+            <LayoutGrid size={13} />
+            <span>Home Dashboard</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSurfaceTab === "spaces"}
+            onClick={() => setActiveSurfaceTab("spaces")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+              activeSurfaceTab === "spaces"
+                ? "bg-white dark:bg-white/15 text-[#1c1b18] dark:text-white shadow-xs"
+                : "text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white"
+            }`}
+          >
+            <Monitor size={13} />
+            <span>Floating Spaces</span>
           </button>
         </div>
-      </div>
+      )}
+
+      {activeSurfaceTab === "spaces" && spacesEnabled ? (
+        <React.Suspense
+          fallback={
+            <div className="py-12 text-center text-xs text-[#706c64] dark:text-white/60">
+              Loading Noska Spaces...
+            </div>
+          }
+        >
+          <SpacesManager compact onToast={onToast} />
+        </React.Suspense>
+      ) : (
+        <>
 
       {/* ── Curated Best Match Presets ── */}
       <div className="space-y-3">
@@ -760,6 +817,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -140,29 +140,27 @@ function Section({ id, title, kicker, children }: { id: string; title: string; k
 
 export default function McpDocs() {
   const [openGroup, setOpenGroup] = useState<string>('content');
+  const [toolQuery, setToolQuery] = useState('');
 
   return (
     <div
-      className="min-h-screen bg-white text-slate-900"
+      className="min-h-screen bg-[#faf9f6] text-[#1c1b18]"
       style={{
-        // Marketing shell doesn't define the workspace palette — pin a LIGHT
-        // palette locally (matches the rest of the docs site) so every var()
-        // below resolves, regardless of route context.
-        '--text': '#0f172a',
-        '--secondary': '#475569',
-        '--muted': '#94a3b8',
-        '--surface': '#f8fafc',
+        '--text': '#1c1b18',
+        '--secondary': '#706c64',
+        '--muted': '#8c887f',
+        '--surface': '#f8f6f0',
         '--panel': '#ffffff',
-        '--hover': 'rgba(15,23,42,0.04)',
-        '--border': '#e2e8f0',
-        '--border-strong': '#cbd5e1',
+        '--hover': 'rgba(28,27,24,0.04)',
+        '--border': '#e8e4db',
+        '--border-strong': '#dcd0bc',
         '--accent': '#8a744f',
         '--noska-blue': '#8a744f',
-        '--noska-blue-soft': 'rgba(227,207,179,0.18)',
+        '--noska-blue-soft': 'rgba(227,207,179,0.28)',
       } as React.CSSProperties}
     >
       {/* Hero */}
-      <header className="border-b border-[var(--border)] bg-gradient-to-b from-[#faf9f6] to-white">
+      <header className="border-b border-[var(--border)] bg-gradient-to-b from-[#f8f6f0] to-[#faf9f6]">
         <div className="mx-auto max-w-5xl px-6 py-16">
           <Link to="/docs" className="mb-8 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)]">
             <ArrowLeft size={13} /> All documentation
@@ -355,11 +353,28 @@ Every write returns { id, url, … } so each step can reference the last.`}</Cod
         </Section>
 
         <Section id="tools" kicker="Reference" title="All 47 tools by group">
-          <p className="!mb-4">Risk badges map to the confirmation gate: <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.GREEN}`}>GREEN</span> runs freely · <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.YELLOW}`}>YELLOW</span> writes (verified) · <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.RED}`}>RED</span> destructive — refuses until you re-call with <code className="rounded bg-[var(--surface)] px-1">confirm:true</code>.</p>
+          <div className="!mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs">Risk badges map to the confirmation gate: <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.GREEN}`}>GREEN</span> runs freely · <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.YELLOW}`}>YELLOW</span> writes (verified) · <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.RED}`}>RED</span> destructive — refuses until you re-call with <code className="rounded bg-[var(--surface)] px-1">confirm:true</code>.</p>
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-white px-3 py-1.5 shrink-0 sm:w-64">
+              <Search size={13} className="text-[var(--muted)] shrink-0" />
+              <input
+                type="text"
+                value={toolQuery}
+                onChange={(e) => setToolQuery(e.target.value)}
+                placeholder="Filter tools..."
+                className="w-full bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--muted)] outline-none"
+              />
+            </div>
+          </div>
           <div className="space-y-2">
             {TOOL_GROUPS.map((g) => {
               const Icon = g.icon;
-              const open = openGroup === g.id || undefined;
+              const q = toolQuery.trim().toLowerCase();
+              const filteredTools = q
+                ? g.tools.filter((t) => t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q))
+                : g.tools;
+              if (q && filteredTools.length === 0) return null;
+              const open = q ? true : openGroup === g.id || undefined;
               return (
                 <div key={g.id} className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                   <button
@@ -369,14 +384,14 @@ Every write returns { id, url, … } so each step can reference the last.`}</Cod
                     <Icon size={16} className="shrink-0 text-[var(--accent)]" />
                     <span className="flex-1 text-sm font-semibold text-[var(--text)]">{g.title}</span>
                     <span className="hidden font-mono text-[10px] text-[var(--muted)] sm:block">{g.scope}</span>
-                    <span className="rounded-md bg-[var(--hover)] px-2 py-0.5 text-[10px] font-bold text-[var(--secondary)]">{g.tools.length}</span>
-                    {openGroup === g.id ? <ChevronUp size={15} className="text-[var(--muted)]" /> : <ChevronDown size={15} className="text-[var(--muted)]" />}
+                    <span className="rounded-md bg-[var(--hover)] px-2 py-0.5 text-[10px] font-bold text-[var(--secondary)]">{filteredTools.length}</span>
+                    {open ? <ChevronUp size={15} className="text-[var(--muted)]" /> : <ChevronDown size={15} className="text-[var(--muted)]" />}
                   </button>
-                  {(openGroup === g.id) && (
+                  {open && (
                     <div className="border-t border-[var(--border)] px-4 py-3">
                       <table className="w-full text-left text-[12px]">
                         <tbody>
-                          {g.tools.map((t) => (
+                          {filteredTools.map((t) => (
                             <tr key={t.name} className="border-b border-[var(--border)]/40 last:border-0">
                               <td className="py-2 pr-3 align-top">
                                 <code className="font-mono font-semibold text-[#8a744f]">{t.name}</code>

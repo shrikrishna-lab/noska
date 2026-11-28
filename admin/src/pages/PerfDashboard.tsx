@@ -34,7 +34,10 @@ export default function PerfDashboard() {
         <KpiCard title="Total Blocking" value={`${snap.totalBlockingTime.toFixed(0)}ms`} />
         <KpiCard title="Slow Renders" value={snap.renders.length} />
         <KpiCard title="Slow RPCs" value={snap.rpcs.length} />
-        <KpiCard title="Total RPC Time" value={`${totalRpcMs.toFixed(0)}ms`} />
+        <KpiCard
+          title="Total RPC Time"
+          value={totalRpcMs >= 1000 ? `${(totalRpcMs / 1000).toFixed(1)}s` : `${totalRpcMs.toFixed(0)}ms`}
+        />
       </div>
 
       {snap.webVitals.length > 0 && (
@@ -86,11 +89,15 @@ export default function PerfDashboard() {
           ) : (
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={snap.rpcs.slice(0, 10).map((r) => ({ name: r.method.split("_").pop() || r.method, ms: r.maxMs }))} layout="vertical">
-                  <XAxis type="number" />
-                  <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 10 }} />
-                  <Tooltip />
-                  <Bar dataKey="ms" fill="var(--accent, #6366f1)" radius={[0, 4, 4, 0]} />
+                <BarChart
+                  data={snap.rpcs.slice(0, 10).map((r) => ({ name: r.method.split("_").pop() || r.method, ms: Math.round(r.maxMs) }))}
+                  layout="vertical"
+                  margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+                >
+                  <XAxis type="number" tickFormatter={(v) => `${v}ms`} tick={{ fontSize: 10 }} />
+                  <YAxis type="category" dataKey="name" width={148} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(value) => [`${value} ms`, "Max duration"]} />
+                  <Bar dataKey="ms" fill="hsl(var(--primary))" radius={[0, 6, 6, 0]} maxBarSize={20} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

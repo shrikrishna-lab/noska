@@ -282,6 +282,23 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
     onBlur?.(e);
   }, [handleInput, onBlur]);
 
+  const handleClick = useCallback((e: React.MouseEvent) => {
+    // Clicks on links inside contentEditable are treated as text gestures.
+    // Walk up to find a .rich-link and open it; preventDefault stops the
+    // editable default so the anchor click can proceed.
+    let el = e.target as HTMLElement | null;
+    while (el && el.tagName !== 'A') {
+      el = el.parentElement;
+    }
+    if (el && el.classList.contains('rich-link')) {
+      const a = el as HTMLAnchorElement;
+      if (a.href) {
+        e.preventDefault();
+        window.open(a.href, '_blank', 'noopener,noreferrer');
+      }
+    }
+  }, []);
+
   const isEmpty = isEmptyRichText(richText) && !divRef.current?.textContent?.trim();
 
   return (
@@ -294,6 +311,7 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
       onPaste={handlePaste}
       onFocus={handleFocus}
       onBlur={handleBlur}
+      onClick={handleClick}
       onCompositionStart={handleCompositionStart}
       onCompositionUpdate={handleCompositionUpdate}
       onCompositionEnd={handleCompositionEnd}

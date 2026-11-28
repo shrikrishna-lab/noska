@@ -257,6 +257,8 @@ export interface RuntimeJobOptions {
   triggerDetail?: string;
   permissions?: PermissionSpec;
   modelClassOverride?: ModelClass;
+  preferredProvider?: string;
+  preferredModel?: string;
   maxSteps?: number;
   /** Agent memory scope: "off" = never recall/write · "run" = recall only ·
    * "persistent" = recall + write run summaries between runs. Undefined is

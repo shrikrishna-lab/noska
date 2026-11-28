@@ -188,10 +188,10 @@ function discoveryResponse(req: Request, headers: Record<string, string>): Respo
   const oauthBase = `${origin}/functions/v1/oauth`;
   const docs = buildDiscoveryDocs(mcpBase, oauthBase);
 
-  if (path.endsWith("/.well-known/oauth-authorization-server") || path.endsWith("/.well-known/oauth-authorization-server/mcp")) {
+  if (path.endsWith("/.well-known/oauth-authorization-server")) {
     return new Response(JSON.stringify(docs.authorizationServer), { headers });
   }
-  if (path.endsWith("/.well-known/oauth-protected-resource") || path.endsWith("/.well-known/oauth-protected-resource/mcp")) {
+  if (path.endsWith("/.well-known/oauth-protected-resource")) {
     return new Response(JSON.stringify(docs.protectedResource), { headers });
   }
   if (path.endsWith("/.well-known/mcp.json") || path.endsWith("/mcp.json")) {

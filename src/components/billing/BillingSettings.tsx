@@ -36,7 +36,7 @@ const STATUS_LABEL: Record<string, string> = {
   captured: "Paid", paid: "Paid", failed: "Failed", refunded: "Refunded",
 };
 
-export function BillingSettings() {
+export function BillingSettings({ initialCoupon }: { initialCoupon?: string | null } = {}) {
   const { data, loading, refresh } = useEntitlements();
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
@@ -156,7 +156,7 @@ export function BillingSettings() {
         </div>
         {showPlans && (
           <div className="mt-5 space-y-3">
-            <PricingCards />
+            <PricingCards initialCoupon={initialCoupon} />
             <div className="flex flex-wrap gap-2 text-xs">
               <span className="text-neutral-500">Check impact before downgrading:</span>
               {(["plus", "free"] as const).map((s) => (

@@ -259,8 +259,12 @@ export const releaseApi = {
     invokeEdgeFunction<ReleaseStatus>("admin-trigger-release", { action: "status" }),
   whatsnew: () =>
     invokeEdgeFunction<WhatsNew>("admin-trigger-release", { action: "whatsnew" }),
-  trigger: (version: string, notes: string, force?: boolean) =>
-    invokeEdgeFunction<TriggerReleaseResult>("admin-trigger-release", { action: "trigger", version, notes, force }),
+  trigger: (version: string, notes: string, force?: boolean, platforms?: Array<"windows" | "macos" | "linux">) =>
+    invokeEdgeFunction<TriggerReleaseResult>("admin-trigger-release", { action: "trigger", version, notes, force, platforms }),
+  publishDraft: (tag: string) =>
+    invokeEdgeFunction<{ ok: boolean; tag: string; url?: string }>("admin-trigger-release", { action: "publish_draft", tag }),
+  cancelRun: (runId: number) =>
+    invokeEdgeFunction<{ ok: boolean; runId: number }>("admin-trigger-release", { action: "cancel_run", run_id: runId }),
   runs: () =>
     invokeEdgeFunction<{ runs: GitHubRun[] }>("admin-trigger-release", { action: "runs" }),
   releases: () =>

@@ -8,27 +8,29 @@
    ============================================================ */
 
 .noska-launch {
-  --nl-bg: #FAFAF8;
+  --nl-bg: #F6F3EC;
   --nl-bg-alt: #FFFFFF;
   --nl-card: #FFFFFF;
-  --nl-border: #ECECEC;
-  --nl-border-strong: #E2E2DE;
-  --nl-text: #111111;
-  --nl-text-secondary: #6B7280;
-  --nl-text-muted: #9A9A94;
-  --nl-accent: #6D5CFF;
-  --nl-accent-ink: #4B3DDB;
-  --nl-accent-tint: rgba(109, 92, 255, 0.08);
-  --nl-accent-tint-strong: rgba(109, 92, 255, 0.14);
-  --nl-success: #3FA66B;
-  --nl-success-tint: rgba(63, 166, 107, 0.12);
-  --nl-shadow-sm: 0 1px 2px rgba(17, 17, 17, 0.03), 0 4px 12px rgba(17, 17, 17, 0.04);
-  --nl-shadow-md: 0 4px 10px rgba(17, 17, 17, 0.05), 0 20px 44px rgba(17, 17, 17, 0.08);
-  --nl-shadow-lg: 0 8px 24px rgba(17, 17, 17, 0.08), 0 40px 80px -20px rgba(109, 92, 255, 0.18);
+  --nl-border: #E6DFD3;
+  --nl-border-strong: #D6CCB9;
+  --nl-text: #181714;
+  --nl-text-secondary: #5C584F;
+  --nl-text-muted: #8C867A;
+  --nl-accent: #181714;
+  --nl-accent-ink: #181714;
+  --nl-signal: #FF4F28;
+  --nl-sand: #E3CFB3;
+  --nl-accent-tint: rgba(227, 207, 179, 0.36);
+  --nl-accent-tint-strong: rgba(227, 207, 179, 0.58);
+  --nl-success: #168053;
+  --nl-success-tint: rgba(22, 128, 83, 0.12);
+  --nl-shadow-sm: 0 1px 2px rgba(24, 23, 20, 0.04), 0 4px 12px rgba(24, 23, 20, 0.04);
+  --nl-shadow-md: 0 4px 10px rgba(24, 23, 20, 0.05), 0 20px 44px rgba(24, 23, 20, 0.08);
+  --nl-shadow-lg: 0 12px 32px rgba(24, 23, 20, 0.10), 0 40px 80px -20px rgba(24, 23, 20, 0.14);
   --nl-radius-sm: 10px;
-  --nl-radius-md: 16px;
-  --nl-radius-lg: 26px;
-  --nl-max: 1180px;
+  --nl-radius-md: 18px;
+  --nl-radius-lg: 24px;
+  --nl-max: 1160px;
   --nl-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --nl-font: 'Inter', system-ui, -apple-system, sans-serif;
   --nl-font-heading: 'General Sans', 'Inter', system-ui, sans-serif;
@@ -123,14 +125,15 @@
 }
 
 .noska-launch .nl-btn-primary {
-  background: linear-gradient(180deg, var(--nl-accent) 0%, var(--nl-accent-ink) 100%);
-  color: #fff;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08), 0 10px 24px rgba(109, 92, 255, 0.32);
+  background: #181714;
+  color: #FAF8F4;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08), 0 10px 24px rgba(24, 23, 20, 0.18);
 }
 
 .noska-launch .nl-btn-primary:hover {
+  background: #2B2924;
   transform: translateY(-2px);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.1), 0 16px 32px rgba(109, 92, 255, 0.4);
+  box-shadow: 0 4px 14px rgba(24, 23, 20, 0.24);
 }
 
 .noska-launch .nl-btn-secondary {
@@ -1557,7 +1560,7 @@
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(80, 60, 30, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   margin-top: 6px;
 }
 
@@ -1784,7 +1787,7 @@
   font-size: 13.5px;
   font-family: inherit;
   outline: none;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
@@ -1810,7 +1813,7 @@
   font-family: inherit;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(60, 45, 20, 0.25);
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
   margin-top: 4px;
 }
 
@@ -2780,7 +2783,7 @@
   box-shadow:
     0 12px 30px rgba(0, 0, 0, 0.18),
     inset 0 1px 1px rgba(255, 255, 255, 0.85);
-  transition: all 0.25s ease;
+  transition: transform 0.25s ease, background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .noska-launch .nl-card-share-btn:hover {
@@ -3158,7 +3161,7 @@
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
   white-space: nowrap;
 }
 
@@ -3186,7 +3189,7 @@
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .noska-launch .nl-platform-btn:hover {
@@ -3198,6 +3201,739 @@
 .noska-launch .nl-platform-btn.x-btn:hover { color: #000000; }
 .noska-launch .nl-platform-btn.wa-btn:hover { color: #25D366; }
 .noska-launch .nl-platform-btn.li-btn:hover { color: #0A66C2; }
+
+/* ================================================================
+   Gen-Z Interactive Launch Stage, Bento Grid & AI Showcase
+   ================================================================ */
+.noska-launch .nl-stage-shell {
+  max-width: 820px;
+  margin: 38px auto 0;
+  background: var(--nl-card);
+  border: 1px solid var(--nl-border-strong);
+  border-radius: 22px;
+  box-shadow: var(--nl-shadow-lg);
+  overflow: hidden;
+  text-align: left;
+}
+
+.noska-launch .nl-stage-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #FAF8F4;
+  border-bottom: 1px solid var(--nl-border);
+  flex-wrap: wrap;
+}
+
+.noska-launch .nl-stage-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.noska-launch .nl-stage-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--nl-border-strong);
+}
+
+.noska-launch .nl-stage-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #EFEAE0;
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.noska-launch .nl-stage-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--nl-text-secondary);
+  cursor: pointer;
+}
+
+.noska-launch .nl-stage-tab.is-active {
+  color: #FAF8F4;
+}
+
+.noska-launch .nl-stage-tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #181714;
+  z-index: 0;
+}
+
+.noska-launch .nl-stage-tab-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.noska-launch .nl-stage-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--nl-border-strong);
+  background: #FFFFFF;
+  color: var(--nl-text-secondary);
+}
+
+.noska-launch .nl-stage-body {
+  padding: 24px;
+  min-height: 270px;
+}
+
+.noska-launch .nl-stage-doc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.noska-launch .nl-stage-mono-tag {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--nl-signal);
+  margin-bottom: 4px;
+}
+
+.noska-launch .nl-stage-doc-head h3 {
+  font-size: 19px;
+}
+
+.noska-launch .nl-stage-progress-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--nl-accent-tint);
+  color: var(--nl-text);
+}
+
+.noska-launch .nl-stage-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.noska-launch .nl-stage-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--nl-border);
+  background: #FAF8F4;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.noska-launch .nl-stage-task:hover {
+  border-color: var(--nl-border-strong);
+  background: #FFFFFF;
+}
+
+.noska-launch .nl-stage-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--nl-border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #FFFFFF;
+}
+
+.noska-launch .nl-stage-check.is-checked {
+  background: var(--nl-success);
+  border-color: var(--nl-success);
+  color: #FFFFFF;
+}
+
+.noska-launch .nl-stage-task-text {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--nl-text);
+}
+
+.noska-launch .nl-stage-task.is-done .nl-stage-task-text {
+  text-decoration: line-through;
+  color: var(--nl-text-muted);
+}
+
+.noska-launch .nl-stage-task-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid var(--nl-border);
+  color: var(--nl-text-secondary);
+}
+
+.noska-launch .nl-stage-slash-bar {
+  margin-top: 14px;
+}
+
+.noska-launch .nl-stage-slash-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--nl-border-strong);
+  background: #FFFFFF;
+  color: var(--nl-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+
+.noska-launch .nl-stage-slash-btn:hover {
+  background: var(--nl-accent-tint);
+  transform: translateY(-1px);
+}
+
+.noska-launch .nl-stage-ai-note {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--nl-accent-tint);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nl-text);
+}
+
+.noska-launch .nl-stage-board-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.noska-launch .nl-stage-board-card {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--nl-border);
+  background: #FAF8F4;
+}
+
+.noska-launch .nl-stage-board-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.noska-launch .nl-stage-owner {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--nl-text-secondary);
+}
+
+.noska-launch .nl-stage-status {
+  border: none;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.noska-launch .nl-stage-status.status-done {
+  background: var(--nl-success-tint);
+  color: var(--nl-success);
+}
+
+.noska-launch .nl-stage-status.status-in-progress {
+  background: rgba(255, 79, 40, 0.12);
+  color: var(--nl-signal);
+}
+
+.noska-launch .nl-stage-status.status-todo {
+  background: #EFEAE0;
+  color: var(--nl-text-secondary);
+}
+
+.noska-launch .nl-stage-board-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--nl-text);
+}
+
+.noska-launch .nl-stage-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 76px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: #181714;
+  margin-bottom: 14px;
+}
+
+.noska-launch .nl-stage-wave-bar {
+  width: 5px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--nl-sand);
+  transform-origin: center;
+}
+
+.noska-launch .nl-stage-voice-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--nl-border);
+  background: #FAF8F4;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.noska-launch .nl-stage-mcp-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.noska-launch .nl-stage-mcp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--nl-border-strong);
+  background: #FAF8F4;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--nl-text);
+  cursor: pointer;
+}
+
+.noska-launch .nl-stage-mcp-pill.is-active {
+  background: #181714;
+  border-color: #181714;
+  color: #FAF8F4;
+}
+
+.noska-launch .nl-stage-terminal {
+  padding: 16px;
+  border-radius: 14px;
+  background: #181714;
+  color: #FAF8F4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.noska-launch .nl-stage-term-line {
+  display: flex;
+  gap: 8px;
+  color: var(--nl-sand);
+  margin-bottom: 6px;
+}
+
+.noska-launch .nl-stage-term-res {
+  color: #6EE7B7;
+}
+
+/* Bento Grid */
+.noska-launch .nl-bento-section {
+  padding: 84px 0;
+}
+
+.noska-launch .nl-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.noska-launch .nl-bento-card {
+  background: var(--nl-card);
+  border: 1px solid var(--nl-border);
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: var(--nl-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.noska-launch .nl-bento-span-2 {
+  grid-column: span 2;
+}
+
+.noska-launch .nl-bento-dark {
+  background: #181714;
+  color: #FAF8F4;
+  border-color: #181714;
+}
+
+.noska-launch .nl-bento-dark .nl-bento-num {
+  color: var(--nl-sand);
+}
+
+.noska-launch .nl-bento-sand {
+  background: #F1E7D6;
+  border-color: #DFD0B7;
+}
+
+.noska-launch .nl-bento-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--nl-text-muted);
+}
+
+.noska-launch .nl-bento-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.noska-launch .nl-bento-card h3 {
+  font-size: 19px;
+}
+
+.noska-launch .nl-bento-card p {
+  font-size: 13.5px;
+  color: var(--nl-text-secondary);
+  line-height: 1.55;
+}
+
+.noska-launch .nl-bento-cmd-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.noska-launch .nl-bento-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--nl-border-strong);
+  background: #FAF8F4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--nl-text);
+  cursor: pointer;
+}
+
+.noska-launch .nl-bento-chip.is-active {
+  background: #181714;
+  border-color: #181714;
+  color: #FAF8F4;
+}
+
+.noska-launch .nl-bento-console {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #FAF8F4;
+  border: 1px solid var(--nl-border);
+  font-size: 12.5px;
+  color: var(--nl-text);
+}
+
+.noska-launch .nl-bento-stat-stack {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.noska-launch .nl-bento-stat-stack strong {
+  display: block;
+  font-size: 32px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #FAF8F4;
+}
+
+.noska-launch .nl-bento-stat-stack span {
+  font-size: 12.5px;
+  color: var(--nl-sand);
+}
+
+.noska-launch .nl-bento-seg {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: #EFEAE0;
+  gap: 2px;
+  align-self: flex-start;
+}
+
+.noska-launch .nl-bento-seg-btn {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--nl-text-secondary);
+  cursor: pointer;
+}
+
+.noska-launch .nl-bento-seg-btn.is-active {
+  color: #FAF8F4;
+}
+
+.noska-launch .nl-bento-seg-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #181714;
+}
+
+.noska-launch .nl-bento-seg-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.noska-launch .nl-bento-view-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.noska-launch .nl-bento-view-row {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #FAF8F4;
+  border: 1px solid var(--nl-border);
+  font-size: 12px;
+  color: var(--nl-text);
+}
+
+.noska-launch .nl-bento-conn-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.noska-launch .nl-bento-conn-badge {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #FAF8F4;
+  border: 1px solid var(--nl-border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--nl-text);
+}
+
+.noska-launch .nl-bento-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #CBB99B;
+  background: #FAF8F4;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #181714;
+  cursor: pointer;
+}
+
+.noska-launch .nl-bento-ascii-split {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.noska-launch .nl-bento-input-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5C584F;
+  margin-bottom: 5px;
+}
+
+.noska-launch .nl-bento-handle-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #CBB99B;
+  background: #FFFFFF;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  color: #181714;
+}
+
+.noska-launch .nl-bento-ascii-pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #181714;
+  color: #E3CFB3;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
+.noska-launch .nl-bento-toggle {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--nl-border-strong);
+  background: #FAF8F4;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nl-text);
+  cursor: pointer;
+}
+
+.noska-launch .nl-bento-toggle.is-on {
+  background: var(--nl-success-tint);
+  border-color: var(--nl-success);
+  color: var(--nl-success);
+}
+
+.noska-launch .nl-bento-toggle-knob {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* AI Showcase Tabs & Panel */
+.noska-launch .nl-showcase-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+
+.noska-launch .nl-showcase-tab {
+  position: relative;
+  border: 1px solid var(--nl-border-strong);
+  background: var(--nl-bg-alt);
+  border-radius: 999px;
+  padding: 9px 17px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--nl-text-secondary);
+  cursor: pointer;
+}
+
+.noska-launch .nl-showcase-tab.is-active {
+  border-color: #181714;
+  color: #FAF8F4;
+}
+
+.noska-launch .nl-showcase-tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #181714;
+}
+
+.noska-launch .nl-showcase-tab-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.noska-launch .nl-showcase-panel {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 36px;
+  background: var(--nl-bg-alt);
+  border: 1px solid var(--nl-border);
+  border-radius: var(--nl-radius-lg);
+  padding: 40px;
+  align-items: center;
+  min-height: 290px;
+}
+
+.noska-launch .nl-showcase-card {
+  background: #FAF8F4;
+  border: 1px solid var(--nl-border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--nl-shadow-sm);
+}
+
+.noska-launch .nl-showcase-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nl-text);
+  margin-bottom: 14px;
+}
+
+.noska-launch .nl-showcase-prompt {
+  background: #FFFFFF;
+  border: 1px solid var(--nl-border);
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.noska-launch .nl-showcase-output {
+  background: var(--nl-accent-tint);
+  border: 1px solid var(--nl-border-strong);
+  padding: 12px;
+  border-radius: 9px;
+  min-height: 76px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .noska-launch .nl-bento-grid {
+    grid-template-columns: 1fr;
+  }
+  .noska-launch .nl-bento-span-2 {
+    grid-column: span 1;
+  }
+  .noska-launch .nl-stage-board-grid,
+  .noska-launch .nl-showcase-panel,
+  .noska-launch .nl-bento-ascii-split {
+    grid-template-columns: 1fr;
+  }
+}
 .noska-launch .nl-platform-btn.tg-btn:hover { color: #229ED9; }
 
 .noska-launch .nl-share-close-btn {

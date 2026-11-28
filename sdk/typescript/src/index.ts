@@ -17,6 +17,8 @@ export interface NoskaOptions {
   apiKey: string;
   /** Full API base, e.g. https://<ref>.supabase.co/functions/v1/api-v1 */
   baseUrl: string;
+  /** API version header sent as `Noska-Version` (default: "2026-11-27"). */
+  noskaVersion?: string;
   fetchImpl?: typeof fetch;
   maxRetries?: number;
   timeoutMs?: number;
@@ -53,6 +55,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export class Noska {
   private apiKey: string;
   private baseUrl: string;
+  private noskaVersion: string;
   private fetchImpl: typeof fetch;
   private maxRetries: number;
   private timeoutMs: number;
@@ -71,12 +74,15 @@ export class Noska {
   automationRuns: RunsApi;
   webhooks: WebhooksApi;
   connections: ConnectionsApi;
+  users: UsersApi;
+  comments: CommentsApi;
 
   constructor(opts: NoskaOptions) {
     if (!opts.apiKey) throw new Error("Noska: apiKey is required");
     if (!opts.baseUrl) throw new Error("Noska: baseUrl is required");
     this.apiKey = opts.apiKey;
     this.baseUrl = opts.baseUrl.replace(/\/$/, "");
+    this.noskaVersion = opts.noskaVersion ?? "2026-11-27";
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.maxRetries = opts.maxRetries ?? 3;
     this.timeoutMs = opts.timeoutMs ?? 30_000;
@@ -95,6 +101,8 @@ export class Noska {
     this.automationRuns = new RunsApi(this, "automation-runs");
     this.webhooks = new WebhooksApi(this);
     this.connections = new ConnectionsApi(this);
+    this.users = new UsersApi(this);
+    this.comments = new CommentsApi(this);
   }
 
   /* ─── Core request pipeline ─── */
@@ -102,7 +110,7 @@ export class Noska {
   async request<T>(
     method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
-    opts: { query?: Record<string, string | undefined>; body?: unknown; idempotencyKey?: string } = {},
+    opts: { query?: Record<string, string | undefined>; body?: unknown; idempotencyKey?: string; headers?: Record<string, string> } = {},
   ): Promise<{ data: T; meta?: ListMeta & Record<string, unknown>; response: Response }> {
     const url = new URL(`${this.baseUrl}${path}`);
     for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -121,8 +129,10 @@ export class Noska {
           signal: ctrl.signal,
           headers: {
             Authorization: `Bearer ${this.apiKey}`,
+            "Noska-Version": this.noskaVersion,
             ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
             ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
+            ...(opts.headers ?? {}),
           },
           ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
         });
@@ -207,8 +217,14 @@ class PagesApi {
   create(body: Record<string, unknown>, idempotencyKey?: string) {
     return this.client.request<Record<string, unknown>>("POST", "/pages", { body, idempotencyKey });
   }
-  update(id: string, body: Record<string, unknown>) {
-    return this.client.request<Record<string, unknown>>("PATCH", `/pages/${id}`, { body });
+  update(id: string, body: Record<string, unknown>, opts?: { expectedVersion?: number }) {
+    const headers = opts?.expectedVersion !== undefined
+      ? { "If-Match": `"${opts.expectedVersion}"` }
+      : undefined;
+    return this.client.request<Record<string, unknown>>("PATCH", `/pages/${id}`, { body, headers });
+  }
+  restore(id: string) {
+    return this.client.request<Record<string, unknown>>("POST", `/pages/${id}/restore`, { body: {} });
   }
   trash(id: string) { return this.client.request<Record<string, unknown>>("DELETE", `/pages/${id}`); }
   listBlocks(pageId: string, type?: string) {
@@ -409,4 +425,19 @@ class ConnectionsApi {
   constructor(private client: Noska) {}
   list() { return this.client.request<{ connections: unknown[] }>("GET", "/connections"); }
   revoke(id: string) { return this.client.request<Record<string, unknown>>("DELETE", `/connections/${id}`); }
+}
+
+class UsersApi {
+  constructor(private client: Noska) {}
+  me() { return this.client.request<Record<string, unknown>>("GET", "/users/me"); }
+}
+
+class CommentsApi {
+  constructor(private client: Noska) {}
+  list(pageId: string) {
+    return this.client.request<unknown[]>("GET", "/comments", { query: { page_id: pageId } });
+  }
+  create(body: { page_id: string; body: string; block_id?: string | null }, idempotencyKey?: string) {
+    return this.client.request<Record<string, unknown>>("POST", "/comments", { body, idempotencyKey });
+  }
 }

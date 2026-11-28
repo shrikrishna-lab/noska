@@ -4,7 +4,7 @@ import {
   ArrowLeft, Mail, User as UserIcon, AtSign, Calendar, RefreshCcw, MessageSquare,
   FileText, CreditCard, Shield, Ban, Trash2, Clock, Activity, CheckCircle2, XCircle,
   MapPin, Save, Loader2, ImagePlus, Upload, Search, Filter, ChevronDown, ChevronRight,
-  Bot, Coins, Gauge, UserCheck, Crown, ShieldCheck, X, Undo2, Database, HardDrive,
+  Bot, Coins, Gauge, Gift, UserCheck, Crown, ShieldCheck, X, Undo2, Database, HardDrive,
   Plus, Minus, PencilLine, Archive, CalendarDays, List, Sparkles, Copy, Check, Zap, Layers,
   Download, FileSpreadsheet, Maximize2, Split, Code2, ExternalLink, ArrowRight, KeyRound, Link2,
 } from "lucide-react";
@@ -34,6 +34,11 @@ import {
   type UserStorageRow, type AdminUserActionRow, type UserAuditDetailRow,
   type UserAiChatRow,
 } from "@/lib/queries";
+import {
+  useBillingPlans, useTopupProducts, useAdminGrantSubscription, useUserBillingSubs,
+  useCreateOverride, useGrantTopupCredits,
+  type BillingPlanRow, type TopupProductRow,
+} from "@/lib/billing-queries";
 import { useAuth } from "@/lib/auth";
 import { hasRole, ROLE_LABELS } from "@/lib/rbac";
 import { adminApi } from "@/lib/admin-api";
@@ -41,6 +46,8 @@ import { formatRelativeTime, initialsFromName, formatCurrency } from "@/lib/util
 import { useRealtimeInvalidate } from "@/lib/queries";
 import { pickImageFile } from "@/lib/filePicker";
 import { UserBillingSection } from "@/pages/billing/UserBillingSection";
+import { UserWorkspaceCompanySection } from "@/pages/UserWorkspaceCompanySection";
+import { useRestoreTrashedPage, usePermanentDeletePage } from "@/lib/queries";
 
 function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—";
@@ -321,10 +328,11 @@ function AvatarManager({ profile, canManage }: { profile: { id: string; user_nam
   );
 }
 
-function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string | null; username?: string | null; bio?: string | null; use_case?: string | null; workspace_name?: string | null; onboarding_complete?: boolean | null; role?: string | null } | null }) {  const update = useUpdateUserProfile();
+function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string | null; username?: string | null; email?: string | null; bio?: string | null; use_case?: string | null; workspace_name?: string | null; onboarding_complete?: boolean | null; role?: string | null } | null }) {  const update = useUpdateUserProfile();
   const [values, setValues] = useState({
     user_name: profile?.user_name ?? "",
     username: profile?.username ?? "",
+    email: profile?.email ?? "",
     bio: profile?.bio ?? "",
     use_case: profile?.use_case ?? "",
     workspace_name: profile?.workspace_name ?? "",
@@ -342,6 +350,7 @@ function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string
         id: profile.id,
         user_name: values.user_name || null,
         username: values.username || null,
+        email: values.email.trim() || null,
         bio: values.bio || null,
         use_case: values.use_case || null,
         workspace_name: values.workspace_name || null,
@@ -386,6 +395,10 @@ function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string
                 <X className="mr-1 h-3.5 w-3.5" /> Clear
               </Button>
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Email</Label>
+            <Input value={values.email} onChange={(e) => setValues((v) => ({ ...v, email: e.target.value }))} placeholder="user@example.com" className="h-9" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Workspace name</Label>
@@ -610,8 +623,8 @@ function StorageUsageCard({ storage }: { storage: UserStorageRow | null | undefi
           <p className="text-2xl font-bold">{formatBytes(total)}</p>
           <p className="pb-1 text-[11px] text-muted-foreground">total across {tables.length} tables</p>
         </div>
-        <div className="mt-4 space-y-3">
-          {tables.map((t) => (
+              <div className="mt-4 space-y-3">
+          {(tables as Array<{ table: string; label: string; rows: number; bytes: number }>).map((t) => (
             <div key={t.table}>
               <div className="mb-1 flex items-center justify-between text-[11px]">
                 <span className="flex items-center gap-1.5">
@@ -2179,6 +2192,309 @@ function ActivityLog({ clerkId, pages }: { clerkId: string | undefined; pages: A
   );
 }
 
+function GrantBenefitsCard({ profile }: { profile: { id: string; user_id?: string | null; user_name: string | null; email: string | null; bypass_waitlist?: boolean | null } | null }) {
+  const { data: plans, isLoading: plansLoading } = useBillingPlans();
+  const { data: topups, isLoading: topupsLoading } = useTopupProducts();
+  const grantSub = useAdminGrantSubscription();
+  const grantCredits = useGrantTopupCredits();
+  const createOverride = useCreateOverride();
+  const setBypass = useSetBypassWaitlist();
+
+  const [openSub, setOpenSub] = useState(false);
+  const [openCredits, setOpenCredits] = useState(false);
+  const [openOverride, setOpenOverride] = useState(false);
+  const [openBypass, setOpenBypass] = useState(false);
+
+  const [subForm, setSubForm] = useState({ plan_id: "", status: "active", amount: "", currency: "usd" });
+  const [creditsForm, setCreditsForm] = useState({ product_id: "", quantity: "1" });
+  const [overrideForm, setOverrideForm] = useState({ feature_key: "", enabled: true, limit_value: "", expires_days: "30" });
+  const [bypassVal, setBypassVal] = useState(Boolean(profile?.bypass_waitlist));
+
+  if (!profile) return null;
+  const targetUserId = profile.user_id || profile.id;
+
+  const handleGrantSub = async () => {
+    try {
+      await grantSub.mutateAsync({
+        user_id: targetUserId,
+        plan_id: subForm.plan_id || null,
+        status: subForm.status,
+        amount: subForm.amount ? Number(subForm.amount) : null,
+        currency: subForm.currency,
+        reason: `Admin granted subscription to ${profile.email || profile.user_name || "user"}`,
+      });
+      toast.success("Subscription granted");
+      setOpenSub(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to grant subscription");
+    }
+  };
+
+  const handleGrantCredits = async () => {
+    try {
+      await grantCredits.mutateAsync({
+        user_id: targetUserId,
+        product_id: creditsForm.product_id,
+        quantity: Number(creditsForm.quantity),
+        reason: `Admin granted credits to ${profile.email || profile.user_name || "user"}`,
+      });
+      toast.success("Credits granted");
+      setOpenCredits(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to grant credits");
+    }
+  };
+
+  const handleGrantOverride = async () => {
+    try {
+      await createOverride.mutateAsync({
+        user_id: targetUserId,
+        feature_key: overrideForm.feature_key,
+        enabled: overrideForm.enabled,
+        limit_value: overrideForm.limit_value ? Number(overrideForm.limit_value) : null,
+        expires_at: overrideForm.expires_days ? new Date(Date.now() + Number(overrideForm.expires_days) * 86400 * 1000).toISOString() : null,
+        reason: `Admin granted override to ${profile.email || profile.user_name || "user"}`,
+      });
+      toast.success("Entitlement override granted");
+      setOpenOverride(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to grant override");
+    }
+  };
+
+  const handleGrantBypass = async () => {
+    try {
+      await setBypass.mutateAsync({ id: profile.id, bypass_waitlist: bypassVal });
+      toast.success(bypassVal ? "Waitlist bypass enabled" : "Waitlist bypass disabled");
+      setOpenBypass(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to update bypass");
+    }
+  };
+
+  const benefit = (title: string, desc: string, Icon: React.ComponentType<{ className?: string }>, onClick: () => void, color: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex flex-col items-center gap-2 rounded-xl border p-4 hover:bg-accent transition-colors ${color}`}
+    >
+      <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${color.replace("hover:bg-accent", "")}`}>
+        <Icon className="h-5 w-5" />
+      </div>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <p className="text-[10px] text-muted-foreground text-center">{desc}</p>
+    </button>
+  );
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm flex items-center gap-2">
+          <Coins className="h-4 w-4" /> Grant Benefits
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {benefit("Subscription", "Grant a paid plan", CreditCard, () => setOpenSub(true), "bg-primary/5 text-primary border-primary/20")}
+          {benefit("Credits", "Add account credits", Gift, () => setOpenCredits(true), "bg-emerald-500/10 text-emerald-500 border-emerald-500/20")}
+          {benefit("Override", "Feature access override", Shield, () => setOpenOverride(true), "bg-violet-500/10 text-violet-500 border-violet-500/20")}
+          {benefit("Waitlist", "Skip the waitlist", Zap, () => setOpenBypass(true), "bg-amber-500/10 text-amber-500 border-amber-500/20")}
+        </div>
+
+        {/* Grant Subscription Dialog */}
+        <Dialog open={openSub} onOpenChange={setOpenSub}>
+          <DialogContent className="sm:max-w-[380px]">
+            <DialogHeader>
+              <DialogTitle>Grant Subscription</DialogTitle>
+              <DialogDescription>Assign a plan to {profile.user_name || profile.email || "this user"}.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Plan</Label>
+                <Select value={subForm.plan_id} onValueChange={(v) => setSubForm((f) => ({ ...f, plan_id: v }))}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder="Select plan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {!plansLoading && plans && plans.length > 0 ? (
+                      (plans as BillingPlanRow[]).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)
+                    ) : (
+                      <div className="px-2 py-1.5 text-xs text-muted-foreground">No plans available</div>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Status</Label>
+                  <Select value={subForm.status} onValueChange={(v) => setSubForm((f) => ({ ...f, status: v }))}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="active" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="trialing">Trialing</SelectItem>
+                      <SelectItem value="past_due">Past Due</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Amount</Label>
+                  <Input
+                    type="number"
+                    value={subForm.amount}
+                    onChange={(e) => setSubForm((f) => ({ ...f, amount: e.target.value }))}
+                    placeholder="0.00"
+                    className="h-9"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Currency</Label>
+                  <Input
+                    value={subForm.currency}
+                    onChange={(e) => setSubForm((f) => ({ ...f, currency: e.target.value }))}
+                    placeholder="usd"
+                    className="h-9"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="outline" size="sm" onClick={() => setOpenSub(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleGrantSub} disabled={grantSub.isPending || !subForm.plan_id}>
+                {grantSub.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Grant
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Grant Credits Dialog */}
+        <Dialog open={openCredits} onOpenChange={setOpenCredits}>
+          <DialogContent className="sm:max-w-[380px]">
+            <DialogHeader>
+              <DialogTitle>Grant Credits</DialogTitle>
+              <DialogDescription>Add account credits to {profile.user_name || profile.email || "this user"}.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Product</Label>
+                <Select value={creditsForm.product_id} onValueChange={(v) => setCreditsForm((f) => ({ ...f, product_id: v }))}>
+                  <SelectTrigger className="h-9"><SelectValue placeholder="Select product" /></SelectTrigger>
+                  <SelectContent>
+                    {!topupsLoading && topups && topups.length > 0 ? (
+                      (topups as TopupProductRow[]).map((t) => <SelectItem key={t.id} value={t.id}>{t.name} ({t.credits} credits)</SelectItem>)
+                    ) : (
+                      <div className="px-2 py-1.5 text-xs text-muted-foreground">No products available</div>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Quantity</Label>
+                <Input
+                  type="number"
+                  value={creditsForm.quantity}
+                  onChange={(e) => setCreditsForm((f) => ({ ...f, quantity: e.target.value }))}
+                  placeholder="1"
+                  className="h-9"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="outline" size="sm" onClick={() => setOpenCredits(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleGrantCredits} disabled={grantCredits.isPending || !creditsForm.product_id}>
+                {grantCredits.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Grant
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Grant Override Dialog */}
+        <Dialog open={openOverride} onOpenChange={setOpenOverride}>
+          <DialogContent className="sm:max-w-[380px]">
+            <DialogHeader>
+              <DialogTitle>Grant Entitlement Override</DialogTitle>
+              <DialogDescription>Override a feature flag or limit for {profile.user_name || profile.email || "this user"}.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Feature Key</Label>
+                <Input
+                  value={overrideForm.feature_key}
+                  onChange={(e) => setOverrideForm((f) => ({ ...f, feature_key: e.target.value }))}
+                  placeholder="e.g. pro_features"
+                  className="h-9"
+                />
+              </div>
+              <div className="flex items-end justify-between gap-3 rounded-lg border px-3 py-2">
+                <div>
+                  <p className="text-xs font-medium">Enabled</p>
+                  <p className="text-[11px] text-muted-foreground">Feature is active when on.</p>
+                </div>
+                <Switch checked={overrideForm.enabled} onCheckedChange={(v) => setOverrideForm((f) => ({ ...f, enabled: v }))} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Limit Value</Label>
+                  <Input
+                    type="number"
+                    value={overrideForm.limit_value}
+                    onChange={(e) => setOverrideForm((f) => ({ ...f, limit_value: e.target.value }))}
+                    placeholder="optional"
+                    className="h-9"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Expires (days)</Label>
+                  <Input
+                    type="number"
+                    value={overrideForm.expires_days}
+                    onChange={(e) => setOverrideForm((f) => ({ ...f, expires_days: e.target.value }))}
+                    placeholder="30"
+                    className="h-9"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="outline" size="sm" onClick={() => setOpenOverride(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleGrantOverride} disabled={createOverride.isPending || !overrideForm.feature_key}>
+                {createOverride.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Grant
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Grant Waitlist Bypass Dialog */}
+        <Dialog open={openBypass} onOpenChange={setOpenBypass}>
+          <DialogContent className="sm:max-w-[380px]">
+            <DialogHeader>
+              <DialogTitle>Waitlist Bypass</DialogTitle>
+              <DialogDescription>Allow {profile.user_name || profile.email || "this user"} to skip the waitlist.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium">Bypass enabled</p>
+                  <p className="text-[11px] text-muted-foreground">This account skips the waitlist and gets access immediately.</p>
+                </div>
+                <Switch checked={bypassVal} onCheckedChange={setBypassVal} disabled={setBypass.isPending} />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                When enabled, the user gets immediate access without waiting for approval.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="outline" size="sm" onClick={() => setOpenBypass(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleGrantBypass} disabled={setBypass.isPending}>
+                {setBypass.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Save
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function UserDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -2191,6 +2507,8 @@ export function UserDetail() {
   const profile = profileRows?.[0];
 
   const { data: subscriptions } = useUserSubscriptions(id, profile?.user_id ?? undefined);
+  const { data: billingSubs } = useUserBillingSubs(profile?.user_id ?? undefined);
+  const { data: billingPlans } = useBillingPlans();
   const { data: chats, refetch: refreshChats, isFetching: refreshingChats } = useUserAiChats(profile?.user_id ?? undefined);
   const { data: pages } = useUserPages(profile?.user_id ?? undefined);
   const { data: audit, refetch: refreshAudit, isFetching: refreshingAudit } = useUserAuditDetail(profile?.user_id ?? undefined);
@@ -2207,13 +2525,35 @@ export function UserDetail() {
   const hardBanUser = useHardBanUser();
   const deleteUser = useDeleteUserData();
   const unbanUser = useUnbanUser();
+  const restorePage = useRestoreTrashedPage();
+  const permanentDeletePage = usePermanentDeletePage();
+
+  const handleExportUserJson = () => {
+    if (!profile) return;
+    const payload = {
+      profile,
+      summary,
+      subscriptions: subscriptions ?? [],
+      pages: (pages ?? []).map((pg) => ({ id: pg.id, title: pg.title, trashed: pg.trashed, updated_at: pg.updated_at })),
+      chatsCount: chats?.length ?? 0,
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `noska-user-${profile.username || profile.id}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Exported user JSON");
+  };
 
   const summary = useMemo(() => ({
     pages: pages?.length ?? 0,
     chats: chats?.length ?? 0,
     audit: audit?.length ?? 0,
-    subscriptions: subscriptions?.length ?? 0,
-  }), [pages, chats, audit, subscriptions]);
+    subscriptions: Math.max(billingSubs?.length ?? 0, subscriptions?.length ?? 0),
+  }), [pages, chats, audit, subscriptions, billingSubs]);
 
   const handleBack = () => navigate("/users");
 
@@ -2293,7 +2633,12 @@ export function UserDetail() {
     );
   }
 
-  const activeSub = subscriptions?.find((s) => s.status === "active");
+  const activeBillingSub = billingSubs?.find((s) => s.status === "active" || s.status === "trialing");
+  const activeBillingPlanName = activeBillingSub?.plan_id
+    ? (billingPlans as BillingPlanRow[] | undefined)?.find((p) => p.id === activeBillingSub.plan_id)?.name
+    : null;
+  const activeLegacySub = subscriptions?.find((s) => s.status === "active");
+  const activePlanLabel = activeBillingPlanName || activeLegacySub?.plan || null;
 
   return (
     <div className="p-6 space-y-6">
@@ -2301,15 +2646,30 @@ export function UserDetail() {
         <Button variant="ghost" size="sm" onClick={handleBack}>
           <ArrowLeft className="mr-1.5 h-4 w-4" /> Back to Users
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!profile.user_id || refreshingChats || refreshingAudit}
-          onClick={() => Promise.all([refreshChats(), refreshAudit()])}
-        >
-          <RefreshCcw className={`mr-1.5 h-4 w-4 ${refreshingChats || refreshingAudit ? "animate-spin" : ""}`} />
-          Refresh chats and activity
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void navigator.clipboard?.writeText(profile.user_id || profile.id);
+              toast.success("Copied User ID");
+            }}
+          >
+            <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy ID
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportUserJson}>
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export JSON
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!profile.user_id || refreshingChats || refreshingAudit}
+            onClick={() => Promise.all([refreshChats(), refreshAudit()])}
+          >
+            <RefreshCcw className={`mr-1.5 h-4 w-4 ${refreshingChats || refreshingAudit ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </div>
         {canManage && (
           <div className="flex gap-2">
             <Button variant="outline" size="sm" className="text-destructive" onClick={handleDelete}>
@@ -2330,8 +2690,8 @@ export function UserDetail() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold">{profile.user_name || "Unnamed"}</h1>
               <RoleBadge profile={profile} adminMatch={adminMatch} />
-              {activeSub ? (
-                <Badge variant="secondary" className="text-[10px]">Subscriber · {activeSub.plan}</Badge>
+              {activePlanLabel ? (
+                <Badge variant="secondary" className="text-[10px]">Plan · {activePlanLabel}</Badge>
               ) : (
                 <Badge variant="outline" className="text-[10px] text-muted-foreground">Free plan</Badge>
               )}
@@ -2386,6 +2746,9 @@ export function UserDetail() {
       {/* Access control (admin only) */}
       {canManage && <AccessCard profile={profile} />}
 
+      {/* Grant Benefits (admin only) */}
+      {canManage && <GrantBenefitsCard profile={profile} />}
+
       {/* Subscription */}
       <Card>
         <CardHeader className="pb-3">
@@ -2437,6 +2800,15 @@ export function UserDetail() {
       {/* Live billing subscription (new entitlement platform) */}
       <UserBillingSection clerkUserId={profile?.user_id ?? undefined} />
 
+      {/* Workspaces, Teams & Support Tickets */}
+      <UserWorkspaceCompanySection
+        clerkUserId={profile?.user_id ?? undefined}
+        profileId={profile.id}
+        userEmail={profile.email}
+        pages={pages}
+        canManage={canManage}
+      />
+
       {/* AI Chats - full width, prominent */}
       <UserDetailChatsCard chats={chats} />
 
@@ -2456,7 +2828,30 @@ export function UserDetail() {
                     <p className="text-sm font-medium truncate">{pg.title || "Untitled"}</p>
                     <p className="text-[11px] text-muted-foreground">Updated {pg.updated_at ? formatRelativeTime(pg.updated_at) : "recently"}</p>
                   </div>
-                  {pg.trashed && <Badge variant="outline" className="text-[10px] text-muted-foreground">Trashed</Badge>}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {pg.trashed && <Badge variant="outline" className="text-[10px] text-muted-foreground">Trashed</Badge>}
+                    {canManage && pg.trashed && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-[11px] text-emerald-500"
+                        onClick={() => void restorePage.mutateAsync(pg.id).then(() => toast.success("Page restored")).catch(() => toast.error("Restore failed"))}
+                      >
+                        <Undo2 className="h-3 w-3 mr-1" /> Restore
+                      </Button>
+                    )}
+                    {canManage && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 text-destructive"
+                        title="Permanently delete page"
+                        onClick={() => void permanentDeletePage.mutateAsync(pg.id).then(() => toast.success("Page deleted")).catch(() => toast.error("Delete failed"))}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

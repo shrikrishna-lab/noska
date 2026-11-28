@@ -31,6 +31,7 @@ import {
   RotateCw,
   AlertTriangle,
   Brain,
+  Eye,
 } from "lucide-react"
 import {
   AnimatePresence,
@@ -42,7 +43,7 @@ import { createPortal } from "react-dom"
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { aiManager } from "../../ai/AIManager"
-import { getAllProviders, stripProviderPrefix } from "../../ai/providers"
+import { getAllProviders, stripProviderPrefix, supportsVision as checkModelVision, supportsImageGeneration as checkModelImageGen } from "../../ai/providers"
 import { modelCatalogService, KNOWN_DEPRECATIONS, type ModelDeprecationInfo } from "../../ai/ModelCatalogService"
 import { modelRegistry } from "../../ai/models/ModelRegistry"
 import { modelCatalogSyncService } from "../../ai/models/ModelCatalogSyncService"
@@ -212,6 +213,7 @@ export type AiModel = {
   supportsFast?: boolean
   supportsThinking?: boolean
   supportsImageGeneration?: boolean
+  supportsVision?: boolean
   defaultEffort?: AiModelEffort
   defaultContext?: string | number
   defaultFast?: boolean
@@ -222,7 +224,7 @@ export type AiModel = {
 }
 
 export type ModelCategory =
-  | "all" | "ready" | "free" | "flagship" | "reasoning" | "local" | "connect" | "sunset"
+  | "all" | "ready" | "free" | "flagship" | "vision" | "image_gen" | "reasoning" | "local" | "connect" | "sunset"
 
 /**
  * Single source of truth for category filtering, shared by the flat "All
@@ -256,6 +258,8 @@ export function matchesModelCategory(m: AiModel, category: ModelCategory, search
     return !isUnusable && (m.freeBadge === "[Free]" || m.freeBadge === "[Free • Limited]")
   }
   if (category === "flagship") return !isUnusable && (m.supportsThinking || m.supportsFast || m.providerType === "cloud")
+  if (category === "vision") return !isUnusable && Boolean(m.supportsVision)
+  if (category === "image_gen") return !isUnusable && Boolean(m.supportsImageGeneration)
   if (category === "reasoning") return !isUnusable && Boolean(m.supportsThinking)
   return true
 }
@@ -420,7 +424,8 @@ export function getRealAiModels(): AiModel[] {
           contexts: [ctxStr],
           supportsFast: m.capabilities.streaming,
           supportsThinking: m.capabilities.reasoning,
-          supportsImageGeneration: m.capabilities.imageGeneration,
+          supportsImageGeneration: checkModelImageGen(m.provider, m.id, m.capabilities.imageGeneration),
+          supportsVision: checkModelVision(m.provider, m.id, m.capabilities.vision),
           defaultEffort: m.capabilities.reasoning ? "high" : "medium",
           defaultContext: ctxStr,
           defaultFast: true,
@@ -477,6 +482,7 @@ export function getRealAiModels(): AiModel[] {
           supportsFast: isFast,
           supportsThinking: isDeepThink,
           supportsImageGeneration: isImageGenerationModel(m.id),
+          supportsVision: checkModelVision(p.id, m.id),
           defaultEffort: "high",
           defaultContext: ctxStr,
           defaultFast: isFast,
@@ -767,6 +773,9 @@ function ModelLabelParts({
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
       {model.supportsImageGeneration && <ImageIcon size={11} className="shrink-0 text-fuchsia-500" />}
+      {model.supportsVision && !model.supportsImageGeneration && (
+        <Eye size={11} className="shrink-0 text-sky-500/80" aria-label="Supports image view" />
+      )}
       <span className="text-foreground truncate font-medium">{model.label}</span>
       {model.freeBadge && (
         <span
@@ -1574,12 +1583,14 @@ function ModelSelectorDefaultItems() {
               They used to be hidden whenever a provider was selected, so
               picking a provider silently disabled every filter. */}
           {(!selectedProvider || activeTab === "models") && (
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none text-[10px]">
+            <div className="flex flex-wrap items-center gap-1 text-[10px] pt-0.5">
               {[
                 { id: "all", label: "All" },
                 { id: "ready", label: "🟢 Ready" },
                 { id: "free", label: "💚 Free" },
-                { id: "flagship", label: "⭐ Best Models" },
+                { id: "flagship", label: "⭐ Best" },
+                { id: "vision", label: "👁️ Vision" },
+                { id: "image_gen", label: "🎨 Image Gen" },
                 { id: "reasoning", label: "🧠 Reasoning" },
                 { id: "local", label: "💻 Local" },
                 { id: "connect", label: "🔌 Connect" },
@@ -1591,10 +1602,10 @@ function ModelSelectorDefaultItems() {
                   onClick={() => handleCategoryClick(cat.id)}
                   aria-pressed={modelCategory === cat.id}
                   className={cn(
-                    "px-2 py-0.5 rounded-md whitespace-nowrap transition-all cursor-pointer font-medium",
+                    "px-2 py-0.5 rounded-full whitespace-nowrap transition-all cursor-pointer font-medium",
                     modelCategory === cat.id
                       ? "bg-[#1c1b18] text-white dark:bg-white dark:text-[#18181a] font-semibold shadow-xs"
-                      : "bg-[#ede8df]/40 dark:bg-[#232328] text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white border border-[#e8e4db] dark:border-[#2e2e33]"
+                      : "bg-[#ede8df]/50 dark:bg-[#232328] text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white border border-[#e8e4db] dark:border-[#2e2e33]"
                   )}
                 >
                   {cat.label}
@@ -1898,6 +1909,26 @@ function ModelSelectorItem({ model }: { model: AiModel }) {
             {model.defaultContext || "128K"}
           </span>
 
+          {model.supportsImageGeneration && (
+            <span
+              className="text-[9px] px-1 py-0.2 rounded bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-400 font-semibold inline-flex items-center gap-0.5 shrink-0"
+              title="Supports image generation"
+            >
+              <ImageIcon size={9} />
+              <span>Image Gen</span>
+            </span>
+          )}
+
+          {model.supportsVision && (
+            <span
+              className="text-[9px] px-1 py-0.2 rounded bg-sky-500/15 text-sky-700 dark:text-sky-400 font-semibold inline-flex items-center gap-0.5 shrink-0"
+              title="Supports image view"
+            >
+              <Eye size={9} />
+              <span>Vision</span>
+            </span>
+          )}
+
           {model.supportsFast && (
             <span className="text-[9px] px-1 py-0.2 rounded bg-[#ede8df] dark:bg-white/10 text-[#706c64] dark:text-[#a09c94] font-semibold">
               Fast
@@ -2016,6 +2047,24 @@ function ModelSidePanelContent({ model }: { model: AiModel }) {
             <span>Reasoning</span>
             <span className="font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
               <Brain size={10} />
+              <span>Supported</span>
+            </span>
+          </div>
+        )}
+        {model.supportsImageGeneration && (
+          <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
+            <span>Image Generation</span>
+            <span className="font-medium text-fuchsia-600 dark:text-fuchsia-400 flex items-center gap-1">
+              <ImageIcon size={10} />
+              <span>Supported</span>
+            </span>
+          </div>
+        )}
+        {model.supportsVision && (
+          <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
+            <span>Vision</span>
+            <span className="font-medium text-sky-600 dark:text-sky-400 flex items-center gap-1">
+              <Eye size={10} />
               <span>Supported</span>
             </span>
           </div>
@@ -2165,6 +2214,7 @@ export interface AiPromptInputProps {
   defaultWebSearch?: boolean
   onWebSearchChange?: (active: boolean) => void
   onUploadFile?: () => void
+  hasAttachments?: boolean
   onSkills?: () => void
   onConnectors?: () => void
   getDictationTranscript?: () => string
@@ -3190,6 +3240,7 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
       defaultWebSearch = false,
       onWebSearchChange,
       onUploadFile,
+      hasAttachments = false,
       onSkills,
       onConnectors,
       getDictationTranscript,
@@ -3244,7 +3295,7 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
     const fieldId = React.useId()
 
     const trimmed = value.trim()
-    const hasText = trimmed.length > 0
+    const hasText = trimmed.length > 0 || hasAttachments
     const showPlaceholder = value.length === 0 && !focused
     const hasActiveTools = deepResearch || webSearch
     const dictating = dictationPhase !== "idle"
@@ -3298,9 +3349,9 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
     }, [resize])
 
     const submit = React.useCallback(() => {
-      if (disabled || status === "loading" || !trimmed) return
+      if (disabled || status === "loading" || (!trimmed && !hasAttachments)) return
       onSubmit?.(trimmed, modelSelection)
-    }, [disabled, status, trimmed, onSubmit, modelSelection])
+    }, [disabled, status, trimmed, hasAttachments, onSubmit, modelSelection])
 
     const toggleDictation = React.useCallback(() => {
       if (disabled) return

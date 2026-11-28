@@ -1,20 +1,20 @@
 // ============================================================================
-// Noska API v1 — the universal programmatic interface (Platform V5)
+// Noska API v1 â€” the universal programmatic interface (Platform V5)
 //
-// Deploy WITHOUT Supabase JWT verification — requests authenticate with
-// Noska API keys (`Authorization: Bearer nsk_…`):
+// Deploy WITHOUT Supabase JWT verification â€” requests authenticate with
+// Noska API keys (`Authorization: Bearer nsk_â€¦`):
 //
 //   supabase functions deploy api-v1 --no-verify-jwt
 //
 // Architecture note (V5): this file contains NO business logic. Every route
 // is a thin adapter over the canonical capability layer in
-// supabase/functions/_shared/capabilities/* — the SAME implementation MCP,
+// supabase/functions/_shared/capabilities/* â€” the SAME implementation MCP,
 // the agent runtime and automations use. Adapters only translate between
 // HTTP envelopes and capability results.
 //
 // Security model:
 //   * Keys stored as SHA-256 hashes (user_api_keys table).
-//   * Every capability call is owner-scoped internally — ids from request
+//   * Every capability call is owner-scoped internally â€” ids from request
 //     input are never trusted without ownership checks (IDOR-safe).
 //   * Scopes gate each route+method (least privilege).
 //   * Fixed-window rate limiting per key via consume_api_rate_limit RPC,
@@ -36,11 +36,22 @@ import * as intel from "../_shared/capabilities/intelligence.ts";
 /* Service client for housekeeping (rate limiting + idempotency replay). */
 const svc = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 
-const API_VERSION = "2026-08-24";
+const API_VERSION = "2026-11-27";
+const SUPPORTED_API_VERSIONS = new Set(["2026-08-24", "2026-11-27"]);
+const MAX_REQUEST_BYTES = 500 * 1024;
 const RATE_LIMIT_PER_MINUTE = 60;
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
-/* ─── Scopes ─── */
+const ALLOWED_PAGE_CREATE_FIELDS = new Set([
+  "title", "icon", "cover", "parent_id", "workspace_id",
+  "favorite", "tags", "blocks", "markdown", "hidden_from_recents",
+]);
+const ALLOWED_PAGE_UPDATE_FIELDS = new Set([
+  "title", "icon", "cover", "parent_id", "favorite",
+  "trashed", "tags", "blocks", "markdown", "hidden_from_recents", "expected_version",
+]);
+
+/* â”€â”€â”€ Scopes â”€â”€â”€ */
 
 export const SCOPES = [
   // content (V1 names preserved; learning:* accepted as alias of reviews:*)
@@ -77,7 +88,7 @@ export const SCOPES = [
 
 type Scope = (typeof SCOPES)[number];
 
-/* ─── Errors ─── */
+/* â”€â”€â”€ Errors â”€â”€â”€ */
 
 class ApiError extends Error {
   status: number;
@@ -107,31 +118,37 @@ function errorResponse(err: ApiError, headers: Record<string, string>) {
   });
 }
 
-/* ─── CORS ─── */
+/* â”€â”€â”€ CORS â”€â”€â”€ */
 
-function corsHeaders(origin: string): Record<string, string> {
-  return {
+function corsHeaders(origin: string, apiVersion = API_VERSION): Record<string, string> {
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, Idempotency-Key, baggage, traceparent, sentry-trace",
-    "Access-Control-Expose-Headers": "X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Idempotency-Replayed",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, Idempotency-Key, Noska-Version, If-Match, baggage, traceparent, sentry-trace",
+    "Access-Control-Expose-Headers": "X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Idempotency-Replayed, X-Noska-API-Version, Deprecation, Sunset, ETag, Retry-After",
     "Content-Type": "application/json",
-    "X-Noska-API-Version": API_VERSION,
+    "X-Noska-API-Version": apiVersion,
   };
+  if (apiVersion === "2026-08-24") {
+    headers["Deprecation"] = "true";
+    headers["Sunset"] = "Wed, 27 May 2027 00:00:00 GMT";
+  }
+  return headers;
 }
 
 function allowedOrigin(origin: string): string {
-  if (!origin) return "https://app.noska.me";
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
-  if (/^https:\/\/([\w-]+\.)?noska\.me$/.test(origin)) return origin;
-  return "https://app.noska.me";
+  // Public Bearer-token API (no cookies): allow caller origin or "*" so
+  // browser Playgrounds, Tauri desktop, Vercel previews, and SDKs can call it.
+  if (!origin) return "*";
+  if (origin === "null") return "*";
+  return origin;
 }
 
 function getOrigin(req: Request): string {
   return allowedOrigin(req.headers.get("origin") || req.headers.get("referer") || "");
 }
 
-/* ─── Rate limiting ─── */
+/* â”€â”€â”€ Rate limiting â”€â”€â”€ */
 
 async function rateLimitHeaders(key: KeyRow): Promise<Record<string, string>> {
   const windowStart = new Date(Math.floor(Date.now() / 60000) * 60000);
@@ -161,7 +178,7 @@ async function rateLimitHeaders(key: KeyRow): Promise<Record<string, string>> {
   return headers;
 }
 
-/* ─── Helpers ─── */
+/* â”€â”€â”€ Helpers â”€â”€â”€ */
 
 function parseListParams(url: URL) {
   const limitRaw = parseInt(url.searchParams.get("limit") ?? "25", 10);
@@ -171,18 +188,57 @@ function parseListParams(url: URL) {
   return { limit, offset };
 }
 
-function requireJsonBody(req: Request): Promise<Record<string, unknown>> {
-  return req.json().then(
-    (body) => {
-      if (!body || typeof body !== "object" || Array.isArray(body)) {
-        throw new ApiError(400, "invalid_request", "Request body must be a JSON object.");
-      }
-      return body as Record<string, unknown>;
-    },
-    () => {
-      throw new ApiError(400, "invalid_request", "Request body is not valid JSON.");
-    },
-  );
+async function requireJsonBody(req: Request): Promise<Record<string, unknown>> {
+  const cl = Number(req.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(cl) && cl > MAX_REQUEST_BYTES) {
+    throw new ApiError(413, "payload_too_large", "Request body exceeds 500 KB limit.");
+  }
+  let raw: string;
+  try {
+    raw = await req.text();
+  } catch {
+    throw new ApiError(400, "invalid_request", "Unable to read request body.");
+  }
+  if (new TextEncoder().encode(raw).length > MAX_REQUEST_BYTES) {
+    throw new ApiError(413, "payload_too_large", "Request body exceeds 500 KB limit.");
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    throw new ApiError(400, "invalid_request", "Request body is not valid JSON.");
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new ApiError(400, "invalid_request", "Request body must be a JSON object.");
+  }
+  return body as Record<string, unknown>;
+}
+
+function assertAllowedFields(body: Record<string, unknown>, allowed: Set<string>, resource: string): void {
+  const unknown = Object.keys(body).filter((k) => !allowed.has(k));
+  if (unknown.length > 0) {
+    throw new ApiError(400, "invalid_request", `Unknown ${resource} field(s): ${unknown.join(", ")}.`);
+  }
+}
+
+function parseExpectedVersion(req: Request, body: Record<string, unknown>): number | null {
+  const ifMatch = req.headers.get("If-Match")?.trim();
+  if (ifMatch) {
+    const cleaned = ifMatch.replace(/^W\//, "").replace(/^"|"$/g, "");
+    const parsed = Number(cleaned);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      throw new ApiError(400, "invalid_request", "If-Match header must be a non-negative integer version.");
+    }
+    return parsed;
+  }
+  if (body.expected_version !== undefined) {
+    const parsed = Number(body.expected_version);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      throw new ApiError(400, "invalid_request", "expected_version must be a non-negative integer.");
+    }
+    return parsed;
+  }
+  return null;
 }
 
 function mapPage(row: Record<string, unknown>, opts: { withBlocks?: boolean } = {}) {
@@ -205,7 +261,7 @@ function mapPage(row: Record<string, unknown>, opts: { withBlocks?: boolean } = 
   return out;
 }
 
-/* ─── Idempotency (POST endpoints, 24h replay cache) ─── */
+/* â”€â”€â”€ Idempotency (POST endpoints, 24h replay cache) â”€â”€â”€ */
 
 interface CachedIdem {
   response_status: number;
@@ -258,7 +314,7 @@ function maybePruneHousekeeping(): void {
   }
 }
 
-/* ─── Route handlers ─── */
+/* â”€â”€â”€ Route handlers â”€â”€â”€ */
 
 type Handler = (ctx: {
   req: Request;
@@ -269,7 +325,7 @@ type Handler = (ctx: {
 }) => Promise<{ body: unknown; status?: number }>;
 
 const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Handler }> = [
-  // ══ Pages ══
+  // â•â• Pages â•â•
   {
     method: "GET",
     pattern: /^pages$/,
@@ -310,6 +366,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     scope: "pages:write",
     handler: async ({ req, url, key }) => {
       const body = await requireJsonBody(req);
+      assertAllowedFields(body, ALLOWED_PAGE_CREATE_FIELDS, "page");
       const created = await content.pages.create(key.user_id, body, {
         workspaceId: platform.resolveWorkspaceId(key, url.searchParams.get("workspace_id")),
       });
@@ -331,12 +388,93 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     scope: "pages:write",
     handler: async ({ req, pathParts, key }) => {
       const body = await requireJsonBody(req);
-      if (Object.keys(body).length === 0) {
+      assertAllowedFields(body, ALLOWED_PAGE_UPDATE_FIELDS, "page");
+      const expectedVersion = parseExpectedVersion(req, body);
+      const updatePayload = { ...body };
+      delete updatePayload.expected_version;
+      if (Object.keys(updatePayload).length === 0) {
         throw new ApiError(400, "invalid_request", "No updatable fields provided. See docs for the page schema.");
       }
-      await content.pages.update(key.user_id, pathParts[1], body);
+      if (expectedVersion !== null) {
+        const current = await content.pages.get(key.user_id, pathParts[1]);
+        const currentVersion = Number((current as Record<string, unknown>).version ?? 0);
+        if (currentVersion !== expectedVersion) {
+          throw new ApiError(409, "conflict_error", "Page version conflict. Fetch the latest page and retry.", {
+            expected_version: expectedVersion,
+            current_version: currentVersion,
+            current_state: mapPage(current, { withBlocks: false }),
+          });
+        }
+      }
+      await content.pages.update(key.user_id, pathParts[1], updatePayload);
       const page = await content.pages.get(key.user_id, pathParts[1]);
       return { body: { data: mapPage(page, { withBlocks: true }) } };
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^pages\/[\w-]+\/restore$/,
+    scope: "pages:write",
+    handler: async ({ pathParts, key }) => {
+      await content.pages.update(key.user_id, pathParts[1], { trashed: false });
+      const page = await content.pages.get(key.user_id, pathParts[1]);
+      return { body: { data: mapPage(page, { withBlocks: true }) } };
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^users\/me$/,
+    scope: "pages:read",
+    handler: async ({ key }) => ({
+      body: {
+        data: {
+          object: "user",
+          id: key.user_id,
+          key_id: key.id,
+          scopes: key.scopes,
+        },
+      },
+    }),
+  },
+  {
+    method: "GET",
+    pattern: /^comments$/,
+    scope: "pages:read",
+    handler: async ({ url, key }) => {
+      const pageId = url.searchParams.get("page_id")?.trim();
+      if (!pageId) throw new ApiError(400, "invalid_request", "page_id query parameter is required.");
+      await content.pages.get(key.user_id, pageId);
+      const { limit, offset } = parseListParams(url);
+      const { data, error } = await svc
+        .from("page_comments")
+        .select("id,page_id,block_id,author_id,body,resolved,created_at,updated_at")
+        .eq("page_id", pageId)
+        .order("created_at", { ascending: true })
+        .range(offset, offset + limit - 1);
+      if (error) throw new ApiError(500, "internal_error", error.message);
+      return { body: { data: data ?? [] } };
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^comments$/,
+    scope: "pages:write",
+    handler: async ({ req, key }) => {
+      const body = await requireJsonBody(req);
+      const pageId = typeof body.page_id === "string" ? body.page_id.trim() : "";
+      const text = typeof body.body === "string" ? body.body.trim() : "";
+      const blockId = typeof body.block_id === "string" ? body.block_id.trim() : null;
+      if (!pageId || !text) {
+        throw new ApiError(400, "invalid_request", "page_id and non-empty body are required.");
+      }
+      await content.pages.get(key.user_id, pageId);
+      const { data, error } = await svc
+        .from("page_comments")
+        .insert({ page_id: pageId, block_id: blockId, author_id: key.user_id, body: text })
+        .select("id,page_id,block_id,author_id,body,resolved,created_at,updated_at")
+        .single();
+      if (error) throw new ApiError(500, "internal_error", error.message);
+      return { body: { data }, status: 201 };
     },
   },
   {
@@ -349,7 +487,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Blocks ══
+  // â•â• Blocks â•â•
   {
     method: "GET",
     pattern: /^blocks$/,
@@ -365,7 +503,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Databases (database blocks embedded in pages) ══
+  // â•â• Databases (database blocks embedded in pages) â•â•
   {
     method: "GET",
     pattern: /^databases$/,
@@ -393,7 +531,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Tasks (todo blocks, rich V5 metadata) ══
+  // â•â• Tasks (todo blocks, rich V5 metadata) â•â•
   {
     method: "GET",
     pattern: /^tasks$/,
@@ -445,7 +583,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Reviews (spaced repetition cards; learning:* aliases accepted) ══
+  // â•â• Reviews (spaced repetition cards; learning:* aliases accepted) â•â•
   {
     method: "GET",
     pattern: /^reviews$/,
@@ -520,7 +658,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
       }
       const quality = Number(body.quality);
       if (![1, 2, 3, 4, 5].includes(quality)) {
-        throw new ApiError(400, "invalid_request", "quality must be one of 1 (Again), 3 (Hard), 4 (Good), 5 (Easy) — 1–5 per SM-2.");
+        throw new ApiError(400, "invalid_request", "quality must be one of 1 (Again), 3 (Hard), 4 (Good), 5 (Easy) â€” 1â€“5 per SM-2.");
       }
       const { state } = await content.learning.rate(key.user_id, body.page_id, String(body.block_id), quality);
       return { body: { data: { object: "review_card", block_id: body.block_id, page_id: body.page_id, state } } };
@@ -538,7 +676,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Search ══
+  // â•â• Search â•â•
   {
     method: "POST",
     pattern: /^search$/,
@@ -561,7 +699,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Workspaces ══
+  // â•â• Workspaces â•â•
   {
     method: "GET",
     pattern: /^workspaces$/,
@@ -608,7 +746,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
       ({ body: { data: await platform.workspaces.switchDefault(key, pathParts[1]) } }),
   },
 
-  // ══ Templates ══
+  // â•â• Templates â•â•
   {
     method: "GET",
     pattern: /^templates$/,
@@ -658,7 +796,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Dashboards ══
+  // â•â• Dashboards â•â•
   {
     method: "GET",
     pattern: /^dashboards$/,
@@ -699,7 +837,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
       ({ body: { data: await platform.dashboards.update(key.user_id, pathParts[1], { archived: true }) } }),
   },
 
-  // ══ Event bus ══
+  // â•â• Event bus â•â•
   {
     method: "GET",
     pattern: /^events$/,
@@ -712,7 +850,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
       }) } }),
   },
 
-  // ══ Webhooks ══
+  // â•â• Webhooks â•â•
   {
     method: "GET",
     pattern: /^webhooks$/,
@@ -769,7 +907,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
       }) } }),
   },
 
-  // ══ Connected accounts ══
+  // â•â• Connected accounts â•â•
   {
     method: "GET",
     pattern: /^connections$/,
@@ -784,7 +922,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
       ({ body: { data: await platform.connections.revoke(key.user_id, pathParts[1]) } }),
   },
 
-  // ══ Agents ══
+  // â•â• Agents â•â•
   {
     method: "GET",
     pattern: /^agents$/,
@@ -848,11 +986,11 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
           ? body.confirmation_mode as "auto" | "approval" : undefined),
         idempotencyKey: typeof body.idempotency_key === "string" ? body.idempotency_key : undefined,
       });
-      return { body: { data: result.body }, status: result.httpStatus === 200 ? 202 : result.httpStatus };
+      return { body: { data: result.body }, status: result.httpStatus };
     },
   },
 
-  // ══ Agent runs ══
+  // â•â• Agent runs â•â•
   {
     method: "GET",
     pattern: /^agent-runs\/[\w-]+$/,
@@ -876,7 +1014,7 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
     },
   },
 
-  // ══ Automations ══
+  // â•â• Automations â•â•
   {
     method: "GET",
     pattern: /^automations$/,
@@ -937,11 +1075,11 @@ const routes: Array<{ method: string; pattern: RegExp; scope: Scope; handler: Ha
         input: (body.input ?? body) as Record<string, unknown>,
         idempotencyKey: typeof body.idempotency_key === "string" ? body.idempotency_key : undefined,
       });
-      return { body: { data: result.body }, status: result.httpStatus === 200 ? 202 : result.httpStatus };
+      return { body: { data: result.body }, status: result.httpStatus };
     },
   },
 
-  // ══ Automation runs ══
+  // â•â• Automation runs â•â•
   {
     method: "GET",
     pattern: /^automation-runs\/[\w-]+$/,
@@ -991,7 +1129,7 @@ async function runSearch(key: KeyRow, q: string, limit: number) {
           page_id: page.id,
           page_title: page.title,
           type: b.type,
-          snippet: start > 0 ? "…" + text.slice(start, snippetIdx + needle.length + 60) + "…" : text.slice(0, needle.length + 100),
+          snippet: start > 0 ? "â€¦" + text.slice(start, snippetIdx + needle.length + 60) + "â€¦" : text.slice(0, needle.length + 100),
         };
         if (b.type === "todo" || b.type === "to_do") taskHits.push({ ...hit, checked: b.checked === true });
         else if (b.review) cardHits.push({ ...hit, next_review: (b.review as Record<string, unknown>).nextReview ?? null });
@@ -1020,25 +1158,34 @@ async function runSearch(key: KeyRow, q: string, limit: number) {
   };
 }
 
-/* ─── Request pipeline ─── */
+/* â”€â”€â”€ Request pipeline â”€â”€â”€ */
 
 Deno.serve(async (req: Request) => {
   const origin = getOrigin(req);
-  const baseHeaders = corsHeaders(origin);
+  const requestedVersion = req.headers.get("Noska-Version")?.trim();
+  const apiVersion = requestedVersion && SUPPORTED_API_VERSIONS.has(requestedVersion) ? requestedVersion : API_VERSION;
+  const baseHeaders = corsHeaders(origin, apiVersion);
 
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: baseHeaders });
+
+  if (requestedVersion && !SUPPORTED_API_VERSIONS.has(requestedVersion)) {
+    return errorResponse(
+      new ApiError(400, "invalid_version", `Unsupported Noska-Version "${requestedVersion}". Supported: ${[...SUPPORTED_API_VERSIONS].join(", ")}.`),
+      baseHeaders,
+    );
+  }
 
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/api-v1\/?/, "").replace(/^\/+|\/+$/g, "");
   const method = req.method.toUpperCase();
 
-  // Public service metadata — no auth, helps clients verify connectivity.
+  // Public service metadata â€” no auth, helps clients verify connectivity.
   if (path === "" && method === "GET") {
     return new Response(
       JSON.stringify({
         name: "Noska API",
         version: API_VERSION,
-        documentation: "Workspace → API Console → Docs",
+        documentation: "Workspace â†’ API Console â†’ Docs",
         endpoints: routes.map((r) => `${r.method} /v1/${r.pattern.source.replace(/\\\/[\w-]+\$$/, "/:id").replace(/[\^$]/g, "")}`),
         scopes: SCOPES,
       }),

@@ -409,6 +409,10 @@ Deno.serve(async (req: Request) => {
       if (!requireRole(admin, "admin")) return resError("Forbidden: admin role required", 403);
     } else if (body.action === "trigger") {
       if (!requireRole(admin, "admin")) return resError("Forbidden: admin role required to ship releases", 403);
+    } else if (body.action === "publish_draft") {
+      if (!requireRole(admin, "admin")) return resError("Forbidden: admin role required to publish releases", 403);
+    } else if (body.action === "cancel_run") {
+      if (!requireRole(admin, "admin")) return resError("Forbidden: admin role required to cancel runs", 403);
     } else if (body.action === "mobile_trigger") {
       if (!requireRole(admin, "admin")) return resError("Forbidden: admin role required to ship releases", 403);
     } else {
@@ -1253,11 +1257,48 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (body.action === "publish_draft") {
+      const tag = String(body.tag ?? "").trim();
+      if (!/^desktop-v/.test(tag)) return resError("Invalid desktop release tag", 400);
+      const listR = await gh<Array<{ id: number; tag_name: string; draft: boolean; html_url: string }>>(
+        token,
+        `/repos/${REPO}/releases?per_page=30`,
+      );
+      if (!listR.ok) return resError(`GitHub API ${listR.status}: ${listR.raw}`, 502);
+      const target = (listR.data ?? []).find((r) => r.tag_name === tag);
+      if (!target) return resError(`Release ${tag} not found`, 404);
+      const patchR = await gh<{ html_url: string }>(token, `/repos/${REPO}/releases/${target.id}`, {
+        method: "PATCH",
+        body: { draft: false },
+      });
+      if (!patchR.ok) return resError(`Publish failed: ${patchR.status} ${patchR.raw}`, 502);
+      await audit(admin, "release.published", { tag });
+      return res({ ok: true, tag, url: patchR.data?.html_url ?? target.html_url });
+    }
+
+    if (body.action === "cancel_run") {
+      const runId = Number(body.run_id);
+      if (!Number.isFinite(runId) || runId <= 0) return resError("Invalid run_id", 400);
+      const cancelR = await gh(token, `/repos/${REPO}/actions/runs/${runId}/cancel`, { method: "POST" });
+      if (!cancelR.ok && cancelR.status !== 202) {
+        return resError(`Cancel failed: ${cancelR.status} ${cancelR.raw}`, 502);
+      }
+      await audit(admin, "release.run_cancelled", { runId });
+      return res({ ok: true, runId });
+    }
+
     // ---- trigger ----
     const version = String(body.version ?? "").trim();
     if (!SEMVER.test(version)) {
       return resError("Invalid version: expected semver like 1.0.12", 400);
     }
+    const ALLOWED_PLATFORMS = new Set(["windows", "macos", "linux"]);
+    const rawPlatforms = Array.isArray(body.platforms) ? body.platforms : ["windows", "macos", "linux"];
+    const platforms = [...new Set(rawPlatforms.map((p: unknown) => String(p).toLowerCase().trim()).filter((p: string) => ALLOWED_PLATFORMS.has(p)))];
+    if (platforms.length === 0) {
+      return resError("Select at least one target platform (windows, macos, linux)", 400);
+    }
+    const platformTagSuffix = platforms.length < 3 ? ` [platforms:${platforms.join(",")}]` : "";
     const notes = String(body.notes ?? "").trim();
     const tag = `desktop-v${version}`;
 
@@ -1378,9 +1419,9 @@ Deno.serve(async (req: Request) => {
         tag,
         // Keep the tag message a one-liner; the full notes belong to the
         // release, not the tag object.
-        message: notesSource === "auto-generated"
+        message: (notesSource === "auto-generated"
           ? `Noska Desktop v${version} — auto-generated notes from all commits since ${lastTag.name}`
-          : notes || `Noska Desktop v${version}`,
+          : notes || `Noska Desktop v${version}`) + platformTagSuffix,
         object: commitSha,
         type: "commit",
         tagger: { name: `Noska Admin (${admin.name})`, email: admin.email },

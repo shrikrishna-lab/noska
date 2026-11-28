@@ -120,21 +120,22 @@ export default function CommandCenter({ onToast, onNavigate }: CommandCenterProp
         : "no_data";
 
   return (
-    <div className="p-6 max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/10 flex items-center justify-center">
-          <LayoutDashboard size={18} className="text-[var(--accent)]" />
+    <div className="flex-1 overflow-y-auto bg-white text-[#1c1b18]">
+      <div className="p-8 max-w-5xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center gap-3.5 mb-7">
+          <div className="w-10 h-10 rounded-xl bg-[#1c1b18] text-white flex items-center justify-center shrink-0">
+            <LayoutDashboard size={18} />
+          </div>
+          <div>
+            <h1 className="text-[28px] font-normal font-serif tracking-tight text-[#1c1b18] leading-tight">Command Center</h1>
+            <p className="text-xs text-[#706c64] mt-0.5">Your AI control center — agents, automations, and approvals at a glance.</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-[var(--text)]">Command Center</h1>
-          <p className="text-[11px] text-[var(--muted)]">Your AI control center — agents, automations, and approvals at a glance.</p>
-        </div>
-      </div>
 
-      {/* Intelligence Status Center (#4) — every value from real state */}
-      <section className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <h2 className="text-xs font-bold text-[var(--muted)] uppercase tracking-wider mb-3">Noska Intelligence</h2>
+        {/* Intelligence Status Center (#4) — every value from real state */}
+        <section className="mb-6 rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-5">
+          <h2 className="text-[11px] font-bold text-[#8c887f] uppercase tracking-wider mb-3">Noska Intelligence</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5">
           <StatusRow
             label="Runtime"
@@ -250,8 +251,8 @@ export default function CommandCenter({ onToast, onNavigate }: CommandCenterProp
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Active workers */}
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <h2 className="text-xs font-bold text-[var(--muted)] uppercase tracking-wider mb-3">Active Workers</h2>
+        <section className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-5">
+          <h2 className="text-[11px] font-bold text-[#8c887f] uppercase tracking-wider mb-3">Active Workers</h2>
           {activeAgents.length === 0 && activeAutomations.length === 0 ? (
             <EmptyLine icon={<Sparkles size={13} />} text="No active agents or automations yet." />
           ) : (
@@ -267,8 +268,8 @@ export default function CommandCenter({ onToast, onNavigate }: CommandCenterProp
         </section>
 
         {/* Recent activity */}
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <h2 className="text-xs font-bold text-[var(--muted)] uppercase tracking-wider mb-3">Recent Activity</h2>
+        <section className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-5">
+          <h2 className="text-[11px] font-bold text-[#8c887f] uppercase tracking-wider mb-3">Recent Activity</h2>
           {recentRuns.length === 0 ? (
             <EmptyLine icon={<Clock size={13} />} text="No executions yet." />
           ) : (
@@ -289,10 +290,10 @@ export default function CommandCenter({ onToast, onNavigate }: CommandCenterProp
       </div>
 
       {/* Usage (#20) — real aggregates from run history */}
-      <section className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <h2 className="text-xs font-bold text-[var(--muted)] uppercase tracking-wider mb-3">Usage</h2>
+      <section className="mt-4 rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-5">
+        <h2 className="text-[11px] font-bold text-[#8c887f] uppercase tracking-wider mb-3">Usage</h2>
         {runs.length === 0 ? (
-          <p className="text-[11px] text-[var(--muted)] py-2">
+          <p className="text-xs text-[#706c64] py-2">
             Your agent hasn't executed yet — usage appears here after the first run.
           </p>
         ) : (
@@ -300,7 +301,7 @@ export default function CommandCenter({ onToast, onNavigate }: CommandCenterProp
             <UsageCol label="Today" stats={usageToday} />
             <UsageCol label="This month" stats={usageMonth} />
             <div className="col-span-1 lg:col-span-2 space-y-1.5">
-              <p className="text-[10px] font-semibold text-[var(--secondary)]">Month highlights</p>
+              <p className="text-[10px] font-semibold text-[#706c64]">Month highlights</p>
               <MiniStat k="Tool calls" v={usageMonth.toolCalls} />
               <MiniStat k="Delegations" v={usageMonth.delegations} />
               <MiniStat k="Model calls" v={usageMonth.modelCalls} />
@@ -312,39 +313,40 @@ export default function CommandCenter({ onToast, onNavigate }: CommandCenterProp
 
       {/* Failures */}
       {failedRuns.length > 0 && (
-        <section className="mt-4 rounded-2xl border border-[var(--danger)]/20 bg-[var(--danger)]/[0.04] p-4">
-          <h2 className="text-xs font-bold text-[var(--danger)] flex items-center gap-1.5 uppercase tracking-wider mb-2">
+        <section className="mt-4 rounded-2xl border border-rose-500/20 bg-rose-500/[0.04] p-5">
+          <h2 className="text-[11px] font-bold text-rose-700 flex items-center gap-1.5 uppercase tracking-wider mb-2">
             <XCircle size={12} /> Failed Runs
           </h2>
           <div className="space-y-1">
             {failedRuns.map(run => (
               <div key={run.id} className="flex items-center gap-2 text-[11px]">
-                <XCircle size={9} className="text-[var(--danger)] shrink-0" />
-                <span className="text-[var(--text-secondary)] truncate">{run.errors[0] || run.summary || "Failed"}</span>
-                <span className="text-[9px] text-[var(--muted)] ml-auto shrink-0">{new Date(run.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                <XCircle size={9} className="text-rose-600 shrink-0" />
+                <span className="text-[#1c1b18] truncate">{run.errors[0] || run.summary || "Failed"}</span>
+                <span className="text-[9px] text-[#8c887f] ml-auto shrink-0">{new Date(run.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
               </div>
             ))}
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }
 
 function StatCard({ icon, label, value, total, tone }: { icon: React.ReactNode; label: string; value: string; total?: number; tone: "accent" | "warning" | "success" | "muted" }) {
   const color =
-    tone === "accent" ? "text-[var(--accent)] bg-[var(--accent)]/10" :
-    tone === "warning" ? "text-[var(--warning)] bg-[var(--warning)]/10" :
-    tone === "success" ? "text-[var(--success)] bg-[var(--success)]/10" :
-    "text-[var(--muted)] bg-[var(--surface-2)]/50";
+    tone === "accent" ? "text-[#1c1b18] bg-white border-[#e8e4db]" :
+    tone === "warning" ? "text-amber-700 bg-amber-500/10 border-amber-500/20" :
+    tone === "success" ? "text-emerald-700 bg-emerald-500/10 border-emerald-500/20" :
+    "text-[#8c887f] bg-white border-[#e8e4db]";
   return (
-    <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-      <div className={`w-7 h-7 rounded-lg flex items-center justify-center mb-2 ${color}`}>{icon}</div>
+    <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4">
+      <div className={`w-7 h-7 rounded-xl border flex items-center justify-center mb-2.5 ${color}`}>{icon}</div>
       <div className="flex items-baseline gap-1.5">
-        <span className="text-xl font-bold text-[var(--text)]">{value}</span>
-        {total !== undefined && total > 0 && <span className="text-[10px] text-[var(--muted)]">of {total}</span>}
+        <span className="text-xl font-semibold text-[#1c1b18]">{value}</span>
+        {total !== undefined && total > 0 && <span className="text-[10px] text-[#8c887f]">of {total}</span>}
       </div>
-      <p className="text-[9px] text-[var(--muted)] uppercase tracking-wider mt-0.5">{label}</p>
+      <p className="text-[10px] font-bold text-[#8c887f] uppercase tracking-wider mt-0.5">{label}</p>
     </motion.div>
   );
 }

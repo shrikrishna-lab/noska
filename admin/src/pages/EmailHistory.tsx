@@ -57,7 +57,7 @@ export function EmailHistory() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Email History" description="Complete history of all sent emails" />
 
       {stats && (

@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { motion } from "framer-motion";
 import { SPRING_PRESETS } from "../motion/MotionSystem";
+import { FloatingPortal } from "../../components/ui/FloatingPortal";
 import {
   Dna,
   X,
@@ -102,12 +103,13 @@ export default function NoteLineage({ page, pages, onClose }) {
   if (!page) return null;
 
   return (
+    <FloatingPortal onClose={onClose}>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[4px] flex items-center justify-center p-6"
-      onMouseDown={onClose}
+      className="fixed inset-0 z-[9999] pointer-events-auto bg-black/60 backdrop-blur-[4px] flex items-center justify-center p-6"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
         initial={{ scale: 0.96, opacity: 0, y: 15 }}
@@ -212,5 +214,6 @@ export default function NoteLineage({ page, pages, onClose }) {
         </div>
       </motion.div>
     </motion.div>
+    </FloatingPortal>
   );
 }

@@ -37,7 +37,7 @@ export function BrandSettings() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Brand Settings" description="Centralize your email branding">
         <Button onClick={handleSave} disabled={update.isPending}>
           <Save className="mr-1 h-4 w-4" /> {update.isPending ? "Saving..." : "Save Changes"}

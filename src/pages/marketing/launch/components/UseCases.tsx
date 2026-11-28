@@ -24,7 +24,6 @@ export function UseCases() {
     <section id="projects" className="nl-usecases">
       <div className="nl-container">
         <div className="nl-section-header">
-          <span className="nl-eyebrow">Use cases</span>
           <h2>Built for how you actually work.</h2>
           <p>Whatever you call your workflow, Noska bends to fit it.</p>
         </div>

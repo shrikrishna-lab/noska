@@ -459,7 +459,7 @@ export function EmailTemplates() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Email Templates" description="Create and manage email templates">
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={importing}>

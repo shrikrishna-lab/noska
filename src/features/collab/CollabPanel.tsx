@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Pencil, Keyboard, Moon, Eye, Users } from 'lucide-react';
 import { useDocumentPermissions, useCollabSession, useComments, useVersions, useNotifications, usePresenceUsers } from './hooks';
 import { formatAction } from './activity';
 import { searchUsersByUsername, type UserSearchResult } from '../../lib/supabaseService';
@@ -31,12 +32,16 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-function statusIcon(status: string): string {
+function StatusGlyph({ status }: { status: string }) {
   switch (status) {
-    case 'editing': return '✏️';
-    case 'typing': return '⌨️';
-    case 'idle': return '💤';
-    default: return '👁️';
+    case 'editing':
+      return <Pencil size={12} className="text-emerald-700" />;
+    case 'typing':
+      return <Keyboard size={12} className="text-[#1c1b18]" />;
+    case 'idle':
+      return <Moon size={12} className="text-[#8c887f]" />;
+    default:
+      return <Eye size={12} className="text-[#706c64]" />;
   }
 }
 
@@ -92,27 +97,39 @@ notificationCommentId, locked = false }: CollabPanelProps) {
   ];
 
   return (
-    <div className={`flex flex-col h-full bg-[var(--bg)] border-l border-[var(--border)] ${className || ''}`} style={{ width: 320 }}>
-      <div className="flex border-b border-[var(--border)]">
-        {tabs.map(t => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex-1 py-2.5 px-1 text-xs font-medium transition-colors relative ${
-              tab === t.key ? 'text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text-secondary)]'
-            }`}
-          >
-            {t.label}
-            {t.badge != null && t.badge > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[10px] font-bold text-white">
-                {t.badge}
-              </span>
-            )}
-            {tab === t.key && (
-              <div className="absolute bottom-0 left-2 right-2 h-0.5 bg-[var(--accent)] rounded-full" />
-            )}
-          </button>
-        ))}
+    <div className={`flex flex-col h-full bg-white text-[#1c1b18] border-l border-[#e8e4db] ${className || ''}`} style={{ width: 340 }}>
+      <div className="px-4 pt-3.5 pb-2.5 bg-[#f8f6f0] border-b border-[#e8e4db]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="grid h-6 w-6 place-items-center rounded-lg border border-[#e8e4db] bg-white text-[#1c1b18]">
+              <Users size={12} />
+            </span>
+            <h2 className="text-base font-normal font-serif text-[#1c1b18]">Collaboration Hub</h2>
+          </div>
+          <span className="rounded-full border border-[#e8e4db] bg-white px-2 py-0.5 font-mono text-[10px] text-[#706c64]">
+            {mergedSessions.length} active
+          </span>
+        </div>
+
+        <div className="mt-3 flex gap-1 rounded-xl border border-[#e8e4db] bg-[#ede8df] p-0.5">
+          {tabs.map(t => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`flex-1 py-1.5 px-1.5 rounded-lg text-[11px] font-medium transition-colors relative cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
+                tab === t.key ? 'bg-white text-[#1c1b18] shadow-2xs' : 'text-[#706c64] hover:text-[#1c1b18]'
+              }`}
+            >
+              <span>{t.label}</span>
+              {t.badge != null && t.badge > 0 && (
+                <span className="ml-1 inline-flex items-center justify-center min-w-[15px] h-3.5 px-1 rounded-full bg-[#1c1b18] text-[9px] font-bold text-white">
+                  {t.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -275,7 +292,10 @@ function PeopleTab({ sessions, otherUsers, permission, allPermissions, isOwner, 
               )}
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-[var(--text)] truncate">{s.user_name}</p>
-                <p className="text-[10px] text-[var(--muted)] capitalize">{statusIcon(s.status)} {s.status}</p>
+                <p className="inline-flex items-center gap-1 text-[11px] text-[#706c64] capitalize">
+                  <StatusGlyph status={s.status} />
+                  <span>{s.status}</span>
+                </p>
               </div>
               {s.user_id === userId && (
                 <span className="text-[10px] text-[var(--muted)] bg-[var(--hover)] px-1.5 py-0.5 rounded">You</span>

@@ -176,6 +176,7 @@ export async function clerkUsers(action: string, payload: Record<string, unknown
       const deleteRes = await clerkApi(`/users/${clerkId}`, "DELETE");
       if (!deleteRes.ok) console.error("Clerk user delete failed", await deleteRes.text());
 
+      // delete_user_data RPC archives the user into deleted_accounts and cleans up their data
       const { error } = await supabase.rpc("delete_user_data", {
         p_user_id: uuid,
         p_session_token: String(payload.sessionToken ?? ""),

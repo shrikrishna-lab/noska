@@ -30,6 +30,12 @@ import {
   streamEventsToTextWithTools,
   type StreamEvent,
 } from './core/StreamProtocol.js';
+import {
+  toOpenAIMessage,
+  toAnthropicMessage,
+  toGeminiParts,
+  type AIAttachment,
+} from './multimodal';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -44,6 +50,7 @@ export interface AIModel {
 export interface AIMessage {
   role: string;
   content: string;
+  attachments?: AIAttachment[];
 }
 
 export interface ProviderSendOpts {
@@ -188,6 +195,22 @@ export function supportsImageGeneration(providerId: string, model: string, capab
   return false;
 }
 
+export function supportsVision(providerId: string, model: string, capability?: boolean): boolean {
+  const id = String(model || "").toLowerCase();
+  // Explicit text-only models even if metadata is ambiguous
+  if (/nemotron-3\.5-lightning|deepseek-r1|deepseek-v3|deepseek-v4|llama-3\.1-|llama-3\.3-|gpt-3\.5/.test(id)) {
+    return false;
+  }
+  if (capability === true) return true;
+  if (capability === false) return false;
+  if (/vision|-vl\b|pixtral|llava|gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|\bo1\b|\bo3\b|\bo4\b|gemini|claude-3|claude-4|claude-(sonnet|opus|haiku)-4|qwen.*vl|llama-3\.2-.*vision|llama-4|nemotron.*vl|grok-2-vision|grok-3|grok-4|mistral-small-3|mistral-large/.test(id)) {
+    return true;
+  }
+  if (providerId === "anthropic" && /claude/.test(id)) return true;
+  if (providerId === "gemini" && !/embedding|imagen/.test(id)) return true;
+  return false;
+}
+
 async function blobToDataUrl(blob: Blob): Promise<string> {
   if (typeof FileReader !== "undefined") {
     return await new Promise<string>((resolve, reject) => {
@@ -221,15 +244,20 @@ async function resolveImagePayload(response: Response, request: ImageGenerationR
   const openAiBase64 = payload?.data?.[0]?.b64_json || payload?.data?.[0]?.image_base64;
   const geminiPart = payload?.candidates?.[0]?.content?.parts?.find((part: any) => part?.inlineData?.data || part?.inline_data?.data);
   const geminiBase64 = geminiPart?.inlineData?.data || geminiPart?.inline_data?.data;
+  const imagenBase64 = payload?.predictions?.[0]?.bytesBase64Encoded;
+  const openRouterImageUrl: string | undefined =
+    payload?.choices?.[0]?.message?.images?.[0]?.image_url?.url ||
+    payload?.choices?.[0]?.message?.images?.[0]?.url;
   const mimeType = normalizeImageMimeType(
     payload?.data?.[0]?.mime_type ||
     payload?.data?.[0]?.output_format ||
     geminiPart?.inlineData?.mimeType ||
     geminiPart?.inlineData?.mime_type ||
     geminiPart?.inline_data?.mime_type ||
+    payload?.predictions?.[0]?.mimeType ||
     "image/png"
   );
-  const base64 = openAiBase64 || geminiBase64;
+  const base64 = openAiBase64 || geminiBase64 || imagenBase64;
   if (base64) {
     return {
       dataUrl: imageDataUrlFromBase64(String(base64), mimeType),
@@ -240,7 +268,17 @@ async function resolveImagePayload(response: Response, request: ImageGenerationR
     };
   }
 
-  const remoteUrl = payload?.data?.[0]?.url || payload?.url;
+  if (openRouterImageUrl && /^data:image\//i.test(openRouterImageUrl)) {
+    const mimeMatch = openRouterImageUrl.match(/^data:(image\/[^;]+);/i);
+    return {
+      dataUrl: openRouterImageUrl,
+      mimeType: normalizeImageMimeType(mimeMatch?.[1] || "image/png"),
+      provider: request.providerId,
+      model: request.model,
+    };
+  }
+
+  const remoteUrl = payload?.data?.[0]?.url || payload?.url || openRouterImageUrl;
   if (remoteUrl && /^https:\/\//i.test(String(remoteUrl))) {
     const imageResponse = await fetch(String(remoteUrl), { signal: request.signal });
     if (imageResponse.ok) {
@@ -266,19 +304,59 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Ge
   if (!model) throw new Error("Image generation needs a model");
   const base = String(request.baseUrl || "").replace(/\/+$/, "");
   if (!base) throw new Error(`Provider ${request.providerId} has no image API base URL`);
+
+  if (request.providerId === "pollinations") {
+    const sizeMatch = String(request.size || "1024x1024").match(/^(\d+)x(\d+)$/i);
+    const width = sizeMatch ? Number(sizeMatch[1]) : 1024;
+    const height = sizeMatch ? Number(sizeMatch[2]) : 1024;
+    const seed = Math.floor(Math.random() * 1_000_000_000);
+    const url = `${base}/prompt/${encodeURIComponent(prompt)}?model=${encodeURIComponent(model)}&width=${width}&height=${height}&nologo=true&enhance=true&seed=${seed}`;
+    const response = await fetchWithTimeout(url, { method: "GET" }, request.signal, 120000);
+    if (!response.ok) {
+      throw classifyProviderError("pollinations", model, response.status, await response.text().catch(() => ""), response);
+    }
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("Pollinations returned an empty image");
+    const mimeType = normalizeImageMimeType(blob.type || "image/jpeg");
+    return {
+      dataUrl: await blobToDataUrl(blob),
+      mimeType,
+      provider: "pollinations",
+      model,
+    };
+  }
+
   const isGemini = request.providerId === "gemini";
-  const url = isGemini
-    ? `${base}/models/${encodeURIComponent(model.replace(/^models\//, ""))}:generateContent`
+  const isGeminiImagen = isGemini && /^imagen/i.test(model.replace(/^models\//, ""));
+  const isOpenRouter = request.providerId === "openrouter";
+  const cleanGeminiModel = encodeURIComponent(model.replace(/^models\//, ""));
+  const url = isGeminiImagen
+    ? `${base}/models/${cleanGeminiModel}:predict`
+    : isGemini
+    ? `${base}/models/${cleanGeminiModel}:generateContent`
+    : isOpenRouter
+    ? `${base}/chat/completions`
     : `${base}/images/generations`;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (request.apiKey) {
     if (isGemini) headers["x-goog-api-key"] = request.apiKey;
     else headers.Authorization = `Bearer ${request.apiKey}`;
   }
-  const body = isGemini
+  const body = isGeminiImagen
+    ? {
+        instances: [{ prompt }],
+        parameters: { sampleCount: 1 },
+      }
+    : isGemini
     ? {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
+      }
+    : isOpenRouter
+    ? {
+        model,
+        messages: [{ role: "user", content: prompt }],
+        modalities: ["image", "text"],
       }
     : {
         model,
@@ -616,7 +694,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         temperature: resolveTemperature(temperature, effort),
         messages: [
           ...(system ? [{ role: "system", content: system }] : []),
-          ...messages
+          ...messages.map(toOpenAIMessage)
         ]
       };
       if (effort) payload.reasoning = { effort };
@@ -651,7 +729,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         stream: true, ...openAiToolsPayload(tools),
         messages: [
           ...(system ? [{ role: "system", content: system }] : []),
-          ...messages
+          ...messages.map(toOpenAIMessage)
         ]
       };
       if (effort) payload.reasoning = { effort };
@@ -699,7 +777,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       try {
         const contents = messages.map(m => ({
           role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content }]
+          parts: toGeminiParts(m)
         }));
         const generationConfig: Record<string, any> = { maxOutputTokens: maxTokens, temperature: resolveTemperature(temperature, effort) };
         if (modelId.includes("3.7") || modelId.includes("3.6") || modelId.includes("3.5") || modelId.includes("2.5") || modelId.includes("thinking") || thinking) {
@@ -739,7 +817,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       try {
         const contents = messages.map(m => ({
           role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content }]
+          parts: toGeminiParts(m)
         }));
         const generationConfig: Record<string, any> = { maxOutputTokens: maxTokens, temperature: resolveTemperature(temperature, effort) };
         if (modelId.includes("3.7") || modelId.includes("3.6") || modelId.includes("3.5") || modelId.includes("2.5") || modelId.includes("thinking") || thinking) {
@@ -801,7 +879,7 @@ const PROVIDERS: Record<string, AIProvider> = {
           max_tokens: maxTokens,
           messages: [
             ...(system ? [{ role: "system", content: system }] : []),
-            ...messages
+            ...messages.map(toOpenAIMessage)
           ]
         };
         if (!isReasoning) {
@@ -838,7 +916,7 @@ const PROVIDERS: Record<string, AIProvider> = {
           stream: true, ...openAiToolsPayload(tools),
           messages: [
             ...(system ? [{ role: "system", content: system }] : []),
-            ...messages
+            ...messages.map(toOpenAIMessage)
           ]
         };
         if (!isReasoning) {
@@ -994,7 +1072,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             temperature: resolveTemperature(temperature, effort),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal);
@@ -1024,7 +1102,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             stream: true, ...openAiToolsPayload(tools),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal);
@@ -1063,7 +1141,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             model: modelId,
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "DeepSeek", modelId);
@@ -1087,7 +1165,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
             stream: true, ...openAiToolsPayload(tools),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "DeepSeek", modelId);
@@ -1129,7 +1207,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             model: modelId,
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "Mistral", modelId);
@@ -1153,7 +1231,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
             stream: true, ...openAiToolsPayload(tools),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "Mistral", modelId);
@@ -1195,7 +1273,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             model: modelId,
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "Together", modelId);
@@ -1219,7 +1297,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
             stream: true, ...openAiToolsPayload(tools),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "Together", modelId);
@@ -1258,7 +1336,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             model: modelId,
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "xAI", modelId);
@@ -1282,7 +1360,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort),
             stream: true, ...openAiToolsPayload(tools),
-            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages]
+            messages: [...(system ? [{ role: "system", content: system }] : []), ...messages.map(toOpenAIMessage)]
           })
         }, signal);
         await checkResponse(res, "xAI", modelId);
@@ -1326,7 +1404,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             top_p: 1,
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal, 45000);
@@ -1358,7 +1436,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             stream: true, ...openAiToolsPayload(tools),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal, 45000);
@@ -1434,7 +1512,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             model: modelId,
             max_tokens: maxTokens,
             ...(system ? { system } : {}),
-            messages: messages.map(m => ({ role: m.role, content: m.content }))
+            messages: messages.map(toAnthropicMessage)
           })
           : isResponses
             ? JSON.stringify(buildZenResponsesBody({
@@ -1452,7 +1530,7 @@ const PROVIDERS: Record<string, AIProvider> = {
               temperature: resolveTemperature(temperature, effort),
               messages: [
                 ...(system ? [{ role: "system", content: system }] : []),
-                ...messages
+                ...messages.map(toOpenAIMessage)
               ]
             });
 
@@ -1515,7 +1593,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             max_tokens: maxTokens,
             stream: true,
             ...(system ? { system } : {}),
-            messages: messages.map(m => ({ role: m.role, content: m.content }))
+            messages: messages.map(toAnthropicMessage)
           })
           : isResponses
             ? JSON.stringify(buildZenResponsesBody({
@@ -1534,7 +1612,7 @@ const PROVIDERS: Record<string, AIProvider> = {
               stream: true, ...openAiToolsPayload(tools),
               messages: [
                 ...(system ? [{ role: "system", content: system }] : []),
-                ...messages
+                ...messages.map(toOpenAIMessage)
               ]
             });
 
@@ -1601,7 +1679,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             options: { num_predict: maxTokens, temperature: resolveTemperature(temperature, effort) },
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal, 60000); // Ollama may need longer timeout for initial load
@@ -1627,7 +1705,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             options: { num_predict: maxTokens, temperature: resolveTemperature(temperature, effort) },
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal, 60000);
@@ -1685,7 +1763,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             temperature: resolveTemperature(temperature, effort),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal, 60000);
@@ -1716,7 +1794,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             stream: true, ...openAiToolsPayload(tools),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages
+              ...messages.map(toOpenAIMessage)
             ]
           })
         }, signal, 60000);
@@ -1788,7 +1866,7 @@ export function createCustomProvider(cfg: CustomProviderConfig): AIProvider {
             ...openAiToolsPayload(tools),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages,
+              ...messages.map(toOpenAIMessage),
             ],
           }),
         }, signal);
@@ -1815,7 +1893,7 @@ export function createCustomProvider(cfg: CustomProviderConfig): AIProvider {
             stream: true, ...openAiToolsPayload(tools),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
-              ...messages,
+              ...messages.map(toOpenAIMessage),
             ],
           }),
         }, signal);

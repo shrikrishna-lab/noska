@@ -64,34 +64,35 @@ export function CreateCompanyModal({ onClose }: CreateCompanyModalProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/45 dark:bg-black/65 backdrop-blur-md p-4 select-none"
+      className="fixed inset-0 z-[100000] flex items-center justify-center bg-[#1c1b18]/35 backdrop-blur-sm p-4 select-none"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 8 }}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 8 }}
-        transition={{ type: "spring", stiffness: 450, damping: 32 }}
-        className="w-full max-w-[460px] bg-white/95 dark:bg-[#161a23]/95 backdrop-blur-3xl border border-black/10 dark:border-white/10 rounded-3xl shadow-[0_30px_70px_-15px_rgba(0,0,0,0.35)] overflow-hidden flex flex-col"
+        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+        transition={{ duration: 0.18, ease: "easeOut" }}
+        className="w-full max-w-[460px] bg-white border border-[#e8e4db] rounded-3xl shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] overflow-hidden flex flex-col text-[#1c1b18]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
+        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[#e8e4db] bg-[#f8f6f0]/70">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500/20 via-purple-500/20 to-blue-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-xs">
-              <Building2 size={20} />
+            <div className="w-10 h-10 rounded-2xl bg-[#ede8df] border border-[#e8e4db] flex items-center justify-center text-[#1c1b18]">
+              <Building2 size={18} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-neutral-900 dark:text-white tracking-tight">
-                Create Organization
+              <h2 className="font-serif text-xl font-normal text-[#1c1b18] leading-tight">
+                Create Teamspace
               </h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                Set up your company workspace & teams
+              <p className="text-xs text-[#706c64] mt-0.5">
+                Set up your teamspace &amp; shared workspace
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] flex items-center justify-center text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+            aria-label="Close modal"
+            className="w-8 h-8 rounded-full hover:bg-[#ede8df] flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
           >
             <X size={15} />
           </button>
@@ -101,57 +102,57 @@ export function CreateCompanyModal({ onClose }: CreateCompanyModalProps) {
         {step === "done" ? (
           <div className="px-6 py-12 text-center space-y-3">
             <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", stiffness: 350, damping: 22 }}
-              className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-600 dark:text-emerald-400 shadow-xs"
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.2 }}
+              className="w-14 h-14 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] flex items-center justify-center mx-auto text-[#1c1b18]"
             >
-              <Check size={28} strokeWidth={2.5} />
+              <Check size={24} strokeWidth={2.2} />
             </motion.div>
-            <h3 className="text-base font-bold text-neutral-900 dark:text-white">Organization Created</h3>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">Opening your new workspace...</p>
+            <h3 className="font-serif text-xl font-normal text-[#1c1b18]">Teamspace Created</h3>
+            <p className="text-xs text-[#706c64]">Opening your new workspace...</p>
           </div>
         ) : (
           <div className="px-6 py-5 space-y-4">
             {/* Name */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Organization Name <span className="text-rose-500">*</span>
+              <label className="text-xs font-medium text-[#1c1b18]">
+                Teamspace Name <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="e.g. Acme Corporation, Linear Lab"
+                placeholder="e.g. Product Design, Noska Research"
                 maxLength={64}
-                className="w-full px-3.5 py-2.5 bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] focus:border-indigo-500 dark:focus:border-indigo-400 rounded-xl text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none transition-all shadow-2xs"
+                className="w-full px-3.5 py-2.5 bg-[#f8f6f0] border border-[#e8e4db] focus:border-[#1c1b18] focus:bg-white rounded-xl text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none transition-colors"
                 autoFocus
               />
             </div>
 
             {/* Slug */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              <label className="text-xs font-medium text-[#1c1b18]">
                 Workspace URL Slug
               </label>
-              <div className="flex items-center px-3.5 py-2.5 bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] focus-within:border-indigo-500 dark:focus-within:border-indigo-400 rounded-xl text-xs transition-all shadow-2xs">
-                <span className="text-neutral-400 select-none mr-0.5">noska.me/</span>
+              <div className="flex items-center px-3.5 py-2.5 bg-[#f8f6f0] border border-[#e8e4db] focus-within:border-[#1c1b18] focus-within:bg-white rounded-xl text-xs transition-colors">
+                <span className="text-[#8c887f] select-none mr-0.5">noska.me/</span>
                 <input
                   type="text"
                   value={slug}
                   onChange={(e) => handleSlugChange(e.target.value)}
-                  placeholder="acme-corp"
-                  className="flex-1 bg-transparent text-neutral-900 dark:text-white outline-none min-w-0"
+                  placeholder="product-design"
+                  className="flex-1 bg-transparent text-[#1c1b18] placeholder:text-[#8c887f] outline-none min-w-0"
                 />
                 {slug && (
                   checkingSlug ? (
-                    <Loader2 size={13} className="animate-spin text-neutral-400 shrink-0" />
+                    <Loader2 size={13} className="animate-spin text-[#8c887f] shrink-0" />
                   ) : slugAvailable ? (
-                    <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="flex items-center gap-1 text-[10px] font-medium text-[#1c1b18] bg-[#ede8df] px-2 py-0.5 rounded-full shrink-0">
                       <Check size={11} strokeWidth={2.5} /> Available
                     </span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-rose-500 bg-rose-500/10 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="text-[10px] font-medium text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full shrink-0">
                       Taken
                     </span>
                   )
@@ -161,21 +162,21 @@ export function CreateCompanyModal({ onClose }: CreateCompanyModalProps) {
 
             {/* Description */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Description <span className="text-neutral-400 font-normal">(optional)</span>
+              <label className="text-xs font-medium text-[#1c1b18]">
+                Description <span className="text-[#8c887f] font-normal">(optional)</span>
               </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="What does your company or team work on?"
+                placeholder="What does your team or organization work on?"
                 maxLength={200}
                 rows={2}
-                className="w-full px-3.5 py-2.5 bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] focus:border-indigo-500 dark:focus:border-indigo-400 rounded-xl text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none transition-all resize-none shadow-2xs"
+                className="w-full px-3.5 py-2.5 bg-[#f8f6f0] border border-[#e8e4db] focus:border-[#1c1b18] focus:bg-white rounded-xl text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none transition-colors resize-none"
               />
             </div>
 
             {error && (
-              <p className="text-xs font-medium text-rose-500 bg-rose-500/10 border border-rose-500/20 px-3.5 py-2 rounded-xl">
+              <p className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3.5 py-2 rounded-xl">
                 {error}
               </p>
             )}
@@ -184,26 +185,26 @@ export function CreateCompanyModal({ onClose }: CreateCompanyModalProps) {
 
         {/* Footer */}
         {step !== "done" && (
-          <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-black/[0.06] dark:border-white/[0.08] bg-black/[0.015] dark:bg-white/[0.02]">
+          <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-[#e8e4db] bg-[#f8f6f0]">
             <button
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-[#ede8df]/60 rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
               Cancel
             </button>
             <button
               onClick={handleCreate}
               disabled={!canCreate}
-              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-neutral-900 dark:bg-white hover:bg-neutral-800 dark:hover:bg-neutral-100 text-white dark:text-neutral-900 rounded-xl text-xs font-semibold shadow-xs disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer"
+              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c1b18]"
             >
               {step === "creating" ? (
                 <>
                   <Loader2 size={13} className="animate-spin" />
-                  <span>Creating Organization...</span>
+                  <span>Creating Teamspace...</span>
                 </>
               ) : (
                 <>
-                  <span>Create Organization</span>
+                  <span>Create Teamspace</span>
                   <ArrowRight size={13} />
                 </>
               )}

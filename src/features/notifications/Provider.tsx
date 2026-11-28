@@ -60,10 +60,10 @@ export function NotificationPlatformProvider({ userId, children, store = notific
   }, [userId, store]);
   return <StoreContext.Provider value={store}><IdentityErrorContext.Provider value={identityError}>{children}</IdentityErrorContext.Provider></StoreContext.Provider>;
 }
-export function NotificationNavigationBridge({ onPage, onInbox, onError, onSearch, onSettings }: { onPage: (pageId: string) => void; onInbox: () => void; onError: (message: string) => void; onSearch?: () => void; onSettings?: () => void }) {
+export function NotificationNavigationBridge({ onPage, onInbox, onError, onSearch, onSettings, onSpaces }: { onPage: (pageId: string) => void; onInbox: () => void; onError: (message: string) => void; onSearch?: () => void; onSettings?: () => void; onSpaces?: () => void }) {
   const store = useContext(StoreContext);
-  const callbacks = useRef({ onPage, onInbox, onError, onSearch, onSettings });
-  callbacks.current = { onPage, onInbox, onError, onSearch, onSettings };
+  const callbacks = useRef({ onPage, onInbox, onError, onSearch, onSettings, onSpaces });
+  callbacks.current = { onPage, onInbox, onError, onSearch, onSettings, onSpaces };
   useEffect(() => {
     let opening = false;
     let active = true;
@@ -84,6 +84,7 @@ export function NotificationNavigationBridge({ onPage, onInbox, onError, onSearc
       const action = (event as CustomEvent).detail;
       if (action === 'search') callbacks.current.onSearch?.();
       if (action === 'inbox') callbacks.current.onInbox();
+      if (action === 'spaces') callbacks.current.onSpaces?.();
       if (action === 'settings') callbacks.current.onSettings?.();
     };
     const handler = (event: Event) => {

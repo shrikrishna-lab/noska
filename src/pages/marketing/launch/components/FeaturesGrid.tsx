@@ -37,7 +37,6 @@ export function FeaturesGrid() {
     <section id="features" className="nl-features">
       <div className="nl-container">
         <div className="nl-section-header">
-          <span className="nl-eyebrow"><Sparkles size={12} /> Inside the workspace</span>
           <h2>Everything your team needs, built in.</h2>
           <p>Fifteen capabilities that usually live in fifteen different tools — here, they share one page.</p>
         </div>

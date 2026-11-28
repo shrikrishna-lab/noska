@@ -19,7 +19,7 @@
  *   // To cancel: controller.abort();
  */
 
-import { getProvider, getAllProviders, mockResponse, testProviderConnection, registerCustomProvider, unregisterCustomProvider, generateImage as generateProviderImage, supportsImageGeneration, type AIProvider, type ProviderSendOpts, type NativeToolSpec, type TokenUsageInfo, type GeneratedImage } from './providers.js';
+import { getProvider, getAllProviders, mockResponse, testProviderConnection, registerCustomProvider, unregisterCustomProvider, generateImage as generateProviderImage, supportsImageGeneration, supportsVision as checkModelVision, type AIProvider, type ProviderSendOpts, type NativeToolSpec, type TokenUsageInfo, type GeneratedImage } from './providers.js';
 import { buildContext, buildMinimalContext } from './ContextBuilder.js';
 import { buildAgentPrompt, getAgent } from './agents.js';
 import { initializeMemory, getMemory } from './memory.js';
@@ -31,6 +31,7 @@ import { buildOptimizedContext } from './core/ContextEngine.js';
 import { ConversationState } from './core/ConversationState.js';
 import { modelRegistry } from './models/ModelRegistry.js';
 import type { ProviderId } from './models/types.js';
+import type { AIAttachment } from './multimodal';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -74,6 +75,7 @@ interface HealthEntry {
 interface AISendOpts {
   system?: string;
   prompt?: string;
+  attachments?: AIAttachment[];
   page?: any;
   pages?: any[];
   agent?: string;
@@ -88,6 +90,7 @@ interface AIConversationMessage {
   role: string;
   text?: string;
   content?: string;
+  attachments?: AIAttachment[];
 }
 
 interface AISendConversationOpts {
@@ -472,29 +475,79 @@ class AIManager {
     return true;
   }
 
+  private _resolveImageGenerationTarget(): { providerId: string; apiKey?: string; baseUrl?: string; model: string } | null {
+    const provider = this.getActiveProvider();
+    if (provider) {
+      const model = this._resolveValidModel(provider, this.config.activeModel);
+      const metadata = modelRegistry.getModel(this.config.activeModel) || modelRegistry.getModel(model);
+      if (supportsImageGeneration(provider.id, model, metadata?.capabilities.imageGeneration)) {
+        const config = this.config.providers[provider.id] || {};
+        if (!provider.requiresKey || config.apiKey) {
+          return { providerId: provider.id, apiKey: config.apiKey, baseUrl: config.baseUrl || provider.baseUrl, model };
+        }
+      }
+    }
+
+    // Fallback: use any configured provider that supports image generation so chat models
+    // can still invoke `image_generate` without switching away from the chat model.
+    const candidates: Array<{ id: string; defaultImgModel: string }> = [
+      { id: "openai", defaultImgModel: "dall-e-3" },
+      { id: "gemini", defaultImgModel: "gemini-2.5-flash-image" },
+      { id: "together", defaultImgModel: "black-forest-labs/FLUX.1-schnell-Free" },
+      { id: "openrouter", defaultImgModel: "google/gemini-2.5-flash-image" },
+    ];
+    for (const c of candidates) {
+      const p = getProvider(c.id);
+      const cfg = this.config.providers[c.id];
+      if (p && cfg?.enabled !== false && (!p.requiresKey || cfg?.apiKey)) {
+        return {
+          providerId: p.id,
+          apiKey: cfg?.apiKey,
+          baseUrl: cfg?.baseUrl || p.baseUrl,
+          model: c.defaultImgModel,
+        };
+      }
+    }
+    // Zero-key free fallback via Pollinations.AI so image generation works
+    // even when using chat-only/free providers such as NVIDIA NIM.
+    return {
+      providerId: "pollinations",
+      baseUrl: "https://image.pollinations.ai",
+      model: "flux",
+    };
+  }
+
   supportsImageGeneration(): boolean {
+    return this._resolveImageGenerationTarget() !== null;
+  }
+
+  /** True when the currently selected model is a dedicated image-generation model (not a chat LLM). */
+  isActiveModelImageOnly(): boolean {
     const provider = this.getActiveProvider();
     if (!provider) return false;
     const model = this._resolveValidModel(provider, this.config.activeModel);
-    const metadata = modelRegistry.getModel(this.config.activeModel) || modelRegistry.getModel(model);
-    return supportsImageGeneration(provider.id, model, metadata?.capabilities.imageGeneration);
+    const id = String(model || "").toLowerCase();
+    return /dall-e|gpt-image|imagen|flux|stable-diffusion|sdxl|-image\b/.test(id);
+  }
+
+  supportsVision(targetModel?: string): boolean {
+    const provider = this.getActiveProvider();
+    if (!provider) return false;
+    const model = this._resolveValidModel(provider, targetModel || this.config.activeModel);
+    const metadata = modelRegistry.getModel(targetModel || this.config.activeModel) || modelRegistry.getModel(model);
+    return checkModelVision(provider.id, model, metadata?.capabilities.vision);
   }
 
   async generateImage({ prompt, size, quality, signal }: { prompt: string; size?: string; quality?: string; signal?: AbortSignal }): Promise<GeneratedImage> {
-    const provider = this.getActiveProvider();
-    if (!provider) throw configError("Image generation");
-    const model = this._resolveValidModel(provider, this.config.activeModel);
-    const metadata = modelRegistry.getModel(this.config.activeModel) || modelRegistry.getModel(model);
-    if (!supportsImageGeneration(provider.id, model, metadata?.capabilities.imageGeneration)) {
-      throw new Error(`The selected model "${model}" is not an image-generation model`);
+    const target = this._resolveImageGenerationTarget();
+    if (!target) {
+      throw new Error("No image-generation provider is configured. Add an OpenAI, Gemini, OpenRouter, or Together API key to generate images.");
     }
-    const config = this.config.providers[provider.id] || {};
-    if (provider.requiresKey && !config.apiKey) throw configError(provider.name);
     return await generateProviderImage({
-      providerId: provider.id,
-      apiKey: config.apiKey,
-      baseUrl: config.baseUrl || provider.baseUrl,
-      model,
+      providerId: target.providerId,
+      apiKey: target.apiKey,
+      baseUrl: target.baseUrl,
+      model: target.model,
       prompt,
       size,
       quality,
@@ -728,7 +781,7 @@ class AIManager {
   /**
    * Send an AI request (non-streaming) with retry and fallback
    */
-  async send({ system, prompt, page, pages, agent, maxTokens, effort, thinking, temperature, signal }: AISendOpts) {
+  async send({ system, prompt, attachments, page, pages, agent, maxTokens, effort, thinking, temperature, signal }: AISendOpts) {
     let contextString = "";
     if (page || pages) {
       contextString = buildContext({
@@ -758,7 +811,7 @@ class AIManager {
       throw configError(this.config.activeProvider || "Noska AI");
     }
 
-    const messages = [{ role: "user", content: prompt || "" }];
+    const messages = [{ role: "user", content: prompt || "", attachments }];
 
     return await withRetry(async () => {
       try {
@@ -816,7 +869,7 @@ class AIManager {
 
     const apiMessages = messages
       .filter(m => m.role === "user" || m.role === "assistant")
-      .map(m => ({ role: m.role, content: m.text || m.content || "" }));
+      .map(m => ({ role: m.role, content: m.text || m.content || "", attachments: m.attachments }));
 
     return await withRetry(async () => {
       const model = this._resolveValidModel(provider);
@@ -842,7 +895,7 @@ class AIManager {
   /**
    * Stream an AI response with cancellation, retry, and intelligence engine
    */
-  async stream({ system, prompt, messages, page, pages, agent, maxTokens, effort, thinking, temperature, onChunk, signal, tools, onUsage }: AIStreamOpts) {
+  async stream({ system, prompt, attachments, messages, page, pages, agent, maxTokens, effort, thinking, temperature, onChunk, signal, tools, onUsage }: AIStreamOpts) {
     let provider = this.getActiveProvider();
     let providerConfig = provider ? (this.config.providers[provider.id] || {}) : {};
     if (!provider || (provider.requiresKey && !providerConfig.apiKey)) {
@@ -909,7 +962,13 @@ class AIManager {
       contextResult.conversationStateContext,
       contextResult.userProfile,
     ].filter(Boolean);
-    const fullSystem = `${contextParts.join("\n\n---\n\n")}${this._buildReasoningDirective(effort || (intelligence.reasoningEffort === "high" || intelligence.reasoningEffort === "maximum" ? "high" : intelligence.reasoningEffort === "medium" ? "medium" : undefined), thinking)}`;
+    // When image attachments are present, inject a vision-awareness directive so
+    // text-only models that deny vision understand images WERE transmitted.
+    const hasImageAttachments = (attachments ?? []).some(a => a.kind === "image");
+    const visionNote = hasImageAttachments && this.supportsVision(resolvedModel)
+      ? "\n\n> **Vision active**: This message contains image attachment(s) sent as inline image_url parts. You can see and analyze them. Describe, interpret, and answer questions about the image content."
+      : "";
+    const fullSystem = `${contextParts.join("\n\n---\n\n")}${visionNote}${this._buildReasoningDirective(effort || (intelligence.reasoningEffort === "high" || intelligence.reasoningEffort === "maximum" ? "high" : intelligence.reasoningEffort === "medium" ? "medium" : undefined), thinking)}`;
 
     diagnostics.setModel(
       this.config.activeProvider || "unknown",
@@ -934,9 +993,11 @@ class AIManager {
       : rawHistory;
 
     // Ensure the current user prompt is strictly the final user message in the payload
-    const apiMessages: Array<{ role: string; content: string }> = [...historyMessages];
+    const apiMessages: Array<{ role: string; content: string; attachments?: AIAttachment[] }> = [...historyMessages];
     if (prompt && (!apiMessages.length || apiMessages[apiMessages.length - 1].content !== prompt || apiMessages[apiMessages.length - 1].role !== "user")) {
-      apiMessages.push({ role: "user", content: prompt });
+      apiMessages.push({ role: "user", content: prompt, attachments });
+    } else if (attachments?.length && apiMessages.length > 0 && apiMessages[apiMessages.length - 1].role === "user") {
+      apiMessages[apiMessages.length - 1] = { ...apiMessages[apiMessages.length - 1], attachments };
     }
 
     // ─── Stream with provider ──────────────────────────────────────

@@ -1,14 +1,31 @@
-// Admin → Billing → Subscriptions & Transactions: searchable/filterable table + CSV export.
-// Every number comes from live billing tables — no mocked metrics.
+// Admin → Billing → Subscriptions & Transactions: searchable/filterable table + grant + cancel + CSV export.
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { useBillingSubscriptions, useBillingPayments, useBillingPlans, useAdminCancelSubscription, downloadCSV, stripeDashboardUrl, type BillingPaymentRow, type BillingSubRow } from "@/lib/billing-queries";
+import {
+  useBillingSubscriptions,
+  useBillingPayments,
+  useBillingPlans,
+  useAdminCancelSubscription,
+  useAdminGrantSubscription,
+  downloadCSV,
+  stripeDashboardUrl,
+  type BillingPaymentRow,
+  type BillingSubRow,
+  type BillingPlanRow,
+} from "@/lib/billing-queries";
+import { useUsers } from "@/lib/queries";
 import toast from "react-hot-toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Plus, X } from "lucide-react";
 
 const STATUS_FILTERS = ["all", "paid", "failed", "refunded", "pending", "past_due", "cancelled"] as const;
 
@@ -16,9 +33,16 @@ export function BillingSubscriptions() {
   const subs = useBillingSubscriptions();
   const pays = useBillingPayments();
   const plans = useBillingPlans();
+  const { data: users } = useUsers();
   const cancel = useAdminCancelSubscription();
+  const grantSub = useAdminGrantSubscription();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>("all");
+  const [atPeriodEnd, setAtPeriodEnd] = useState(true);
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [grantUser, setGrantUser] = useState("");
+  const [grantPlan, setGrantPlan] = useState("");
+  const [grantStatus, setGrantStatus] = useState("active");
 
   const planName = (id: string | null) => (plans.data ?? []).find((p) => p.id === id)?.name ?? (id ? id.slice(0, 8) : "—");
 
@@ -46,12 +70,14 @@ export function BillingSubscriptions() {
     { key: "amount", label: "Amount", sortable: true, className: "text-right", render: (r) => `${r.currency ?? ""} ${Number(r.amount).toLocaleString("en-IN")}` },
     { key: "status", label: "Status", sortable: true, render: (r) => <Badge variant={r.status === "captured" || r.status === "paid" ? "success" : r.status === "failed" ? "destructive" : "secondary"}>{r.status}</Badge> },
     { key: "payment_method", label: "Provider", render: (r) => <span className="text-xs">{r.payment_method ?? "—"}</span>, hideOnMobile: true },
-    { key: "provider_payment_id", label: "Payment ID", render: (r) => {
-      const url = stripeDashboardUrl("payments", r.provider_payment_id);
-      return url
-        ? <a href={url} target="_blank" rel="noreferrer" className="font-mono text-xs text-blue-600 underline">{r.provider_payment_id}</a>
-        : <span className="font-mono text-xs">{r.provider_payment_id ?? "—"}</span>;
-    }, hideOnMobile: true },
+    {
+      key: "provider_payment_id", label: "Payment ID", render: (r) => {
+        const url = stripeDashboardUrl("payments", r.provider_payment_id);
+        return url
+          ? <a href={url} target="_blank" rel="noreferrer" className="font-mono text-xs text-blue-600 underline">{r.provider_payment_id}</a>
+          : <span className="font-mono text-xs">{r.provider_payment_id ?? "—"}</span>;
+      }, hideOnMobile: true,
+    },
     { key: "provider_order_id", label: "Order ID", render: (r) => <span className="font-mono text-xs">{(r.provider_order_id ?? "").slice(0, 18) || "—"}</span>, hideOnMobile: true },
     { key: "created_at", label: "Date", sortable: true, render: (r) => new Date(r.created_at).toLocaleDateString("en-IN") },
   ];
@@ -59,8 +85,12 @@ export function BillingSubscriptions() {
   if (subs.isLoading || pays.isLoading) return <LoadingState />;
 
   return (
-    <div>
-      <PageHeader title="Subscriptions & Transactions" description="Search, filter and export every billing transaction." />
+    <div className="p-6 space-y-6">
+      <PageHeader title="Subscriptions & Transactions" description="Search, filter, grant, cancel and export every billing transaction.">
+        <Button size="sm" onClick={() => setGrantOpen(true)}>
+          <Plus className="h-3.5 w-3.5 mr-1.5" /> Grant Subscription
+        </Button>
+      </PageHeader>
       <div className="mb-4 flex flex-wrap gap-2">
         <Input className="max-w-xs" placeholder="Search user, payment, order…" value={q} onChange={(e) => setQ(e.target.value)} />
         {STATUS_FILTERS.map((s) => (
@@ -108,26 +138,103 @@ export function BillingSubscriptions() {
         rowKey={(r) => r.id}
         emptyMessage="No subscriptions."
       />
-      <SubscriptionActions onCancel={async (id, reason) => {
-        try { await cancel.mutateAsync({ id, reason }); toast.success("Subscription set to cancel at period end"); }
+      <SubscriptionActions onCancel={async (id, reason, atPeriodEnd) => {
+        try { await cancel.mutateAsync({ id, at_period_end: atPeriodEnd, reason }); toast.success(atPeriodEnd ? "Subscription set to cancel at period end" : "Subscription canceled immediately"); }
         catch { toast.error("Cancel failed"); }
-      }} />
+      }} atPeriodEnd={atPeriodEnd} setAtPeriodEnd={setAtPeriodEnd} />
+
+      {grantOpen && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setGrantOpen(false)}>
+          <Card className="w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">Grant Subscription</CardTitle>
+              <Button variant="ghost" size="icon" onClick={() => setGrantOpen(false)}><X className="h-4 w-4" /></Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="space-y-1">
+                <Label>User</Label>
+                <select value={grantUser} onChange={(e) => setGrantUser(e.target.value)} className="h-9 w-full rounded-md border bg-background px-2.5 text-sm">
+                  <option value="">Select user…</option>
+                  {(users ?? []).map((u) => (
+                    <option key={u.id} value={(u as { user_id?: string }).user_id || u.id}>
+                      {u.user_name || u.username || u.email || u.id} ({u.email || u.username || u.id.slice(0, 8)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label>Plan</Label>
+                <select value={grantPlan} onChange={(e) => setGrantPlan(e.target.value)} className="h-9 w-full rounded-md border bg-background px-2.5 text-sm">
+                  <option value="">Select plan…</option>
+                  {(plans.data ?? []).map((p: BillingPlanRow) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label>Status</Label>
+                <select value={grantStatus} onChange={(e) => setGrantStatus(e.target.value)} className="h-9 w-full rounded-md border bg-background px-2.5 text-sm">
+                  <option value="active">Active</option>
+                  <option value="trialing">Trialing</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setGrantOpen(false)}>Cancel</Button>
+                <Button
+                  disabled={!grantUser || !grantPlan || grantSub.isPending}
+                  onClick={async () => {
+                    try {
+                      await grantSub.mutateAsync({ user_id: grantUser, plan_id: grantPlan, status: grantStatus, amount: 0, currency: "usd", reason: "Admin granted subscription" });
+                      toast.success("Subscription granted");
+                      setGrantOpen(false);
+                      setGrantUser("");
+                      setGrantPlan("");
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Grant failed");
+                    }
+                  }}
+                >
+                  {grantSub.isPending ? "Granting..." : "Grant Subscription"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
 
-function SubscriptionActions({ onCancel }: { onCancel: (id: string, reason: string) => Promise<void> }) {
+function SubscriptionActions({ onCancel, atPeriodEnd, setAtPeriodEnd }: { onCancel: (id: string, reason: string, atPeriodEnd: boolean) => Promise<void>; atPeriodEnd: boolean; setAtPeriodEnd: (v: boolean) => void }) {
+  const subs = useBillingSubscriptions();
   const [id, setId] = useState("");
   const [reason, setReason] = useState("");
+  const subOptions = (subs.data ?? []).filter((s) => s.status !== "canceled");
   return (
-    <div className="mt-4 flex max-w-2xl gap-2">
-      <Input placeholder="Subscription ID" value={id} onChange={(e) => setId(e.target.value)} />
-      <Input placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+    <div className="mt-4 flex max-w-2xl gap-2 flex-wrap items-end">
+      <Select value={id} onValueChange={(v) => setId(v as string)}>
+        <SelectTrigger className="h-9 w-[200px]">
+          <SelectValue placeholder="Select subscription…" />
+        </SelectTrigger>
+        <SelectContent>
+          {subOptions.map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              {s.plan_id?.slice(0, 8) ?? "plan"} · {s.status} · {s.user_id?.slice(0, 8)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Input placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} className="flex-1" />
+      <div className="flex items-center gap-2">
+        <Switch checked={atPeriodEnd} onCheckedChange={setAtPeriodEnd} />
+        <Label className="text-xs">Cancel at period end</Label>
+      </div>
       <Button
         variant="destructive" disabled={!id || !reason}
-        onClick={() => onCancel(id, reason).then(() => { setId(""); setReason(""); })}
+        onClick={() => onCancel(id, reason, atPeriodEnd).then(() => { setId(""); setReason(""); })}
       >
-        Cancel at period end
+        Cancel subscription
       </Button>
     </div>
   );

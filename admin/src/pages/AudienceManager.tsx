@@ -285,7 +285,7 @@ export function AudienceManager() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Audience Manager" description="Manage email audiences and segments">
         <Button variant="outline" onClick={() => setTargetedOpen(true)}><MapPin className="mr-1 h-4 w-4" /> Targeted Email</Button>
         <Button onClick={() => setShowCreateSegment(true)}><Users className="mr-1 h-4 w-4" /> Create Segment</Button>

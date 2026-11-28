@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import type { ChangeEvent } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
+import { HelpCenterModal } from "./HelpCenterModal";
+import { FloatingPortal } from "./ui/FloatingPortal";
 import RolePicker, { roleHint, type AccessLevel } from "./share/RolePicker";
 import { MotionInput, SPRING_PRESETS } from "../features/motion/MotionSystem";
 import {
@@ -44,25 +46,27 @@ import {
   LayoutGrid,
   type LucideIcon,
   ChevronRight,
-  FolderTree
+  FolderTree,
+  Layers
 } from "lucide-react";
+const WorkspacesSettingsTab = React.lazy(() => import("./workspaces/WorkspacesSettingsTab").then(m => ({ default: m.WorkspacesSettingsTab })));
 import { Modal, ModalHeader, IconButton, Field } from "./ui";
 import { DeleteButton } from "./ui/delete-button";
 import { RestoreButton } from "./ui/restore-button";
-import CustomProviders from "./settings/CustomProviders";
-import IntegrationsSettings from "./settings/IntegrationsSettings";
-import NotchySettings from "./settings/NotchySettings";
-import ConnectionsSettings from "./settings/ConnectionsSettings";
-import VoiceCustomizationSettings from "./settings/VoiceCustomizationSettings";
-import NoskaAISettings from "./settings/NoskaAISettings";
-import ShortcutsSettings from "./ShortcutsSettings";
-import { BillingPromotionalTab } from "./settings/BillingPromotionalTab";
-import WidgetsSettings from "./settings/WidgetsSettings";
-import NotificationSettings from "../features/notifications/Settings";
-import SidebarCustomizer from "./customization/SidebarCustomizer";
+const CustomProviders = React.lazy(() => import("./settings/CustomProviders"));
+const IntegrationsSettings = React.lazy(() => import("./settings/IntegrationsSettings"));
+const NotchySettings = React.lazy(() => import("./settings/NotchySettings"));
+const ConnectionsSettings = React.lazy(() => import("./settings/ConnectionsSettings"));
+const VoiceCustomizationSettings = React.lazy(() => import("./settings/VoiceCustomizationSettings"));
+const NoskaAISettings = React.lazy(() => import("./settings/NoskaAISettings"));
+const ShortcutsSettings = React.lazy(() => import("./ShortcutsSettings"));
+const BillingPromotionalTab = React.lazy(() => import("./settings/BillingPromotionalTab").then(m => ({ default: m.BillingPromotionalTab })));
+const WidgetsSettings = React.lazy(() => import("./settings/WidgetsSettings"));
+const NotificationSettings = React.lazy(() => import("../features/notifications/Settings"));
+const SidebarCustomizer = React.lazy(() => import("./customization/SidebarCustomizer"));
 import { PageIcon } from "./PageIcon";
 import { UserAvatar } from "./UserAvatar";
-import ApiKeysManager from "../features/api/ApiKeysManager";
+const ApiKeysManager = React.lazy(() => import("../features/api/ApiKeysManager"));
 import { aiManager } from "../ai/AIManager";
 import { getProviderList, testProviderConnection } from "../ai/providers";
 import { modelCatalogService } from "../ai/ModelCatalogService";
@@ -479,21 +483,30 @@ export function SettingsModal({
       : ["center", "top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center"];
 
   return (
+    <FloatingPortal onClose={onClose}>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/50 p-5 backdrop-blur-[8px] saturate-[120%] flex items-center justify-center"
-      onMouseDown={onClose}
+      className="fixed inset-0 z-[9999] pointer-events-auto bg-black/50 p-5 backdrop-blur-[6px] flex items-center justify-center"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
-        initial={{ scale: 0.96, opacity: 0, y: 15 }}
+        initial={{ scale: 0.96, opacity: 0, y: 12 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.96, opacity: 0, y: 10 }}
+        exit={{ scale: 0.96, opacity: 0, y: 8 }}
         transition={SPRING_PRESETS.soft}
-        className={`flex h-[min(calc(100vh-40px),720px)] ${tab === "Profile" || tab === "Billing" || tab === "Sidebar" || tab === "Customization" || tab === "Integrations" || tab === "Connections" || tab === "Widgets" ? "w-[1200px]" : "w-[980px]"} max-w-[calc(100vw-32px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]`}
+        className={`relative flex h-[min(calc(100vh-40px),720px)] ${tab === "Profile" || tab === "Billing" || tab === "Sidebar" || tab === "Customization" || tab === "Integrations" || tab === "Connections" || tab === "Widgets" ? "w-[1200px]" : "w-[980px]"} max-w-[calc(100vw-32px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
         onMouseDown={(e) => e.stopPropagation()}
       >
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onClose(); }}
+          aria-label="Close settings"
+          className="absolute right-5 top-5 z-30 grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
+        >
+          <X size={16} />
+        </button>
         {/* Left Wispr Flow Clean Sidebar */}
         <aside className="w-[230px] shrink-0 border-r border-[#e8e4db] bg-[#f8f6f0] p-4 flex flex-col justify-between overflow-y-auto scrollbar-none select-none">
           <div className="space-y-5">
@@ -504,6 +517,7 @@ export function SettingsModal({
               <div className="space-y-0.5">
                 {[
                   { id: "General", label: "General", icon: Settings },
+                  { id: "Workspaces", label: "Workspaces", icon: Layers },
                   { id: "Notifications", label: "Notifications", icon: Mail },
                   { id: "Widgets", label: "Widgets & Home Screen", icon: LayoutGrid },
                   { id: "Shortcuts", label: "Shortcuts", icon: Keyboard },
@@ -558,13 +572,6 @@ export function SettingsModal({
         </aside>
         
         <main className="relative min-w-0 flex-1 overflow-y-auto p-10 scrollbar-thin bg-white text-[#1c1b18]">
-          <button
-            onClick={onClose}
-            className="absolute right-5 top-5 grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
-          >
-            <X size={16} />
-          </button>
-          
           {/* Floating Toast Notification at bottom-center with auto-dismiss and close (x) button */}
           <AnimatePresence>
             {saveStatus && (
@@ -594,6 +601,7 @@ export function SettingsModal({
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               className="min-h-full"
             >
+              <React.Suspense fallback={<div className="py-12 text-center text-xs text-[#8c887f]">Loading...</div>}>
               {tab === "Notifications" && <NotificationSettings />}
               {tab === "Widgets" && (
                 <WidgetsSettings onToast={(msg) => setSaveStatus(msg)} />
@@ -1162,6 +1170,13 @@ export function SettingsModal({
             </div>
           )}
 
+          {tab === "Workspaces" && (
+            <WorkspacesSettingsTab
+              onToast={(msg) => setSaveStatus(msg)}
+              onOpenBilling={() => setTab("Billing")}
+            />
+          )}
+
           {tab === "General" && (
             <div className="max-w-2xl space-y-6 text-[#1c1b18] pb-16 font-sans">
               {/* Title */}
@@ -1347,11 +1362,13 @@ export function SettingsModal({
           {tab === "Voice & Dictation" && (
             <VoiceCustomizationSettings />
           )}
+              </React.Suspense>
             </motion.div>
           </AnimatePresence>
         </main>
       </motion.div>
     </motion.div>
+    </FloatingPortal>
   );
 }
 
@@ -1676,96 +1693,132 @@ export function TrashModal({ pages, onClose, onRestore, onDelete }: TrashModalPr
   );
 
   return (
-    <Modal onClose={onClose} wide={true} className="w-[780px] max-w-[94vw]">
-      <ModalHeader icon={Trash2} title="Trash" onClose={onClose} />
-      <div className="flex flex-col gap-3.5 p-4 sm:p-6 max-h-[75vh] overflow-y-auto">
-        {/* Top Search & Actions Bar */}
-        {pages.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[var(--border)]/60">
-            <div className="relative flex-1 min-w-[240px]">
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
-              />
-              <input
-                type="text"
-                placeholder="Search trashed pages…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 pl-9 pr-8 text-xs text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--text)]/40 transition-all"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-[var(--text)]"
-                >
-                  <X size={13} />
-                </button>
-              )}
+    <FloatingPortal onClose={onClose}>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[9999] pointer-events-auto bg-black/50 p-5 backdrop-blur-[8px] saturate-[120%] flex items-center justify-center"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <motion.div
+        initial={{ scale: 0.96, opacity: 0, y: 15 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.96, opacity: 0, y: 10 }}
+        transition={SPRING_PRESETS.soft}
+        className="relative flex flex-col w-[780px] max-w-[calc(100vw-32px)] max-h-[min(calc(100vh-40px),720px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-white text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)]"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#e8e4db] bg-[#f8f6f0] px-6 py-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#1c1b18] text-white">
+              <Trash2 size={15} />
             </div>
-
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-semibold text-[var(--muted)]">
-                {pages.length} {pages.length === 1 ? "item" : "items"}
-              </span>
-
-              {hasTrees && (
-                <>
-                  <span className="text-[var(--muted)]/40">•</span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleExpandAll}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
-                    >
-                      Expand All
-                    </button>
-                    <span className="text-[var(--muted)]/40">•</span>
-                    <button
-                      type="button"
-                      onClick={handleCollapseAll}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
-                    >
-                      Collapse All
-                    </button>
-                  </div>
-                </>
-              )}
+            <div>
+              <h2 className="font-serif text-xl font-normal tracking-tight text-[#1c1b18]">Trash</h2>
+              <p className="text-[11px] text-[#706c64]">Restore deleted pages or remove them permanently</p>
             </div>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onClose(); }}
+            aria-label="Close trash"
+            className="grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
 
-        {/* Tree Stream Body */}
-        {pages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-14 text-center text-[var(--muted)]">
-            <Trash2 size={36} className="mb-2 opacity-40" />
-            <p className="text-sm font-semibold text-[var(--text)]">Trash is empty</p>
-            <p className="text-xs text-[var(--muted)] mt-0.5">
-              Deleted pages will appear here before being permanently removed
-            </p>
-          </div>
-        ) : filteredTree.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 text-center text-[var(--muted)]">
-            <Search size={24} className="mb-1.5 opacity-40" />
-            <p className="text-xs font-semibold">No trashed pages match "{search}"</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {filteredTree.map((node) => (
-              <TrashTreeItem
-                key={node.page.id}
-                node={node}
-                expandedMap={expandedMap}
-                onToggleExpand={toggleExpand}
-                onRestore={onRestore}
-                onDelete={onDelete}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </Modal>
+        <div className="flex flex-col gap-4 p-6 overflow-y-auto scrollbar-thin flex-1">
+          {/* Top Search & Actions Bar */}
+          {pages.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e8e4db]">
+              <div className="relative flex-1 min-w-[240px]">
+                <Search
+                  size={14}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8c887f]"
+                />
+                <input
+                  type="text"
+                  placeholder="Search trashed pages…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-[#e8e4db] bg-[#f8f6f0] pl-9 pr-8 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:bg-white transition-all"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8c887f] hover:text-[#1c1b18]"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold text-[#706c64]">
+                  {pages.length} {pages.length === 1 ? "item" : "items"}
+                </span>
+
+                {hasTrees && (
+                  <>
+                    <span className="text-[#e8e4db]">•</span>
+                    <div className="flex items-center gap-1 rounded-xl bg-[#ede8df] p-0.5">
+                      <button
+                        type="button"
+                        onClick={handleExpandAll}
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-white transition-colors cursor-pointer"
+                      >
+                        Expand All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCollapseAll}
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-white transition-colors cursor-pointer"
+                      >
+                        Collapse All
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Tree Stream Body */}
+          {pages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] py-14 text-center">
+              <Trash2 size={32} className="mb-2.5 text-[#8c887f]" />
+              <p className="text-sm font-semibold text-[#1c1b18]">Trash is empty</p>
+              <p className="text-xs text-[#706c64] mt-1">
+                Deleted pages will appear here before being permanently removed
+              </p>
+            </div>
+          ) : filteredTree.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] py-10 text-center">
+              <Search size={24} className="mb-1.5 text-[#8c887f]" />
+              <p className="text-xs font-semibold text-[#706c64]">No trashed pages match "{search}"</p>
+            </div>
+          ) : (
+            <div className="space-y-2 rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-3">
+              {filteredTree.map((node) => (
+                <TrashTreeItem
+                  key={node.page.id}
+                  node={node}
+                  expandedMap={expandedMap}
+                  onToggleExpand={toggleExpand}
+                  onRestore={onRestore}
+                  onDelete={onDelete}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </motion.div>
+    </FloatingPortal>
   );
 }
 
@@ -2129,12 +2182,13 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
   };
 
   return (
+    <FloatingPortal onClose={onClose}>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 backdrop-blur-md bg-black/40 flex items-center justify-center p-4 select-none"
-      onMouseDown={onClose}
+      className="fixed inset-0 z-[9999] pointer-events-auto backdrop-blur-md bg-black/40 flex items-center justify-center p-4 select-none"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       {/* Main Share & Publish Modal */}
       <motion.div
@@ -2645,6 +2699,7 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
         )}
       </motion.div>
     </motion.div>
+    </FloatingPortal>
   );
 }
 
@@ -2653,478 +2708,7 @@ interface HelpModalProps {
 }
 
 export function HelpModal({ onClose }: HelpModalProps) {
-  const [tab, setTab] = React.useState("shortcuts");
-  const [helpQuery, setHelpQuery] = React.useState("");
-  const [ticketType, setTicketType] = React.useState("bug");
-  const [ticketTitle, setTicketTitle] = React.useState("");
-  const [ticketBody, setTicketBody] = React.useState("");
-  const [ticketSubmitted, setTicketSubmitted] = React.useState(false);
-
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
-
-  const tabs = [
-    { id: "start", label: "Getting Started", icon: "🚀" },
-    { id: "editor", label: "Editor & Free Resize", icon: "📐" },
-    { id: "shortcuts", label: "Shortcuts", icon: "⌨️" },
-    { id: "ai", label: "AI Guide", icon: "✨" },
-    { id: "canvas", label: "Canvas & Graph", icon: "🎨" },
-    { id: "release", label: "What's New", icon: "🎉" },
-    { id: "ticket", label: "Report / Request", icon: "🎫" }
-  ];
-
-  const normalizedQuery = helpQuery.trim().toLowerCase();
-  const filteredTabs = normalizedQuery
-    ? tabs.filter((t) => t.label.toLowerCase().includes(normalizedQuery))
-    : tabs;
-
-  const shortcuts = [
-    { category: "Navigation", items: [
-      { keys: "Ctrl+K", desc: "Open Command Palette / Universal Search" },
-      { keys: "Ctrl+N", desc: "Create new page" },
-      { keys: "Ctrl+\\", desc: "Toggle sidebar" },
-      { keys: "Ctrl+Shift+L", desc: "Toggle dark/light theme" },
-      { keys: "Alt+Click", desc: "Open page in stacked column" }
-    ]},
-    { category: "Editing", items: [
-      { keys: "/", desc: "Open block type menu (slash commands)" },
-      { keys: "Enter", desc: "Create new block below" },
-      { keys: "Backspace", desc: "Delete empty block" },
-      { keys: "Tab", desc: "Indent list item" },
-      { keys: "Shift+Tab", desc: "Outdent list item" },
-      { keys: "Ctrl+Z", desc: "Undo last action" },
-      { keys: "Ctrl+Y", desc: "Redo last action" },
-      { keys: "Ctrl+D", desc: "Duplicate current block" }
-    ]},
-    { category: "Features", items: [
-      { keys: "Ctrl+Shift+E", desc: "Export current page" },
-      { keys: "Ctrl+Shift+C", desc: "Open Web Clipper" },
-      { keys: "Ctrl+Shift+V", desc: "Voice Capture" },
-      { keys: "Ctrl+Shift+R", desc: "Rename page" },
-      { keys: "Ctrl+Shift+P", desc: "Move page" }
-    ]}
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/25 p-4 backdrop-blur-[18px] sm:p-6"
-      onMouseDown={onClose}
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.965, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.975, y: 8 }}
-        transition={SPRING_PRESETS.soft}
-        className="flex h-[min(760px,calc(100vh-48px))] w-[880px] max-w-full overflow-hidden rounded-[22px] border border-black/[0.06] bg-[var(--surface-2)] shadow-[0_24px_70px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.04] dark:border-white/[0.08] dark:shadow-[0_24px_70px_-12px_rgba(0,0,0,0.6)]"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        {/* Sidebar */}
-        <aside className="flex w-[236px] shrink-0 flex-col border-r border-black/[0.06] bg-[var(--surface-1)] dark:border-white/[0.06]">
-          <div className="px-4 pb-3 pt-5">
-            <div className="text-[13px] font-semibold tracking-tight text-[var(--text)]">Noska Help</div>
-            <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Guides and shortcuts</div>
-          </div>
-
-          {/* Filter. A help centre you have to scroll to find anything is a
-              worse help centre, and there are only seven sections, so a plain
-              substring match over label + keywords is enough. */}
-          <div className="px-3 pb-3">
-            <div className="relative">
-              <Search
-                size={13}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-              />
-              <input
-                value={helpQuery}
-                onChange={(e) => setHelpQuery(e.target.value)}
-                placeholder="Search help"
-                aria-label="Search help"
-                className="w-full rounded-[10px] border border-black/[0.06] bg-[var(--surface-2)] py-1.5 pl-8 pr-2.5 text-[12.5px] text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60 focus:ring-2 focus:ring-[var(--accent)]/15 dark:border-white/[0.08]"
-              />
-            </div>
-          </div>
-
-          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 scrollbar-thin">
-            {filteredTabs.length === 0 && (
-              <p className="px-2 py-6 text-center text-[12px] leading-relaxed text-[var(--text-muted)]">
-                No sections match “{helpQuery.trim()}”.
-              </p>
-            )}
-            <LayoutGroup id="help-tab">
-              {filteredTabs.map((t) => {
-                const active = tab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setTab(t.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-                      active
-                        ? "text-[var(--text)]"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-3)]/60 hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="help-tab-pill"
-                        transition={SPRING_PRESETS.soft}
-                        className="absolute inset-0 rounded-[10px] bg-[var(--surface-3)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-                      />
-                    )}
-                    <span className="relative z-10 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[6px] bg-black/[0.05] text-[11px] dark:bg-white/[0.07]">
-                      {t.icon}
-                    </span>
-                    <span className="relative z-10 truncate">{t.label}</span>
-                  </button>
-                );
-              })}
-            </LayoutGroup>
-          </nav>
-        </aside>
-
-        {/* Content */}
-        <main className="relative min-w-0 flex-1 overflow-y-auto scrollbar-thin bg-[var(--surface-2)] text-[var(--text)]">
-          <button
-            onClick={onClose}
-            aria-label="Close help"
-            className="absolute right-4 top-4 z-20 grid h-7 w-7 place-items-center rounded-full bg-black/[0.05] text-[var(--text-secondary)] transition hover:bg-black/[0.1] hover:text-[var(--text)] dark:bg-white/[0.08] dark:hover:bg-white/[0.14]"
-          >
-            <X size={14} />
-          </button>
-
-          {/* Keying on the section cross-fades the body, so switching tabs reads
-              as one surface changing rather than a hard cut. */}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: [0.32, 0.72, 0, 1] }}
-              className="p-8 pt-7"
-            >
-
-          {tab === "start" && (
-            <div className="space-y-6 max-w-lg">
-              <h2 className="text-2xl font-bold text-[var(--text)]">Welcome to Noska</h2>
-              <p className="text-sm leading-relaxed text-[var(--secondary)]">
-                Noska is your AI-powered workspace for thinking, writing, and organizing knowledge. Here's how to get started:
-              </p>
-              <div className="space-y-3 stagger-reveal">
-                {[
-                  { step: "1", title: "Create your first page", desc: "Click the + button in the sidebar or press Ctrl+N to create a new document." },
-                  { step: "2", title: "Use slash commands", desc: "Type / in any block to access headings, lists, code blocks, databases, and more." },
-                  { step: "3", title: "Configure AI", desc: "Go to Settings → Noska AI and add your NVIDIA or Claude API key to unlock AI features." },
-                  { step: "4", title: "Explore stacked columns", desc: "Alt+Click any page to open it side-by-side with your current document." },
-                  { step: "5", title: "Use spaced repetition", desc: "Add review cards to blocks and study them with the Spaced Repetition feature." },
-                  { step: "6", title: "Try the Command Palette", desc: "Press Ctrl+K to search pages, run commands, or launch any feature instantly." }
-                ].map((item) => (
-                  <div key={item.step} className="flex gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-white text-xs font-bold">{item.step}</div>
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--text)]">{item.title}</div>
-                      <div className="text-xs text-[var(--secondary)] mt-0.5 leading-relaxed">{item.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === "editor" && (
-            <div className="space-y-6 max-w-lg">
-              <div>
-                <h2 className="text-2xl font-bold text-[var(--text)]">Editor & Free Resize Guide</h2>
-                <p className="text-sm text-[var(--secondary)] mt-1">
-                  Master freeform block resizing, breakout layouts, playful to-dos, and interactive live sandboxes.
-                </p>
-              </div>
-
-              <div className="space-y-3.5">
-                {[
-                  {
-                    title: "5-Directional Free Resizing",
-                    icon: "📐",
-                    badge: "New",
-                    desc: "Hover over any resizable block (Interactive, Embeds, Code, Tables, Widgets, Databases, Videos, Mermaid) to reveal 5 interactive handles:",
-                    bullets: [
-                      "Left & Right Blue Edge Bars: Drag to freely resize width.",
-                      "Bottom Center Pill: Drag to freely resize height (length).",
-                      "Bottom-Left & Bottom-Right Curved Corners: Drag in 2D to freely resize width and height simultaneously.",
-                      "Double-Click: Double-click any handle or corner to instantly reset dimensions."
-                    ]
-                  },
-                  {
-                    title: "Symmetric Margin Breakout",
-                    icon: "↔️",
-                    badge: "Fluid",
-                    desc: "When resizing a block wider than the standard column width, it smoothly and symmetrically expands into both the left and right page margins with 1:1 cursor tracking."
-                  },
-                  {
-                    title: "Playful Animated To-Do Lists",
-                    icon: "✅",
-                    badge: "Upgraded",
-                    desc: "Type [] or choose To-do from the slash menu. Checking items triggers an organic hand-drawn pen strikethrough animation with celebratory confetti and sound effects."
-                  },
-                  {
-                    title: "Interactive Live Sandboxed Blocks",
-                    icon: "✨",
-                    badge: "New",
-                    desc: "Type /interactive to embed live KPI dashboards, interactive charts, counters, timers, forms, or custom sandboxed web widgets directly into your documents."
-                  },
-                  {
-                    title: "33+ Embeds & Ecosystem Integrations",
-                    icon: "🔌",
-                    badge: "Ecosystem",
-                    desc: "Seamlessly paste or insert Figma, Miro, Excalidraw, Loom, YouTube, Google Drive, CodePen, Replit, or PDF embeds with responsive auto-resizing."
-                  }
-                ].map((item) => (
-                  <div key={item.title} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">{item.icon}</span>
-                        <span className="text-sm font-semibold text-[var(--text)]">{item.title}</span>
-                      </div>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent)]/10 text-[var(--accent)]">
-                        {item.badge}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[var(--secondary)] leading-relaxed">{item.desc}</p>
-                    {item.bullets && (
-                      <ul className="text-xs text-[var(--secondary)] space-y-1 list-disc list-inside pt-1">
-                        {item.bullets.map((b, i) => (
-                          <li key={i}>{b}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === "shortcuts" && (
-            <div className="space-y-6 max-w-lg">
-              <h2 className="text-2xl font-bold text-[var(--text)]">Keyboard Shortcuts</h2>
-              <p className="text-sm text-[var(--secondary)]">Master Noska with these keyboard shortcuts for lightning-fast navigation.</p>
-              {shortcuts.map((group) => (
-                <div key={group.category}>
-                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">{group.category}</div>
-                  <div className="space-y-1">
-                    {group.items.map((item) => (
-                      <div key={item.keys} className="flex items-center justify-between rounded-lg bg-[var(--panel)] px-3 py-2.5">
-                        <span className="text-sm text-[var(--text)]">{item.desc}</span>
-                        <kbd>{item.keys}</kbd>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {tab === "ai" && (
-            <div className="space-y-6 max-w-lg">
-              <h2 className="text-2xl font-bold text-[var(--text)]">AI Features Guide</h2>
-              <p className="text-sm leading-relaxed text-[var(--secondary)]">
-                Noska integrates AI throughout your workflow. Here's everything you can do:
-              </p>
-              <div className="space-y-3">
-                {[
-                  { title: "AI Chat Panel", icon: "💬", desc: "Open the AI sidebar to have conversations with YoYo, your AI assistant. Ask questions, brainstorm, or get help writing." },
-                  { title: "Ghost Writer", icon: "👻", desc: "Enable in Settings → Noska AI. As you type, AI will suggest completions inline. Press Tab to accept, Escape to dismiss." },
-                  { title: "Text Selection Actions", icon: "✨", desc: "Select any text in your editor to reveal contextual AI actions: Improve, Summarize, Explain, Create Tasks, or Translate." },
-                  { title: "Voice Capture", icon: "🎙️", desc: "Click the microphone icon or press Ctrl+Shift+V to transcribe voice notes directly into your documents." },
-                  { title: "Web Clipper", icon: "✂️", desc: "Use Ctrl+Shift+C to extract and save content from any URL directly into your workspace." },
-                  { title: "AI Meeting Notes", icon: "📋", desc: "Create AI-structured meeting notes with agendas, action items, and follow-ups from the sidebar." }
-                ].map((item) => (
-                  <div key={item.title} className="flex gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <span className="text-xl shrink-0">{item.icon}</span>
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--text)]">{item.title}</div>
-                      <div className="text-xs text-[var(--secondary)] mt-0.5 leading-relaxed">{item.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === "canvas" && (
-            <div className="space-y-6 max-w-lg">
-              <h2 className="text-2xl font-bold text-[var(--text)]">Canvas & Knowledge Graph</h2>
-              <p className="text-sm leading-relaxed text-[var(--secondary)]">
-                Noska includes powerful visual thinking tools beyond traditional documents.
-              </p>
-              <div className="space-y-3">
-                {[
-                  { title: "Canvas Mode", icon: "🖼️", desc: "Switch any page to Canvas view to create freeform visual layouts. Drag blocks, connect ideas, and build visual maps." },
-                  { title: "Knowledge Graph", icon: "🔗", desc: "The graph view shows connections between your pages based on shared tags, backlinks, and content references." },
-                  { title: "Database Blocks", icon: "📊", desc: "Use /database in any document to create inline databases with custom columns, filters, and sorting." },
-                  { title: "Stacked Columns", icon: "📑", desc: "Alt+Click pages to open them side-by-side. Resize columns and work across multiple documents simultaneously." },
-                  { title: "Note DNA", icon: "🧬", desc: "Every page tracks its full history timeline. View creation events, edits, and metadata from the Note DNA panel." }
-                ].map((item) => (
-                  <div key={item.title} className="flex gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <span className="text-xl shrink-0">{item.icon}</span>
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--text)]">{item.title}</div>
-                      <div className="text-xs text-[var(--secondary)] mt-0.5 leading-relaxed">{item.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === "release" && (
-            <div className="space-y-6 max-w-lg">
-              <div>
-                <h2 className="text-2xl font-bold text-[var(--text)]">What's New in Noska</h2>
-                <p className="text-sm text-[var(--secondary)] mt-1">
-                  Explore the latest release notes, feature launches, and performance enhancements.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/10 text-[var(--accent)] text-lg">
-                    🚀
-                  </div>
-                  <div>
-                    <div className="text-base font-semibold text-[var(--text)]">Release Notes & Updates</div>
-                    <div className="text-xs text-[var(--secondary)]">View full changelog details for current & past versions</div>
-                  </div>
-                </div>
-
-                <p className="text-xs text-[var(--secondary)] leading-relaxed">
-                  Whenever Noska updates, release notes appear automatically. You can also re-open the What's New modal anytime right here.
-                </p>
-
-                <div className="pt-2 flex flex-wrap gap-2.5">
-                  <button
-                    onClick={() => {
-                      onClose();
-                      window.dispatchEvent(new CustomEvent("noska:open-desktop-updater"));
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#FF6B4A] to-[#FFA07A] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#FF6B4A]/20 transition hover:opacity-95 active:scale-95"
-                  >
-                    <span>⚡ Check for Updates (Orbital)</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      onClose();
-                      window.dispatchEvent(new CustomEvent("noska:show-release-notes"));
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90 active:scale-95"
-                  >
-                    <span>✨ Open Release Notes</span>
-                  </button>
-                  <a
-                    href="https://noska.me/changelog"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-medium text-[var(--text)] transition hover:bg-[var(--surface-3)]"
-                  >
-                    <span>Web Changelog</span>
-                    <Globe size={13} />
-                  </a>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {tab === "ticket" && (
-            <div className="space-y-5 max-w-lg">
-              <h2 className="text-2xl font-bold text-[var(--text)]">Report Bug / Request Feature</h2>
-              <p className="text-sm text-[var(--secondary)]">
-                Help us improve Noska by submitting bug reports or feature requests.
-              </p>
-
-              {ticketSubmitted ? (
-                <div className="rounded-xl border border-[var(--success)]/30 bg-[var(--success)]/10 p-6 text-center">
-                  <div className="text-2xl mb-2">✅</div>
-                  <div className="text-sm font-semibold text-[var(--success)]">Ticket Submitted</div>
-                  <div className="text-xs text-[var(--secondary)] mt-1">Thank you for your feedback! We'll review it shortly.</div>
-                  <button
-                    onClick={() => { setTicketSubmitted(false); setTicketTitle(""); setTicketBody(""); }}
-                    className="mt-4 text-xs text-[var(--accent)] hover:underline"
-                  >
-                    Submit another
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="flex gap-2">
-                    {[
-                      { id: "bug", label: "🐛 Bug Report" },
-                      { id: "feature", label: "💡 Feature Request" },
-                      { id: "improvement", label: "🔧 Improvement" }
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        onClick={() => setTicketType(opt.id)}
-                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                          ticketType === opt.id
-                            ? "bg-[var(--accent)] border-[var(--accent)] text-white"
-                            : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--secondary)] hover:bg-[var(--hover)]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">Title</label>
-                      <input
-                        value={ticketTitle}
-                        onChange={(e) => setTicketTitle(e.target.value)}
-                        placeholder={ticketType === "bug" ? "Describe the issue briefly..." : "What feature would you like?"}
-                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2.5 text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">Details</label>
-                      <textarea
-                        value={ticketBody}
-                        onChange={(e) => setTicketBody(e.target.value)}
-                        placeholder={ticketType === "bug" ? "Steps to reproduce, expected vs actual behavior..." : "Describe the feature in detail, use cases..."}
-                        rows={5}
-                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2.5 text-sm text-[var(--text)] outline-none resize-none placeholder:text-[var(--muted)]"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-[10px] text-[var(--muted)]">
-                        {ticketType === "bug" ? "🐛 Bug Report" : ticketType === "feature" ? "💡 Feature Request" : "🔧 Improvement"} · v3.0
-                      </span>
-                      <button
-                        disabled={!ticketTitle.trim()}
-                        onClick={() => setTicketSubmitted(true)}
-                        className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-deep)] disabled:opacity-40 transition"
-                      >
-                        Submit Ticket
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-          </motion.div>
-        </AnimatePresence>
-        </main>
-      </motion.div>
-    </motion.div>
-  );
+  return <HelpCenterModal onClose={onClose} />;
 }
 
 interface CustomDialogProps {
@@ -3143,7 +2727,8 @@ export function CustomDialog({ open, type, title, placeholder, defaultValue, onC
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center p-4 select-none">
+    <FloatingPortal open={open} onClose={onClose}>
+    <div className="fixed inset-0 z-[10000] pointer-events-auto flex items-center justify-center p-4 select-none">
       {/* Backdrop */}
       <motion.div
         initial={{ opacity: 0 }}
@@ -3225,6 +2810,7 @@ export function CustomDialog({ open, type, title, placeholder, defaultValue, onC
         </div>
       </motion.div>
     </div>
+    </FloatingPortal>
   );
 }
 

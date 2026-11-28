@@ -442,3 +442,34 @@
 }
 
 
+
+/* Responsiveness & GPU smoothness enhancements */
+.wispr-page-root {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+.luxury-service-card,
+.luxury-card-inner,
+.animate-radar-sweep,
+.animate-beam-pulse {
+  will-change: transform;
+  transform: translateZ(0);
+}
+@media (max-width: 768px) {
+  .wispr-page-root section {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wispr-page-root { scroll-behavior: auto; }
+  .animate-scrubber-scan,
+  .animate-radar-sweep,
+  .animate-beam-pulse {
+    animation: none !important;
+  }
+  .luxury-service-card {
+    transition: none !important;
+  }
+}

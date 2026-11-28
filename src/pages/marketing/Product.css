@@ -553,3 +553,28 @@
     gap: 32px;
   }
 }
+
+/* Editorial UI & Responsive Polish */
+.marketing .product-wrapper {
+  background-color: #faf9f6;
+  color: #1c1b18;
+  overflow-x: clip;
+}
+.marketing .product-badge {
+  color: #1c1b18;
+  background-color: rgba(227, 207, 179, 0.5);
+  border: 1px solid #dcd0bc;
+}
+.marketing .product-hero h1 {
+  font-size: clamp(34px, 5.5vw, 56px);
+  line-height: 1.08;
+}
+.marketing .product-hero p {
+  color: #706c64;
+  font-size: clamp(15px, 1.8vw, 18px);
+}
+@media (max-width: 640px) {
+  .marketing .product-hero {
+    padding: 48px 16px 28px;
+  }
+}

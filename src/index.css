@@ -436,6 +436,15 @@ select {
   border-radius: 0 !important;
 }
 
+/* Links inside rich text editors: contentEditable can't navigate anchors by
+   default, so they get a click handler that opens them in a new tab. */
+a.rich-link {
+  cursor: pointer;
+  color: #3b82f6;
+  text-decoration: underline;
+  user-select: auto;
+}
+
 [contenteditable]:empty::before {
   content: attr(data-placeholder);
   color: var(--muted);

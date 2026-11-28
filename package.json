@@ -96,7 +96,7 @@
     "postcss": "latest",
     "puppeteer-core": "^25.4.0",
     "tailwindcss": "latest",
-    "typescript": "^7.0.2",
+    "typescript": "^5.8.0",
     "vite-plugin-image-optimizer": "^2.0.3",
     "vitest": "^4.1.10"
   },

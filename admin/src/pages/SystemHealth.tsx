@@ -10,18 +10,26 @@ import { adminApi } from "@/lib/admin-api";
 interface Service {
   id: string;
   name: string;
-  status: "healthy" | "degraded" | "offline";
+  status: "healthy" | "operational" | "degraded" | "offline" | "outage";
   latency: number;
 }
 
+function normalizeStatus(status: string): "healthy" | "degraded" | "offline" {
+  const s = status.toLowerCase();
+  if (s === "healthy" || s === "operational" || s === "ok") return "healthy";
+  if (s === "degraded" || s === "warning") return "degraded";
+  return "offline";
+}
+
 function ServiceCard({ service }: { service: Service }) {
+  const norm = normalizeStatus(service.status);
   const statusIcon = {
     healthy: <CheckCircle className="h-5 w-5 text-green-500" />,
     degraded: <AlertTriangle className="h-5 w-5 text-amber-500" />,
     offline: <XCircle className="h-5 w-5 text-red-500" />,
   };
 
-  const statusBadgeVariant: Record<string, "success" | "warning" | "destructive"> = {
+  const statusBadgeVariant: Record<"healthy" | "degraded" | "offline", "success" | "warning" | "destructive"> = {
     healthy: "success", degraded: "warning", offline: "destructive",
   };
 
@@ -29,10 +37,10 @@ function ServiceCard({ service }: { service: Service }) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between p-4 pb-2">
         <div className="flex items-center gap-2">
-          {statusIcon[service.status]}
+          {statusIcon[norm]}
           <CardTitle className="text-sm font-medium">{service.name}</CardTitle>
         </div>
-        <Badge variant={statusBadgeVariant[service.status]}>{service.status}</Badge>
+        <Badge variant={statusBadgeVariant[norm]}>{service.status}</Badge>
       </CardHeader>
       <CardContent className="p-4 pt-2">
         <div className="flex justify-between text-xs text-muted-foreground">
@@ -91,9 +99,9 @@ export function SystemHealth() {
 
   useEffect(() => { fetchHealth(); }, [fetchHealth]);
 
-  const healthyCount = services.filter((s) => s.status === "healthy").length;
-  const degradedCount = services.filter((s) => s.status === "degraded").length;
-  const offlineCount = services.filter((s) => s.status === "offline").length;
+  const healthyCount = services.filter((s) => normalizeStatus(s.status) === "healthy").length;
+  const degradedCount = services.filter((s) => normalizeStatus(s.status) === "degraded").length;
+  const offlineCount = services.filter((s) => normalizeStatus(s.status) === "offline").length;
 
   return (
     <div className="p-6 space-y-6">

@@ -8,18 +8,18 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
 import { initPosthog } from "./lib/posthog";
 import { initSentry, Sentry } from "./lib/sentry";
-import DesktopBridge from "./lib/desktop/DesktopBridge";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile } from "./platform";
-import MobileBridge from "./platform/mobile/MobileBridge";
-import MarketingShell from "./components/MarketingShell";
-import LoginRoute from "./components/LoginRoute";
 import DesktopShell from "./components/desktop/DesktopShell";
-import UpdatePrompt from "./components/desktop/UpdatePrompt";
-import ProductApp from "./components/ProductApp";
-import MarketingLayout from "./pages/marketing/MarketingLayout";
-import ControlCenter from "./ControlCenter";
 import "./index.css";
+
+const DesktopBridge = lazy(() => import("./lib/desktop/DesktopBridge"));
+const MobileBridge = lazy(() => import("./platform/mobile/MobileBridge"));
+const UpdatePrompt = lazy(() => import("./components/desktop/UpdatePrompt"));
+const MarketingShell = lazy(() => import("./components/MarketingShell"));
+const LoginRoute = lazy(() => import("./components/LoginRoute"));
+const ProductApp = lazy(() => import("./components/ProductApp"));
+const ControlCenter = lazy(() => import("./ControlCenter"));
 
 // Global bridge: upgrade-required → toast (the settings modal and AIPanel
 // also surface their own upgrade UI; this guarantees feedback everywhere).
@@ -129,8 +129,16 @@ createRoot(document.getElementById("root")!).render(
         )}>
         {!isDesktop() && !isMobile() && <SpeedInsights />}
         {!isDesktop() && !isMobile() && <Analytics />}
-        <DesktopBridge />
-        <MobileBridge />
+        {isDesktop() && !isMobile() && (
+          <Suspense fallback={null}>
+            <DesktopBridge />
+          </Suspense>
+        )}
+        {isMobile() && (
+          <Suspense fallback={null}>
+            <MobileBridge />
+          </Suspense>
+        )}
          <ScrollToTop />
          <Suspense fallback={<RouteFallback />}>
          <Routes>
@@ -139,7 +147,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/enterprise" element={<MarketingShell><MarketingEnterprise /></MarketingShell>} />
           <Route path="/product" element={<MarketingShell><MarketingProduct /></MarketingShell>} />
           <Route path="/solutions" element={<MarketingShell><MarketingSolutions /></MarketingShell>} />
-          <Route path="/resources" element={<MarketingShell><MarketingResources /></MarketingShell>} />
+          <Route path="/guide" element={<MarketingShell><MarketingResources /></MarketingShell>} />
           <Route path="/changelog" element={<MarketingShell><MarketingChangelog /></MarketingShell>} />
           <Route path="/blog" element={<MarketingShell><MarketingBlog /></MarketingShell>} />
           <Route path="/blog/:slug" element={<MarketingShell><BlogPost /></MarketingShell>} />
@@ -198,7 +206,11 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/:workspaceSlug/:pageId" element={<ProductApp />} />
          </Routes>
          </Suspense>
-         <UpdatePrompt />
+         {isDesktop() && !isMobile() && (
+           <Suspense fallback={null}>
+             <UpdatePrompt />
+           </Suspense>
+         )}
         </Sentry.ErrorBoundary>
       </ClerkProvider>
       </PostHogProvider>

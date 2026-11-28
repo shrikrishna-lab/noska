@@ -23,7 +23,7 @@ export function BillingFailed() {
   if (pays.isLoading || subs.isLoading) return <LoadingState />;
   if (!rows.failed.length && !rows.pastDue.length) {
     return (
-      <div>
+      <div className="p-6 space-y-6">
         <PageHeader title="Failed Payments" description="Failed charges and past-due subscriptions." />
         <EmptyState title="All clear" description="No failed payments or past-due subscriptions." />
       </div>
@@ -31,7 +31,7 @@ export function BillingFailed() {
   }
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Failed Payments" description="Failed charges and past-due subscriptions with grace state." />
       <h2 className="mb-2 text-lg font-semibold">Failed charges ({rows.failed.length})</h2>
       <DataTable

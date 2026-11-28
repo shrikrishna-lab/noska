@@ -12,12 +12,25 @@ async function callFn<T>(fn: string, init: RequestInit & { query?: string } = {}
   // reports the real reason (missing/expired session) in logs instead of us
   // shipping a request that can only ever 401.
   const auth: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  const res = await fetch(`${BASE}/${fn}${init.query ?? ""}`, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...auth, ...(init.headers ?? {}) },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/${fn}${init.query ?? ""}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...auth, ...(init.headers ?? {}) },
+    });
+  } catch (networkErr) {
+    // Network / CORS failure — wrap so callers get a consistent Error object
+    // (not a plain TypeError) and can display a meaningful message.
+    const msg = networkErr instanceof Error ? networkErr.message : "Network error";
+    throw Object.assign(new Error(msg), { code: "NETWORK_ERROR", status: 0 });
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw data;
+  if (!res.ok) {
+    // `data` may be a plain object (server JSON error body). Throw a real Error
+    // so React error boundaries never receive a non-primitive value.
+    const serverMsg = (data as { message?: string; code?: string })?.message ?? `HTTP ${res.status}`;
+    throw Object.assign(new Error(serverMsg), data as object, { status: res.status });
+  }
   return data as T;
 }
 

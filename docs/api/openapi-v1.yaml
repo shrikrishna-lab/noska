@@ -1,0 +1,339 @@
+openapi: 3.1.0
+info:
+  title: Noska Public API
+  version: "2026-11-27"
+  description: >
+    Noska-native REST API for workspaces, pages, blocks, databases, comments,
+    users, files, search, and signed webhooks.
+servers:
+  - url: https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1
+    description: Production Edge Gateway
+security:
+  - BearerAuth: []
+parameters:
+  NoskaVersion:
+    name: Noska-Version
+    in: header
+    required: false
+    schema:
+      type: string
+      default: "2026-11-27"
+      enum: ["2026-08-24", "2026-11-27"]
+  IdempotencyKey:
+    name: Idempotency-Key
+    in: header
+    required: false
+    schema:
+      type: string
+      maxLength: 128
+  IfMatch:
+    name: If-Match
+    in: header
+    required: false
+    description: Expected server `version` integer (or quoted `"12"`) for optimistic concurrency.
+    schema:
+      type: string
+  StartCursor:
+    name: start_cursor
+    in: query
+    schema:
+      type: string
+  PageSize:
+    name: page_size
+    in: query
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 25
+paths:
+  /users/me:
+    get:
+      summary: Retrieve token owner and granted capabilities
+      responses:
+        "200":
+          description: Authenticated token principal
+  /users:
+    get:
+      summary: List workspace members (cursor-paginated)
+      parameters:
+        - $ref: "#/components/parameters/StartCursor"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated list of users
+  /workspaces:
+    get:
+      summary: List accessible workspaces
+      responses:
+        "200":
+          description: Workspace list
+  /pages:
+    get:
+      summary: List explicitly shared or authorized pages
+      parameters:
+        - $ref: "#/components/parameters/StartCursor"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated list of pages
+    post:
+      summary: Create a page (max 500 KB body, max 1000 blocks)
+      parameters:
+        - $ref: "#/components/parameters/NoskaVersion"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageCreateInput"
+      responses:
+        "201":
+          description: Created page
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /pages/{page_id}:
+    get:
+      summary: Retrieve page metadata and properties
+      responses:
+        "200":
+          description: Page object
+    patch:
+      summary: Update page properties/metadata with optimistic concurrency
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageUpdateInput"
+      responses:
+        "200":
+          description: Updated page
+        "409":
+          description: Version conflict (returns current server_row)
+    delete:
+      summary: Soft-delete (move page subtree to trash)
+      responses:
+        "200":
+          description: Trashed page
+  /pages/{page_id}/restore:
+    post:
+      summary: Restore page subtree from trash
+      responses:
+        "200":
+          description: Restored page
+  /blocks/{block_id}:
+    get:
+      summary: Retrieve a single block
+      responses:
+        "200":
+          description: Block object
+    patch:
+      summary: Update a block
+      responses:
+        "200":
+          description: Updated block
+    delete:
+      summary: Delete a block
+      responses:
+        "200":
+          description: Deleted block
+  /blocks/{block_id}/children:
+    get:
+      summary: List child blocks (cursor-paginated, max 100)
+      parameters:
+        - $ref: "#/components/parameters/StartCursor"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Paginated block children
+    patch:
+      summary: Append up to 1000 child blocks
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Appended blocks
+        "409":
+          description: Version conflict
+  /databases:
+    get:
+      summary: List accessible databases
+      responses:
+        "200":
+          description: Paginated databases
+    post:
+      summary: Create a database with typed properties
+      responses:
+        "201":
+          description: Created database
+  /databases/{database_id}:
+    get:
+      summary: Retrieve database schema
+      responses:
+        "200":
+          description: Database object
+    patch:
+      summary: Update database title or property schema
+      responses:
+        "200":
+          description: Updated database
+  /databases/{database_id}/query:
+    post:
+      summary: Query database rows with filters, sorts, and cursor pagination
+      responses:
+        "200":
+          description: Paginated database rows
+  /comments:
+    get:
+      summary: List comments for a page or block
+      responses:
+        "200":
+          description: Paginated comments
+    post:
+      summary: Create a comment on an accessible page
+      responses:
+        "201":
+          description: Created comment
+  /files:
+    post:
+      summary: Create a file upload session (signed upload URL or SSRF-checked external URL)
+      responses:
+        "201":
+          description: File upload object
+  /search:
+    post:
+      summary: Search authorized pages and databases
+      responses:
+        "200":
+          description: Paginated search results
+  /webhooks:
+    get:
+      summary: List webhook endpoints
+      responses:
+        "200":
+          description: Webhook endpoints
+    post:
+      summary: Register a webhook endpoint (HTTPS only, SSRF-validated)
+      responses:
+        "201":
+          description: Created endpoint with one-time signing secret
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    NoskaVersion:
+      $ref: "#/parameters/NoskaVersion"
+    IdempotencyKey:
+      $ref: "#/parameters/IdempotencyKey"
+    IfMatch:
+      $ref: "#/parameters/IfMatch"
+    StartCursor:
+      $ref: "#/parameters/StartCursor"
+    PageSize:
+      $ref: "#/parameters/PageSize"
+  responses:
+    ErrorResponse:
+      description: Error envelope
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    RateLimited:
+      description: Rate limit exceeded (includes Retry-After header)
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+        X-RateLimit-Limit:
+          schema:
+            type: integer
+        X-RateLimit-Remaining:
+          schema:
+            type: integer
+        X-RateLimit-Reset:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [object, status, code, message]
+      properties:
+        object:
+          type: string
+          const: error
+        status:
+          type: integer
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - forbidden
+            - object_not_found
+            - validation_error
+            - conflict_error
+            - rate_limited
+            - payload_too_large
+            - internal_error
+        message:
+          type: string
+        request_id:
+          type: string
+    PageCreateInput:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        icon:
+          type: string
+          maxLength: 64
+        cover:
+          type: string
+          maxLength: 1024
+        parent_id:
+          type: string
+        workspace_id:
+          type: string
+        markdown:
+          type: string
+          maxLength: 400000
+        blocks:
+          type: array
+          maxItems: 1000
+    PageUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 500
+        icon:
+          type: string
+          maxLength: 64
+        cover:
+          type: string
+          maxLength: 1024
+        favorite:
+          type: boolean
+        parent_id:
+          type: [string, "null"]
+        trashed:
+          type: boolean
+        expected_version:
+          type: integer
+          minimum: 1

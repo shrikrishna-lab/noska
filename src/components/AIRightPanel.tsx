@@ -10,7 +10,7 @@ import {
   Home, MessageSquare, History, RotateCcw, SlidersHorizontal,
   Plus, Link, Paperclip, Search, Mic, AtSign, Terminal,
   ChevronRight, Bot, Zap, ShieldCheck, CheckCircle2, XCircle, AlertCircle,
-  Loader2, Clock, ArrowUp, Check, ThumbsUp, ThumbsDown, Copy,
+  Loader2, Clock, ArrowUp, ArrowRight, Lightbulb, Check, ThumbsUp, ThumbsDown, Copy,
   ArrowDownToLine, Trash2, RefreshCw, Square, Volume2, VolumeX
 } from "lucide-react";
 import { aiManager } from "../ai/AIManager";
@@ -45,6 +45,10 @@ import { saveAgent, blankAgent } from "../features/agents/agentStore";
 import { saveAutomation, blankAutomation } from "../features/automations/automationStore";
 import { refreshDefinitions } from "../intelligence/triggerService";
 import { useStreamBuffer } from "./ai/useStreamBuffer";
+import { initializeMemory } from "../ai/memory";
+import { readFileAsAttachment, type AIAttachment } from "../ai/multimodal";
+import ImageGeneratingAnimation from "./ai/ImageGeneratingAnimation";
+import ScrollToLatestButton from "./ai/ScrollToLatestButton";
 import { capture } from "../lib/posthog";
 import { useWorkspace } from "../contexts/WorkspaceContext";
 import type { Page, AIChat } from "../lib/supabaseService";
@@ -243,19 +247,19 @@ interface AIRightPanelProps {
   onSeedConsumed?: () => void;
 }
 
-  /**
- * Live catalog, grouped by provider.
- *
- * This picker used to read `getAllProviders()` — the static registry in
- * providers.ts — while the prompt-input model picker read the live
- * ModelRegistry. The two therefore disagreed: this one could offer a retired
- * model, and it had no notion of a model being free or of which providers are
- * actually configured. Both now read getRealAiModels(), which is the same
- * source the other picker uses and the only one that knows about free tiers,
- * the OpenCode-client-only gate, and per-provider key state.
- *
- * Extracted so it can be tested without mounting the panel.
- */
+/**
+* Live catalog, grouped by provider.
+*
+* This picker used to read `getAllProviders()` — the static registry in
+* providers.ts — while the prompt-input model picker read the live
+* ModelRegistry. The two therefore disagreed: this one could offer a retired
+* model, and it had no notion of a model being free or of which providers are
+* actually configured. Both now read getRealAiModels(), which is the same
+* source the other picker uses and the only one that knows about free tiers,
+* the OpenCode-client-only gate, and per-provider key state.
+*
+* Extracted so it can be tested without mounting the panel.
+*/
 export function buildProviderCatalog(models: AiModel[]) {
   const map = new Map<string, { id: string; name: string; type: "cloud" | "local"; configured: boolean; models: AiModel[] }>();
   for (const m of models) {
@@ -289,7 +293,8 @@ export default function AIRightPanel({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [targetLang, setTargetLang] = useState("Spanish");
   const [tokenEstimate, setTokenEstimate] = useState(0);
-  const [attachments, setAttachments] = useState<unknown[]>([]);
+  const [attachments, setAttachments] = useState<AIAttachment[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
@@ -317,6 +322,23 @@ export default function AIRightPanel({
   const [showPlusMenu, setShowPlusMenu] = useState(false);
   const [showModeMenu, setShowModeMenu] = useState(false);
   const [aiMode, setAiMode] = useState("Inspiration");
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [generatingImagePrompt, setGeneratingImagePrompt] = useState<string | undefined>(undefined);
+  const [isScrolledUp, setIsScrolledUp] = useState(false);
+
+  const handleChatScroll = useCallback(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setIsScrolledUp(distanceFromBottom > 48);
+  }, []);
+
+  const scrollToLatest = useCallback(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setIsScrolledUp(false);
+  }, []);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // The composer is a <textarea> (multi-line prompts must survive newlines).
@@ -559,7 +581,7 @@ export default function AIRightPanel({
     const updatedChat: AIChat = existing
       ? { ...existing, messages: updatedMessages, updatedAt: now(), name: (existing.name === "New Chat" || !existing.name) ? text.slice(0, 36) : existing.name }
       : { id: chatId, name: text.slice(0, 36), messages: updatedMessages, createdAt: now(), updatedAt: now(), chatType: "private", workspaceId: chatWorkspaceId } as unknown as AIChat;
-    
+
     const chats = existing
       ? (aiChats.map(c => c.id === chatId ? updatedChat : c) as unknown as AIChat[])
       : ([...aiChats, updatedChat] as unknown as AIChat[]);
@@ -640,7 +662,17 @@ export default function AIRightPanel({
             role: m.role === "assistant" ? "assistant" : "user",
             content: String(m.content || m.text || ""),
           })).filter(m => m.content.trim()).slice(-8),
-          getContext: () => ({ currentPage: toolContext.currentPage, pages: toolContext.pages, actions: toolContext.actions as unknown as Record<string, (...args: unknown[]) => unknown> }),
+          getContext: () => ({
+            currentPage: toolContext.currentPage,
+            pages: toolContext.pages,
+            aiChats,
+            activeChatId: chatId,
+            actions: {
+              ...(toolContext.actions as unknown as Record<string, (...args: unknown[]) => unknown>),
+              updateChats: (next: AIChat[]) => onChatsChange?.(next),
+              setActiveChat: (id: string | null) => onActiveChat?.(id),
+            },
+          }),
           onProgress: (steps, r) => {
             setActiveRunId(r.id);
             setActiveSteps(steps);
@@ -652,7 +684,14 @@ export default function AIRightPanel({
         });
 
         setActiveRunId(null);
-        const finalContent = run.summary || (run.status === "completed" ? "Done." : "Something went wrong — see the steps above.");
+        let finalContent = run.summary || (run.status === "completed" ? "Done." : "Something went wrong — see the steps above.");
+        for (const tc of run.toolCalls || []) {
+          const raw = (tc as unknown as { rawResult?: { imageUrl?: string } })?.rawResult;
+          if (tc.name === "image_generate" && tc.ok && raw?.imageUrl && !finalContent.includes(raw.imageUrl)) {
+            const safeAlt = (text || "Generated image").replace(/[\[\]\(\)]/g, "");
+            finalContent = `![${safeAlt}](${raw.imageUrl})\n\n${finalContent}`;
+          }
+        }
         const finalMsg: AIChatMessage = { id: uid(), role: "assistant", content: finalContent, createdAt: now(), model: modelName, provider: providerName };
         let doneMessages = [...updatedMessages, progressMsg];
         // Replace the progress bubble's status; append summary message
@@ -661,6 +700,41 @@ export default function AIRightPanel({
         setMessages(doneMessages);
         onChatsChange?.(chats.map(c => c.id === chatId ? { ...c, messages: doneMessages, updatedAt: now() } : c) as unknown as AIChat[]);
         return;
+      }
+
+      await initializeMemory().catch(() => { });
+
+      if (aiManager.isActiveModelImageOnly()) {
+        const startedAt = Date.now();
+        setIsGeneratingImage(true);
+        setGeneratingImagePrompt(text);
+        const controller = new AbortController();
+        abortRef.current = controller;
+        try {
+          const generated = await aiManager.generateImage({ prompt: text, signal: controller.signal });
+          const latencyMs = Date.now() - startedAt;
+          const safeAlt = (text || "Generated image").replace(/[\[\]\(\)]/g, "");
+          const imgMarkdown = generated.revisedPrompt
+            ? `![${safeAlt}](${generated.dataUrl})\n\n*Prompt:* ${generated.revisedPrompt}`
+            : `![${safeAlt}](${generated.dataUrl})`;
+          const imgMsg: AIChatMessage = {
+            id: uid(),
+            role: "assistant",
+            content: imgMarkdown,
+            createdAt: now(),
+            model: modelName,
+            provider: generated.provider || providerName,
+            latencyMs,
+          };
+          const doneMessages = [...updatedMessages, imgMsg];
+          setMessages(doneMessages);
+          onChatsChange?.(chats.map(c => c.id === chatId ? { ...c, messages: doneMessages, updatedAt: now() } : c) as unknown as AIChat[]);
+          return;
+        } finally {
+          setIsGeneratingImage(false);
+          setGeneratingImagePrompt(undefined);
+          abortRef.current = null;
+        }
       }
 
       // ── Plain conversational Q&A — streamed live with rAF batching ──
@@ -689,10 +763,14 @@ export default function AIRightPanel({
       streamingMsgIdRef.current = aiMsgId;
       streamBuffer.reset();
 
+      const pendingAttachments = attachments;
+      if (pendingAttachments.length > 0) setAttachments([]);
+
       let streamed = "";
       try {
         streamed = await aiManager.stream({
           messages: apiMessages,
+          attachments: pendingAttachments,
           page, pages,
           agent: activeAgent,
           signal: controller.signal,
@@ -715,17 +793,47 @@ export default function AIRightPanel({
           processedMessages = [...processedMessages, toolMsg];
           setMessages(processedMessages);
         }
-        const toolResults = await agentRuntime.executeToolCalls(streamed, {
-          goal: text,
-          sourceId: "noska-ai",
-          sourceKind: "ai",
-          trigger: "manual",
-          permissions: FULL_AUTO_PERMISSIONS,
-          getContext: () => toolContext as unknown as ToolContextLike,
-        });
-        const toolResultText = toolResults.map((r: { name: string; error?: string; result?: unknown }) => {
-          const success = r.error ? `Error: ${r.error}` : JSON.stringify(r.result, null, 2);
-          return `Tool: ${r.name}\nResult: ${success}`;
+        const imgMatch = /<<TOOL:image_generate>>([\s\S]*?)<<\/TOOL>>/i.exec(streamed);
+        if (imgMatch) {
+          setIsGeneratingImage(true);
+          try {
+            const parsed = JSON.parse(imgMatch[1]);
+            setGeneratingImagePrompt(typeof parsed?.prompt === "string" ? parsed.prompt : text);
+          } catch {
+            setGeneratingImagePrompt(text);
+          }
+        }
+        let toolResults: Array<{ name: string; ok: boolean; error?: string; result?: unknown }> = [];
+        try {
+          toolResults = await agentRuntime.executeToolCalls(streamed, {
+            goal: text,
+            sourceId: "noska-ai",
+            sourceKind: "ai",
+            trigger: "manual",
+            permissions: FULL_AUTO_PERMISSIONS,
+            getContext: () => ({
+              ...(toolContext as unknown as Record<string, unknown>),
+              aiChats,
+              activeChatId: chatId,
+              actions: {
+                ...(toolContext.actions as unknown as Record<string, (...args: unknown[]) => unknown>),
+                updateChats: (next: AIChat[]) => onChatsChange?.(next),
+                setActiveChat: (id: string | null) => onActiveChat?.(id),
+              },
+            }) as unknown as ToolContextLike,
+          });
+        } finally {
+          setIsGeneratingImage(false);
+          setGeneratingImagePrompt(undefined);
+        }
+        const toolResultText = toolResults.map((r) => {
+          if (r.error) return `Tool: ${r.name}\nResult: Error: ${r.error}`;
+          const rawJson = JSON.stringify(r.result, (key, val) =>
+            key === "imageUrl" && typeof val === "string" && val.startsWith("data:image/")
+              ? "[inline generated image]"
+              : val
+            , 2);
+          return `Tool: ${r.name}\nResult: ${rawJson}`;
         }).join("\n\n");
 
         // Follow-up synthesis — also streamed so users see progress immediately.
@@ -751,7 +859,16 @@ export default function AIRightPanel({
           streamBuffer.flush();
           streamingMsgIdRef.current = null;
         }
-        const finalContent = hasToolCalls(followUp) ? stripToolCalls(followUp) : followUp;
+        let finalContent = hasToolCalls(followUp) ? stripToolCalls(followUp) : followUp;
+        for (const r of toolResults) {
+          if (r.name === "image_generate" && r.ok && r.result && typeof r.result === "object") {
+            const imgUrl = (r.result as { imageUrl?: string }).imageUrl;
+            if (imgUrl && !finalContent.includes(imgUrl)) {
+              const safeAlt = (text || "Generated image").replace(/[\[\]\(\)]/g, "");
+              finalContent = `![${safeAlt}](${imgUrl})\n\n${finalContent}`;
+            }
+          }
+        }
         processedMessages = [...processedMessages, { id: followUpId, role: "assistant", content: finalContent, createdAt: now(), ...assistantMeta, latencyMs }];
       } else {
         const aiMsg: AIChatMessage = { id: aiMsgId, role: "assistant", content: streamed, createdAt: now(), ...assistantMeta, latencyMs };
@@ -930,35 +1047,26 @@ export default function AIRightPanel({
             exit={reducedMotion ? { opacity: 0 } : { x: '100%' }}
             transition={motionSafe(SPRING_PRESETS.panel, reducedMotion)}
             className={cn(
-              "fixed right-0 z-50 bottom-0 w-[410px] max-w-[92vw] bg-[var(--panel)] text-[var(--text)] flex flex-col font-sans select-none",
-              // Material treatment: a translucent, saturated surface with a
-              // hairline edge reads as a distinct layer instead of a flat slab
-              // glued to the window edge.
-              "border-l border-[var(--border)] backdrop-blur-xl backdrop-saturate-150",
-              // Only the docked rail is inset enough to round its outer corner
-              // and float; the full-screen mobile sheet has nowhere to float.
+              "fixed right-0 z-50 bottom-0 w-[410px] max-w-[92vw] text-[var(--text)] flex flex-col font-sans select-none",
+              "bg-[#faf9f6] dark:bg-[#121214] bg-[radial-gradient(#e4e1d8_1px,transparent_1px)] dark:bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:20px_20px]",
+              "border-l border-[#e8e4db]/80 dark:border-white/10",
               docked ? "top-7.5 rounded-l-2xl shadow-[var(--shadow-floating)] overflow-hidden" : "top-0"
             )}
           >
-            {/* ===== MINIMALIST THEMED HEADER ===== */}
-            <div className="flex items-center justify-between px-3.5 py-3 border-b border-[var(--border)] shrink-0 bg-[var(--surface)]/40 backdrop-blur-md">
+            {/* ===== ULTRA-CLEAN FLOATING HEADER ===== */}
+            <div className="flex items-center justify-between px-4 pt-3.5 pb-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-6 h-6 rounded-lg bg-[var(--accent)]/15 border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)] shadow-2xs shrink-0">
-                  <Sparkles size={12} />
+                <span className="text-[13px] font-semibold text-[#1c1b18] dark:text-white tracking-tight shrink-0">Noska AI</span>
+                <div className="min-w-0">
+                  <PageContextPicker
+                    page={page}
+                    pages={pages}
+                    onSelectPage={onSelectPage}
+                    onToast={onToast}
+                    outside
+                    hoverPreview={false}
+                  />
                 </div>
-                <span className="text-[13px] font-semibold text-[var(--text)] tracking-tight shrink-0">Noska AI</span>
-                
-                {/* ── Interactive Model Picker Trigger ── */}
-                <button
-                  type="button"
-                  onClick={() => setShowModelPicker(!showModelPicker)}
-                  className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--surface-2)]/70 hover:bg-[var(--hover)] border border-[var(--border)] text-[10px] font-mono text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer truncate max-w-[140px] shrink"
-                  title="Select AI Model"
-                >
-                  <Cpu size={10} className="text-[var(--accent)] shrink-0" />
-                  <span className="truncate">{modelName}</span>
-                  <ChevronDown size={9} className="text-[var(--muted)] shrink-0" />
-                </button>
               </div>
 
               <div className="flex items-center gap-0.5 shrink-0">
@@ -968,7 +1076,7 @@ export default function AIRightPanel({
                     setMessages([]);
                     setPrompt("");
                   }}
-                  className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
                   title="New chat"
                 >
                   <Plus size={14} />
@@ -976,19 +1084,18 @@ export default function AIRightPanel({
                 <button
                   type="button"
                   onClick={() => setShowHistory(!showHistory)}
-                  className={`p-1.5 rounded-lg transition cursor-pointer ${
-                    showHistory
-                      ? "text-[var(--accent)] bg-[var(--accent)]/10"
-                      : "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)]"
-                  }`}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${showHistory
+                      ? "text-[#1c1b18] dark:text-white bg-black/8 dark:bg-white/15"
+                      : "text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
+                    }`}
                   title="Chat history"
                 >
-                  <History size={14} />
+                  <History size={13} />
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
                   aria-label="Close AI panel"
                 >
                   <X size={14} />
@@ -996,162 +1103,134 @@ export default function AIRightPanel({
               </div>
             </div>
 
-            {/* ── Active document context ──
-                Its own row rather than inline in the header: the header is a
-                narrow docked column with a fixed action cluster on the right,
-                and a pill that must not truncate (so it is shrink-0) would
-                overflow straight through that cluster and collide with it. A
-                second row removes the contention entirely and gives the
-                dropdown somewhere to open without covering the header. */}
-            <div className="px-3.5 py-2 border-b border-[var(--border)] shrink-0 bg-[var(--surface)]/40 backdrop-blur-md">
-              <PageContextPicker
-                page={page}
-                pages={pages}
-                onSelectPage={onSelectPage}
-                onToast={onToast}
-                outside
-                hoverPreview={false}
-              />
-            </div>
-
-            {/* ===== MODEL SELECTOR POPOVER ===== */}
+            {/* ===== CLEAN MINIMAL MODEL SELECTOR POPOVER ===== */}
             <AnimatePresence>
               {showModelPicker && (
                 <motion.div
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  className="border-b border-[var(--border)] bg-[var(--surface)] p-3.5 shrink-0 shadow-lg z-20 space-y-2.5"
+                  className="mx-3 mb-2 rounded-2xl border border-[#e8e4db] dark:border-white/12 bg-white/95 dark:bg-[#1c1c20]/95 backdrop-blur-xl p-3 shrink-0 shadow-[0_10px_28px_rgba(0,0,0,0.08)] z-20 space-y-2.5 overflow-hidden"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text)] flex items-center gap-1.5">
-                      <Cpu size={12} className="text-[var(--accent)]" />
-                      Select AI Model
+                    <span className="text-[12px] font-semibold text-[#1c1b18] dark:text-white flex items-center gap-1.5">
+                      <Cpu size={13} className="text-[var(--accent)]" />
+                      Choose Model
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowModelPicker(false)}
-                      className="text-[11px] text-[var(--muted)] hover:text-[var(--text)] transition cursor-pointer"
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                      aria-label="Close model picker"
                     >
-                      Close
+                      <X size={13} />
                     </button>
                   </div>
 
-                  {/* Category chips — same set and styling as the prompt-input model
-                      picker, driven by the same matchesModelCategory predicate. */}
-                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none text-[10px]">
+                  {/* Wrapped category pills (never clipped horizontally) */}
+                  <div className="flex flex-wrap items-center gap-1 text-[10.5px]">
                     {[
                       { id: "all", label: "All" },
-                      { id: "ready", label: "🟢 Ready" },
-                      { id: "free", label: "💚 Free" },
-                      { id: "flagship", label: "⭐ Best Models" },
-                      { id: "reasoning", label: "🧠 Reasoning" },
-                      { id: "local", label: "💻 Local" },
-                      { id: "connect", label: "🔌 Connect" },
-                      { id: "sunset", label: "⚠️ Sunset" },
+                      { id: "ready", label: "Ready" },
+                      { id: "free", label: "Free" },
+                      { id: "flagship", label: "Best" },
+                      { id: "reasoning", label: "Reasoning" },
+                      { id: "vision", label: "Vision" },
+                      { id: "image_gen", label: "Image" },
+                      { id: "local", label: "Local" },
                     ].map((cat) => {
                       const id = cat.id as ModelCategory;
                       const n = id === "all" ? null : categoryCounts[id];
-                      // Grey out a chip that would render an empty list, but
-                      // keep it clickable so the empty state can explain why.
                       const isEmpty = n === 0;
+                      const active = modelCategory === id;
                       return (
                         <button
                           key={cat.id}
                           type="button"
                           onClick={() => setModelCategory(id)}
-                          aria-pressed={modelCategory === id}
+                          aria-pressed={active}
                           className={cn(
-                            "px-2 py-0.5 rounded-md whitespace-nowrap transition-all cursor-pointer font-medium shrink-0",
-                            modelCategory === id
-                              ? "bg-[#1c1b18] text-white dark:bg-white dark:text-[#18181a] font-semibold shadow-xs"
-                              : "bg-[var(--surface-2)]/60 text-[var(--muted)] hover:text-[var(--text)] border border-[var(--border)]",
-                            isEmpty && modelCategory !== id && "opacity-45"
+                            "px-2.5 py-0.5 rounded-full whitespace-nowrap transition-all cursor-pointer font-medium",
+                            active
+                              ? "bg-[#1c1b18] text-white dark:bg-white dark:text-[#18181a] shadow-2xs"
+                              : "bg-[#f3f1ec] dark:bg-white/8 text-[#5c5852] dark:text-white/70 hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#eae6de] dark:hover:bg-white/14",
+                            isEmpty && !active && "opacity-45"
                           )}
                         >
                           {cat.label}
                           {n !== null && n > 0 && (
-                            <span className="ml-1 tabular-nums opacity-70">{n}</span>
+                            <span className="ml-1 tabular-nums opacity-65 text-[9.5px]">{n}</span>
                           )}
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* Search Bar */}
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--surface-2)]/80 border border-[var(--border)] text-xs">
-                    <Search size={11} className="text-[var(--muted)] shrink-0" />
+                  {/* Clean Pill Search Bar */}
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#f3f1ec] dark:bg-white/8 border border-black/5 dark:border-white/10 text-xs">
+                    <Search size={12} className="text-[#8c877e] dark:text-white/45 shrink-0" />
                     <input
                       type="text"
                       value={modelSearch}
                       onChange={(e) => setModelSearch(e.target.value)}
-                      placeholder="Search models (e.g. Llama, Claude, GPT)..."
-                      className="flex-1 bg-transparent text-[11px] text-[var(--text)] outline-none border-none placeholder:text-[var(--muted)]"
+                      placeholder="Search models (GPT, Claude, Gemini, Llama)..."
+                      className="flex-1 bg-transparent text-[11.5px] text-[#1c1b18] dark:text-white outline-none border-none placeholder:text-[#8c877e] dark:placeholder:text-white/40"
                     />
                     {modelSearch && (
-                      <button type="button" onClick={() => setModelSearch("")} className="text-[10px] text-[var(--muted)] hover:text-[var(--text)]">
-                        <X size={10} />
+                      <button
+                        type="button"
+                        onClick={() => setModelSearch("")}
+                        className="text-[#8c877e] hover:text-[#1c1b18] dark:hover:text-white cursor-pointer"
+                        aria-label="Clear search"
+                      >
+                        <X size={11} />
                       </button>
                     )}
                   </div>
 
-                  {/* Provider & Model Cards */}
-                  <div className="max-h-60 overflow-y-auto space-y-2.5 scrollbar-thin pr-1">
+                  {/* Clean Scannable Model List */}
+                  <div className="max-h-56 overflow-y-auto space-y-2.5 scrollbar-thin pr-1">
                     {filteredProviders.map((prov) => (
-                      <div key={prov.id} className="space-y-1.5">
-                        <div className="text-[10.5px] font-semibold text-[var(--muted)] flex items-center gap-1.5 uppercase tracking-wide">
+                      <div key={prov.id} className="space-y-1">
+                        <div className="px-1 text-[10px] font-semibold text-[#8c877e] dark:text-white/45 flex items-center justify-between uppercase tracking-wider">
                           <span>{prov.name}</span>
                           {aiManager.getConfig().providers[prov.id]?.apiKey && (
-                            <span className="text-[8.5px] px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold lowercase">configured</span>
+                            <span className="text-[9px] font-medium text-emerald-600 dark:text-emerald-400 normal-case">
+                              Connected
+                            </span>
                           )}
                         </div>
-                        <div className="grid grid-cols-1 gap-1.5">
+                        <div className="space-y-0.5">
                           {prov.models.map((m) => {
                             const isSelected = activeModelId === m.id;
-                            // Use the declared capabilities from the live catalog,
-                            // falling back to the id heuristic the old static
-                            // list required. The regexes misfired constantly —
-                            // "haiku" matched a Haiku but so did any id with
-                            // "large" in it.
-                            const isFast = m.supportsFast ?? /instant|mini|8b|flash/i.test(m.id);
-                            const isHighIQ = m.supportsThinking ?? /70b|405b|opus/i.test(m.id);
-                            const isReasoning = m.supportsThinking ?? /r1|o1|reason/i.test(m.id);
                             const isFree = m.freeBadge === "[Free]" || m.freeBadge === "[Free • Limited]";
                             return (
                               <button
                                 key={m.id}
                                 type="button"
                                 onClick={() => handleSelectModel(prov.id, m.id)}
-                                className={`flex items-center justify-between w-full px-3 py-2 rounded-xl text-left transition cursor-pointer border ${
+                                className={cn(
+                                  "flex items-center justify-between w-full px-2.5 py-2 rounded-xl text-left transition cursor-pointer border",
                                   isSelected
-                                    ? 'bg-[var(--accent)]/12 border-[var(--accent)] text-[var(--text)] shadow-xs font-medium'
-                                    : 'bg-[var(--surface-2)]/40 border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] hover:border-[var(--accent)]/40'
-                                }`}
+                                    ? "bg-[#f3f1ec] dark:bg-white/12 border-[#1c1b18]/15 dark:border-white/25 text-[#1c1b18] dark:text-white"
+                                    : "border-transparent hover:bg-[#f7f5f0] dark:hover:bg-white/8 text-[#3f3c37] dark:text-white/85"
+                                )}
                               >
-                                <div className="truncate flex-1 min-w-0 pr-2">
+                                <div className="min-w-0 flex-1 pr-2">
                                   <div className="flex items-center gap-1.5">
-                                    <span className="truncate text-xs font-semibold text-[var(--text)]">{m.label}</span>
+                                    <span className="truncate text-[12px] font-medium">{m.label}</span>
                                     {isFree && (
-                                      <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium">Free</span>
-                                    )}
-                                    {isReasoning && (
-                                      <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 font-medium">Reasoning</span>
-                                    )}
-                                    {isHighIQ && (
-                                      <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-medium">Flagship</span>
-                                    )}
-                                    {isFast && (
-                                      <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium">Fast ⚡</span>
+                                      <span className="shrink-0 text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 font-medium">
+                                        Free
+                                      </span>
                                     )}
                                   </div>
-                                  <div className="text-[9.5px] text-[var(--muted)] truncate font-mono mt-0.5">{m.id}</div>
+                                  <div className="text-[10px] text-[#8c877e] dark:text-white/45 truncate font-mono">
+                                    {m.id}
+                                  </div>
                                 </div>
-                                {isSelected ? (
-                                  <div className="w-5 h-5 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
-                                    <Check size={11} strokeWidth={3} />
-                                  </div>
-                                ) : (
-                                  <div className="w-4 h-4 rounded-full border border-[var(--border)] shrink-0 opacity-40 hover:opacity-100" />
+                                {isSelected && (
+                                  <Check size={14} className="text-[var(--accent)] shrink-0" />
                                 )}
                               </button>
                             );
@@ -1193,68 +1272,77 @@ export default function AIRightPanel({
               )}
             </AnimatePresence>
 
-            {/* ===== QUICK ACTIONS PILLS ===== */}
-            {/* `mask-image` fades the trailing edge so a clipped pill reads as
-                "scroll for more" rather than as a rendering mistake — it was
-                cutting "Extract" mid-word with a hard edge. */}
-            <div
-              className="px-3.5 py-2 border-b border-[var(--border)] shrink-0 bg-[var(--surface)]/20 overflow-x-auto scrollbar-none flex items-center gap-1.5"
-              style={{
-                maskImage: "linear-gradient(to right, black 0, black calc(100% - 28px), transparent 100%)",
-                WebkitMaskImage: "linear-gradient(to right, black 0, black calc(100% - 28px), transparent 100%)",
-              }}
-            >
-              {QUICK_ACTIONS.slice(0, 5).map((action) => (
-                <button
-                  key={action.id}
-                  type="button"
-                  onClick={() => handleQuickAction(action.id)}
-                  onPointerDown={() => { if (!reducedMotion) setPressedAction(action.id); }}
-                  onPointerUp={() => setPressedAction(null)}
-                  onPointerLeave={() => setPressedAction(null)}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] cursor-pointer shrink-0 font-medium shadow-2xs",
-                    "transition-[transform,background-color,border-color,color] duration-150 ease-out",
-                    pressedAction === action.id ? "scale-[0.96]" : "scale-100",
-                    "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]",
-                    "hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--accent)]",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50"
-                  )}
-                >
-                  <action.icon size={11} className="text-[var(--accent)]" />
-                  <span>{action.label}</span>
-                </button>
-              ))}
-            </div>
-
             {/* ===== SCROLLABLE CHAT FEED ===== */}
             <div
               ref={chatScrollRef}
-              className="flex-1 overflow-y-auto min-h-0 p-3.5 scrollbar-thin space-y-3 select-text relative"
+              onScroll={handleChatScroll}
+              className="flex-1 overflow-y-auto min-h-0 px-4 py-3 scrollbar-thin space-y-3 select-text relative"
             >
-              {/* Clean Empty State */}
+              {/* Minimal Useful Empty State Cards */}
               {!hasMessages && !loading && (
-                <div className="flex flex-col items-center justify-center py-12 text-center select-none">
-                  <div className="relative mb-3">
-                    <div className="w-12 h-12 rounded-2xl bg-[var(--accent)]/10 border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)] shadow-xs">
-                      <Sparkles size={22} />
-                    </div>
+                <div className="flex flex-col justify-end min-h-[260px] pt-6 pb-2 select-none">
+                  <div className="mb-3 px-0.5">
+                    <h3 className="text-[14px] font-semibold text-[#1c1b18] dark:text-[#f4f0eb] tracking-tight">
+                      {page ? `Working on ${page.title}` : "How can I help?"}
+                    </h3>
+                    <p className="text-[11px] text-[#8c877e] dark:text-white/50 mt-0.5">
+                      Pick a quick action or ask anything below.
+                    </p>
                   </div>
-                  <h3 className="text-[14px] font-semibold text-[var(--text)] mb-1">
-                    Ask Noska AI
-                  </h3>
-                  <p className="text-[11.5px] text-[var(--muted)] max-w-[240px] leading-relaxed mb-4">
-                    {page
-                      ? `Summarize, query, or edit "${page.title}"`
-                      : "Draft, brainstorm, or explore your workspace"
-                    }
-                  </p>
-                  {page && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-2)] text-[11px] text-[var(--text-secondary)] font-medium border border-[var(--border)]">
-                      <Globe size={11} className="text-[var(--accent)]" />
-                      <span className="truncate max-w-[180px]">{page.title}</span>
-                    </div>
-                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      {
+                        icon: BookOpen,
+                        title: page ? "Summarize" : "Workspace Brief",
+                        desc: page ? "Key takeaways & TL;DR" : `${pages.length} pages overview`,
+                        promptText: page
+                          ? `Summarize "${page.title}" into concise key takeaways.`
+                          : "Give me a concise overview of my recent workspace pages and priorities.",
+                      },
+                      {
+                        icon: CheckSquare,
+                        title: "Action Items",
+                        desc: page ? "Extract tasks & next steps" : "Prioritize open todos",
+                        promptText: page
+                          ? `Extract all action items and next steps from "${page.title}".`
+                          : "What are my top open tasks and next steps across the workspace?",
+                      },
+                      {
+                        icon: PenLine,
+                        title: page ? "Polish & Edit" : "Draft Page",
+                        desc: page ? "Improve clarity & tone" : "Create a structured doc",
+                        promptText: page
+                          ? `Review "${page.title}" and suggest concrete improvements for clarity and structure.`
+                          : "Help me draft a clean, well-structured page.",
+                      },
+                      {
+                        icon: Sparkles,
+                        title: "Generate Image",
+                        desc: page ? "Visual cover or asset" : "Create from a prompt",
+                        promptText: page
+                          ? `Generate a clean, minimal visual illustration for "${page.title}".`
+                          : "Generate a clean, minimal workspace cover illustration.",
+                      },
+                    ].map((card) => (
+                      <button
+                        key={card.title}
+                        type="button"
+                        onClick={() => handleSend(card.promptText)}
+                        className="group text-left rounded-2xl bg-white/85 dark:bg-white/8 backdrop-blur-md border border-[#e8e4db]/90 dark:border-white/12 p-3 hover:bg-white dark:hover:bg-white/14 hover:border-[#1c1b18]/20 dark:hover:border-white/25 transition-all cursor-pointer shadow-2xs"
+                      >
+                        <div className="w-7 h-7 rounded-full bg-[#f3f1ec] dark:bg-white/10 flex items-center justify-center text-[#1c1b18] dark:text-white mb-2 group-hover:scale-105 transition-transform">
+                          <card.icon size={13} />
+                        </div>
+                        <div className="text-[12px] font-semibold text-[#1c1b18] dark:text-white leading-tight">
+                          {card.title}
+                        </div>
+                        <div className="text-[10.5px] text-[#706c64] dark:text-white/55 mt-0.5 line-clamp-1">
+                          {card.desc}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1265,6 +1353,7 @@ export default function AIRightPanel({
                   message={msg}
                   index={i}
                   total={messages.length}
+                  isStreaming={loading && i === messages.length - 1}
                   page={page}
                   onInsert={onInsert}
                   onReplaceText={onReplaceText}
@@ -1302,18 +1391,87 @@ export default function AIRightPanel({
                 />
               )}
 
-              {loading && (
-                <div className="flex items-center gap-2 py-2 px-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] mr-auto">
-                  <div className="flex gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce" style={{ animationDelay: '300ms' }} />
-                  </div>
-                  <span className="text-xs text-[var(--muted)] font-medium">Noska AI is writing...</span>
-                </div>
-              )}
+              {/* Dedicated Right-Panel Animated Image Generation Card */}
+              <AnimatePresence>
+                {isGeneratingImage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                    transition={{ type: "spring", stiffness: 360, damping: 26 }}
+                    className="mr-auto w-full max-w-[280px] rounded-2xl border border-[#e8e4db] dark:border-white/15 bg-white/90 dark:bg-[#1c1c20]/90 backdrop-blur-xl p-3 shadow-[0_8px_24px_rgba(0,0,0,0.06)] overflow-hidden relative"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1c1b18] dark:text-white">
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+                        </span>
+                        Generating image…
+                      </span>
+                      <Sparkles size={12} className="text-[#8c877e] animate-pulse" />
+                    </div>
+                    <div className="grid grid-cols-9 gap-1.5 py-3 px-2 rounded-xl bg-[#faf9f6] dark:bg-black/30 border border-black/5 dark:border-white/5 mb-2">
+                      {Array.from({ length: 27 }).map((_, idx) => {
+                        const row = Math.floor(idx / 9);
+                        const col = idx % 9;
+                        const delay = Number((row * 0.12 + col * 0.06).toFixed(2));
+                        return (
+                          <motion.span
+                            key={idx}
+                            animate={{
+                              scale: [0.55, 1.15, 0.55],
+                              opacity: [0.25, 0.95, 0.25],
+                            }}
+                            transition={{
+                              duration: 1.6,
+                              repeat: Infinity,
+                              delay,
+                              ease: "easeInOut",
+                            }}
+                            className="w-2 h-2 rounded-full mx-auto bg-gradient-to-br from-amber-400 via-rose-400 to-violet-500"
+                          />
+                        );
+                      })}
+                    </div>
+                    {generatingImagePrompt && (
+                      <p className="text-[10.5px] text-[#706c64] dark:text-white/55 truncate">
+                        &ldquo;{generatingImagePrompt}&rdquo;
+                      </p>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Sleek Animated Thinking / Writing Pill */}
+              <AnimatePresence>
+                {loading && !isGeneratingImage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ type: "spring", stiffness: 420, damping: 28 }}
+                    className="inline-flex items-center gap-2 py-1.5 px-3 rounded-full bg-white/90 dark:bg-[#1c1c20]/90 backdrop-blur-md border border-[#e8e4db] dark:border-white/12 shadow-2xs mr-auto"
+                  >
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]" />
+                    </span>
+                    <span className="text-[11.5px] text-[#5c5852] dark:text-white/75 font-medium">
+                      Noska AI is thinking…
+                    </span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <div ref={messagesEndRef} />
+            </div>
+
+            <div className="relative">
+              <ScrollToLatestButton
+                visible={hasMessages && isScrolledUp}
+                onClick={scrollToLatest}
+              />
             </div>
 
             {/* ===== CHAT HISTORY DRAWER ===== */}
@@ -1346,11 +1504,10 @@ export default function AIRightPanel({
                           onSelectChat?.(chat.id);
                           setShowHistory(false);
                         }}
-                        className={`group/chat flex items-center justify-between w-full p-2 rounded-xl text-left transition cursor-pointer border ${
-                          chat.id === activeChatId
+                        className={`group/chat flex items-center justify-between w-full p-2 rounded-xl text-left transition cursor-pointer border ${chat.id === activeChatId
                             ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent)] font-medium shadow-2xs'
                             : 'bg-[var(--surface-2)]/30 border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <div className="w-6 h-6 rounded-lg bg-[var(--surface-2)] flex items-center justify-center shrink-0 text-[var(--muted)]">
@@ -1470,87 +1627,134 @@ export default function AIRightPanel({
               </div>
             )}
 
-            {/* ===== PROACTIVE SUGGESTIONS (fresh chats only) ===== */}
-            {messages.length === 0 && suggestions.length > 0 && (
-              <div className="shrink-0 px-3.5 pb-2 flex flex-wrap gap-1.5">
-                {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => handleSend(s)}
-                    title={s}
-                    className="max-w-full truncate rounded-full bg-[var(--surface)] hover:bg-[var(--hover)] border border-[var(--border)] px-3 py-1 text-[11px] text-[var(--muted)] hover:text-[var(--text)] transition cursor-pointer"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* ===== SLEEK FROSTED COMPOSER (BOTTOM) ===== */}
+            <div className="shrink-0 px-3.5 pt-2 pb-3.5">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="image/*,.pdf,.md,.txt,.csv,.json"
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  if (files.length === 0) return;
+                  const prepared = await Promise.all(
+                    files.slice(0, 5).map((f) => readFileAsAttachment(f).catch(() => null))
+                  );
+                  const valid = prepared.filter((a): a is AIAttachment => a !== null);
+                  if (valid.length > 0) setAttachments((prev) => [...prev, ...valid].slice(0, 6));
+                }}
+              />
+              <div className="relative">
+                {/* Peeking fanned image/file cards ONLY when user attaches files or images */}
+                {attachments.length > 0 && (
+                  <div className="pointer-events-none absolute left-4 -top-5 flex items-end gap-1 z-0">
+                    {attachments.slice(0, 4).map((att, idx) => {
+                      const rot = idx === 0 ? "-rotate-6" : idx === 1 ? "rotate-0" : idx === 2 ? "rotate-6" : "rotate-12";
+                      return (
+                        <div
+                          key={`${att.name}-${idx}`}
+                          className={`w-11 h-9 rounded-lg bg-white dark:bg-[#232328] border border-black/10 dark:border-white/15 shadow-sm overflow-hidden ${rot}`}
+                        >
+                          {att.kind === "image" && att.dataUrl ? (
+                            <img src={att.dataUrl} alt={att.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="p-1 text-[7px] font-medium text-[#5c5852] dark:text-white/70 truncate">
+                              {att.name}
+                              <div className="h-1 w-6 rounded-full bg-black/15 dark:bg-white/20 mt-0.5" />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
-            {/* ===== SLEEK THEMED COMPOSER (BOTTOM) ===== */}
-            <div className="shrink-0 p-3.5 border-t border-[var(--border)] bg-[var(--surface)]/40 backdrop-blur-md">
-              <div className={`rounded-2xl border transition-all duration-200 bg-[var(--surface)] shadow-xs ${
-                prompt ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/15' : 'border-[var(--border)]'
-              }`}>
-                <div className="flex items-start gap-2 px-3.5 py-2.5">
-                  {/* A <textarea>, not an <input>.
-                      HTMLInputElement.value strips CR/LF per spec, so every
-                      multi-line prompt was silently flattened onto one line —
-                      verified live: a 1499-char structured prompt arrived as
-                      1487 chars with all its line breaks gone. Structure
-                      carries meaning in prompts (numbered specs, lists), so
-                      this was quietly degrading every request the user made. */}
-                  <textarea
-                    ref={composerRef}
-                    rows={1}
-                    value={prompt}
-                    onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setPrompt(e.target.value)}
-                    onKeyDown={(e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSend(prompt);
-                      }
-                    }}
-                    placeholder="Ask Noska AI anything..."
-                    style={{ outline: "none", border: "none", boxShadow: "none", background: "transparent" }}
-                    className="flex-1 max-h-40 resize-none bg-transparent text-[13px] leading-relaxed text-[var(--text)] outline-none border-none ring-0 placeholder:text-[var(--muted)] scrollbar-thin"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={toggleAutoSpeak}
-                    title={autoSpeak ? "Spoken replies on — click to mute" : "Replies are muted — click to hear them spoken"}
-                    className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 ${autoSpeak
-                      ? "text-[var(--accent)] bg-[var(--accent)]/10"
-                      : "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)]"}`}
-                  >
-                    {autoSpeak ? <Volume2 size={14} /> : <VolumeX size={14} />}
-                  </button>
-
-                  {loading ? (
-                    <LiquidMetalButton
-                      viewMode="icon"
-                      size="sm"
-                      onClick={handleStop}
-                      icon={<Square size={9} fill="currentColor" className="text-white" />}
-                      title="Stop generating"
+                <div className={`relative z-10 rounded-[22px] border transition-all duration-200 bg-white/95 dark:bg-[#1c1c20]/95 backdrop-blur-xl shadow-[0_6px_20px_rgba(0,0,0,0.05)] dark:shadow-[0_6px_20px_rgba(0,0,0,0.3)] px-3 pt-2.5 pb-2 ${prompt ? 'border-[#1c1b18]/25 dark:border-white/25' : 'border-[#e8e4db] dark:border-white/12'
+                  }`}>
+                  {/* Top row: attachment chip (only if attached) + textarea */}
+                  <div className="flex items-start gap-2">
+                    {attachments.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAttachments([])}
+                        title="Click to clear attachments"
+                        className="shrink-0 mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f3f1ec] dark:bg-white/10 hover:bg-[#e8e4db] dark:hover:bg-white/20 text-[10.5px] font-medium text-[#5c5852] dark:text-white/80 cursor-pointer transition"
+                      >
+                        <span>{attachments.length} {attachments.length === 1 ? "file" : "files"}</span>
+                        <X size={10} />
+                      </button>
+                    )}
+                    <textarea
+                      ref={composerRef}
+                      rows={1}
+                      value={prompt}
+                      onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setPrompt(e.target.value)}
+                      onKeyDown={(e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSend(prompt);
+                        }
+                      }}
+                      placeholder="Summarize, rephrase, convert..."
+                      style={{ outline: "none", border: "none", boxShadow: "none", background: "transparent" }}
+                      className="flex-1 max-h-36 resize-none bg-transparent text-[13px] leading-relaxed text-[#1c1b18] dark:text-white outline-none border-none ring-0 placeholder:italic placeholder:text-[#9c968c] dark:placeholder:text-white/40 scrollbar-thin"
                     />
-                  ) : (
-                    <LiquidMetalButton
-                      viewMode="icon"
-                      size="sm"
-                      disabled={!prompt.trim()}
-                      onClick={() => handleSend(prompt)}
-                      icon={
-                        <ArrowUp
-                          size={13}
-                          strokeWidth={2.5}
-                          className={prompt.trim() ? "text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" : "text-white/40"}
-                        />
-                      }
-                      title="Send prompt (Enter)"
-                    />
-                  )}
+                  </div>
+
+                  {/* Bottom utility bar: minimal icons left, circular send right */}
+                  <div className="flex items-center justify-between mt-1.5 pt-0.5">
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowModelPicker((v) => !v)}
+                        title={`Model: ${modelName}`}
+                        className="p-1.5 rounded-full text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                      >
+                        <SlidersHorizontal size={13.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        title="Attach image or file"
+                        className="p-1.5 rounded-full text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                      >
+                        <Paperclip size={13.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={toggleAutoSpeak}
+                        title={autoSpeak ? "Spoken replies on — click to mute" : "Replies are muted — click to hear them spoken"}
+                        className={`p-1.5 rounded-full transition cursor-pointer ${autoSpeak
+                          ? "text-[var(--accent)] bg-[var(--accent)]/10"
+                          : "text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"}`}
+                      >
+                        {autoSpeak ? <Volume2 size={13.5} /> : <VolumeX size={13.5} />}
+                      </button>
+                    </div>
+
+                    {loading ? (
+                      <button
+                        type="button"
+                        onClick={handleStop}
+                        title="Stop generating"
+                        className="w-7 h-7 rounded-full bg-[#1c1b18] dark:bg-white text-white dark:text-[#18181a] flex items-center justify-center hover:opacity-90 transition cursor-pointer shadow-xs"
+                      >
+                        <Square size={9} fill="currentColor" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!prompt.trim() && attachments.length === 0}
+                        onClick={() => handleSend(prompt || "Analyze the attached file(s).")}
+                        title="Send prompt (Enter)"
+                        className="w-7 h-7 rounded-full bg-[#1c1b18] dark:bg-white text-white dark:text-[#18181a] flex items-center justify-center hover:opacity-90 disabled:opacity-35 transition cursor-pointer shadow-xs"
+                      >
+                        <ArrowRight size={14} strokeWidth={2.2} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1565,6 +1769,7 @@ interface ChatMessageBubbleProps {
   message: AIChatMessage;
   index: number;
   total: number;
+  isStreaming?: boolean;
   page: Page | undefined;
   onInsert?: (blocks: Block[]) => void;
   onReplaceText?: (text: string) => void;
@@ -1710,7 +1915,7 @@ function AutomationProposalCardView({ proposal, busy, onCreate, onDismiss }: {
   );
 }
 
-function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceText, onToast }: ChatMessageBubbleProps) {
+function ChatMessageBubble({ message, index, total, isStreaming, page, onInsert, onReplaceText, onToast }: ChatMessageBubbleProps) {
   const isUser = message.role === 'user';
   const isFirstAi = index === 0 && !isUser;
   const [copied, setCopied] = useState(false);
@@ -1734,7 +1939,9 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
   const rawBody = message.html || message.text || message.content || "";
   const safeBody = stripThinking(rawBody);
   const bodyHtml = renderAIMarkdown(safeBody);
-  const hasBody = safeBody.replace(/<[^>]*>/g, "").trim().length > 0;
+  const hasBody =
+    /<img\b|<hr\b|<table\b|<svg\b/i.test(bodyHtml) ||
+    safeBody.replace(/<[^>]*>/g, "").trim().length > 0;
 
   // Agentic run progress bubbles render as a step list, not markdown.
   if (!isUser && message.runSteps) {
@@ -1747,7 +1954,7 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
         className="mr-auto max-w-[90%]"
         data-message-id={message.id}
       >
-{finished ? (
+        {finished ? (
           <>
             {/* Outside <details> on purpose. A <details> hides every child
                 except its <summary> while collapsed, so placing the reason
@@ -1764,17 +1971,17 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
               </div>
             )}
             <details className="group/run rounded-lg bg-[var(--surface)] border border-[var(--border)] px-2.5 py-2">
-            <summary className="cursor-pointer select-none flex items-center gap-1.5 text-[10px] font-semibold text-[var(--text)]">
-              {message.runStatus === "completed"
-                ? <CheckCircle2 size={10} className="text-[var(--success)]" />
-                : <XCircle size={10} className="text-[var(--danger)]" />}
-              {message.runStatus === "completed" ? "Completed" : "Finished with issues"}
-              <span className="text-[8px] text-[var(--muted)] font-normal group-open/run:hidden">— show steps</span>
-            </summary>
-            <div className="mt-2">
-<RunProgressBubble steps={message.runSteps} errors={message.runErrors} />
-            </div>
-          </details>
+              <summary className="cursor-pointer select-none flex items-center gap-1.5 text-[10px] font-semibold text-[var(--text)]">
+                {message.runStatus === "completed"
+                  ? <CheckCircle2 size={10} className="text-[var(--success)]" />
+                  : <XCircle size={10} className="text-[var(--danger)]" />}
+                {message.runStatus === "completed" ? "Completed" : "Finished with issues"}
+                <span className="text-[8px] text-[var(--muted)] font-normal group-open/run:hidden">— show steps</span>
+              </summary>
+              <div className="mt-2">
+                <RunProgressBubble steps={message.runSteps} errors={message.runErrors} />
+              </div>
+            </details>
           </>
         ) : (
           <>
@@ -1791,7 +1998,7 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
   }
 
   const handleCopy = useCallback((text: string) => {
-    navigator.clipboard.writeText(text).then(() => onToast?.('Copied to clipboard')).catch(() => {});
+    navigator.clipboard.writeText(text).then(() => onToast?.('Copied to clipboard')).catch(() => { });
   }, [onToast]);
 
   const handleInsertBelow = useCallback((text: string) => {
@@ -1805,68 +2012,61 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
     onToast?.('Page content replaced');
   }, [onReplaceText, onToast]);
 
+  // Hide empty assistant placeholder while still streaming so it doesn't flash "nothing to show"
+  if (!isUser && isStreaming && !hasBody && !message.runSteps) {
+    return null;
+  }
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+      initial={{ opacity: 0, y: 8, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 28, delay: index === total - 1 ? 0.03 : 0 }}
-      className={`group relative ${isUser ? 'ml-auto' : 'mr-auto'} max-w-[90%]`}
+      transition={{ type: 'spring', stiffness: 420, damping: 30, delay: index === total - 1 ? 0.02 : 0 }}
+      className={`group relative ${isUser ? 'ml-auto' : 'mr-auto'} max-w-[92%]`}
       data-message-id={message.id}
     >
-      <div className={`rounded-xl px-3 py-2 text-[11.5px] leading-relaxed ${
-        isUser
-          ? 'bg-[var(--accent)] text-white shadow-xs'
-          : 'bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] shadow-2xs'
-      }`}>
-        {/* AI icon */}
-        {!isUser && !isFirstAi && (
-          <div className="absolute -left-5 top-2 w-3.5 h-3.5 rounded-full bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center">
-            <span className="text-[6px]">✦</span>
-          </div>
-        )}
-
+      <div className={`px-3.5 py-2.5 text-[12.5px] leading-relaxed ${isUser
+          ? 'rounded-2xl rounded-tr-sm bg-[#e8dfcf] dark:bg-[#322e28] text-[#1c1b18] dark:text-[#f4f0eb] border border-[#ded4c2] dark:border-[#423d35] shadow-2xs'
+          : 'rounded-2xl rounded-tl-sm bg-white/90 dark:bg-[#1c1c20]/90 backdrop-blur-md text-[#1c1b18] dark:text-[#f4f0eb] border border-[#e8e4db] dark:border-white/12 shadow-xs'
+        }`}>
         {/* Content */}
         {isUser ? (
           <span className="whitespace-pre-wrap">{message.text || message.content}</span>
         ) : hasBody ? (
           <div className="ai-md-container" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
         ) : (
-          <div className="ai-md-container text-[var(--muted)] italic">
+          <div className="ai-md-container text-[#8c877e] dark:text-white/50 italic text-[11.5px]">
             {isFirstAi
               ? "No visible response."
               : "The model returned only internal reasoning — nothing to show."}
           </div>
         )}
 
-        {/* Reactions + Actions Bar */}
-        {!isUser && hasBody && (
-          <div className="mt-2 pt-1.5 border-t border-[var(--border)]/60 flex items-center gap-1.5 transition-opacity">
-            <div className="flex items-center gap-0.5 bg-[var(--surface-2)]/60 p-0.5 rounded-md border border-[var(--border)]">
-              <button
-                type="button"
-                onClick={() => setReaction(reaction === 'up' ? null : 'up')}
-                className={`p-1 rounded text-[10px] transition cursor-pointer ${
-                  reaction === 'up'
-                    ? 'text-[var(--accent)] bg-[var(--accent)]/15 font-semibold'
-                    : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)]'
+        {/* Minimal Ghost Actions Bar */}
+        {!isUser && hasBody && !isStreaming && (
+          <div className="mt-2 pt-1.5 border-t border-black/5 dark:border-white/8 flex items-center gap-1 opacity-75 group-hover:opacity-100 transition-opacity">
+            <button
+              type="button"
+              onClick={() => setReaction(reaction === 'up' ? null : 'up')}
+              className={`p-1 rounded-full text-[10px] transition cursor-pointer ${reaction === 'up'
+                  ? 'text-[var(--accent)] bg-[var(--accent)]/12'
+                  : 'text-[#8c877e] dark:text-white/50 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
-                title="Good response"
-              >
-                <ThumbsUp size={10} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setReaction(reaction === 'down' ? null : 'down')}
-                className={`p-1 rounded text-[10px] transition cursor-pointer ${
-                  reaction === 'down'
-                    ? 'text-[var(--danger)] bg-[var(--danger)]/15 font-semibold'
-                    : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)]'
+              title="Good response"
+            >
+              <ThumbsUp size={11} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setReaction(reaction === 'down' ? null : 'down')}
+              className={`p-1 rounded-full text-[10px] transition cursor-pointer ${reaction === 'down'
+                  ? 'text-red-500 bg-red-500/12'
+                  : 'text-[#8c877e] dark:text-white/50 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
-                title="Poor response"
-              >
-                <ThumbsDown size={10} />
-              </button>
-            </div>
+              title="Poor response"
+            >
+              <ThumbsDown size={11} />
+            </button>
 
             <div className="flex-1" />
 
@@ -1877,7 +2077,7 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1600);
               }}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] text-[var(--muted)] hover:text-[var(--text)] bg-[var(--surface-2)]/50 hover:bg-[var(--hover)] border border-[var(--border)] transition cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
               title="Copy markdown"
             >
               {copied ? <Check size={10} className="text-emerald-500" /> : <Copy size={10} />}
@@ -1887,7 +2087,7 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
             <button
               type="button"
               onClick={() => handleInsertBelow(message.text || message.content || "")}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] text-[var(--muted)] hover:text-[var(--text)] bg-[var(--surface-2)]/50 hover:bg-[var(--hover)] border border-[var(--border)] transition cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
               title="Insert below active block"
             >
               <ArrowDownToLine size={10} />
@@ -1897,7 +2097,7 @@ function ChatMessageBubble({ message, index, total, page, onInsert, onReplaceTex
             <button
               type="button"
               onClick={() => handleReplacePage(message.text || message.content || "")}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] text-[var(--muted)] hover:text-[var(--text)] bg-[var(--surface-2)]/50 hover:bg-[var(--hover)] border border-[var(--border)] transition cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
               title="Replace page text"
             >
               <RefreshCw size={10} />

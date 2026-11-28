@@ -121,10 +121,13 @@ pub fn toggle_pause(app: &AppHandle) {
 
 pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        let keep_alive_for_widgets =
+            window.label() == "main" && crate::spaces::has_open_widgets(window.app_handle());
         if let Some(state) = window.app_handle().try_state::<DesktopLifecycle>() {
-            let should_hide = state.preferences.lock().map(|preferences| {
-                preferences.hide_on_close(window.label(), state.tray_available.load(Ordering::Relaxed))
-            }).unwrap_or(false);
+            let should_hide = keep_alive_for_widgets
+                || state.preferences.lock().map(|preferences| {
+                    preferences.hide_on_close(window.label(), state.tray_available.load(Ordering::Relaxed))
+                }).unwrap_or(false);
             if should_hide && window.hide().is_ok() {
                 api.prevent_close();
             }

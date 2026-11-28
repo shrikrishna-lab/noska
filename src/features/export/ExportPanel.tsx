@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SPRING_PRESETS } from "../motion/MotionSystem";
+import { FloatingPortal } from "../../components/ui/FloatingPortal";
 import {
   Download,
   FileText,
@@ -212,34 +213,43 @@ export default function ExportPanel({ page, pages, onClose, onToast }) {
   };
 
   return (
+    <FloatingPortal onClose={onClose}>
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[4px] flex items-center justify-center p-6"
-      onMouseDown={onClose}
+      className="fixed inset-0 z-[9999] pointer-events-auto bg-black/50 backdrop-blur-[8px] saturate-[120%] flex items-center justify-center p-5"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
         initial={{ scale: 0.96, opacity: 0, y: 15 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.96, opacity: 0, y: 10 }}
         transition={SPRING_PRESETS.soft}
-        className="w-[720px] max-w-full max-h-[calc(100vh-48px)] flex flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] shadow-2xl"
+        className="w-[760px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-40px)] flex flex-col overflow-hidden rounded-3xl border border-[#e8e4db] bg-white text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-4">
-          <Download size={18} className="text-[var(--accent)]" />
-          <h2 className="flex-1 font-semibold text-[var(--text)]">Export</h2>
-          <button onClick={onClose} className="grid h-7 w-7 place-items-center rounded-md text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)]">
+        <div className="flex items-center gap-3 border-b border-[#e8e4db] bg-[#f8f6f0] px-6 py-4">
+          <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#1c1b18] text-white">
+            <Download size={15} />
+          </div>
+          <div className="flex-1">
+            <h2 className="font-serif text-xl font-normal tracking-tight text-[#1c1b18]">Export</h2>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close export"
+            className="grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
+          >
             <X size={16} />
           </button>
         </div>
 
         {/* Controls */}
-        <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-5 py-3">
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#e8e4db] px-6 py-3.5 bg-white">
           {/* Format selector */}
-          <div className="flex gap-1 rounded-lg bg-[var(--surface)] p-0.5">
+          <div className="flex gap-1 rounded-xl bg-[#ede8df] p-1">
             {FORMATS.map((f) => {
               const Icon = f.icon;
               const active = format === f.id;
@@ -249,10 +259,10 @@ export default function ExportPanel({ page, pages, onClose, onToast }) {
                   onClick={() => setFormat(f.id)}
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
-                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
-                      ? "bg-[var(--accent)] text-white shadow-sm"
-                      : "text-[var(--secondary)] hover:text-[var(--text)]"
+                      ? "bg-[#1c1b18] text-white shadow-sm"
+                      : "text-[#706c64] hover:text-[#1c1b18]"
                   }`}
                 >
                   <Icon size={13} />
@@ -263,23 +273,23 @@ export default function ExportPanel({ page, pages, onClose, onToast }) {
           </div>
 
           {/* Scope selector */}
-          <div className="ml-auto flex gap-1 rounded-lg bg-[var(--surface)] p-0.5">
+          <div className="ml-auto flex gap-1 rounded-xl bg-[#ede8df] p-1">
             <button
               onClick={() => setScope("current")}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 scope === "current"
-                  ? "bg-[var(--hover)] text-[var(--text)]"
-                  : "text-[var(--secondary)] hover:text-[var(--text)]"
+                  ? "bg-white text-[#1c1b18] shadow-xs"
+                  : "text-[#706c64] hover:text-[#1c1b18]"
               }`}
             >
               This page
             </button>
             <button
               onClick={() => setScope("all")}
-              className={`flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 scope === "all"
-                  ? "bg-[var(--hover)] text-[var(--text)]"
-                  : "text-[var(--secondary)] hover:text-[var(--text)]"
+                  ? "bg-white text-[#1c1b18] shadow-xs"
+                  : "text-[#706c64] hover:text-[#1c1b18]"
               }`}
             >
               <Package size={12} />
@@ -289,17 +299,17 @@ export default function ExportPanel({ page, pages, onClose, onToast }) {
         </div>
 
         {/* Preview */}
-        <div className="flex-1 overflow-y-auto p-5 scrollbar-thin min-h-0" style={{ maxHeight: "400px" }}>
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Preview</div>
-          <pre className="overflow-x-auto rounded-lg bg-[var(--surface)] p-4 text-xs leading-5 text-[var(--secondary)] whitespace-pre-wrap break-words font-mono">
+        <div className="flex-1 overflow-y-auto p-6 scrollbar-thin min-h-0" style={{ maxHeight: "420px" }}>
+          <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">Preview</div>
+          <pre className="overflow-x-auto rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4 text-xs leading-5 text-[#494640] whitespace-pre-wrap break-words font-mono">
             {preview.slice(0, 5000)}
             {preview.length > 5000 && "\n\n... (truncated for preview)"}
           </pre>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center gap-3 border-t border-[var(--border)] px-5 py-3">
-          <div className="flex-1 text-xs text-[var(--muted)]">
+        <div className="flex items-center gap-3 border-t border-[#e8e4db] bg-[#f8f6f0] px-6 py-3.5">
+          <div className="flex-1 text-xs text-[#706c64]">
             {scope === "all"
               ? `${pages.filter((p) => !p.trashed).length} pages · ${fmt.label}`
               : `${page.title} · ${fmt.label}`}
@@ -308,16 +318,16 @@ export default function ExportPanel({ page, pages, onClose, onToast }) {
             onClick={handleCopy}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-4 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)]"
+            className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-4 py-2 text-xs font-medium text-[#1c1b18] hover:bg-[#ede8df] transition cursor-pointer"
           >
-            {copied ? <Check size={13} className="text-[var(--success)]" /> : <Copy size={13} />}
+            {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
             {copied ? "Copied" : "Copy"}
           </motion.button>
           <motion.button
             onClick={handleDownload}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-110"
+            className="flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#33312c] transition cursor-pointer"
           >
             <Download size={13} />
             Download{scope === "all" ? " All" : ""}
@@ -325,5 +335,6 @@ export default function ExportPanel({ page, pages, onClose, onToast }) {
         </div>
       </motion.div>
     </motion.div>
+    </FloatingPortal>
   );
 }

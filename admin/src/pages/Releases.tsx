@@ -17,8 +17,11 @@ import {
   FileCode2, Tag, PackageOpen, AlertTriangle, ShieldCheck, Sparkles,
   Zap, Wrench, AlertOctagon, Lightbulb, Trash2, RotateCcw, Globe, Eye, X, CheckCircle2 as PassIcon, AlertTriangle as WarnIcon, XCircle as FailIcon, HelpCircle as UnknownIcon, ShieldCheck as PreIcon,
   GitBranch as GitBranchIcon,
-  Smartphone, Copy, Link2,
+  Smartphone, Copy, Link2, Search, ChevronDown, ChevronUp, Download, Monitor, Laptop, Terminal, Check, Plus,
 } from "lucide-react";
+import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, CartesianGrid,
+} from "recharts";
 import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import { releaseApi } from "@/lib/monitoring/api";
@@ -498,103 +501,313 @@ type PreflightReportLike = {
   summary: { pass: number; warn: number; fail: number; unknown: number };
 };
 
-function RunRow({ run }: { run: GitHubRun }) {
+type DesktopTargetPlatform = "windows" | "macos" | "linux";
+
+const DESKTOP_PLATFORM_OPTIONS: Array<{
+  id: DesktopTargetPlatform;
+  label: string;
+  short: string;
+  hint: string;
+  icon: typeof Monitor;
+}> = [
+  { id: "windows", label: "Windows", short: "Win", hint: ".exe / .msi", icon: Monitor },
+  { id: "macos", label: "macOS", short: "macOS", hint: ".dmg / .app", icon: Laptop },
+  { id: "linux", label: "Linux", short: "Linux", hint: ".AppImage / .deb", icon: Terminal },
+];
+
+function formatRelativeTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const diffMs = Date.now() - new Date(iso).getTime();
+  if (diffMs < 0) return "just now";
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const val = bytes / Math.pow(1024, idx);
+  return `${val.toFixed(idx >= 2 ? 1 : 0)} ${units[idx]}`;
+}
+
+function getReleasePlatforms(installers: GitHubRelease["assets"]): DesktopTargetPlatform[] {
+  const found = new Set<DesktopTargetPlatform>();
+  for (const a of installers) {
+    const name = a.name.toLowerCase();
+    if (name.includes("macos") || name.includes("dmg") || name.includes("darwin") || name.endsWith(".app.tar.gz")) {
+      found.add("macos");
+    } else if (name.includes("msi") || name.includes("nsis") || name.includes("windows") || name.endsWith(".exe")) {
+      found.add("windows");
+    } else if (name.includes("appimage") || name.includes("deb") || name.includes("rpm") || name.includes("linux")) {
+      found.add("linux");
+    }
+  }
+  return DESKTOP_PLATFORM_OPTIONS.map((p) => p.id).filter((id) => found.has(id));
+}
+
+function formatDuration(startIso: string, endIso: string): string {
+  const diffSec = Math.max(0, Math.floor((new Date(endIso).getTime() - new Date(startIso).getTime()) / 1000));
+  if (diffSec < 60) return `${diffSec}s`;
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  if (mins < 60) return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return `${hrs}h ${remMins}m`;
+}
+
+function RunRow({
+  run,
+  onCancel,
+  cancelling,
+}: {
+  run: GitHubRun;
+  onCancel?: (runId: number) => void;
+  cancelling?: boolean;
+}) {
   const statusMeta = RUN_STATUS[run.status ?? "queued"];
   const conclusionMeta = run.conclusion ? CONCLUSION[run.conclusion] : null;
   const building = run.status === "in_progress";
+  const active = run.status === "queued" || run.status === "in_progress";
   const failed = run.conclusion === "failure" || run.conclusion === "timed_out";
   const ok = run.conclusion === "success";
   const tag = run.head_branch ?? "";
+  const duration = run.status === "completed" && run.updated_at ? formatDuration(run.created_at, run.updated_at) : null;
   return (
-    <a
-      href={run.html_url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
-    >
-      {building ? (
-        <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
-      ) : ok ? (
-        <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-      ) : failed ? (
-        <XCircle className="h-5 w-5 text-red-500" />
-      ) : (
-        <Clock className="h-5 w-5 text-muted-foreground" />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium">
-            <Tag className="h-3.5 w-3.5 text-muted-foreground" /> {tag || "manual run"}
-          </span>
-          {conclusionMeta && <Badge className={conclusionMeta.badge}>{conclusionMeta.label}</Badge>}
-          {!conclusionMeta && run.status !== "completed" && (
-            <Badge className={statusMeta.badge}>{statusMeta.label}</Badge>
-          )}
-        </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {new Date(run.created_at).toLocaleString()} · {run.event}
-        </p>
-      </div>
-      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-    </a>
-  );
-}
-
-function ReleaseRow({ release, onDeleteRelease, deleting, onRetry, retrying }: { release: GitHubRelease; onDeleteRelease?: (tag: string) => void; deleting?: boolean; onRetry?: (tag: string, notes?: string) => void; retrying?: boolean }) {
-  const installers = release.assets.filter((a) => !a.name.endsWith(".json") && !a.name.endsWith(".sig"));
-  return (
-    <div className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30">
+    <div className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30">
       <a
-        href={release.html_url}
+        href={run.html_url}
         target="_blank"
         rel="noopener noreferrer"
         className="flex min-w-0 flex-1 items-center gap-3"
       >
-      <PackageOpen className="h-5 w-5 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">{release.name ?? release.tag_name}</span>
-          {release.draft && <Badge variant="secondary">Draft</Badge>}
-          {release.prerelease && <Badge variant="secondary">Pre-release</Badge>}
+        <div
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
+            building
+              ? "bg-blue-500/10 text-blue-500"
+              : ok
+                ? "bg-emerald-500/10 text-emerald-500"
+                : failed
+                  ? "bg-red-500/10 text-red-500"
+                  : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {building ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : ok ? (
+            <CheckCircle2 className="h-3.5 w-3.5" />
+          ) : failed ? (
+            <XCircle className="h-3.5 w-3.5" />
+          ) : (
+            <Clock className="h-3.5 w-3.5" />
+          )}
         </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {(release.published_at ?? release.created_at) ? new Date(release.published_at ?? release.created_at).toLocaleString() : ""}
-          {" · "}
-          {installers.length} installer{installers.length === 1 ? "" : "s"}
-          {installers.length > 0 && ` (${[...new Set(installers.map((a) => {
-            if (a.name.includes("macos") || a.name.includes("dmg") || a.name.includes("darwin")) return "macOS";
-            if (a.name.includes("msi") || a.name.includes("nsis") || a.name.includes("windows")) return "Windows";
-            if (a.name.includes("appimage") || a.name.includes("deb") || a.name.includes("rpm")) return "Linux";
-            return "Other";
-          }))].join(", ")})`}
-        </p>
-      </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1 font-mono text-xs font-medium">
+              <Tag className="h-3 w-3 text-muted-foreground" /> {tag || "manual run"}
+            </span>
+            {conclusionMeta && <Badge className={conclusionMeta.badge}>{conclusionMeta.label}</Badge>}
+            {!conclusionMeta && run.status !== "completed" && (
+              <Badge className={statusMeta.badge}>{statusMeta.label}</Badge>
+            )}
+            <span className="text-[11px] text-muted-foreground">{run.event}</span>
+          </div>
+          <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground" title={new Date(run.created_at).toLocaleString()}>
+            {formatRelativeTime(run.created_at)}
+            {duration ? ` · ${duration}` : ""}
+          </p>
+        </div>
         <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </a>
-      <div className="flex shrink-0 items-center gap-0.5">
-        {onRetry && (
-          <button
-            type="button"
-            title="Rebuild & re-release: move this tag to the current master (picking up fixes) and re-run the build"
-            disabled={retrying}
-            onClick={() => onRetry(release.tag_name, release.body ?? undefined)}
-            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-blue-500/10 hover:text-blue-500 disabled:opacity-40"
+      {active && onCancel && (
+        <button
+          type="button"
+          title="Cancel this workflow run"
+          disabled={cancelling}
+          onClick={() => onCancel(run.id)}
+          className="rounded-md border border-red-500/20 px-2 py-1 text-[11px] font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-40"
+        >
+          Cancel
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ReleaseRow({
+  release,
+  onDeleteRelease,
+  deleting,
+  onRetry,
+  retrying,
+  onPublishDraft,
+  publishingDraft,
+}: {
+  release: GitHubRelease;
+  onDeleteRelease?: (tag: string) => void;
+  deleting?: boolean;
+  onRetry?: (tag: string, notes?: string) => void;
+  retrying?: boolean;
+  onPublishDraft?: (tag: string) => void;
+  publishingDraft?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [copiedAsset, setCopiedAsset] = useState<string | null>(null);
+  const installers = release.assets.filter((a) => !a.name.endsWith(".json") && !a.name.endsWith(".sig"));
+  const osList = getReleasePlatforms(installers);
+  const dateIso = release.published_at ?? release.created_at;
+
+  const copyUrl = (name: string, url: string) => {
+    navigator.clipboard.writeText(url);
+    setCopiedAsset(name);
+    setTimeout(() => setCopiedAsset((prev) => (prev === name ? null : prev)), 1500);
+  };
+
+  return (
+    <div className="transition-colors hover:bg-muted/20">
+      <div className="flex items-center gap-3 px-4 py-3">
+        <a
+          href={release.html_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-w-0 flex-1 items-center gap-3"
+        >
+          <div
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
+              release.draft
+                ? "bg-amber-500/10 text-amber-500"
+                : "bg-emerald-500/10 text-emerald-500"
+            }`}
           >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-        )}
-        {onDeleteRelease && (
-          <button
-            type="button"
-            title="Delete this release & remove its git tag (frees up version for re-release)"
-            disabled={deleting}
-            onClick={() => onDeleteRelease(release.tag_name)}
-            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        )}
+            <PackageOpen className="h-3.5 w-3.5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-xs font-semibold">{release.name ?? release.tag_name}</span>
+              {release.draft ? (
+                <Badge className="bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400">Draft</Badge>
+              ) : (
+                <Badge className="bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400">Published</Badge>
+              )}
+              {release.prerelease && <Badge variant="secondary">Pre-release</Badge>}
+              {osList.map((os) => (
+                <Badge key={os} variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
+                  {DESKTOP_PLATFORM_OPTIONS.find((p) => p.id === os)?.short ?? os}
+                </Badge>
+              ))}
+            </div>
+            <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground" title={dateIso ? new Date(dateIso).toLocaleString() : ""}>
+              {formatRelativeTime(dateIso)}
+              {dateIso ? ` · ${new Date(dateIso).toLocaleDateString()}` : ""}
+              {" · "}
+              {installers.length} installer{installers.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </a>
+        <div className="flex shrink-0 items-center gap-1">
+          {(release.assets.length > 0 || release.body) && (
+            <button
+              type="button"
+              title={expanded ? "Hide details" : "Inspect assets and notes"}
+              onClick={() => setExpanded((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-border hover:bg-muted/50 hover:text-foreground"
+            >
+              Details
+              {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+          )}
+          {release.draft && onPublishDraft && (
+            <button
+              type="button"
+              title="Publish this draft release now"
+              disabled={publishingDraft}
+              onClick={() => onPublishDraft(release.tag_name)}
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-600 transition-colors hover:bg-emerald-500/20 disabled:opacity-40 dark:text-emerald-400"
+            >
+              <Globe className="h-3 w-3" /> Publish
+            </button>
+          )}
+          {onRetry && (
+            <button
+              type="button"
+              title="Rebuild & re-release from current master"
+              disabled={retrying}
+              onClick={() => onRetry(release.tag_name, release.body ?? undefined)}
+              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-blue-500/10 hover:text-blue-500 disabled:opacity-40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onDeleteRelease && (
+            <button
+              type="button"
+              title="Delete release & git tag"
+              disabled={deleting}
+              onClick={() => onDeleteRelease(release.tag_name)}
+              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
+      {expanded && (
+        <div className="space-y-3 border-t bg-muted/20 px-4 py-3">
+          {release.assets.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+                Artifacts ({release.assets.length})
+              </p>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {release.assets.map((asset) => (
+                  <div
+                    key={asset.name}
+                    className="flex items-center justify-between gap-2 rounded-md border bg-background/80 px-2.5 py-1.5 text-[11px]"
+                  >
+                    <a
+                      href={asset.browser_download_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-w-0 flex-1 items-center gap-1.5 truncate font-mono text-foreground hover:underline"
+                    >
+                      <Download className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{asset.name}</span>
+                    </a>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="tabular-nums text-[10px] text-muted-foreground">{formatBytes(asset.size)}</span>
+                      <button
+                        type="button"
+                        title="Copy download URL"
+                        onClick={() => copyUrl(asset.name, asset.browser_download_url)}
+                        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        {copiedAsset === asset.name ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {release.body && (
+            <div>
+              <p className="mb-1 text-[11px] font-medium text-muted-foreground">Release notes</p>
+              <div className="max-h-40 overflow-y-auto rounded-md border bg-background/80 p-2.5 text-xs">
+                <MarkdownBody body={release.body} className="space-y-1.5 text-xs leading-relaxed" />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -607,21 +820,51 @@ export function ReleasesPage() {
   const [generating, setGenerating] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [tableTab, setTableTab] = useState<"releases" | "runs">("releases");
 
 
   const [forceReRelease, setForceReRelease] = useState(false);
+  const [targetPlatforms, setTargetPlatforms] = useState<DesktopTargetPlatform[]>(["windows", "macos", "linux"]);
+  const [releaseFilter, setReleaseFilter] = useState<"all" | "published" | "draft">("all");
+  const [releaseOsFilter, setReleaseOsFilter] = useState<"all" | DesktopTargetPlatform>("all");
+  const [releaseSearch, setReleaseSearch] = useState("");
+  const [runFilter, setRunFilter] = useState<"all" | "active" | "failed">("all");
+  const [notesTab, setNotesTab] = useState<"write" | "preview">("write");
+
+  const toggleTargetPlatform = (p: DesktopTargetPlatform) => {
+    setTargetPlatforms((prev) => {
+      if (prev.includes(p)) {
+        // Keep at least one platform selected
+        return prev.length === 1 ? prev : prev.filter((item) => item !== p);
+      }
+      return DESKTOP_PLATFORM_OPTIONS.map((opt) => opt.id).filter(
+        (id) => id === p || prev.includes(id),
+      );
+    });
+  };
+  const isAllPlatforms = targetPlatforms.length === 3;
+  const platformSummaryLabel = isAllPlatforms
+    ? "All Platforms (Windows, macOS, Linux)"
+    : targetPlatforms
+        .map((id) => DESKTOP_PLATFORM_OPTIONS.find((p) => p.id === id)?.label ?? id)
+        .join(", ");
 
   const { data: status, isLoading, refetch, isRefetching, isError, error } = useQuery({
     queryKey: ["admin", "releases", "status"],
     queryFn: releaseApi.status,
-    refetchInterval: 15000,
+    refetchInterval: 30000,
     retry: 1,
   });
 
   const { data: runsData } = useQuery({
     queryKey: ["admin", "releases", "runs"],
     queryFn: releaseApi.runs,
-    refetchInterval: 10000,
+    refetchInterval: (query) => {
+      const list = query.state.data?.runs ?? [];
+      const hasActive = list.some((r) => r.status === "queued" || r.status === "in_progress");
+      return hasActive ? 8000 : 30000;
+    },
     retry: 1,
   });
 
@@ -658,11 +901,11 @@ export function ReleasesPage() {
       if (!finalNotes && whatsnew && whatsnew.counts.total > 0) {
         finalNotes = generateNotes(whatsnew, suggested);
       }
-      return releaseApi.trigger(version.trim(), finalNotes, forceReRelease);
+      return releaseApi.trigger(version.trim(), finalNotes, forceReRelease, targetPlatforms);
     },
     onSuccess: (result) => {
       toast.success(
-        `Release ${result.tag} triggered — build started${
+        `Release ${result.tag} triggered (${platformSummaryLabel}) — build started${
           result.notesSource === "auto-generated" ? " · notes auto-generated from all commits since the last tag" : ""
         }`,
       );
@@ -672,6 +915,28 @@ export function ReleasesPage() {
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message.slice(0, 300) : "Release trigger failed");
+    },
+  });
+
+  const publishDraft = useMutation({
+    mutationFn: (tag: string) => releaseApi.publishDraft(tag),
+    onSuccess: (result) => {
+      toast.success(`Release ${result.tag} published`);
+      qc.invalidateQueries({ queryKey: ["admin", "releases"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message.slice(0, 300) : "Publish failed");
+    },
+  });
+
+  const cancelRun = useMutation({
+    mutationFn: (runId: number) => releaseApi.cancelRun(runId),
+    onSuccess: () => {
+      toast.success("Workflow run cancellation requested");
+      qc.invalidateQueries({ queryKey: ["admin", "releases", "runs"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message.slice(0, 300) : "Cancel failed");
     },
   });
 
@@ -741,40 +1006,112 @@ export function ReleasesPage() {
   const runs = runsData?.runs ?? status.runs;
   const releases = status.releases ?? [];
   const activeRun = runs.find((r) => r.status === "in_progress" || r.status === "queued");
+  const completedRuns = runs.filter((r) => r.status === "completed");
+  const successRuns = completedRuns.filter((r) => r.conclusion === "success").length;
+  const successRate = completedRuns.length > 0 ? Math.round((successRuns / completedRuns.length) * 100) : null;
+  const liveRelease = releases.find((r) => !r.draft);
+  const liveInstallers = liveRelease
+    ? liveRelease.assets.filter((a) => !a.name.endsWith(".json") && !a.name.endsWith(".sig"))
+    : [];
+  const liveOsCoverage = liveRelease ? getReleasePlatforms(liveInstallers) : [];
+  const latestManifestAsset = liveRelease?.assets.find((a) => a.name === "latest.json");
+  const draftCount = releases.filter((r) => r.draft).length;
+  const publishedCount = releases.length - draftCount;
+
+  const draftReleases = releases.filter((r) => r.draft);
+  const runChartData = [...runs]
+    .slice(0, 10)
+    .reverse()
+    .map((r) => {
+      const start = new Date(r.created_at).getTime();
+      const end = r.updated_at ? new Date(r.updated_at).getTime() : Date.now();
+      const mins = Math.max(0.25, Number(((end - start) / 60000).toFixed(1)));
+      const label = (r.head_branch ?? "run").replace(/^desktop-v?/, "v");
+      return {
+        id: r.id,
+        label,
+        mins,
+        status: r.status,
+        conclusion: r.conclusion,
+        event: r.event,
+        durationLabel: formatDuration(r.created_at, r.updated_at || new Date().toISOString()),
+        html_url: r.html_url,
+      };
+    });
+
+  const exportReleasesJson = () => {
+    const payload = releases.map((r) => ({
+      tag: r.tag_name,
+      name: r.name,
+      draft: r.draft,
+      prerelease: r.prerelease,
+      published_at: r.published_at ?? r.created_at,
+      platforms: getReleasePlatforms(r.assets.filter((a) => !a.name.endsWith(".json") && !a.name.endsWith(".sig"))),
+      assets: r.assets.map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url })),
+    }));
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `noska-releases-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Exported releases.json");
+  };
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Releases"
-        description="Trigger and track Noska desktop releases"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
+    <div className="min-h-screen bg-muted/25 p-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Releases</h1>
+          <p className="text-xs text-muted-foreground">
+            Noska desktop &amp; mobile distribution · branch <span className="font-mono">{status.branch}</span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Platform tabs */}
+          <div className="inline-flex rounded-full border bg-card p-1 shadow-2xs" role="tablist" aria-label="Release platform">
+            {([
+              ["desktop", Rocket, "Desktop"],
+              ["mobile", Smartphone, "Mobile"],
+            ] as const).map(([key, Icon, label]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={platform === key}
+                onClick={() => setPlatform(key)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
+                  platform === key
+                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            ))}
+          </div>
+
+          <span className="hidden items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-[11px] tabular-nums text-muted-foreground sm:inline-flex">
+            <span className={`h-1.5 w-1.5 rounded-full ${activeRun ? "animate-pulse bg-blue-500" : "bg-emerald-500"}`} />
+            {activeRun ? "Live · 8s" : "Synced · 30s"}
+          </span>
+
+          <Button variant="outline" size="sm" className="rounded-full bg-card" onClick={() => refetch()} disabled={isRefetching}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-        }
-      />
 
-      {/* Platform tabs — desktop releases vs native mobile builds */}
-      <div className="mb-6 inline-flex rounded-lg border bg-muted/30 p-1" role="tablist" aria-label="Release platform">
-        {([
-          ["desktop", Rocket, "Desktop"],
-          ["mobile", Smartphone, "Mobile"],
-        ] as const).map(([key, Icon, label]) => (
-          <button
-            key={key}
-            role="tab"
-            aria-selected={platform === key}
-            onClick={() => setPlatform(key)}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              platform === key
-                ? "bg-background shadow-sm text-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" /> {label}
-          </button>
-        ))}
+          {platform === "desktop" && (
+            <Button
+              size="sm"
+              className="rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> New Release
+            </Button>
+          )}
+        </div>
       </div>
 
       {platform === "mobile" ? (
@@ -782,31 +1119,518 @@ export function ReleasesPage() {
       ) : (
       <>
       {activeRun && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6 flex items-center gap-3 rounded-xl border border-blue-500/30 bg-blue-500/5 px-4 py-3"
-        >
-          <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
-          <div className="flex-1">
-            <p className="text-sm font-medium">Build in progress — {activeRun.head_branch ?? "manual"}</p>
-            <p className="text-xs text-muted-foreground">Started {new Date(activeRun.created_at).toLocaleString()} · status updates every 10s</p>
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-blue-500/30 bg-card px-5 py-3.5 shadow-2xs">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-500" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">
+              Building <span className="font-mono">{activeRun.head_branch ?? "manual"}</span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Started {formatRelativeTime(activeRun.created_at)} · {activeRun.event} · polling every 8s
+            </p>
           </div>
-          <a href={activeRun.html_url} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm">Watch run <ExternalLink className="ml-2 h-3 w-3" /></Button>
-          </a>
-        </motion.div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-full border-red-500/30 text-red-500 hover:bg-red-500/10 hover:text-red-500"
+              disabled={cancelRun.isPending}
+              onClick={() => {
+                if (window.confirm(`Cancel workflow run for ${activeRun.head_branch ?? "this build"}?`)) {
+                  cancelRun.mutate(activeRun.id);
+                }
+              }}
+            >
+              <X className="mr-1 h-3.5 w-3.5" /> Cancel
+            </Button>
+            <a href={activeRun.html_url} target="_blank" rel="noopener noreferrer">
+              <Button size="sm" variant="outline" className="rounded-full">
+                View Logs <ExternalLink className="ml-1.5 h-3 w-3" />
+              </Button>
+            </a>
+          </div>
+        </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* Trigger form */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm font-medium">
-              <Rocket className="h-4 w-4" /> Trigger a release
-            </CardTitle>
+      {/* Top KPI Row — Hero dark card + 4 clean neutral cards */}
+      <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="flex flex-col justify-between rounded-2xl bg-zinc-900 p-5 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-900">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-400 dark:text-zinc-600">Latest Published</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 dark:bg-black/10">
+              <Globe className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between gap-2">
+            <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums">
+              {liveRelease ? liveRelease.tag_name.replace(/^desktop-/, "") : currentVersion ? `v${currentVersion}` : "—"}
+            </span>
+            {latestManifestAsset && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(latestManifestAsset.browser_download_url);
+                  toast.success("Copied latest.json URL");
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium transition-colors hover:bg-white/20 dark:bg-black/10 dark:hover:bg-black/20"
+                title="Copy updater manifest URL"
+              >
+                <Copy className="h-2.5 w-2.5" /> latest.json
+              </button>
+            )}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400 dark:text-zinc-600">
+            {liveOsCoverage.length > 0
+              ? liveOsCoverage.map((os) => DESKTOP_PLATFORM_OPTIONS.find((p) => p.id === os)?.short ?? os).join(" · ")
+              : "No public installers"}
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Published</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted">
+              <PackageOpen className="h-3.5 w-3.5 text-foreground" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">{publishedCount}</div>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {liveInstallers.length} installer{liveInstallers.length === 1 ? "" : "s"} on latest
+          </p>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Pending Drafts</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted">
+              <Clock className="h-3.5 w-3.5 text-foreground" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">{draftCount}</div>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {draftCount > 0 ? "Awaiting public release" : "All drafts published"}
+          </p>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">CI Pass Rate</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted">
+              <CheckCircle2 className="h-3.5 w-3.5 text-foreground" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+            {successRate !== null ? `${successRate}%` : "—"}
+          </div>
+          <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+            {completedRuns.length > 0 ? `${successRuns}/${completedRuns.length} runs passed` : "No completed runs"}
+          </p>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Queued Commits</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted">
+              <GitBranchIcon className="h-3.5 w-3.5 text-foreground" />
+            </span>
+          </div>
+          <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+            {whatsnew ? whatsnew.counts.total : "—"}
+          </div>
+          <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+            {whatsnew ? `${whatsnew.counts.feat} feat · ${whatsnew.counts.fix} fix` : "Loading…"}
+          </p>
+        </div>
+      </div>
+
+      {/* Middle Row: Real CI Build Duration Chart + Pending Drafts & Preflight */}
+      <div className="mb-5 grid gap-5 lg:grid-cols-12">
+        <Card className="rounded-2xl shadow-2xs lg:col-span-7">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <div>
+              <CardTitle className="text-base font-semibold">Build Duration</CardTitle>
+              <p className="text-xs text-muted-foreground">Recent workflow run times (minutes)</p>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-zinc-900 dark:bg-zinc-100" /> Success
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-zinc-300 dark:bg-zinc-600" /> Failed / Other
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-2">
+            {runChartData.length === 0 ? (
+              <div className="flex h-56 items-center justify-center text-xs text-muted-foreground">
+                No workflow runs recorded yet.
+              </div>
+            ) : (
+              <div className="h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={runChartData} margin={{ top: 10, right: 8, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="opacity-10" />
+                    <XAxis
+                      dataKey="label"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: "currentColor" }}
+                      className="text-muted-foreground"
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v) => `${v}m`}
+                      tick={{ fontSize: 11, fill: "currentColor" }}
+                      className="text-muted-foreground"
+                    />
+                    <Tooltip
+                      cursor={{ fill: "rgba(128,128,128,0.08)", radius: 8 }}
+                      content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const d = payload[0].payload as (typeof runChartData)[number];
+                        return (
+                          <div className="rounded-xl bg-zinc-900 px-3 py-2 text-xs text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900">
+                            <p className="font-mono font-semibold">{d.label}</p>
+                            <p className="mt-0.5 text-[11px] opacity-80">
+                              {d.conclusion ?? d.status} · {d.durationLabel}
+                            </p>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Bar dataKey="mins" radius={[999, 999, 999, 999]} maxBarSize={26}>
+                      {runChartData.map((entry) => (
+                        <Cell
+                          key={entry.id}
+                          fill={
+                            entry.status === "in_progress" || entry.status === "queued"
+                              ? "#3b82f6"
+                              : entry.conclusion === "success"
+                                ? "#18181b"
+                                : "#d4d4d8"
+                          }
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="flex flex-col justify-between rounded-2xl shadow-2xs lg:col-span-5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle className="text-base font-semibold">Pending Approvals</CardTitle>
+              <p className="text-xs text-muted-foreground">Draft releases &amp; preflight readiness</p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 rounded-full text-xs"
+              disabled={preflightRefetching}
+              onClick={() => refetchPreflight()}
+            >
+              <RefreshCw className={`mr-1 h-3 w-3 ${preflightRefetching ? "animate-spin" : ""}`} />
+              Preflight
+            </Button>
           </CardHeader>
           <CardContent className="space-y-4">
+            {draftReleases.length === 0 ? (
+              <div className="rounded-xl border border-dashed bg-muted/20 px-4 py-4 text-center text-xs text-muted-foreground">
+                No pending draft releases.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {draftReleases.slice(0, 3).map((d) => {
+                  const osList = getReleasePlatforms(d.assets.filter((a) => !a.name.endsWith(".json") && !a.name.endsWith(".sig")));
+                  return (
+                    <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl border bg-muted/20 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-mono text-xs font-semibold">{d.tag_name}</span>
+                          {osList.map((os) => (
+                            <Badge key={os} variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
+                              {DESKTOP_PLATFORM_OPTIONS.find((p) => p.id === os)?.short}
+                            </Badge>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">{formatRelativeTime(d.created_at)}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-full text-xs"
+                        disabled={publishDraft.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Publish draft release ${d.tag_name}?`)) {
+                            publishDraft.mutate(d.tag_name);
+                          }
+                        }}
+                      >
+                        Publish
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="rounded-xl border bg-muted/15 p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium">Preflight Checks</span>
+                {preflightLoading ? (
+                  <span className="text-muted-foreground">Running…</span>
+                ) : preflightError || !preflight ? (
+                  <span className="text-amber-500">Unavailable</span>
+                ) : (
+                  <span className="tabular-nums text-muted-foreground">
+                    {preflight.summary.pass} pass · {preflight.summary.warn} warn · {preflight.summary.fail} fail
+                  </span>
+                )}
+              </div>
+              {preflight && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {preflight.checks.slice(0, 6).map((c) => (
+                    <span
+                      key={c.id}
+                      title={c.detail}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        c.status === "pass"
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : c.status === "warn"
+                            ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                            : c.status === "fail"
+                              ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                              : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {c.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bottom Full-Width Table Card: Manage Releases / Workflow Runs */}
+      <Card className="rounded-2xl shadow-2xs">
+        <CardHeader className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-full border bg-muted/30 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setTableTab("releases")}
+                className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                  tableTab === "releases"
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Manage Releases ({releases.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTableTab("runs")}
+                className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                  tableTab === "runs"
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Workflow Runs ({runs.length})
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {tableTab === "releases" ? (
+              <>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={releaseSearch}
+                    onChange={(e) => setReleaseSearch(e.target.value)}
+                    placeholder="Filter tag..."
+                    className="h-8 w-36 rounded-full border bg-background pl-8 pr-3 text-xs outline-none focus:border-primary"
+                  />
+                </div>
+                <div className="flex items-center rounded-full border bg-muted/30 p-0.5 text-[11px]">
+                  {(["all", "windows", "macos", "linux"] as const).map((os) => (
+                    <button
+                      key={os}
+                      type="button"
+                      onClick={() => setReleaseOsFilter(os)}
+                      className={`rounded-full px-2.5 py-0.5 transition-colors ${
+                        releaseOsFilter === os
+                          ? "bg-background font-medium text-foreground shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {os === "all" ? "All OS" : DESKTOP_PLATFORM_OPTIONS.find((p) => p.id === os)?.short}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center rounded-full border bg-muted/30 p-0.5 text-[11px]">
+                  {(["all", "published", "draft"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setReleaseFilter(tab)}
+                      className={`rounded-full px-2.5 py-0.5 capitalize transition-colors ${
+                        releaseFilter === tab
+                          ? "bg-background font-medium text-foreground shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  size="sm"
+                  className="h-8 rounded-full bg-zinc-900 px-3 text-xs text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+                  onClick={exportReleasesJson}
+                  disabled={releases.length === 0}
+                >
+                  <Download className="mr-1.5 h-3 w-3" /> Export
+                </Button>
+              </>
+            ) : (
+              <div className="flex items-center rounded-full border bg-muted/30 p-0.5 text-[11px]">
+                {(["all", "active", "failed"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setRunFilter(tab)}
+                    className={`rounded-full px-3 py-0.5 capitalize transition-colors ${
+                      runFilter === tab
+                        ? "bg-background font-medium text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {tableTab === "releases" ? (
+            (() => {
+              const q = releaseSearch.trim().toLowerCase();
+              const filtered = releases.filter((r) => {
+                if (releaseFilter === "published" && r.draft) return false;
+                if (releaseFilter === "draft" && !r.draft) return false;
+                if (releaseOsFilter !== "all") {
+                  const installers = r.assets.filter((a) => !a.name.endsWith(".json") && !a.name.endsWith(".sig"));
+                  if (!getReleasePlatforms(installers).includes(releaseOsFilter)) return false;
+                }
+                if (q && !r.tag_name.toLowerCase().includes(q) && !(r.name ?? "").toLowerCase().includes(q)) return false;
+                return true;
+              });
+              if (filtered.length === 0) {
+                return (
+                  <div className="p-6">
+                    <EmptyState
+                      title={releases.length === 0 ? "No releases" : "No matching releases"}
+                      description={releases.length === 0 ? "Published desktop releases will appear here." : "Try clearing your search or filters."}
+                    />
+                  </div>
+                );
+              }
+              return (
+                <div className="divide-y">
+                  {filtered.slice(0, 12).map((release) => (
+                    <ReleaseRow
+                      key={release.id}
+                      release={release}
+                      deleting={deleteRelease.isPending}
+                      retrying={retryRelease.isPending}
+                      publishingDraft={publishDraft.isPending}
+                      onPublishDraft={(tag) => {
+                        if (window.confirm(`Publish draft release ${tag}? It will become publicly visible on GitHub.`)) {
+                          publishDraft.mutate(tag);
+                        }
+                      }}
+                      onRetry={(tag, notes) => {
+                        const published = !release.draft;
+                        if (window.confirm(
+                          published
+                            ? `Rebuild & re-release ${tag}? The tag moves to current master and the PUBLIC installers for this version are overwritten once the build completes.`
+                            : `Rebuild ${tag}? The tag moves to current master and the build runs again.`,
+                        )) {
+                          retryRelease.mutate({ tag, notes });
+                        }
+                      }}
+                      onDeleteRelease={(tag) => {
+                        if (window.confirm(`Delete release ${tag}? This removes the release and its git tag from GitHub so the version can be released again.`)) {
+                          deleteRelease.mutate(tag);
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+              );
+            })()
+          ) : (
+            (() => {
+              const filteredRuns = runs.filter((r) => {
+                if (runFilter === "active") return r.status === "queued" || r.status === "in_progress";
+                if (runFilter === "failed") return r.conclusion === "failure" || r.conclusion === "timed_out";
+                return true;
+              });
+              if (filteredRuns.length === 0) {
+                return (
+                  <div className="p-6">
+                    <EmptyState
+                      title={runs.length === 0 ? "No runs yet" : `No ${runFilter} runs`}
+                      description={runs.length === 0 ? "Trigger a release to see build runs here." : "Switch filter to view all workflow runs."}
+                    />
+                  </div>
+                );
+              }
+              return (
+                <div className="divide-y">
+                  {filteredRuns.slice(0, 12).map((run) => (
+                    <RunRow
+                      key={run.id}
+                      run={run}
+                      cancelling={cancelRun.isPending}
+                      onCancel={(runId) => {
+                        if (window.confirm(`Cancel workflow run for ${run.head_branch ?? "this build"}?`)) {
+                          cancelRun.mutate(runId);
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+              );
+            })()
+          )}
+        </CardContent>
+      </Card>
+
+      {/* New Release Builder Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Rocket className="h-4 w-4" /> New Desktop Release
+            </DialogTitle>
+            <DialogDescription>
+              Select target platforms, version, and release notes for <span className="font-mono">{status.branch}</span>.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-1">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="release-version">Target Version</Label>
@@ -839,18 +1663,12 @@ export function ReleasesPage() {
               <div className="flex gap-2">
                 <Input
                   id="release-version"
-                  placeholder={recommended || "x.y.z — shows the suggested version once loaded"}
+                  placeholder={recommended || "x.y.z"}
                   value={version}
                   onChange={(e) => setVersion(e.target.value)}
                 />
                 {recommended && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0"
-                    onClick={() => setVersion(recommended)}
-                  >
+                  <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setVersion(recommended)}>
                     {recommended}
                   </Button>
                 )}
@@ -862,7 +1680,55 @@ export function ReleasesPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Target Platforms</Label>
+                <button
+                  type="button"
+                  onClick={() => setTargetPlatforms(["windows", "macos", "linux"])}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    isAllPlatforms
+                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  All Platforms (Combined)
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {DESKTOP_PLATFORM_OPTIONS.map((opt) => {
+                  const selected = targetPlatforms.includes(opt.id);
+                  const OsIcon = opt.icon;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => toggleTargetPlatform(opt.id)}
+                      className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-all ${
+                        selected
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-background text-muted-foreground hover:bg-muted/50"
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between">
+                        <OsIcon className="h-3.5 w-3.5" />
+                        <span className={`h-1.5 w-1.5 rounded-full ${selected ? "bg-primary" : "bg-muted-foreground/30"}`} />
+                      </div>
+                      <span className="mt-1.5 text-xs font-semibold">{opt.label}</span>
+                      <span className="text-[10px] opacity-75">{opt.hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!isAllPlatforms && (
+                <p className="text-[11px] text-muted-foreground">
+                  Partial release: only {platformSummaryLabel} will be built. Existing{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">latest.json</code> entries for other OSes are preserved.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border bg-muted/20 px-3 py-2 text-xs">
               <input
                 type="checkbox"
                 id="force-re-release"
@@ -875,168 +1741,104 @@ export function ReleasesPage() {
               </label>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Current versions</Label>
-              <div className="space-y-1">
-                {status.versions.map((v) => (
-                  <div key={v.path} className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2 text-xs">
-                    <span className="flex items-center gap-1.5 font-mono text-muted-foreground">
-                      <FileCode2 className="h-3.5 w-3.5" /> {v.path}
-                    </span>
-                    <span className="font-semibold">{v.version ?? `? (${v.error})`}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="release-notes">Release notes</Label>
-                <button
-                  type="button"
-                  className="flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-40"
-                  disabled={generating || !whatsnew || whatsnew.counts.total === 0}
-                  onClick={async () => {
-                    // Always pull fresh commit data from GitHub first — the
-                    // cached query can lag up to a minute behind a new push.
-                    setGenerating(true);
-                    try {
-                      const fresh = await qc.fetchQuery({
-                        queryKey: ["admin", "releases", "whatsnew"],
-                        queryFn: releaseApi.whatsnew,
-                        staleTime: 0,
-                      });
-                      if (fresh.counts.total === 0) {
-                        toast.error("No commits since the last tag — nothing to generate.");
-                        return;
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center rounded-md border bg-muted/30 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setNotesTab("write")}
+                      className={`rounded px-2 py-0.5 transition-colors ${
+                        notesTab === "write" ? "bg-background font-medium text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Write
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNotesTab("preview")}
+                      className={`rounded px-2 py-0.5 transition-colors ${
+                        notesTab === "preview" ? "bg-background font-medium text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Preview
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-40"
+                    disabled={generating || !whatsnew || whatsnew.counts.total === 0}
+                    onClick={async () => {
+                      setGenerating(true);
+                      try {
+                        const fresh = await qc.fetchQuery({
+                          queryKey: ["admin", "releases", "whatsnew"],
+                          queryFn: releaseApi.whatsnew,
+                          staleTime: 0,
+                        });
+                        if (fresh.counts.total === 0) {
+                          toast.error("No commits since the last tag — nothing to generate.");
+                          return;
+                        }
+                        setNotes(generateNotes(fresh, suggested || ""));
+                        toast.success(`Generated from ${fresh.counts.total} commits`);
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message.slice(0, 200) : "Refresh failed");
+                      } finally {
+                        setGenerating(false);
                       }
-                      setNotes(generateNotes(fresh, suggested || ""));
-                      toast.success(`Generated from ${fresh.truncated ? `all ${fresh.totalCommits} commits (highlights of latest ${fresh.counts.total})` : `${fresh.counts.total} commits`} — newest: ${fresh.commits[0]?.sha ?? "HEAD"}`);
-                    } catch (err) {
-                      toast.error(err instanceof Error ? err.message.slice(0, 200) : "Refresh failed");
-                    } finally {
-                      setGenerating(false);
-                    }
-                  }}
-                >
-                  {generating
-                    ? <Loader2 className="h-3 w-3 animate-spin" />
-                    : <Sparkles className="h-3 w-3" />}
-                  {generating ? "Fetching latest…" : "Auto-generate from commits"}
-                </button>
+                    }}
+                  >
+                    {generating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                    {generating ? "Fetching…" : "Auto-generate"}
+                  </button>
+                </div>
               </div>
-              <Textarea
-                id="release-notes"
-                rows={7}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={whatsnew && whatsnew.counts.total > 0
-                  ? "Write your own, or auto-generate from the commits below the fold…"
-                  : "What's new in this release…"}
-              />
-              <p className="text-xs text-muted-foreground">
-                {notes.trim()
-                  ? "Your notes will be used for the release."
-                  : whatsnew && whatsnew.counts.total > 0
-                    ? `Left empty: auto-generated from commits since ${whatsnew.baseTag ?? "the last tag"} — newest included: ${whatsnew.commits[0]?.sha ?? "…"}${whatsnew.commits[0]?.date ? ` (${new Date(whatsnew.commits[0].date).toLocaleString()})` : ""}. Just pushed? Generate re-fetches GitHub first.`
-                    : "Left empty: a generic default is used when there are no new commits."}
-              </p>
+              {notesTab === "write" ? (
+                <Textarea
+                  id="release-notes"
+                  rows={6}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Write release notes or auto-generate from commits…"
+                />
+              ) : (
+                <div className="min-h-[140px] max-h-[220px] overflow-y-auto rounded-md border bg-muted/10 p-3 text-sm">
+                  {shipNotes
+                    ? <MarkdownBody body={shipNotes} className="space-y-1.5 text-xs leading-relaxed" />
+                    : <p className="text-xs text-muted-foreground">Nothing to preview yet.</p>}
+                </div>
+              )}
             </div>
+          </div>
 
-            <Button
-              className="w-full"
-              disabled={!suggested || trigger.isPending}
-              onClick={() => setConfirmOpen(true)}
-            >
-              <Rocket className="mr-2 h-4 w-4" />
-              Build &amp; Publish {suggested ? `desktop-v${suggested}` : ""}
-            </Button>
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
             <Button
               variant="outline"
-              className="w-full"
               disabled={!suggested || !shipNotes}
               onClick={() => setPreviewOpen(true)}
             >
               <Eye className="mr-2 h-4 w-4" />
-              Preview what users see after updating
+              In-app dialog preview
             </Button>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Bumps the version files on <span className="font-mono">{status.branch}</span>, pushes tag{" "}
-              <span className="font-mono">desktop-v{version || "…"}</span> and pre-creates a draft release with
-              your notes. GitHub Actions then builds and signs installers for macOS, Windows and Linux and
-              refreshes the auto-update manifest.
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Runs + releases */}
-        <div className="space-y-6 lg:col-span-3">
-          <PreflightCard
-            report={preflight}
-            isLoading={preflightLoading}
-            isError={preflightError}
-            onRerun={() => refetchPreflight()}
-            rerunning={preflightRefetching}
-          />
-          {whatsnew && <NextReleaseCard data={whatsnew} />}
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium">Workflow Runs (live)</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {runs.length === 0 ? (
-                <div className="px-4 pb-4">
-                  <EmptyState title="No runs yet" description="Trigger a release to see build runs here." />
-                </div>
-              ) : (
-                <div className="divide-y">
-                  {runs.slice(0, 8).map((run) => <RunRow key={run.id} run={run} />)}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium">Desktop Releases</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {releases.length === 0 ? (
-                <div className="px-4 pb-4">
-                  <EmptyState title="No releases" description="Published desktop releases will appear here." />
-                </div>
-              ) : (
-                <div className="divide-y">
-                  {releases.slice(0, 8).map((release) => (
-                    <ReleaseRow
-                      key={release.id}
-                      release={release}
-                      deleting={deleteRelease.isPending}
-                      retrying={retryRelease.isPending}
-                      onRetry={(tag, notes) => {
-                        const published = !release.draft;
-                        if (window.confirm(
-                          published
-                            ? `Rebuild & re-release ${tag}? The tag moves to current master and the PUBLIC installers for this version are overwritten once the build completes.`
-                            : `Rebuild ${tag}? The tag moves to current master and the build runs again.`,
-                        )) {
-                          retryRelease.mutate({ tag, notes });
-                        }
-                      }}
-                      onDeleteRelease={(tag) => {
-                        if (window.confirm(`Delete release ${tag}? This removes the release and its git tag from GitHub so the version can be released again.`)) {
-                          deleteRelease.mutate(tag);
-                        }
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
+              <Button
+                disabled={!suggested || trigger.isPending}
+                onClick={() => {
+                  setCreateOpen(false);
+                  setConfirmOpen(true);
+                }}
+              >
+                <Rocket className="mr-2 h-4 w-4" />
+                Build {suggested ? `desktop-v${suggested}` : ""}
+                {!isAllPlatforms && ` (${targetPlatforms.map((id) => DESKTOP_PLATFORM_OPTIONS.find((p) => p.id === id)?.short).join(" + ")})`}
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ── User-view preview: the post-update What's New modal ── */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
@@ -1081,7 +1883,7 @@ export function ReleasesPage() {
             <DialogTitle>Release desktop-v{version.trim() || suggested}?</DialogTitle>
             <DialogDescription>
               This commits version bumps to <span className="font-mono">{status.branch}</span>, tags the
-              repository and starts a full cross-platform build. Only admins can trigger releases.
+              repository and starts a {isAllPlatforms ? "full cross-platform" : platformSummaryLabel} build. Only admins can trigger releases.
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-start gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
@@ -1409,7 +2211,7 @@ function MobileReleasesPanel() {
         </div>
 
         {/* Runs + releases */}
-        <div className="space-y-6 lg:col-span-3">
+        <div className="space-y-6 lg:col-span-7">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0">
               <CardTitle className="text-sm font-medium">Mobile Workflow Runs (live)</CardTitle>

@@ -134,7 +134,7 @@ export function Subscribers() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Subscribers" description={`${stats.active} active subscribers`}>
         <Button variant="outline" onClick={handleExport}><Download className="mr-1 h-4 w-4" /> Export</Button>
         <Button onClick={() => setShowAdd(true)}><UserPlus className="mr-1 h-4 w-4" /> Add Subscriber</Button>

@@ -141,6 +141,7 @@ const AgentWorkspace = React.lazy(() => import("../features/agents/AgentWorkspac
 const AutomationWorkspace = React.lazy(() => import("../features/automations/AutomationWorkspace"));
 const CommandCenter = React.lazy(() => import("./ai/CommandCenter"));
 const DailyWorkspace = React.lazy(() => import("../features/daily/DailyWorkspace"));
+const SpacesManager = React.lazy(() => import("../features/spaces/SpacesManager"));
 const EventManager = React.lazy(() =>
   import("./ui/event-manager").then((m) => ({ default: m.EventManager }))
 );
@@ -348,6 +349,9 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   if (view === "shared") return <SharedRoute sharedPages={sharedPages} onNew={onNew} onSelect={onSelect} onToast={onToast} />;
   if (view === "companyHome" || view === "companySettings") {
     return <React.Suspense fallback={<ViewLoadingFallback />}><CompanyWorkspace onBack={() => onView?.("home")} /></React.Suspense>;
+  }
+  if (view === "spaces") {
+    return <React.Suspense fallback={<ViewLoadingFallback />}><SpacesManager onToast={onToast} /></React.Suspense>;
   }
 
   return <HomeDashboardRoute {...props} />;
@@ -801,17 +805,12 @@ interface RouteShellProps {
 
 function RouteShell({ title, subtitle, children, actions }: RouteShellProps) {
   return (
-    <section className="relative min-h-0 flex-1 overflow-y-auto bg-[#f8fafc] dark:bg-[#0c0e14] p-6 sm:p-8 scrollbar-thin">
-      {/* Soft Ambient Ethereal Glow */}
-      <div className="pointer-events-none absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-blue-400/15 blur-[90px]" />
-      <div className="pointer-events-none absolute -bottom-32 right-1/4 h-96 w-96 rounded-full bg-purple-400/15 blur-[90px]" />
-      <div className="pointer-events-none absolute top-1/2 right-10 h-72 w-72 rounded-full bg-amber-400/15 blur-[90px]" />
-
+    <section className="relative min-h-0 flex-1 overflow-y-auto bg-white text-[#1c1b18] p-6 sm:p-8 scrollbar-thin">
       <div className="mx-auto max-w-7xl relative z-10 space-y-6">
-        <div className="flex items-start justify-between gap-6 pb-2">
+        <div className="flex items-start justify-between gap-6 pb-2 border-b border-[#e8e4db]">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text)]">{title}</h1>
-            {subtitle && <div className="mt-1 text-xs sm:text-sm text-[var(--secondary)] font-medium">{subtitle}</div>}
+            <h1 className="text-[28px] font-normal font-serif tracking-tight text-[#1c1b18] leading-tight">{title}</h1>
+            {subtitle && <div className="mt-1 text-xs text-[#706c64]">{subtitle}</div>}
           </div>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
@@ -4243,9 +4242,9 @@ function MeetingsRoute({ onNew, onToast }: MeetingsRouteProps) {
 
   return (
     <RouteShell title="Meetings" subtitle="Schedule & manage">
-      <div className="mb-4 flex items-center gap-2">
-        <button onClick={() => setMode("scheduler")} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${mode === "scheduler" ? "bg-[var(--text)] text-[var(--bg)]" : "bg-[var(--hover)] text-[var(--secondary)] hover:text-[var(--text)]"}`}>Scheduler</button>
-        <button onClick={() => setMode("sync")} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${mode === "sync" ? "bg-[var(--text)] text-[var(--bg)]" : "bg-[var(--hover)] text-[var(--secondary)] hover:text-[var(--text)]"}`}>Sync & Integrations</button>
+      <div className="mb-4 inline-flex items-center gap-1 rounded-xl bg-[#ede8df] p-1">
+        <button onClick={() => setMode("scheduler")} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${mode === "scheduler" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64] hover:text-[#1c1b18]"}`}>Scheduler</button>
+        <button onClick={() => setMode("sync")} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${mode === "sync" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64] hover:text-[#1c1b18]"}`}>Sync & Integrations</button>
       </div>
       {mode === "scheduler" ? (
         <MeetingScheduler
@@ -4557,6 +4556,17 @@ function InboxRoute({
     .filter(n => matchesQuery(`${n.title} ${n.body || n.message || ""}`));
   const visibleNotifications = activeTab === "all" ? filteredNotifications.slice(0, 6) : filteredNotifications;
   const notificationsFilterActive = unreadOnly || typeFilter !== "all";
+
+  useEffect(() => {
+    // Keep FocusStack listContext synced with rendered inbox order for voice ("open first", "next", "previous").
+    import("../core/actions/focusStack").then(({ setListContext }) => {
+      setListContext({
+        kind: "inbox",
+        orderedIds: visibleNotifications.map((n) => n.id),
+        focusedIndex: -1,
+      });
+    }).catch(() => {});
+  }, [visibleNotifications.map((n) => n.id).join(",")]);
 
   const searchEmpty = Boolean(searchQuery) && (
     activeTab === "all" ? filteredTeamInvites.length + filteredPageInvites.length + filteredReminders.length + filteredNotifications.length === 0
@@ -6118,52 +6128,124 @@ interface SharedRouteProps {
   onToast?: (message: string) => void;
 }
 
-function SharedRoute({ sharedPages, onNew, onSelect, onToast }: SharedRouteProps) {
+function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
+  const [query, setQuery] = useState("");
+  const visibleShared = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return sharedPages;
+    return sharedPages.filter((p) => (p.title || "Untitled").toLowerCase().includes(q));
+  }, [sharedPages, query]);
+
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg)] p-6 sm:p-8 scrollbar-thin">
-      <div className="mx-auto max-w-6xl space-y-6">
-        {/* Realtime Collaboration Hub Banner */}
-        <div className="rounded-2xl border border-[var(--border)] bg-gradient-to-r from-[var(--surface-2)] via-[var(--surface-1)] to-[var(--surface-2)] p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 grid place-items-center text-emerald-500 text-xl shadow-xs">
-              <Users size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-[var(--text)]">Realtime Collaboration Hub</h3>
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live
-                </span>
-              </div>
-              <p className="text-xs text-[var(--muted)] mt-0.5">Multiplayer presence, live cursors, and co-editing are active across all shared documents.</p>
-            </div>
+    <section className="min-h-0 flex-1 overflow-y-auto bg-white text-[#1c1b18] p-8 scrollbar-thin">
+      <div className="mx-auto max-w-5xl space-y-8">
+        {/* Editorial Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e8e4db] pb-6">
+          <div>
+            <h1 className="text-[30px] font-normal font-serif tracking-tight text-[#1c1b18]">
+              Collaboration Hub
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-[#706c64]">
+              Co-edit shared documents, track threaded comments, and manage page access.
+            </p>
           </div>
-          <button onClick={() => onNew("blank")} className="rounded-xl bg-[var(--accent)] text-white px-3.5 py-2 text-xs font-semibold hover:opacity-90 active:scale-95 transition cursor-pointer shadow-xs flex items-center gap-1.5">
-            <Plus size={13} /><span>New Shared Page</span>
+          <button
+            type="button"
+            onClick={() => onNew("blank")}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#33312c] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+          >
+            <Plus size={14} />
+            <span>New shared page</span>
           </button>
         </div>
 
-        {/* Team Cognitive Reflection & Orbit Hub */}
-        <TeamOrbitHub
-          onTeammateClick={(name) => onToast?.(`Viewing ${name}'s collaborative workspace`)}
-        />
+        {/* 3-Column Collaboration Capabilities */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[
+            {
+              icon: Users,
+              title: "Multiplayer co-editing",
+              desc: "Live presence, cursors, and versioned sync across every shared page.",
+            },
+            {
+              icon: MessageSquare,
+              title: "Threaded comments",
+              desc: "Discuss specific blocks, resolve feedback, and notify teammates.",
+            },
+            {
+              icon: Lock,
+              title: "Per-page permissions",
+              desc: "Grant view, comment, or edit access from any document header.",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-5 space-y-2"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-xl border border-[#e8e4db] bg-white text-[#1c1b18]">
+                  <Icon size={15} />
+                </span>
+                <h2 className="text-sm font-semibold text-[#1c1b18]">{item.title}</h2>
+                <p className="text-xs leading-relaxed text-[#706c64]">{item.desc}</p>
+              </div>
+            );
+          })}
+        </div>
 
-        <Panel title="Shared with you">
+        {/* Shared Documents List */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-normal font-serif text-[#1c1b18]">
+              Shared with you ({sharedPages.length})
+            </h2>
+            {sharedPages.length > 0 && (
+              <div className="relative">
+                <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8c887f]" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Filter shared pages..."
+                  aria-label="Filter shared pages"
+                  className="rounded-xl border border-[#e8e4db] bg-[#f8f6f0] py-1.5 pl-8 pr-3 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18] focus:bg-white"
+                />
+              </div>
+            )}
+          </div>
+
           {sharedPages.length === 0 ? (
-            <div className="py-12 text-center rounded-2xl border border-dashed border-[var(--border)] p-6 space-y-3 bg-[var(--surface-2)]/30">
-              <div className="text-3xl">🤝</div>
-              <div className="font-semibold text-sm text-[var(--text)]">No pages shared yet</div>
-              <p className="text-xs text-[var(--muted)] max-w-sm mx-auto">When teammates share documents with you, they'll appear here in real time.</p>
-              <button onClick={() => onNew("blank")} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] px-4 py-2 text-xs font-semibold hover:bg-[var(--hover)] transition cursor-pointer shadow-xs inline-flex items-center gap-1.5">
-                <Plus size={12} /><span>Create collaborative document</span>
-              </button>
+            <div className="rounded-2xl border border-dashed border-[#e8e4db] bg-[#f8f6f0]/60 py-14 px-6 text-center space-y-3">
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-[#e8e4db] bg-white text-[#1c1b18]">
+                <Inbox size={20} />
+              </div>
+              <div className="text-base font-normal font-serif text-[#1c1b18]">No pages shared yet</div>
+              <p className="mx-auto max-w-sm text-xs leading-relaxed text-[#706c64]">
+                When teammates share documents with you, they will appear here with live access.
+              </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNew("blank")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-4 py-2 text-xs font-semibold text-[#1c1b18] transition hover:bg-[#ede8df] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                >
+                  <Plus size={13} />
+                  <span>Create shared document</span>
+                </button>
+              </div>
+            </div>
+          ) : visibleShared.length === 0 ? (
+            <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] py-10 text-center text-xs text-[#706c64]">
+              No shared pages match &ldquo;{query.trim()}&rdquo;.
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {sharedPages.map((page) => <PageCard key={page.id} page={page} onSelect={onSelect} />)}
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleShared.map((page) => (
+                <PageCard key={page.id} page={page} onSelect={onSelect} />
+              ))}
             </div>
           )}
-        </Panel>
+        </div>
       </div>
     </section>
   );

@@ -3,6 +3,10 @@
     "supabase": {
       "url": "https://mcp.supabase.com/mcp?projectRef=yxgtmzksnyarlivgxujf",
       "transport": "http"
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"]
     }
   }
 }

@@ -10,7 +10,7 @@ export type DesktopPreferences = {
 };
 
 export type DesktopPreferencesPatch = Partial<DesktopPreferences>;
-export type DesktopLifecycleAction = "open" | "new-page" | "search" | "inbox" | "settings";
+export type DesktopLifecycleAction = "open" | "new-page" | "search" | "inbox" | "spaces" | "settings";
 
 export const DESKTOP_PREFERENCES_EVENT = "noska:desktop-preferences-changed";
 export const DESKTOP_ACTION_EVENT = "noska:desktop-action";
@@ -82,7 +82,7 @@ function dispatch<T>(name: string, detail: T) {
 }
 
 function isAction(value: unknown): value is DesktopLifecycleAction {
-  return typeof value === "string" && ["open", "new-page", "search", "inbox", "settings"].includes(value);
+  return typeof value === "string" && ["open", "new-page", "search", "inbox", "spaces", "settings"].includes(value);
 }
 
 type LifecycleSession = {

@@ -40,6 +40,9 @@ import DesktopSetupAnimation from "./components/desktop/DesktopSetupAnimation";
 import AuthPage from "./components/auth/AuthPage";
 import ClaimUsernameModal from "./components/auth/ClaimUsernameModal";
 import OnboardingPage from "./onboarding/pages/OnboardingPage";
+import OnboardingTransitionOverlay from "./onboarding/components/OnboardingTransitionOverlay";
+import CreateFirstWorkspaceGate from "./components/workspaces/CreateFirstWorkspaceGate";
+import { createWorkspaceRow } from "./features/workspaces/service";
 import { starterPageForTemplate } from "./onboarding/services/onboardingService";
 import CommandPalette from "./components/CommandPalette";
 import { TeamProvider } from "./lib/TeamContext";
@@ -73,6 +76,12 @@ const NoteLineage = lazy(() => import("./features/lineage/NoteLineage"));
 const CoThinking = lazy(() => import("./features/collab/CoThinking"));
 const LockPageModal = lazy(() => import("./features/encryption/Encryption").then(m => ({ default: m.LockPageModal })));
 const ApiConsole = lazy(() => import("./features/api/ApiConsole"));
+const VoiceCommandHUD = lazy(() => import("./features/voice/VoiceCommandHUD"));
+
+import { setAppActionBridge } from "./core/actions/registerAppActions";
+import { setScreenContext } from "./core/actions/focusStack";
+import { isVoiceControlV2Enabled } from "./core/actions/featureFlag";
+import { handleVoiceUtterance } from "./lib/voice/voice-orchestrator";
 
 // Surfaces below the first workspace paint. The default product landing is a
 // page (the editor), so the dashboard views, settings sheet, trash/share/help
@@ -109,6 +118,7 @@ if (typeof requestIdleCallback !== "undefined") {
 import { useAuth, useUser, useClerk, useSession } from "@clerk/react";
 import { supabase, setClerkSessionToken, currentAccessToken } from "./lib/supabase";
 import { NotificationPlatformProvider, NotificationNavigationBridge } from "./features/notifications/Provider";
+import SpacesHubBridge from "./features/spaces/SpacesHubBridge";
 import LoginGate from "./components/auth/LoginGate";
 import DesktopAuthScreen from "./components/auth/DesktopAuthScreen";
 import { WaitlistGate } from "./components/auth/WaitlistGate";
@@ -132,14 +142,20 @@ import {
   slugifyWorkspaceName
 } from "./utils/helpers";
 import { storageApi, initStorageSyncBaseline, flushStorageSyncVerified, discardPendingSyncWrites } from "./utils/storage";
-import { subscribeToPages, subscribeToPagePermissions } from "./lib/pagesRealtime";
+import { subscribeToPages, subscribeToPagePermissions, subscribeToWorkspaces } from "./lib/pagesRealtime";
+import {
+  fetchPagesDeltaOrFull,
+  isOwnEchoOp,
+  loadSyncQueue,
+  subscribeSyncStatus,
+} from "./lib/syncEngine";
 import {
   normalizePages,
   getPageSubtreeIds,
   ensurePageEntity
 } from "./utils/pageTreeOps";
 import {
-  fetchPages, fetchPageById, fetchSettings, fetchAIChats, savePage, saveSetting, fetchUserProfile, setOnboardingComplete,
+  fetchPages, fetchPageById, fetchSettings, fetchAIChats, savePage, deletePage, saveSetting, fetchUserProfile, setOnboardingComplete,
   fetchPageInvites, acceptPageInvite, declinePageInvite, fetchSharedPages, updateSharedPage as updateSharedPageRemote
 } from "./lib/supabaseService";
 import type { Page, AIChat } from "./lib/supabaseService";
@@ -186,26 +202,28 @@ function purgeExpiredTrash(sourcePages: Page[], referenceTime: number = Date.now
  * local-only pages (created offline / flush unverified at logout) are
  * appended so they re-sync under the signed-in user.
  */
-async function mergeLocalStoragePages(remotePages: Page[]): Promise<Page[]> {
-  const store = storageApi();
+async function mergeLocalStoragePages(remotePages: Page[], userId?: string | null): Promise<Page[]> {
+  if (!userId) return remotePages;
   try {
-    const localPagesRaw = await store.get("pages");
-    if (!localPagesRaw?.value) return remotePages;
-    const localPages: Page[] = JSON.parse(localPagesRaw.value);
-    if (!Array.isArray(localPages)) return remotePages;
-    const localMap = new Map(localPages.filter(p => p?.id).map(p => [p.id, p]));
-    const merged = remotePages.map(p => {
-      const local = localMap.get(p.id);
-      return local && new Date(local.updatedAt || 0) > new Date(p.updatedAt || 0) ? local : p;
-    });
-    for (const [id, local] of localMap) {
-      if (!merged.some(p => p.id === id)) {
-        merged.push(local);
+    const pendingOps = loadSyncQueue(userId).filter((op) => op.entityType === "page" && op.status === "pending");
+    if (pendingOps.length === 0) return remotePages;
+    const remoteMap = new Map(remotePages.map((p) => [p.id, p]));
+    const result = [...remotePages];
+    for (const op of pendingOps) {
+      const localPage = op.payload as unknown as Page;
+      if (!localPage?.id) continue;
+      const existing = remoteMap.get(localPage.id);
+      if (!existing) {
+        // Only keep local-only pages that have an un-synced pending op (never resurrect deleted server pages)
+        result.push(localPage);
+      } else if (typeof op.baseVersion === "number" && typeof existing.version === "number" && existing.version <= op.baseVersion) {
+        const idx = result.findIndex((p) => p.id === localPage.id);
+        if (idx >= 0) result[idx] = localPage;
       }
     }
-    return merged;
+    return result;
   } catch (e) {
-    console.warn("App: localStorage merge failed", e);
+    console.warn("App: pending queue merge failed", e);
     return remotePages;
   }
 }
@@ -249,6 +267,7 @@ function AppContent() {
   const activeIdRef = useRef<string | null>(null);
   const pagesRef = useRef<Page[]>([]);
   const [appFlowState, setAppFlowState] = useState<"loading" | "auth" | "onboarding" | "workspace">("loading");
+  const [onboardingTransition, setOnboardingTransition] = useState<{ workspaceName: string; username?: string | null } | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const { notes: releaseNotes, dismiss: dismissReleaseNotes } = useReleaseNotes();
   const [currentUsername, setCurrentUsername] = useState<string | null>(null);
@@ -287,6 +306,17 @@ function AppContent() {
       setReadingPage, setFocusedBlock, setDecryptionKeys, setSaveState, setQuery,
       setNeedsUsernameClaim, setOnboardingOpen, commitPages, togglePageCollapse, undo, redo }
   ] = useWorkspace();
+
+  useEffect(() => {
+    return subscribeSyncStatus((s) => {
+      if (s.kind === "syncing") setSaveState("Syncing...");
+      else if (s.kind === "offline") setSaveState("Offline");
+      else if (s.kind === "pending") setSaveState(`Pending (${s.pendingCount})`);
+      else if (s.kind === "conflict") setSaveState("Conflict merged");
+      else if (s.kind === "failed") setSaveState("Sync failed");
+      else setSaveState("Saved");
+    });
+  }, [setSaveState]);
 
   // A share link can point at a page this user cannot open. Resolved here —
   // immediately after useWorkspace() and therefore before the URL-sync effect
@@ -347,6 +377,17 @@ function AppContent() {
     { setAiOpen, setAiRightOpen, setApiKey, setAiProvider, setNvidiaKey,
       setAiChats, setActiveChatId, setGhostWriterEnabled }
   ] = useAI();
+
+  useEffect(() => {
+    const handleWorkspaceDeleted = (e: Event) => {
+      const deletedId = (e as CustomEvent<{ workspaceId?: string }>).detail?.workspaceId;
+      if (!deletedId) return;
+      setPages((prev) => prev.filter((p) => p.workspaceId !== deletedId));
+      setAiChats((prev) => prev.filter((c) => c.workspaceId !== deletedId));
+    };
+    window.addEventListener("noska:workspace-deleted", handleWorkspaceDeleted);
+    return () => window.removeEventListener("noska:workspace-deleted", handleWorkspaceDeleted);
+  }, [setPages, setAiChats]);
 
   // Clerk auth hooks — replaces Supabase auth session management
   const { isLoaded: clerkLoadedRaw, isSignedIn: clerkSignedIn } = useAuth();
@@ -528,8 +569,8 @@ function AppContent() {
     activeOwnedMatch
     || (activeSharedMatch ? withSharedPermission(activeSharedMatch) : undefined)
     || visiblePages[0]
-    || pages.find((p) => !p.trashed),
-    [activeOwnedMatch, activeSharedMatch, visiblePages, pages]
+    || (workspaceRows.length === 0 ? undefined : pages.find((p) => !p.trashed)),
+    [activeOwnedMatch, activeSharedMatch, visiblePages, pages, workspaceRows.length]
   );
   const trashPages = useMemo(() => pages.filter((p) => p.trashed), [pages]);
   // Trash is per-workspace: each workspace sees only its own deleted pages,
@@ -556,7 +597,9 @@ function AppContent() {
     [workspaceRows, activeWorkspaceId, wsEntLimit],
   );
   const activeWorkspaceName = useMemo(
-    () => workspaceRows.find((w) => w.id === activeWorkspaceId)?.name ?? workspaceName,
+    () => workspaceRows.length === 0
+      ? "No Workspace"
+      : (workspaceRows.find((w) => w.id === activeWorkspaceId)?.name ?? workspaceName),
     [workspaceRows, activeWorkspaceId, workspaceName],
   );
   const guardLocked = useCallback(() => {
@@ -592,6 +635,8 @@ function AppContent() {
   const toolContext = useMemo(() => ({
     currentPage: activePage,
     pages: visiblePages,
+    aiChats: visibleAiChats,
+    activeChatId,
     actions: {
       createPage: (title: string, icon?: string, content?: string, tags?: string) => {
         const id = uid();
@@ -645,9 +690,11 @@ function AppContent() {
         updateBlock(blockId, patch);
       },
       undo: () => undo(),
-      redo: () => redo()
+      redo: () => redo(),
+      updateChats: (next: AIChat[]) => setAiChats((prev) => mergeAiChats(prev, next)),
+      setActiveChat: (id: string | null) => setActiveChatId(id),
     }
-  }), [activePage, visiblePages, pages, activeWorkspaceId]);
+  }), [activePage, visiblePages, visibleAiChats, activeChatId, pages, activeWorkspaceId, setAiChats, setActiveChatId]);
 
   const dark = theme === "dark" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
 
@@ -718,12 +765,27 @@ function AppContent() {
       // subscriptions looked healthy ("SUBSCRIBED") but delivered nothing.
       // Pushing the token onto the realtime client re-authorizes existing
       // channels so live updates actually arrive after sign-in.
-      session.getToken({ template: "supabase" })
-        .then(async (token) => {
-          const resolved = token || (await session.getToken());
-          if (resolved) await supabase.realtime.setAuth(resolved);
-        })
-        .catch((e) => console.warn("App: realtime auth failed", e));
+      const pushRealtimeAuth = async () => {
+        try {
+          const token = (await session.getToken({ template: "supabase" }).catch(() => null)) || (await session.getToken());
+          if (token) await supabase.realtime.setAuth(token);
+        } catch (e) {
+          console.warn("App: realtime auth refresh failed", e);
+        }
+      };
+
+      void pushRealtimeAuth();
+      const refreshTimer = setInterval(() => {
+        void pushRealtimeAuth();
+      }, 45_000);
+      const onVisible = () => {
+        if (document.visibilityState === "visible") void pushRealtimeAuth();
+      };
+      document.addEventListener("visibilitychange", onVisible);
+      return () => {
+        clearInterval(refreshTimer);
+        document.removeEventListener("visibilitychange", onVisible);
+      };
     } else {
       setClerkSessionToken(() => Promise.resolve(null));
     }
@@ -908,18 +970,21 @@ function AppContent() {
         .catch((e) => console.warn("App: realtime auth failed", e));
 
       // 2. Fetch data from Supabase (filtered by user_id if logged in)
+      let prefetchedProfile: Awaited<ReturnType<typeof fetchUserProfile>> = null;
       try {
-        const [remotePages, remoteSettings] = await Promise.all([
+        const [remotePages, remoteSettings, remoteProfile] = await Promise.all([
           // Anonymous visitors only need the auth screen. Avoid querying
           // owner-scoped tables before Clerk has supplied a session token;
           // those requests are expected to be rejected by Supabase RLS and
           // otherwise surface a misleading startup warning in production.
           effectiveUserId ? fetchPages(effectiveUserId) : Promise.resolve([]),
-          effectiveUserId ? fetchSettings().catch(() => ({})) : Promise.resolve({})
+          effectiveUserId ? fetchSettings().catch(() => ({})) : Promise.resolve({}),
+          effectiveUserId ? fetchUserProfile(effectiveUserId).catch(() => null) : Promise.resolve(null),
         ]);
         if (!isCurrent()) return;
         loadedPages = remotePages;
         loadedSettings = remoteSettings;
+        prefetchedProfile = remoteProfile;
 
         // AI chats are stored 100% locally in browser localStorage / cache (private, instant, offline-first)
         try {
@@ -944,7 +1009,7 @@ function AppContent() {
       // remote rows are the base, local edits/pages layer on top (covers
       // offline changes and writes not yet flushed at last logout).
       if (!isCurrent()) return;
-      if (restoreLocal) loadedPages = await mergeLocalStoragePages(loadedPages);
+      if (restoreLocal) loadedPages = await mergeLocalStoragePages(loadedPages, effectiveUserId);
       if (!isCurrent()) return;
 
       // 4. Final normalization
@@ -1124,7 +1189,7 @@ function AppContent() {
       loadCollabData(u.id, isCurrent);
 
       try {
-        const profile = await fetchUserProfile(u.id);
+        const profile = prefetchedProfile ?? await fetchUserProfile(u.id);
         if (!isCurrent()) return;
         setCurrentUsername(profile?.username ?? null);
         setCurrentUserAvatar(profile?.avatar_url || null);
@@ -1322,22 +1387,80 @@ function AppContent() {
   // currentUserId clears on logout.
   useEffect(() => {
     if (!currentUserId) return;
-    return subscribeToPages(currentUserId, {
+    let deltaCursor: string | null = null;
+    let deltaInFlight = false;
+
+    const applyDeltaPages = (incoming: Page[]) => {
+      if (incoming.length === 0) return;
+      initStorageSyncBaseline(incoming);
+      setPages((prev) => {
+        const byId = new Map(prev.map((p) => [p.id, p]));
+        let changed = false;
+        for (const page of incoming) {
+          if (isOwnEchoOp(page.lastOpId)) continue;
+          const local = byId.get(page.id);
+          if (!local) {
+            if (hydrated.current && appFlowState !== "onboarding") {
+              byId.set(page.id, page);
+              changed = true;
+            }
+            continue;
+          }
+          const isNewer =
+            typeof page.version === "number" && typeof local.version === "number"
+              ? page.version > local.version
+              : new Date(page.updatedAt || 0) > new Date(local.updatedAt || 0);
+          if (isNewer) {
+            byId.set(page.id, page);
+            changed = true;
+          }
+        }
+        return changed ? Array.from(byId.values()) : prev;
+      });
+    };
+
+    const runDeltaSync = async () => {
+      if (deltaInFlight || !hydrated.current || appFlowState === "onboarding") return;
+      deltaInFlight = true;
+      try {
+        const { pages: incoming, isDelta } = await fetchPagesDeltaOrFull(deltaCursor, currentUserId);
+        if (incoming.length > 0) {
+          if (isDelta) {
+            const newest = incoming.reduce(
+              (max, p) => (p.updatedAt && p.updatedAt > max ? p.updatedAt : max),
+              deltaCursor ?? "",
+            );
+            if (newest) deltaCursor = newest;
+          }
+          applyDeltaPages(incoming);
+        }
+      } catch (e) {
+        console.warn("App: delta sync failed", e);
+      } finally {
+        deltaInFlight = false;
+      }
+    };
+
+    const unsubPages = subscribeToPages(currentUserId, {
       onPageUpsert: (page) => {
+        if (isOwnEchoOp(page.lastOpId)) return;
         initStorageSyncBaseline([page]);
+        if (page.updatedAt && (!deltaCursor || page.updatedAt > deltaCursor)) {
+          deltaCursor = page.updatedAt;
+        }
         setPages((prev) => {
           const idx = prev.findIndex((p) => p.id === page.id);
           if (idx >= 0) {
-            // Echo guard: skip our own writes back-rolling onto us and stale
-            // remote rows — only a strictly newer remote version is applied.
-            if (new Date(page.updatedAt || 0) <= new Date(prev[idx].updatedAt || 0)) return prev;
+            const local = prev[idx];
+            const isNewer =
+              typeof page.version === "number" && typeof local.version === "number"
+                ? page.version > local.version
+                : new Date(page.updatedAt || 0) > new Date(local.updatedAt || 0);
+            if (!isNewer) return prev;
             const next = [...prev];
             next[idx] = page;
             return next;
           }
-          // Don't inject brand-new pages before the bootstrap has hydrated
-          // (the bootstrap fetch covers that) or while onboarding is deciding
-          // starter pages.
           if (!hydrated.current || appFlowState === "onboarding") return prev;
           return [...prev, page];
         });
@@ -1345,8 +1468,41 @@ function AppContent() {
       onPageDelete: (pageId) => {
         setPages((prev) => (prev.some((p) => p.id === pageId) ? prev.filter((p) => p.id !== pageId) : prev));
       },
+      onSubscribed: () => {
+        void runDeltaSync();
+      },
+      onChannelIssue: () => {
+        void runDeltaSync();
+      },
     });
-  }, [currentUserId, appFlowState]);
+
+    const unsubWorkspaces = subscribeToWorkspaces(currentUserId, () => {
+      void refreshWorkspaceRows();
+    });
+
+    const onFocusOrOnline = () => {
+      void runDeltaSync();
+      void refreshWorkspaceRows();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") onFocusOrOnline();
+    };
+    window.addEventListener("focus", onFocusOrOnline);
+    window.addEventListener("online", onFocusOrOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    const backstop = setInterval(() => {
+      void runDeltaSync();
+    }, 60_000);
+
+    return () => {
+      unsubPages();
+      unsubWorkspaces();
+      window.removeEventListener("focus", onFocusOrOnline);
+      window.removeEventListener("online", onFocusOrOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(backstop);
+    };
+  }, [currentUserId, appFlowState, refreshWorkspaceRows]);
 
   // Supabase Realtime for `page_permissions`: keeps "Shared with you" in step
   // with the owner. An approval drops the page into the list without a reload,
@@ -1478,27 +1634,49 @@ function AppContent() {
       lineage: [{ action: "created" as const, timestamp: fallbackTimestamp, detail: "Fallback starter page" }],
       blocks: textToBlocks("# Getting Started\n\nWelcome to Noska!")
     }];
-    const finalPages = pages.length > 0
-      ? [...starterPagesList, ...pages.filter(p => !starterPagesList.some(sp => sp.id === p.id))]
-      : starterPagesList;
-    setPages(finalPages);
-    setActiveId(finalPages[0].id);
-    setStackedPageIds([finalPages[0].id]);
-    // Identity guard: profile writes MUST use the signed-in Clerk id.
-    // realtimeCollab.getUser().userId can still be a stale anon-*/localStorage
-    // UUID here (e.g. onboarding raced ahead of auth bootstrap), which would
-    // silently create a second user_profiles row under the wrong id — the
-    // duplicate-account bug. Fall back to collab id only when truly signed out
-    // (TEST_MODE / local-only usage).
     const userId = clerkUser?.id || currentUserId || realtimeCollab?.getUser?.()?.userId;
+    let targetWsId = activeWorkspaceId;
     if (userId) {
-      for (const page of pages) {
+      try {
+        const wsTitle = formData.workspaceName?.trim() || "My Workspace";
+        if (workspaceRows.length === 0 || onboardingOpen) {
+          const created = await createWorkspaceRow(wsTitle, { icon: formData.workspaceIcon });
+          targetWsId = created.id;
+          setActiveWorkspaceId(created.id);
+          await refreshWorkspaceRows();
+        }
+      } catch {}
+    }
+
+    const scopedStarterPages = targetWsId
+      ? starterPagesList.map((p) => ({ ...p, workspaceId: targetWsId }))
+      : starterPagesList;
+    const finalPages = pages.length > 0
+      ? [...scopedStarterPages, ...pages.filter(p => !scopedStarterPages.some(sp => sp.id === p.id))]
+      : scopedStarterPages;
+
+    setPages(finalPages);
+    setActiveId(scopedStarterPages[0].id);
+    setStackedPageIds([scopedStarterPages[0].id]);
+
+    if (userId) {
+      for (const page of scopedStarterPages) {
         try { await savePage(page, userId); } catch (e) {}
       }
       try {
         const useCaseValue = Array.isArray(formData.useCase) ? formData.useCase.join(",") : formData.useCase;
         await setOnboardingComplete(userId, useCaseValue, formData.workspaceName, formData.username);
+        if (formData.workspaceName?.trim()) setWorkspaceName(formData.workspaceName.trim());
         setCurrentUsername(formData.username || currentUsername);
+
+        // Persist workspace & profile metadata in settings
+        await Promise.allSettled([
+          formData.workspaceName?.trim() ? saveSetting("workspace_name", formData.workspaceName.trim()) : Promise.resolve(),
+          formData.workspaceIcon ? saveSetting("workspace_icon", formData.workspaceIcon) : Promise.resolve(),
+          formData.role ? saveSetting("onboarding_role", formData.role) : Promise.resolve(),
+          formData.teamSize ? saveSetting("onboarding_team_size", formData.teamSize) : Promise.resolve(),
+          formData.template ? saveSetting("onboarding_template", formData.template) : Promise.resolve(),
+        ]);
 
         // Track workspace creation on waitlist entry for admin analytics
         if (clerkUser?.primaryEmailAddress?.emailAddress) {
@@ -1514,8 +1692,12 @@ function AppContent() {
         }
       } catch (e) {}
     }
+    setOnboardingTransition({
+      workspaceName: formData.workspaceName?.trim() || workspaceName || "My Workspace",
+      username: formData.username || currentUsername,
+    });
     setAppFlowState("workspace");
-  }, [currentUsername, currentUserId, clerkUser]);
+  }, [currentUsername, currentUserId, clerkUser, workspaceName, workspaceRows.length, onboardingOpen, activeWorkspaceId, refreshWorkspaceRows, setActiveWorkspaceId]);
 
   // Accept/decline handlers for the Inbox's real invite cards. Both
   // update local state optimistically then reconcile with the server
@@ -1962,6 +2144,11 @@ function AppContent() {
     }
     auditEngine.log({ pageId, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'trashed', detail: 'Moved page subtree to trash' });
     commitPages(nextPages);
+    if (currentUserId) {
+      for (const delId of subtreeIds) {
+        void deletePage(delId).catch((e) => console.warn("App: deletePage failed", delId, e));
+      }
+    }
   };
 
   const restorePageSubtree = (pageId: string) => {
@@ -1999,6 +2186,11 @@ function AppContent() {
     setAppView("page");
     setStackedPageIds((prev) => prev.includes(pageId) ? prev : [pageId]);
     commitPages(nextPages);
+    if (currentUserId) {
+      for (const delId of subtreeIds) {
+        void deletePage(delId).catch((e) => console.warn("App: deletePage failed", delId, e));
+      }
+    }
   };
 
   const deletePageSubtreeForever = (pageId: string) => {
@@ -2012,6 +2204,11 @@ function AppContent() {
       if (nextActive) setActiveId(nextActive.id);
     }
     commitPages(nextPages);
+    if (currentUserId) {
+      for (const delId of subtreeIds) {
+        void deletePage(delId).catch((e) => console.warn("App: deletePage failed", delId, e));
+      }
+    }
   };
 
   const setThemeWithTransition = useCallback((nextTheme: string) => {
@@ -2519,7 +2716,82 @@ function AppContent() {
     return next.id;
   };
 
+  useEffect(() => {
+    setScreenContext({ view: appView, pageId: activeId }, activeWorkspaceId);
+  }, [appView, activeId, activeWorkspaceId]);
+
+  const selectByOffsetRef = useRef<(offset: -1 | 1) => void>(() => {});
+  useEffect(() => {
+    setAppActionBridge({
+      openView: (view) => navigationRef.current.openView(view as any),
+      openPage: (pageId) => handlePageSelect(pageId),
+      goBack: () => selectByOffsetRef.current(-1),
+      goForward: () => selectByOffsetRef.current(1),
+      createPage: (title) => addPage("blank", null, { title }),
+      movePage: (pageId, parentId) => movePage(pageId, parentId),
+      addTask: (title, due) => {
+        const target = pages.find((p) => p.id === activeId && !p.trashed) || visiblePages[0];
+        if (!target) return null;
+        const text = due ? `${title} (${due})` : title;
+        const b = blockFor("todo", text);
+        commitPages(
+          pages.map((p) =>
+            p.id === target.id ? { ...p, blocks: [...(p.blocks || []), b], updatedAt: now() } : p,
+          ),
+        );
+        return b.id;
+      },
+      markActiveTaskDone: () => {
+        const target = pages.find((p) => p.id === activeId && !p.trashed);
+        if (!target?.blocks) return false;
+        const openTodo = target.blocks.find((b: any) => (b.type === "todo" || b.type === "playful-todo") && !b.checked);
+        if (!openTodo) return false;
+        commitPages(
+          pages.map((p) =>
+            p.id === target.id
+              ? { ...p, blocks: p.blocks.map((b: any) => (b.id === openTodo.id ? { ...b, checked: true } : b)), updatedAt: now() }
+              : p,
+          ),
+        );
+        return true;
+      },
+      searchGlobal: (q) => {
+        setQuery(q);
+        setPaletteOpen(true);
+      },
+      undo: () => { undo(); return true; },
+      redo: () => { redo(); return true; },
+      openSettings: (tab) => {
+        if (tab) setSettingsInitialTab(tab);
+        setSettingsOpen(true);
+      },
+      getUserName: () => realtimeCollab.getUser()?.userName || currentUsername || "User",
+      getAgentContext: () => toolContext,
+      openHelp: () => setHelpOpen(true),
+    });
+  }, [activeId, addPage, commitPages, currentUsername, handlePageSelect, movePage, pages, redo, setHelpOpen, setPaletteOpen, setQuery, setSettingsInitialTab, setSettingsOpen, toolContext, undo, visiblePages]);
+
   const runVoiceAgentCommand = useCallback((spoken: string) => {
+    if (isVoiceControlV2Enabled()) {
+      void handleVoiceUtterance(
+        spoken,
+        {
+          channel: "voice",
+          userId: currentUserId ?? null,
+          workspaceId: activeWorkspaceId,
+          isWorkspaceLocked: activeWorkspaceLocked,
+          onToast: showToast,
+        },
+        {
+          pages: visiblePages.map((p) => ({ id: p.id, label: p.title || "Untitled", updatedAt: p.updatedAt })),
+          workspaces: workspaceRows.map((w) => ({ id: w.id, label: w.name })),
+        },
+        { ttsEnabled: true, allowSmartPath: true },
+      ).then((res) => {
+        if (res.message) showToast(res.message);
+      });
+      return;
+    }
     const command = parseVoiceAgentCommand(spoken);
     if (command.kind === "open-view") {
       navigationRef.current.openView(command.view);
@@ -3256,9 +3528,9 @@ function AppContent() {
           <span className="text-sm">Loading Noska...</span>
           {clerkStallSecs >= 25 && !clerkLoadedRaw && !isDesktop() && !isMobile() && (
             <span className="max-w-xs text-center text-xs leading-relaxed opacity-80">
-              Still loading — the sign-in service isn't responding. Local dev
-              must run via https://app.noska.me:5173: the production sign-in
-              key rejects localhost and plain-http origins.
+              {import.meta.env.DEV || window.location.protocol === "http:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+                ? "Still loading — the sign-in service isn't responding. Local dev must run via https://app.noska.me:5173: the production sign-in key rejects localhost and plain-http origins."
+                : "Still loading — the sign-in service is taking longer than expected. Please check your connection or refresh the page."}
             </span>
           )}
         </div>
@@ -3316,6 +3588,7 @@ function AppContent() {
       setAppView("page");
     }
   };
+  selectByOffsetRef.current = selectByOffset;
   const viewMeta = {
     home: ["🏠", "Home"],
     calendar: ["📅", "Calendar"],
@@ -3580,7 +3853,19 @@ function AppContent() {
 
   return (
     <NotificationPlatformProvider userId={currentUserId}>
-      <NotificationNavigationBridge onPage={(pageId) => handlePageSelect(pageId)} onInbox={() => handleViewSelect("inbox")} onSearch={() => setPaletteOpen(true)} onSettings={() => { setSettingsInitialTab("notifications"); setSettingsOpen(true); }} onError={showToast} />
+      <NotificationNavigationBridge onPage={(pageId) => handlePageSelect(pageId)} onInbox={() => handleViewSelect("inbox")} onSearch={() => setPaletteOpen(true)} onSpaces={() => handleViewSelect("spaces")} onSettings={() => { setSettingsInitialTab("notifications"); setSettingsOpen(true); }} onError={showToast} />
+      <SpacesHubBridge
+        pages={pages}
+        isSignedIn={Boolean(isSignedIn)}
+        userId={currentUserId ?? null}
+        workspaceId={activeWorkspaceId ?? null}
+        onBlockPatch={handleBlockPatchByPage}
+        onUpdatePage={updatePage}
+        onAddPage={addPage}
+        onCommitPages={commitPages}
+        onSelectPage={(pageId) => handlePageSelect(pageId)}
+        onSelectView={(view) => handleViewSelect(view)}
+      />
       <CompanyProvider>
     <TeamProvider>
     <AnimatePresence mode="wait">
@@ -3627,10 +3912,26 @@ function AppContent() {
               initialUsername={currentUsername ?? undefined}
               currentUserId={currentUserId ?? undefined}
               onFinalize={handleFinalize}
-              onComplete={(data, starterPages) => { setOnboardingOpen(false); handleOnboardingComplete(data, starterPages); }}
+              onComplete={(data, starterPages) => {
+                setOnboardingTransition({
+                  workspaceName: data.workspaceName?.trim() || workspaceName || "My Workspace",
+                  username: data.username || currentUsername,
+                });
+                setOnboardingOpen(false);
+                handleOnboardingComplete(data, starterPages);
+              }}
             />
           )}
-          {appFlowState === "workspace" && (
+          <AnimatePresence>
+            {onboardingTransition && (
+              <OnboardingTransitionOverlay
+                workspaceName={onboardingTransition.workspaceName}
+                username={onboardingTransition.username}
+                onDone={() => setOnboardingTransition(null)}
+              />
+            )}
+          </AnimatePresence>
+          {appFlowState === "workspace" && !onboardingTransition && (
         <motion.div
           key="workspace"
           initial={{ opacity: 0, scale: 0.985 }}
@@ -4024,7 +4325,6 @@ onLineage={() => setLineageOpen(true)}
               />
             )}
             {settingsOpen && (
-              <Suspense fallback={null}>
               <SettingsModal
                 key="app-settings"
                 initialTab={settingsInitialTab}
@@ -4059,7 +4359,6 @@ onLineage={() => setLineageOpen(true)}
                 currentUserEmail={currentUserEmail}
                 onUsernameChanged={setCurrentUsername}
               />
-              </Suspense>
             )}
             {profileOpen && (
             <Suspense fallback={null}>
@@ -4194,6 +4493,17 @@ onLineage={() => setLineageOpen(true)}
                   onToast={showToast}
                 />
               )}
+              {isVoiceControlV2Enabled() && (
+                <VoiceCommandHUD
+                  runtimeContext={{
+                    channel: "voice",
+                    userId: currentUserId ?? null,
+                    workspaceId: activeWorkspaceId,
+                    isWorkspaceLocked: activeWorkspaceLocked,
+                    onToast: showToast,
+                  }}
+                />
+              )}
             </Suspense>
             {dialogState.open && (
               <Suspense fallback={null}>
@@ -4250,6 +4560,16 @@ onLineage={() => setLineageOpen(true)}
           )}
         </motion.div>
       )}
+          {appFlowState === "workspace" && !onboardingTransition && !onboardingOpen && workspaceRows.length === 0 && (
+            <CreateFirstWorkspaceGate
+              onCreated={async (row) => {
+                await refreshWorkspaceRows();
+                setActiveWorkspaceId(row.id);
+                setWorkspaceName(row.name);
+              }}
+              onOpenGuidedSetup={() => setOnboardingOpen(true)}
+            />
+          )}
         </WaitlistGate>
       )}
       {location.pathname === "/banned" && (

@@ -41,9 +41,12 @@ export default function ExternalLinkMention({
   const title = resource?.title || displayHint || match?.displayHint || fallbackText || url;
 
   const handleClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
     e.preventDefault();
-    void openExternal(resource?.canonicalUrl || url);
+    const targetUrl = resource?.canonicalUrl || url;
+    openExternal(targetUrl).catch((err) => {
+      console.error("Failed to open link:", err);
+      window.open(targetUrl, "_blank");
+    });
   };
 
   const getIcon = () => {
@@ -55,8 +58,11 @@ export default function ExternalLinkMention({
     return <ExternalLink size={12} className="text-[var(--muted)]" />;
   };
 
+  const targetUrl = resource?.canonicalUrl || url;
+
   return (
-    <span
+    <a
+      href={targetUrl}
       onClick={handleClick}
       title={url}
       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--hover)] hover:bg-[var(--accent)]/15 text-[var(--text)] border border-[var(--border)]/70 text-xs font-medium transition cursor-pointer select-none align-middle mx-1 group"
@@ -71,6 +77,6 @@ export default function ExternalLinkMention({
           {resource.status.label}
         </span>
       )}
-    </span>
+    </a>
   );
 }

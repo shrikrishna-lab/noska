@@ -2,36 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Lenis from 'lenis';
 import { motion } from 'framer-motion';
-import { Sparkles, PlayCircle, ArrowRight, ShieldAlert } from 'lucide-react';
+import { PlayCircle, ArrowRight, ShieldAlert } from 'lucide-react';
 
 import { Preloader } from '../components/Preloader';
 import { LaunchNavbar } from './components/LaunchNavbar';
 import SEOHead from '../../../components/SEOHead';
 import { useLaunchSettings, useWaitlistSettingsData } from '../../../hooks/useLaunchSettings';
 import { LiquidBackground } from './components/LiquidBackground';
-import { ShinyText } from './components/ShinyText';
-import { Typewriter } from './components/Typewriter';
-import { PaintReveal } from './components/PaintReveal';
-import { ProductPreview } from './components/ProductPreview';
+import { InteractiveLaunchStage } from './components/InteractiveLaunchStage';
 import { TrustTicker } from './components/TrustTicker';
-import { StatsFloat } from './components/StatsFloat';
-import { FeaturesGrid } from './components/FeaturesGrid';
+import { GenZBento } from './components/GenZBento';
 import { AiShowcase } from './components/AiShowcase';
-import { IntegrationsOrbit } from './components/IntegrationsOrbit';
-import { ProductStory } from './components/ProductStory';
-import { ScrollFadeText } from './components/ScrollFadeText';
 import { HowItWorks } from './components/HowItWorks';
-import { UseCases } from './components/UseCases';
 import { FaqDrawers } from './components/FaqDrawers';
 import { ScratchReveal } from './components/ScratchReveal';
 import { LaunchFooter } from './components/LaunchFooter';
 import { WaitlistSuccessCard } from './components/WaitlistSuccessCard';
 import './Launch.css';
-
-const TYPEWRITER_WORDS = [
-  'Notes', 'Documents', 'Projects', 'Knowledge Base', 'Wikis',
-  'Tasks', 'AI Assistant', 'Databases', 'Automation',
-];
 
 /**
  * Noska's dedicated pre-launch waitlist experience — a standalone route
@@ -188,15 +175,16 @@ export default function Launch() {
     }
   };
 
-  const scrollToScratch = () => {
-    const el = document.getElementById('scratch');
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
     if (!el) return;
     if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { duration: 1.2 });
+      lenisRef.current.scrollTo(el, { duration: 1.1 });
     } else {
       el.scrollIntoView({ behavior: 'smooth' });
     }
   };
+  const scrollToScratch = () => scrollToSection('scratch');
 
   if (settings.launch_mode === 'maintenance') {
     return (
@@ -224,62 +212,49 @@ export default function Launch() {
       <section className="nl-hero">
         <LiquidBackground />
         <div className="nl-container nl-hero-inner">
-          <motion.span
-            className="nl-hero-eyebrow"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <Sparkles size={13} /> Now accepting early access requests
-          </motion.span>
-
           <motion.h1
             className="nl-hero-title"
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.7, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
           >
-            Everything your team needs.
-            <br />
-            <ShinyText>One beautiful workspace.</ShinyText>
+            One workspace for notes, tasks, and AI.
           </motion.h1>
 
-          <div className="nl-hero-typewriter-row">
-            <span>Built for your</span>
-            <Typewriter words={TYPEWRITER_WORDS} />
-          </div>
-
-          <PaintReveal text="Your team's second brain, powered by AI." />
+          <motion.p
+            className="nl-hero-sub"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            style={{ maxWidth: 560, margin: '16px auto 28px', fontSize: 17, lineHeight: 1.6, color: 'var(--nl-text-muted)' }}
+          >
+            The connected workspace for your docs, wikis, projects, and AI.
+          </motion.p>
 
           <motion.div
             className="nl-hero-ctas"
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.6, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
           >
             <button className="nl-btn nl-btn-primary" onClick={scrollToScratch}>
-              <Sparkles size={16} /> Join Waitlist
+              Join Waitlist <ArrowRight size={16} />
             </button>
-            <button className="nl-btn nl-btn-secondary">
-              <PlayCircle size={16} /> Watch Demo
+            <button className="nl-btn nl-btn-secondary" onClick={() => scrollToSection('sandbox')}>
+              <PlayCircle size={16} /> Try Live Sandbox
             </button>
           </motion.div>
 
-          <p className="nl-hero-note">No credit card. Free plan at launch.</p>
+          <p className="nl-hero-note">No credit card required. Free plan included at launch.</p>
 
-          <ProductPreview />
+          <InteractiveLaunchStage />
         </div>
       </section>
 
       <TrustTicker />
-      <StatsFloat />
-      <FeaturesGrid />
+      <GenZBento />
       <AiShowcase />
-      <IntegrationsOrbit />
-      <ProductStory />
-      <ScrollFadeText />
       <HowItWorks />
-      <UseCases />
       <FaqDrawers />
       <div ref={scratchSectionRef} id="scratch">
         {waitlistSubmitted ? (

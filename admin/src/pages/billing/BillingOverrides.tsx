@@ -10,11 +10,13 @@ import { Label } from "@/components/ui/label";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { useBillingOverrides, useCreateOverride, useRemoveOverride } from "@/lib/billing-queries";
 import toast from "react-hot-toast";
+import { useConfirmDialog } from "@/components/ui/ConfirmationDialog";
 
 export function BillingOverrides() {
   const overrides = useBillingOverrides();
   const create = useCreateOverride();
   const remove = useRemoveOverride();
+  const { confirm } = useConfirmDialog();
   const [form, setForm] = useState({ user_id: "", feature_key: "custom_agents", limit_value: "", days: "30", reason: "" });
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -35,7 +37,7 @@ export function BillingOverrides() {
   if (overrides.isLoading) return <LoadingState />;
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Entitlement Overrides" description="Support grants with automatic expiry. Expired overrides stop affecting entitlements." />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
@@ -65,9 +67,8 @@ export function BillingOverrides() {
               { key: "reason", label: "Reason", render: (r) => r.reason ?? "—", hideOnMobile: true },
               { key: "id", label: "", render: (r) => (
                 <Button size="sm" variant="outline" onClick={async () => {
-                  const reason = window.prompt("Reason for removal (audited):");
-                  if (!reason) return;
-                  try { await remove.mutateAsync({ id: r.id, target_user_id: r.user_id, reason }); toast.success("Override revoked"); }
+                  if (!await confirm({ title: "Revoke override", description: `Revoke "${r.feature_key}" for user ${(r.user_id ?? "").slice(0, 8)}…?`, variant: "delete", confirmText: "Revoke", destructive: true })) return;
+                  try { await remove.mutateAsync({ id: r.id, target_user_id: r.user_id, reason: "admin revoked" }); toast.success("Override revoked"); }
                   catch { toast.error("Revoke failed"); }
                 }}>Revoke</Button>
               ) },

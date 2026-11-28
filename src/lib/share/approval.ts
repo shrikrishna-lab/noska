@@ -42,7 +42,14 @@ export interface PageApprovalInfo {
 
 export async function fetchPageApproval(pageId: string): Promise<PageApprovalInfo | null> {
   const { data, error } = await (supabase.rpc as any)("page_approval_info", { p_page: pageId });
-  if (error) throw new Error(messageOf(error));
+  if (error) {
+    const code = (error as { code?: string })?.code;
+    const msg = String((error as { message?: string })?.message ?? "");
+    if (code === "PGRST202" || code === "42883" || msg.includes("Could not find the function")) {
+      return null;
+    }
+    throw new Error(messageOf(error));
+  }
   return (data as PageApprovalInfo) ?? null;
 }
 

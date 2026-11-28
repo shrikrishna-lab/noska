@@ -22,6 +22,20 @@ const INTENT_PLANS: Record<string, (goal: string) => { approach: string; steps: 
     approach: "Answer directly using workspace context where helpful.",
     steps: [step("Understanding your question", "answer", { instruction: goal })],
   }),
+  autonomous: (goal) => ({
+    approach: "Decompose goal, synthesize workspace context, execute tools/subagents, self-critique, and persist learnings.",
+    steps: [
+      step("Decomposing goal & synthesizing workspace", "ai_step", {
+        instruction: `Use synthesize_workspace / get_workspace_stats / find_related_pages to gather ground truth, then decompose the objective:\n${goal}`,
+      }),
+      step("Executing autonomous strategy", "ai_step", {
+        instruction: `Execute the plan using the best-fit Noska tools (create_page, create_database, create_artifact, create_pdf, create_video, image_generate, decompose_goal, call_subagent):\n${goal}`,
+      }),
+      step("Self-critique & verification", "ai_step", {
+        instruction: "Run self_critique / auto_link_pages / get_workspace_stats on created or modified pages, fix any gaps, and deliver a concise executive summary.",
+      }),
+    ],
+  }),
   search: (goal) => ({
     approach: "Search the workspace, then summarize what was found.",
     steps: [

@@ -30,9 +30,9 @@ const TYPEWRITER_WORDS = [
 ];
 
 const STATS = [
-  { num: 33, suffix: '', label: 'block types', sub: 'text, tables, code, embeds, and more' },
-  { num: 8, suffix: '', label: 'database views', sub: 'table, board, calendar, timeline, graph…' },
-  { num: 8, suffix: '', label: 'AI providers', sub: 'bring your own key — OpenAI, Anthropic, Gemini, Groq…' },
+  { num: 33, suffix: '', label: 'block types', sub: 'paragraphs, code, embeds, callouts, and columns' },
+  { num: 8, suffix: '', label: 'database views', sub: 'table, board, calendar, timeline, graph, and more' },
+  { num: 8, suffix: '', label: 'AI providers', sub: 'OpenAI, Anthropic, Gemini, Groq, and local models' },
 ];
 
 const STORY_SECTIONS = [
@@ -84,10 +84,10 @@ const CAPABILITIES = [
 ];
 
 const FAQS = [
-  { q: 'Is Noska really free to start?', a: 'Yes. Create pages, use the AI panel with your own key, and organize with databases on the Free plan — no card required.' },
-  { q: 'Do I need my own AI key?', a: 'Noska AI works with your own API key from any of 8 supported providers, including local options like Ollama and LM Studio for fully offline use. Your key and prompts never touch our servers.' },
-  { q: 'What happens to my data if I lock a page?', a: 'Locked pages are encrypted client-side with AES-GCM 256-bit before anything leaves your device. The passphrase and plaintext are never transmitted or stored on our servers.' },
-  { q: 'Can I export everything back out?', a: 'Yes — every page can be exported to Markdown, HTML, or PDF at any time. There is no lock-in format.' },
+  { q: 'Is Noska really free to start?', a: 'Yes. Create pages, organize with databases, and connect your own AI key on the Free plan — no credit card required.' },
+  { q: 'Do I need my own AI key?', a: 'Noska AI supports 8 providers out of the box, including Ollama and LM Studio for fully offline use. Your API key and prompts stay private.' },
+  { q: 'What happens to my data if I lock a page?', a: 'Locked pages are encrypted client-side with Web Crypto (AES-GCM 256-bit) before anything leaves your device.' },
+  { q: 'Can I export everything back out?', a: 'Yes — every page exports cleanly to Markdown, HTML, or PDF at any time with zero lock-in.' },
 ];
 
 export default function Home() {
@@ -129,21 +129,10 @@ export default function Home() {
         <LiquidBackground />
         <div className="mkt-container hero-grid">
           <div>
-            {hero && (
-              <motion.span
-                className="hero-eyebrow"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <Sparkles size={13} /> {hero.subtitle ?? "A calmer way to think on a page"}
-              </motion.span>
-            )}
-
             <h1 className="hero-title">
               <WordReveal text={hero?.title ? hero.title.split('.').slice(0, -1).join('.') || hero.title : "The smartest place"} delay={0.1} />
               <br />
-              <ShinyText className="hero-title-italic">{hero?.title?.includes('.') ? hero.title.split('.').pop()?.trim() || "to think" : "to think"}</ShinyText>
+              <ShinyText>{hero?.title?.includes('.') ? hero.title.split('.').pop()?.trim() || "to think" : "to think"}</ShinyText>
             </h1>
 
             <div className="hero-typewriter-row">
@@ -151,7 +140,14 @@ export default function Home() {
               <Typewriter words={TYPEWRITER_WORDS} />
             </div>
 
-            <PaintReveal text={hero?.body ?? "Your team's second brain, powered by AI."} className="hero-paint-reveal" />
+            <PaintReveal
+              text={
+                hero?.body && !/second brain/i.test(hero.body)
+                  ? hero.body
+                  : "The connected workspace for your docs, wikis, projects, and AI."
+              }
+              className="hero-paint-reveal"
+            />
 
             <motion.div
               className="hero-cta-group"
@@ -228,7 +224,6 @@ export default function Home() {
       {/* 5. Interactive feature tabs — real product behavior */}
       <section className="features-section mkt-container">
         <Reveal className="section-header">
-          <span className="section-eyebrow-pill">{features?.title ?? "Inside the workspace"}</span>
           <h2>{features?.subtitle ?? "Every way you work, in one place."}</h2>
           <p>{features?.body ?? "Consolidate docs, structured data, and AI into a single, quiet interface."}</p>
         </Reveal>
@@ -263,7 +258,7 @@ export default function Home() {
               <>
                 <span className="category-label text-sage">Docs</span>
                 <h3>Simple, powerful, and collaborative.</h3>
-                <p>33 block types — text, tables, code, embeds, callouts, columns, and more. Real-time edits sync across every connected client.</p>
+                <p>Structured blocks for rich writing, live embeds, and multi-column layouts — synced in real time across every connected client.</p>
               </>
             )}
             {activeTab === 'wikis' && (
@@ -284,8 +279,8 @@ export default function Home() {
               <>
                 <span className="category-label text-purple">Noska AI</span>
                 <h3>Bring your own key, pick your model.</h3>
-                <p>8 providers supported out of the box — OpenAI, Anthropic, Gemini, Groq, OpenRouter, NVIDIA NIM, and local Ollama/LM Studio for fully offline AI.</p>
-                <div className="interactive-hint">Click "Ask AI" below — this response is really generated by the typing animation, not a canned screenshot.</div>
+                <p>Supports OpenAI, Anthropic, Gemini, Groq, OpenRouter, NVIDIA NIM, plus Ollama and LM Studio for offline AI.</p>
+                <div className="interactive-hint">Click &ldquo;Ask AI&rdquo; to preview an inline page summary.</div>
               </>
             )}
           </div>
@@ -326,12 +321,10 @@ export default function Home() {
       <section className="palette-section mkt-container">
         <div className="palette-grid">
           <Reveal x={-24}>
-            <span className="section-eyebrow-pill">Speed</span>
             <h2>One shortcut away from anything.</h2>
             <p>
-              The command palette finds pages, jumps views, triggers AI actions, and runs
-              keyboard-only workflows without ever touching the mouse. Every entry below is a
-              real command, not a mockup.
+              Search pages, switch views, trigger AI actions, and run keyboard-first workflows
+              without reaching for the mouse.
             </p>
           </Reveal>
 
@@ -369,9 +362,8 @@ export default function Home() {
       {/* 7. Capabilities grid */}
       <section className="capabilities-section mkt-container">
         <Reveal className="section-header">
-          <span className="section-eyebrow-pill">Beyond the basics</span>
-          <h2>Built with a few things most note apps skip.</h2>
-          <p>These aren't roadmap promises — they're in the app today.</p>
+          <h2>Built with what most note apps skip.</h2>
+          <p>Shipped and ready inside your workspace today.</p>
         </Reveal>
 
         <Stagger className="capabilities-grid">
@@ -393,7 +385,6 @@ export default function Home() {
       <section className="security-section">
         <div className="mkt-container security-grid">
         <Reveal>
-          <span className="section-eyebrow-pill">{security?.badge ?? "Under the hood"}</span>
           <h2>{security?.title ?? "Your data, scoped to you."}</h2>
           <p>{security?.body ?? "Every table is protected by Postgres row-level security policies. Page encryption uses your browser's native Web Crypto API."}</p>
         </Reveal>
@@ -416,7 +407,6 @@ export default function Home() {
       {/* 9. FAQ */}
       <section className="faq-home-section mkt-container">
         <Reveal className="section-header">
-          <span className="section-eyebrow-pill">{faqSection?.badge ?? "Questions"}</span>
           <h2>{faqSection?.title ?? "Good to know before you start."}</h2>
         </Reveal>
         <div className="faq-home-list">
@@ -445,6 +435,15 @@ export default function Home() {
             );
           })}
         </div>
+      </section>
+
+      {/* 9b. Guide Walkthrough CTA */}
+      <section className="mkt-container" style={{ padding: '24px 24px 8px', textAlign: 'center' }}>
+        <Reveal>
+          <Link to="/guide" className="btn btn-secondary btn-lg">
+            Experience Onboarding &amp; Guide <ArrowRight size={16} />
+          </Link>
+        </Reveal>
       </section>
 
       {/* 10. Final CTA */}

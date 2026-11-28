@@ -85,7 +85,7 @@ export function TransactionalEmails() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="p-6 space-y-6">
         <PageHeader title="Transactional Emails" description="Automated email flows triggered by user actions" />
         <LoadingState count={6} />
       </div>
@@ -95,7 +95,7 @@ export function TransactionalEmails() {
   const active = (templates ?? []).filter((t) => t.status === "published");
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader
         title="Transactional Emails"
         description="Automated email flows triggered by user actions"

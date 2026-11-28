@@ -149,7 +149,10 @@ export default function ExternalLinkPreview({
   const handleOpenOriginal = () => {
     const targetUrl = resource?.canonicalUrl || rawUrl;
     if (targetUrl) {
-      void openExternal(targetUrl);
+      void openExternal(targetUrl).catch((err) => {
+        console.error("Failed to open link:", err);
+        window.open(targetUrl, "_blank");
+      });
     }
   };
 

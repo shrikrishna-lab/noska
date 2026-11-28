@@ -19,25 +19,57 @@ on:
     tags:
       - "desktop-v*"
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Target platforms (all, windows, macos, linux, or comma-separated)"
+        required: false
+        default: "all"
 
 concurrency:
   group: desktop-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: set-matrix
+        run: |
+          PLATFORMS="${{ github.event.inputs.platforms || '' }}"
+          if [ -z "$PLATFORMS" ] && [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG_MSG=$(git tag -l --format='%(contents)' "${GITHUB_REF#refs/tags/}" || true)
+            PLATFORMS=$(echo "$TAG_MSG" | sed -n 's/.*\[platforms:\([a-z,]*\)\].*/\1/p' | head -1)
+          fi
+          [ -z "$PLATFORMS" ] && PLATFORMS="all"
+          echo "Resolved platforms: $PLATFORMS"
+          MATRIX=$(node -e '
+            const raw = process.argv[1].toLowerCase();
+            const wanted = raw === "all" || !raw
+              ? new Set(["windows", "macos", "linux"])
+              : new Set(raw.split(",").map(s => s.trim()).filter(Boolean));
+            const all = [
+              { id: "macos", platform: "macos-latest", args: "--target universal-apple-darwin" },
+              { id: "linux", platform: "ubuntu-latest", args: "" },
+              { id: "windows", platform: "windows-latest", args: "" },
+            ];
+            const include = all.filter(x => wanted.has(x.id)).map(({ platform, args }) => ({ platform, args }));
+            if (include.length === 0) process.exit(1);
+            console.log(JSON.stringify({ include }));
+          ' "$PLATFORMS")
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
   build-desktop:
+    needs: prepare
     permissions:
       contents: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest # builds Universal (Apple Silicon + Intel)
-            args: --target universal-apple-darwin
-          - platform: ubuntu-latest
-            args: ""
-          - platform: windows-latest
-            args: ""
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -152,20 +184,32 @@ jobs:
           done
           ls -la dist
 
-      - name: Point latest.json at the PUBLIC repository
+      - name: Point latest.json at the PUBLIC repository (and preserve other OS entries on partial builds)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
         run: |
           node -e "
             const fs = require('fs');
+            const { execSync } = require('child_process');
             const p = 'dist/latest.json';
+            if (!fs.existsSync(p)) process.exit(0);
             const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+            j.platforms = j.platforms || {};
             for (const k of Object.keys(j.platforms)) {
               j.platforms[k].url = j.platforms[k].url.replace(
                 'shrikrishna-lab/noska/',
                 'shrikrishna-lab/noska-desktop-releases/'
               );
             }
+            try {
+              const prevRaw = execSync('gh release download --repo shrikrishna-lab/noska-desktop-releases --pattern latest.json -O -', { encoding: 'utf8' });
+              const prev = JSON.parse(prevRaw);
+              for (const [k, v] of Object.entries(prev.platforms || {})) {
+                if (!j.platforms[k]) j.platforms[k] = v;
+              }
+            } catch {}
             fs.writeFileSync(p, JSON.stringify(j, null, 2));
-            console.log('urls rewritten');
+            console.log('latest.json updated:', Object.keys(j.platforms || {}));
           "
 
       - name: Publish to the public release repository

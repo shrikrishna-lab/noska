@@ -158,7 +158,7 @@ export function AdminAccounts() {
             if (currentUser?.id === row.id) { toast.error("You cannot delete your own account"); return; }
             if (!await confirm({ title: "Delete Admin", description: `Are you sure you want to delete "${row.name}"? This action cannot be undone.`, variant: "delete", confirmText: "Delete" })) return;
             try { await deleteAdmin.mutateAsync(row.id); toast.success("Admin deleted"); }
-            catch { toast.error("Failed to delete admin"); }
+            catch (err) { toast.error(err instanceof Error ? err.message : "Failed to delete admin"); }
           }}><Trash2 className="h-3.5 w-3.5" /></Button>
         </div>
       ),

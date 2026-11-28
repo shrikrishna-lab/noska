@@ -39,8 +39,7 @@ export function ProductStory() {
   return (
     <section className="nl-story" ref={sectionRef}>
       <div className="nl-container nl-story-header">
-        <span className="nl-eyebrow"><Network size={12} /> Product story</span>
-        <h2>From a blank page to a second brain.</h2>
+        <h2>From a blank page to a shared system.</h2>
       </div>
 
       <div className="nl-story-spacer">

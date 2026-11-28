@@ -687,3 +687,34 @@ export interface DemoRequest {
   created_at: string;
   updated_at: string;
 }
+
+export interface AdminTrashItem {
+  id: string;
+  category: string;
+  record_id: string;
+  title: string | null;
+  subtitle: string | null;
+  data: Record<string, unknown>;
+  deleted_by_admin_id: string | null;
+  deleted_by_name: string | null;
+  deleted_at: string;
+  restored_at: string | null;
+  restored_by_admin_id: string | null;
+}
+
+export interface FeatureRequestItem {
+  id: string;
+  user_id: string | null;
+  user_email: string | null;
+  user_name: string | null;
+  workspace_id: string | null;
+  category: "feature" | "service" | "improvement" | "integration" | "bug" | string;
+  title: string;
+  description: string;
+  priority: "low" | "medium" | "high" | "urgent" | string;
+  status: "submitted" | "under_review" | "planned" | "in_progress" | "completed" | "declined" | string;
+  upvotes: number;
+  admin_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}

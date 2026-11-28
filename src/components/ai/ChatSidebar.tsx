@@ -7,7 +7,7 @@ import {
   MoreHorizontal, Trash2, Copy, Edit3, Sparkles, ChevronDown,
   ChevronRight, FileText, Bot, Sliders, Layers, Terminal,
   Code2, Check, X, Settings2, Share2, Folder, FolderPlus,
-  HardDrive
+  HardDrive, BarChart3, Key
 } from 'lucide-react';
 import type { AIChat, Page } from '../../lib/supabaseService';
 import AIAnalyticsDashboard from './AIAnalyticsDashboard';
@@ -109,26 +109,26 @@ function ChatItem({
     setMenuView('main');
   };
 
-return (
+  return (
     <div className="relative group px-1 py-0.5">
       {/* Was a clickable <div>: not focusable, no keyboard activation, and no
           way to show a focus ring — so the chat list was unreachable without a
           mouse. Now a real button with press feedback and explicit transition
           properties (transition-all animates every property, including layout
           ones, which is what causes the jank on long lists). */}
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => onSelect(chat.id)}
         aria-current={active ? "true" : undefined}
         className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl cursor-pointer text-left select-none
           transition-[background-color,border-color,color,transform] duration-150 ease-out
           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50
           ${pressed ? "scale-[0.98]" : "scale-100"}
-          ${
-          active
-            ? 'bg-[var(--accent)]/12 border border-[var(--accent)]/30 text-[var(--text)] font-semibold'
-            : 'text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] border border-transparent'
-        }`}
+          ${active
+            ? 'bg-[#ede8df] dark:bg-white/10 border border-[#dcd0bc] dark:border-white/15 text-[#1c1b18] dark:text-white font-semibold'
+            : 'text-[var(--text-secondary)] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df]/60 dark:hover:bg-white/10 border border-transparent'
+          }`}
         onPointerDown={() => { if (!reducedMotion) setPressed(true); }}
         onPointerUp={() => setPressed(false)}
         onPointerLeave={() => setPressed(false)}
@@ -138,10 +138,9 @@ return (
         }}
         onDoubleClick={() => setRenaming(true)}
       >
-        <div className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 text-xs ${
-          active ? 'text-[var(--accent)] font-bold' : 'text-[var(--muted)]'
-        }`}>
-          {chat.pinned ? <Pin size={12} className="text-[var(--accent)]" /> : <MessageSquare size={12} />}
+        <div className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 text-xs ${active ? 'text-[#1c1b18] dark:text-white font-bold' : 'text-[var(--muted)]'
+          }`}>
+          {chat.pinned ? <Pin size={12} className="text-[#1c1b18] dark:text-white" /> : <MessageSquare size={12} />}
         </div>
 
         <div className="flex-1 min-w-0">
@@ -165,7 +164,7 @@ return (
           )}
         </div>
 
-{/* Action Menu Trigger. opacity-0 group-hover:opacity-100 hid this from
+        {/* Action Menu Trigger. opacity-0 group-hover:opacity-100 hid this from
             keyboard users entirely — focusing it via Tab left it invisible.
             group-focus-within restores it whenever the row has focus. */}
         <button
@@ -177,7 +176,7 @@ return (
         >
           <MoreHorizontal size={13} />
         </button>
-      </button>
+      </div>
 
       {/* Side-by-Side Floating Context Menu */}
       <AnimatePresence>
@@ -242,7 +241,7 @@ return (
                     className="flex items-center justify-between w-full px-2.5 py-1.5 text-xs text-[#1c1b18] dark:text-[#ececec] hover:bg-[#ede8df] dark:hover:bg-white/10 rounded-xl transition cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
-                      <Pin size={13} className={chat.pinned ? 'text-purple-600 dark:text-purple-400' : 'text-[#706c64] dark:text-[#a09c94]'} />
+                      <Pin size={13} className={chat.pinned ? 'text-[#1c1b18] dark:text-white' : 'text-[#706c64] dark:text-[#a09c94]'} />
                       <span>{chat.pinned ? 'Unpin chat' : 'Pin chat'}</span>
                     </div>
                     <span className="text-[10px] text-[#a09c94] font-mono">P</span>
@@ -316,7 +315,7 @@ return (
                     }}
                     className="flex items-center gap-2 w-full px-2 py-1.5 text-xs text-[#1c1b18] dark:text-[#ececec] hover:bg-[#ede8df] dark:hover:bg-white/10 rounded-xl transition cursor-pointer font-medium"
                   >
-                    <FolderPlus size={13} className="text-purple-600 dark:text-purple-400" />
+                    <FolderPlus size={13} className="text-[#1c1b18] dark:text-white" />
                     <span>New project</span>
                   </button>
 
@@ -407,6 +406,7 @@ export default function ChatSidebar({
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(true);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
@@ -415,7 +415,7 @@ export default function ChatSidebar({
   const realDisplayName = userName || workspaceName || 'Workspace User';
   const realEmail = userEmail || workspaceName || 'Workspace';
   const realImageUrl = userAvatar || null;
-  
+
   const isImageAvatar = typeof realImageUrl === 'string' && (realImageUrl.startsWith('http://') || realImageUrl.startsWith('https://') || realImageUrl.startsWith('data:') || realImageUrl.startsWith('blob:'));
   const isEmojiAvatar = typeof realImageUrl === 'string' && realImageUrl.length > 0 && !isImageAvatar && realImageUrl !== '👤';
   const initials = realDisplayName ? realDisplayName.replace(/^@/, '').slice(0, 2).toUpperCase() : 'WU';
@@ -448,7 +448,7 @@ export default function ChatSidebar({
     return groups;
   }, [filteredChats]);
 
-return (
+  return (
     <motion.div
       // The sidebar previously appeared with no transition at all, which is the
       // other half of why it never felt native: everything inside animated
@@ -464,11 +464,11 @@ return (
     >
       {/* 1. Clean Noska AI Header */}
       <div className="px-3.5 py-3 border-b border-[#e8e4db] dark:border-white/10 shrink-0 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs font-bold shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-6 h-6 rounded-lg bg-[#1c1b18] text-white dark:bg-white dark:text-[#1c1b18] flex items-center justify-center text-[11px] font-medium shrink-0">
             ✦
           </div>
-          <span className="text-sm font-bold text-[#1c1b18] dark:text-white tracking-tight">
+          <span className="font-serif text-base font-normal text-[#1c1b18] dark:text-white tracking-tight">
             Noska AI
           </span>
         </div>
@@ -480,30 +480,30 @@ return (
         <button
           type="button"
           onClick={onNew}
-          className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-[#1c1b18] dark:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50 motion-reduce:transition-none cursor-pointer group"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#1c1b18] dark:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1b18]/40 motion-reduce:transition-none cursor-pointer group"
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-5 h-5 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-              <Plus size={13} />
+            <div className="w-5 h-5 rounded-lg bg-[#ede8df] dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#e8e4db] dark:border-white/10 flex items-center justify-center shrink-0">
+              <Plus size={12} />
             </div>
             <span>New chat</span>
           </div>
-          <span className="text-[10px] text-[#a09c94] font-mono group-hover:text-[#706c64]">⌘K</span>
+          <span className="text-[10px] text-[#8c887f] font-mono group-hover:text-[#1c1b18] dark:group-hover:text-white">⌘K</span>
         </button>
 
         {/* AI Agents Switcher */}
         <button
           type="button"
           onClick={onOpenAgentMenu}
-          className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-[#1c1b18] dark:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50 motion-reduce:transition-none cursor-pointer group"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#1c1b18] dark:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1b18]/40 motion-reduce:transition-none cursor-pointer group"
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-5 h-5 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-              <Bot size={13} />
+            <div className="w-5 h-5 rounded-lg bg-[#ede8df] dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#e8e4db] dark:border-white/10 flex items-center justify-center shrink-0">
+              <Bot size={12} />
             </div>
             <span>AI Agents</span>
           </div>
-          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/10 dark:bg-purple-400/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 max-w-[110px] truncate">
+          <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-[#E3CFB3]/55 dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#dcd0bc] dark:border-white/15 max-w-[110px] truncate">
             {currentAgentName || "Noska AI"}
           </span>
         </button>
@@ -520,7 +520,7 @@ return (
               <button
                 type="button"
                 onClick={() => setProjectsOpen(!projectsOpen)}
-className="flex items-center gap-1 text-[11px] font-semibold text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50 rounded-md px-1 -mx-1"
+                className="flex items-center gap-1 text-[11px] font-semibold text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50 rounded-md px-1 -mx-1"
                 aria-expanded={projectsOpen}
               >
                 <span>Projects</span>
@@ -555,26 +555,25 @@ className="flex items-center gap-1 text-[11px] font-semibold text-[#706c64] dark
                   transition={motionSafe(SPRING_PRESETS.panel, reducedMotion)}
                   style={{ overflow: "hidden" }}
                 >
-                <div className="space-y-0.5 max-h-48 overflow-y-auto scrollbar-thin">
-                {pages.map((p) => {
-                  const safeTitle = getSafePageTitle(p.title);
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => onSelectPage?.(p)}
-                      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs transition-colors cursor-pointer ${
-                        p.id === activePageId
-                          ? 'bg-[var(--accent)]/12 text-[var(--text)] font-semibold'
-                          : 'text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10'
-                      }`}
-                    >
-                      {renderPageIcon(p.icon)}
-                      <span className="truncate">{safeTitle}</span>
-                    </button>
-                  );
-})}
-              </div>
+                  <div className="space-y-0.5">
+                    {pages.map((p) => {
+                      const safeTitle = getSafePageTitle(p.title);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => onSelectPage?.(p)}
+                          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs transition-colors cursor-pointer ${p.id === activePageId
+                              ? 'bg-[#ede8df] dark:bg-white/10 text-[#1c1b18] dark:text-white font-semibold'
+                              : 'text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df]/60 dark:hover:bg-white/10'
+                            }`}
+                        >
+                          {renderPageIcon(p.icon)}
+                          <span className="truncate">{safeTitle}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -586,7 +585,7 @@ className="flex items-center gap-1 text-[11px] font-semibold text-[#706c64] dark
           <div className="space-y-1">
             <button
               type="button"
-onClick={() => setPinnedOpen(!pinnedOpen)}
+              onClick={() => setPinnedOpen(!pinnedOpen)}
               aria-expanded={pinnedOpen}
               className="w-full flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50 rounded-lg"
             >
@@ -607,22 +606,22 @@ onClick={() => setPinnedOpen(!pinnedOpen)}
                   transition={motionSafe(SPRING_PRESETS.panel, reducedMotion)}
                   style={{ overflow: "hidden" }}
                 >
-              <div className="space-y-0.5">
-                {pinnedChats.map((c) => (
-                  <ChatItem
-                    key={c.id}
-                    chat={c}
-                    active={c.id === activeChatId}
-                    pages={pages}
-                    onSelect={onSelect}
-                    onRename={onRename}
-                    onArchive={onArchive}
-                    onDelete={onDelete}
-                    onDuplicate={onDuplicate}
-                    onTogglePin={onTogglePin}
-                  />
-                ))}
-              </div>
+                  <div className="space-y-0.5">
+                    {pinnedChats.map((c) => (
+                      <ChatItem
+                        key={c.id}
+                        chat={c}
+                        active={c.id === activeChatId}
+                        pages={pages}
+                        onSelect={onSelect}
+                        onRename={onRename}
+                        onArchive={onArchive}
+                        onDelete={onDelete}
+                        onDuplicate={onDuplicate}
+                        onTogglePin={onTogglePin}
+                      />
+                    ))}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -634,11 +633,11 @@ onClick={() => setPinnedOpen(!pinnedOpen)}
           <div className="flex items-center justify-between px-2 py-1 relative">
             <button
               type="button"
-onClick={() => setHistoryOpen(!historyOpen)}
+              onClick={() => setHistoryOpen(!historyOpen)}
               aria-expanded={historyOpen}
               className="flex items-center gap-1 text-[11px] font-semibold text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50 rounded-md px-1 -mx-1"
             >
-<span>Chats and tasks</span>
+              <span>Chats and tasks</span>
               <ChevronDown
                 size={12}
                 className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${historyOpen ? '' : '-rotate-90'}`}
@@ -649,11 +648,10 @@ onClick={() => setHistoryOpen(!historyOpen)}
               <button
                 type="button"
                 onClick={() => setShowSearch(!showSearch)}
-                className={`p-1 rounded-md transition-[background-color,color,transform] duration-150 ease-out active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50 cursor-pointer ${
-                  showSearch
-                    ? 'text-[var(--accent)] bg-[var(--accent)]/15'
+                className={`p-1 rounded-md transition-[background-color,color,transform] duration-150 ease-out active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1b18]/40 cursor-pointer ${showSearch
+                    ? 'text-[#1c1b18] dark:text-white bg-[#E3CFB3]/55 dark:bg-white/15'
                     : 'text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10'
-                }`}
+                  }`}
                 aria-expanded={showSearch}
                 aria-label="Search conversations"
                 title="Search conversations"
@@ -665,11 +663,10 @@ onClick={() => setHistoryOpen(!historyOpen)}
               <button
                 type="button"
                 onClick={() => setShowFilterMenu(!showFilterMenu)}
-                className={`p-1 rounded-md transition cursor-pointer ${
-                  showFilterMenu || filter !== 'all'
-                    ? 'text-purple-600 dark:text-purple-400 bg-purple-500/15'
+                className={`p-1 rounded-md transition cursor-pointer ${showFilterMenu || filter !== 'all'
+                    ? 'text-[#1c1b18] dark:text-white bg-[#E3CFB3]/55 dark:bg-white/15'
                     : 'text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10'
-                }`}
+                  }`}
                 title="Filter and chat settings"
               >
                 <Sliders size={12} />
@@ -694,18 +691,17 @@ onClick={() => setHistoryOpen(!historyOpen)}
                     <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#a09c94] font-mono">
                       Filter Views
                     </div>
-                    
+
                     <button
                       type="button"
                       onClick={() => {
                         onFilterChange?.('all');
                         setShowFilterMenu(false);
                       }}
-                      className={`flex items-center justify-between w-full px-2.5 py-1.5 text-xs rounded-xl transition cursor-pointer ${
-                        filter === 'all'
-                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] font-semibold'
+                      className={`flex items-center justify-between w-full px-2.5 py-1.5 text-xs rounded-xl transition cursor-pointer ${filter === 'all'
+                          ? 'bg-[#E3CFB3]/45 dark:bg-white/15 text-[#1c1b18] dark:text-white font-semibold'
                           : 'text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2">
                         <MessageSquare size={12} />
@@ -720,11 +716,10 @@ onClick={() => setHistoryOpen(!historyOpen)}
                         onFilterChange?.('pinned');
                         setShowFilterMenu(false);
                       }}
-                      className={`flex items-center justify-between w-full px-2.5 py-1.5 text-xs rounded-xl transition cursor-pointer ${
-                        filter === 'pinned'
-                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] font-semibold'
+                      className={`flex items-center justify-between w-full px-2.5 py-1.5 text-xs rounded-xl transition cursor-pointer ${filter === 'pinned'
+                          ? 'bg-[#E3CFB3]/45 dark:bg-white/15 text-[#1c1b18] dark:text-white font-semibold'
                           : 'text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2">
                         <Pin size={12} />
@@ -739,11 +734,10 @@ onClick={() => setHistoryOpen(!historyOpen)}
                         onFilterChange?.('archived');
                         setShowFilterMenu(false);
                       }}
-                      className={`flex items-center justify-between w-full px-2.5 py-1.5 text-xs rounded-xl transition cursor-pointer ${
-                        filter === 'archived'
-                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] font-semibold'
+                      className={`flex items-center justify-between w-full px-2.5 py-1.5 text-xs rounded-xl transition cursor-pointer ${filter === 'archived'
+                          ? 'bg-[#E3CFB3]/45 dark:bg-white/15 text-[#1c1b18] dark:text-white font-semibold'
                           : 'text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2">
                         <Archive size={12} />
@@ -780,65 +774,63 @@ onClick={() => setHistoryOpen(!historyOpen)}
             </div>
           )}
 
-            <AnimatePresence initial={false}>
-              {historyOpen && (
-                <motion.div
-                  key="historyOpen"
-                  initial={reducedMotion ? false : { height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                  transition={motionSafe(SPRING_PRESETS.panel, reducedMotion)}
-                  style={{ overflow: "hidden" }}
-                >
-            <div className="space-y-2.5 pt-0.5">
-              {Object.keys(grouped).length === 0 ? (
-                <div className="text-center py-6 text-xs text-[#a09c94]">
-                  No conversation history
-                </div>
-              ) : (
-                Object.entries(grouped).map(([groupName, groupChats]) => (
-                  <div key={groupName} className="space-y-0.5">
-                    <div className="px-2.5 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#a09c94] font-mono">
-                      {groupName}
+          <AnimatePresence initial={false}>
+            {historyOpen && (
+              <motion.div
+                key="historyOpen"
+                initial={reducedMotion ? false : { height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                transition={motionSafe(SPRING_PRESETS.panel, reducedMotion)}
+                style={{ overflow: "hidden" }}
+              >
+                <div className="space-y-2.5 pt-0.5">
+                  {Object.keys(grouped).length === 0 ? (
+                    <div className="text-center py-6 text-xs text-[#a09c94]">
+                      No conversation history
                     </div>
-                    {groupChats.map((c) => (
-                      <ChatItem
-                        key={c.id}
-                        chat={c}
-                        active={c.id === activeChatId}
-                        pages={pages}
-                        onSelect={onSelect}
-                        onRename={onRename}
-                        onArchive={onArchive}
-                        onDelete={onDelete}
-                        onDuplicate={onDuplicate}
-                        onTogglePin={onTogglePin}
-                      />
-                    ))}
-                  </div>
-))
-              )}
-            </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  ) : (
+                    Object.entries(grouped).map(([groupName, groupChats]) => (
+                      <div key={groupName} className="space-y-0.5">
+                        <div className="px-2.5 pt-1.5 pb-0.5 text-[11px] font-medium text-[#8c887f]">
+                          {groupName}
+                        </div>
+                        {groupChats.map((c) => (
+                          <ChatItem
+                            key={c.id}
+                            chat={c}
+                            active={c.id === activeChatId}
+                            pages={pages}
+                            onSelect={onSelect}
+                            onRename={onRename}
+                            onArchive={onArchive}
+                            onDelete={onDelete}
+                            onDuplicate={onDuplicate}
+                            onTogglePin={onTogglePin}
+                          />
+                        ))}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
-      {/* 4. Local-First Storage Privacy & Cache Notice */}
-      <div className="mx-2.5 my-1.5 p-2 rounded-xl bg-purple-500/10 dark:bg-purple-400/10 border border-purple-500/20 dark:border-purple-400/20 text-[11px] text-[#706c64] dark:text-[#a09c94]">
-        <div className="flex items-center gap-1.5 font-semibold text-purple-700 dark:text-purple-300 mb-0.5">
-          <HardDrive size={12} className="shrink-0" />
-          <span>Note: 100% Local Storage</span>
-        </div>
-        <p className="leading-snug text-[10.5px]">
-          Your AI chats and history are saved strictly in your local browser cache & machine. Private, offline-ready, and never stored on remote servers.
-        </p>
+      {/* 4. Local-First Storage Privacy Notice */}
+      <div
+        title="Your AI chats and history are saved strictly in your local browser cache & machine. Private, offline-ready, and never stored on remote servers."
+        className="mx-2.5 my-1.5 px-2.5 py-1.5 rounded-xl bg-[#f8f6f0] dark:bg-white/5 border border-[#e8e4db] dark:border-white/10 flex items-center gap-2 text-[10.5px] text-[#706c64] dark:text-[#a09c94] shrink-0"
+      >
+        <HardDrive size={11} className="shrink-0 text-[#1c1b18] dark:text-white/70" />
+        <span className="truncate font-medium">100% Local-first cache · Private</span>
       </div>
 
       {/* 5. Bottom Workspace / User Profile Badge */}
       <div className="p-2.5 border-t border-[#e8e4db] dark:border-white/10 shrink-0 bg-[#f4f2ec] dark:bg-[#18181a]">
-        <div 
+        <div
           onClick={() => setDashboardOpen(true)}
           className="flex items-center justify-between p-1.5 rounded-xl hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors cursor-pointer group"
           title="Open AI Analytics & Usage Dashboard"
@@ -870,17 +862,65 @@ onClick={() => setHistoryOpen(!historyOpen)}
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenKeyModal?.();
-            }}
-            className="p-1 rounded-lg text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition cursor-pointer shrink-0"
-            title="AI & Workspace Settings"
-          >
-            <Settings2 size={14} />
-          </button>
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSettingsMenuOpen((prev) => !prev);
+              }}
+              className="p-1.5 rounded-lg text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+              title="Activity & Providers"
+              aria-label="Activity & Providers"
+            >
+              <Settings2 size={14} />
+            </button>
+
+            <AnimatePresence>
+              {settingsMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSettingsMenuOpen(false);
+                    }}
+                  />
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                    transition={{ duration: 0.14 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute right-0 bottom-full mb-2 z-50 w-44 rounded-2xl bg-white dark:bg-[#1f1d1a] border border-[#e8e4db] dark:border-white/10 shadow-[0_16px_40px_rgba(28,27,24,0.18)] p-1.5 space-y-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsMenuOpen(false);
+                        setDashboardOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[#1c1b18] dark:text-white hover:bg-[#f8f6f0] dark:hover:bg-white/10 transition-colors cursor-pointer text-left"
+                    >
+                      <BarChart3 size={14} className="text-[#706c64] dark:text-[#a09c94]" />
+                      <span>Activity</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsMenuOpen(false);
+                        onOpenKeyModal?.();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[#1c1b18] dark:text-white hover:bg-[#f8f6f0] dark:hover:bg-white/10 transition-colors cursor-pointer text-left"
+                    >
+                      <Key size={14} className="text-[#706c64] dark:text-[#a09c94]" />
+                      <span>Providers</span>
+                    </button>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
 

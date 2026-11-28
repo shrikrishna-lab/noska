@@ -1,8 +1,10 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { FileText, Code2, X as XIcon, AlertTriangle } from 'lucide-react';
 import { realtimeCollab } from '../../lib/realtimeCollab';
 import { aiManager } from '../../ai/AIManager';
 import { modelRegistry } from '../../ai/models/ModelRegistry';
+import { readFileAsAttachment, type AIAttachment } from '../../ai/multimodal';
 import {
   AiPromptInput,
   type AiModelSelection,
@@ -22,6 +24,8 @@ interface PromptComposerProps {
   page?: { id?: string; title?: string };
   onOpenKeySetup?: (providerId?: string) => void;
   onUploadFile?: () => void;
+  attachments?: AIAttachment[];
+  onAttachmentsChange?: (next: AIAttachment[]) => void;
   onSkills?: () => void;
   onConnectors?: () => void;
   onToast?: (msg: string) => void;
@@ -106,10 +110,27 @@ export default function PromptComposer({
   page,
   onOpenKeySetup,
   onUploadFile,
+  attachments = [],
+  onAttachmentsChange,
   onSkills,
   onConnectors,
   onToast,
 }: PromptComposerProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const handleFilesSelected = useCallback(async (files: FileList | null) => {
+    if (!files || files.length === 0 || !onAttachmentsChange) return;
+    const loaded: AIAttachment[] = [];
+    for (const f of Array.from(files).slice(0, 6)) {
+      try {
+        loaded.push(await readFileAsAttachment(f));
+      } catch {
+        onToast?.(`Could not read ${f.name}`);
+      }
+    }
+    if (loaded.length > 0) {
+      onAttachmentsChange([...attachments, ...loaded].slice(0, 6));
+    }
+  }, [attachments, onAttachmentsChange, onToast]);
   const [modelVersion, setModelVersion] = useState(0);
   useEffect(() => {
     return modelRegistry.subscribe(() => setModelVersion(v => v + 1));
@@ -135,7 +156,10 @@ export default function PromptComposer({
   }, [models]);
 
   const handleSubmit = useCallback((value: string, selection: AiModelSelection) => {
-    let finalPrompt = value;
+    let finalPrompt = value.trim();
+    if (!finalPrompt && attachments.length > 0) {
+      finalPrompt = "Analyze the attached file(s).";
+    }
     if (deepResearch) {
       finalPrompt = `[Deep Research Mode] ${finalPrompt}`;
     }
@@ -143,7 +167,23 @@ export default function PromptComposer({
       finalPrompt = `[Web Search Active] ${finalPrompt}`;
     }
     onSend(finalPrompt, selection);
-  }, [deepResearch, webSearch, onSend]);
+  }, [deepResearch, webSearch, attachments.length, onSend]);
+
+  const handlePaste = useCallback((e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.files;
+    if (items && items.length > 0) {
+      e.preventDefault();
+      void handleFilesSelected(items);
+    }
+  }, [handleFilesSelected]);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) {
+      e.preventDefault();
+      void handleFilesSelected(files);
+    }
+  }, [handleFilesSelected]);
 
   const handleChange = useCallback((val: string) => {
     setPrompt(val);
@@ -156,7 +196,104 @@ export default function PromptComposer({
   const status: AiPromptSendStatus = loading ? "loading" : "idle";
 
   return (
-    <div className="w-full px-4 pb-6 pt-2">
+    <div
+      className="w-full px-4 pb-6 pt-2"
+      onPaste={handlePaste}
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+      }}
+      onDrop={handleDrop}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/*,.pdf,.txt,.md,.json,.csv,.ts,.tsx,.js,.jsx,.py,.html,.css,.sql"
+        className="sr-only"
+        onChange={(e) => {
+          void handleFilesSelected(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {attachments.length > 0 && (() => {
+        const hasImages = attachments.some((a) => a.kind === "image");
+        const activeModelObj = models.find((m) => m.id === modelSelection.id);
+        const canViewImages = activeModelObj?.supportsVision ?? aiManager.supportsVision(modelSelection.id);
+        return (
+          <div className="mb-2 px-1 space-y-2">
+            {hasImages && !canViewImages && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-700 dark:text-amber-300">
+                <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-500" />
+                <div>
+                  <span className="font-semibold">Model does not support image view:</span>{" "}
+                  <span className="font-medium">{activeModelObj?.label || modelSelection.id}</span> is text-only and cannot inspect images. Switch to a vision-capable model (e.g. Gemini, GPT-4o, Claude, or Llama Vision) or remove the image.
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {attachments.map((att) => {
+                const sizeKb = Math.max(1, Math.round(att.sizeBytes / 1024));
+                const unsupportedImg = att.kind === "image" && !canViewImages;
+                return (
+                  <div
+                    key={att.id}
+                    className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs ${
+                      unsupportedImg
+                        ? "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200"
+                        : "bg-[var(--surface-2)] border-[var(--border)] text-[var(--text)]"
+                    }`}
+                  >
+                    {att.kind === "image" && att.dataUrl ? (
+                      <img src={att.dataUrl} alt={att.name} className="w-5 h-5 rounded object-cover" />
+                    ) : att.kind === "code" ? (
+                      <Code2 size={13} className="text-[var(--accent)]" />
+                    ) : (
+                      <FileText size={13} className="text-[var(--accent)]" />
+                    )}
+                    <span className="max-w-[140px] truncate">{att.name}</span>
+                    <span className="text-[10px] text-[var(--muted)]">{sizeKb} KB</span>
+                    {unsupportedImg && (
+                      <span className="rounded px-1 py-0.2 text-[10px] font-medium bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                        No image view
+                      </span>
+                    )}
+                    {onAttachmentsChange && (
+                      <button
+                        type="button"
+                        onClick={() => onAttachmentsChange(attachments.filter((a) => a.id !== att.id))}
+                        className="text-[var(--muted)] hover:text-[var(--text)]"
+                        title="Remove attachment"
+                      >
+                        <XIcon size={12} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+      {(deepResearch || webSearch) && (
+        <div className="flex flex-wrap gap-1.5 mb-2 px-1">
+          {deepResearch && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 border border-purple-500/25 px-2.5 py-0.5 text-[11px] font-medium text-purple-700 dark:text-purple-300">
+              Deep Research
+              <button type="button" onClick={() => setDeepResearch(false)} className="hover:opacity-75" aria-label="Disable Deep Research">
+                <XIcon size={11} />
+              </button>
+            </span>
+          )}
+          {webSearch && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 border border-sky-500/25 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+              Web Search
+              <button type="button" onClick={() => setWebSearch(false)} className="hover:opacity-75" aria-label="Disable Web Search">
+                <XIcon size={11} />
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       {/* Clean Minimalist AI Prompt Card */}
       <AiPromptInput
         value={prompt}
@@ -174,7 +311,8 @@ export default function PromptComposer({
         webSearch={webSearch}
         onWebSearchChange={setWebSearch}
         onVoiceChange={(active) => setVoiceAssistantOpen(active)}
-        onUploadFile={onUploadFile ?? (() => onToast?.("File uploader ready"))}
+        hasAttachments={attachments.length > 0}
+        onUploadFile={onUploadFile ?? (() => fileInputRef.current?.click())}
         onSkills={onSkills ?? (() => onToast?.("AI Skills activated"))}
         onConnectors={onConnectors ?? (() => onToast?.("Connectors ready"))}
         aria-label="AI prompt"

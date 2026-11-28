@@ -663,3 +663,23 @@
     font-size: 24px;
   }
 }
+
+/* Editorial UI & Responsive Polish */
+.marketing .blog-wrapper {
+  background-color: #faf9f6;
+  color: #1c1b18;
+  overflow-x: clip;
+}
+.marketing .blog-ambient-glow {
+  background: radial-gradient(ellipse 600px 300px at 50% 0%, rgba(227, 207, 179, 0.35) 0%, transparent 70%);
+}
+.marketing .blog-eyebrow {
+  color: #1c1b18;
+  background-color: rgba(227, 207, 179, 0.5);
+  border-color: #dcd0bc;
+}
+@media (max-width: 640px) {
+  .marketing .blog-hero {
+    padding: 52px 16px 28px;
+  }
+}

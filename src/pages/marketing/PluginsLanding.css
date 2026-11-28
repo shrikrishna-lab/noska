@@ -296,3 +296,36 @@
   line-height: 1.02; margin: 0 0 14px;
 }
 .pgl-cta p { color: var(--pgl-muted); font-size: clamp(15px, 1.7vw, 18px); margin: 0 0 30px; }
+
+/* Responsiveness & GPU smoothness enhancements */
+.pgl-page,
+.pgl-root {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+.pgl-card,
+.pgl-card-icon,
+.pgl-stage {
+  will-change: transform;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (max-width: 640px) {
+  .pgl-stage {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+  .pgl-code {
+    font-size: 11px;
+    padding: 16px;
+    border-radius: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pgl-card,
+  .pgl-card-icon,
+  .pgl-stage,
+  .pgl-lifecycle {
+    transition: none !important;
+  }
+}

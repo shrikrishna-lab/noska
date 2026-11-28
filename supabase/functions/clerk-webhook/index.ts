@@ -89,16 +89,12 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      // On user.created, check if email is approved
+      // On user.created, check if email is approved (approval gate does not
+      // block profile creation — unapproved users still appear in the admin
+      // panel so they can be managed via ban/delete instead of being silently
+      // dropped). Duplicate OAuth protection still blocks creation.
       if (eventType === "user.created" && email) {
-        // Duplicate protection: check if any OAuth ID already exists
         if (githubId || googleId || microsoftId) {
-          const dupQuery = supabase.from("waitlist_entries").select("id, email")
-          const dupFilters: string[] = []
-          if (githubId) dupFilters.push(`github_id.eq.${githubId}`)
-          if (googleId) dupFilters.push(`google_id.eq.${googleId}`)
-          if (microsoftId) dupFilters.push(`microsoft_id.eq.${microsoftId}`)
-          // We'll check each independently since Supabase OR is clunky here
           for (const providerField of ["github_id", "google_id", "microsoft_id"]) {
             const val = providerField === "github_id" ? githubId : providerField === "google_id" ? googleId : microsoftId
             if (!val) continue
@@ -132,34 +128,49 @@ Deno.serve(async (req: Request) => {
           .eq("email", email.toLowerCase())
           .maybeSingle()
 
-        if (!approved && CLERK_SECRET_KEY) {
-          console.warn(`Blocking unapproved user: ${email}`)
-          try {
-            await fetch(`${CLERK_API}/users/${clerkId}`, {
-              method: "DELETE",
-              headers: { Authorization: `Bearer ${CLERK_SECRET_KEY}` },
-            })
-          } catch (e) {
-            console.error("Failed to delete unapproved Clerk user:", e)
-          }
-          return new Response(JSON.stringify({ error: "Email not approved. User deleted." }), {
-            status: 403,
-            headers: { "Content-Type": "application/json" },
-          })
+        if (!approved) {
+          console.warn(`User ${email} signed up but email is not in approved_emails; profile still created for admin visibility`)
         }
       }
 
+      // Always upsert the user profile so users appear in the admin panel.
       // user.created: seed a fresh profile (onboarding pending).
       // user.updated: ONLY sync identity fields. Resetting
       // onboarding_complete here re-onboarded existing users on every
       // profile tweak (avatar/name change) — after login they were sent
       // back to the create page instead of their workspace.
+      const normalizedEmail = email ? email.trim().toLowerCase() : null
+
+      // If a canonical profile already exists for this verified email under a
+      // different Clerk sub (e.g. OAuth vs password sign-in), link the alias
+      // and update the canonical profile instead of creating a duplicate row.
+      let targetUserId = clerkId
+      if (normalizedEmail) {
+        const escapedEmail = normalizedEmail.replace(/[%_\\]/g, "\\$&")
+        const { data: existingByEmail } = await supabase
+          .from("user_profiles")
+          .select("user_id")
+          .ilike("email", escapedEmail)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle()
+        if (existingByEmail?.user_id && existingByEmail.user_id !== clerkId) {
+          targetUserId = existingByEmail.user_id
+          try {
+            await supabase.from("identity_aliases").upsert(
+              { alias_user_id: clerkId, canonical_user_id: targetUserId, email: normalizedEmail },
+              { onConflict: "alias_user_id" },
+            )
+          } catch {}
+        }
+      }
+
       const profilePayload =
-        eventType === "user.created"
+        eventType === "user.created" && targetUserId === clerkId
           ? {
-              user_id: clerkId,
+              user_id: targetUserId,
               user_name: name,
-              email: email ?? null,
+              email: normalizedEmail,
               avatar_url: avatarUrl ?? null,
               onboarding_complete: false,
               use_case: null,
@@ -167,9 +178,9 @@ Deno.serve(async (req: Request) => {
               preferences: {},
             }
           : {
-              user_id: clerkId,
+              user_id: targetUserId,
               user_name: name,
-              email: email ?? null,
+              email: normalizedEmail,
               avatar_url: avatarUrl ?? null,
             }
 
@@ -214,7 +225,7 @@ Deno.serve(async (req: Request) => {
       if (email && /^user_[A-Za-z0-9]+$/.test(clerkId)) {
         try {
           const { data: users } = await supabase.auth.admin.listUsers({ perPage: 1000 })
-          const match = users.users.find((u) => (u.email ?? "").toLowerCase() === email.toLowerCase())
+          const match = users.users.find((u: { id: string; email?: string | null }) => (u.email ?? "").toLowerCase() === email.toLowerCase())
           if (match) {
             await supabase.rpc("notification_register_identity", { p_clerk_sub: clerkId, p_user_id: match.id })
           }

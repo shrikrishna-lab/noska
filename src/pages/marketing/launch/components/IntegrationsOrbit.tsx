@@ -68,7 +68,6 @@ export function IntegrationsOrbit() {
     <section style={{ padding: '90px 0', position: 'relative', overflow: 'hidden' }}>
       <div className="nl-container">
         <div className="nl-section-header">
-          <span className="nl-eyebrow"><Plug size={12} /> MCP Ready</span>
           <h2>Connect the tools you already use.</h2>
           <p>Noska AI speaks Model Context Protocol — plug in external servers so it can reason with context beyond the page.</p>
         </div>

@@ -1156,7 +1156,7 @@ export function Dashboard() {
 
   return (
     <>
-      <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
+      <motion.div variants={container} initial="hidden" animate="show" className="p-6 space-y-6">
         <motion.div variants={itemAnim} className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <PageHeader title="Dashboard" description="Platform overview and key metrics" />
           <div className="flex gap-2">

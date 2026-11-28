@@ -24,6 +24,8 @@ mod local_transcription;
 mod text_injector;
 #[cfg(desktop)]
 mod voice_dictionary;
+#[cfg(desktop)]
+mod spaces;
 #[cfg(mobile)]
 mod mobile_stubs;
 
@@ -114,6 +116,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let paused = desktop_lifecycle::preferences(app.handle())
         .map(|preferences| preferences.notifications_paused).unwrap_or(false);
     let pause = CheckMenuItem::with_id(app, "pause-notifications", "Pause Notifications", true, paused, None::<&str>)?;
+    let spaces_item = MenuItem::with_id(app, "spaces", "Manage Spaces", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Noska", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
@@ -121,7 +124,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
     let menu = Menu::with_items(
         app,
-        &[&open, &sep1, &new_page, &search, &inbox, &pause, &settings, &sep2, &quit],
+        &[&open, &sep1, &new_page, &search, &inbox, &spaces_item, &pause, &settings, &sep2, &quit],
     )?;
 
     let mut tray = TrayIconBuilder::with_id("noska-tray")
@@ -129,9 +132,12 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "quit" => app.exit(0),
+            "quit" => {
+                spaces::close_all_widget_windows(app);
+                app.exit(0);
+            }
             "pause-notifications" => desktop_lifecycle::toggle_pause(app),
-            action @ ("open" | "new-page" | "search" | "inbox" | "settings") => {
+            action @ ("open" | "new-page" | "search" | "inbox" | "spaces" | "settings") => {
                 focus_main_window(app);
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.emit(desktop_lifecycle::ACTION_EVENT, action);
@@ -208,10 +214,14 @@ pub fn run() {
             emit_deep_links(app, urls);
         }));
 
-        // Persist size and position only. Exclude MAXIMIZED and DECORATIONS so
-        // that the custom borderless titlebar is always clean without native OS titlebars.
+        builder = builder.manage(spaces::SpacesState::default());
+
+        // Persist size and position only for the main hub window. Exclude MAXIMIZED
+        // and DECORATIONS so the custom borderless titlebar stays clean, and filter
+        // out widget-* windows which manage their own layout in spaces-layout.json.
         builder = builder.plugin(
             tauri_plugin_window_state::Builder::default()
+                .with_filter(|label| label == "main")
                 .with_state_flags(
                     tauri_plugin_window_state::StateFlags::SIZE
                         | tauri_plugin_window_state::StateFlags::POSITION,
@@ -249,6 +259,16 @@ pub fn run() {
             update_desktop_preferences,
             show_desktop_main,
             set_desktop_unread_count,
+            spaces::spaces_get_layout,
+            spaces::spaces_open_widget,
+            spaces::spaces_close_widget,
+            spaces::spaces_close_all_widgets,
+            spaces::spaces_restore_session,
+            spaces::spaces_update_widget_options,
+            spaces::spaces_report_bounds,
+            spaces::spaces_open_in_main,
+            spaces::spaces_broadcast_to_widgets,
+            spaces::spaces_dispatch_mutation,
         ])
         .setup(|app| {
             // Deep links work on every platform.
@@ -257,6 +277,7 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 desktop_lifecycle::initialize(app.handle()).map_err(std::io::Error::other)?;
+                let _ = spaces::initialize(app.handle());
                 #[cfg(target_os = "macos")]
                 setup_app_menu(app)?;
                 if let Err(error) = setup_tray(app) {

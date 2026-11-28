@@ -47,7 +47,8 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
     return () => { cancelled = true; };
   }, []);
 
-  const referralLink = referral ? `https://noska.app/join?ref=${referral.code}` : "";
+  const referralOrigin = typeof window !== "undefined" ? window.location.origin : "https://www.noska.me";
+  const referralLink = referral ? `${referralOrigin}/?ref=${referral.code}` : "";
 
   const showMsg = (msg: string) => {
     if (onToast) onToast(msg);
@@ -87,6 +88,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
     if (!target) return;
     setAppliedCoupon(target);
     setCouponCode(target);
+    try { sessionStorage.setItem("noska_pending_coupon", target); } catch {}
     showMsg(`Coupon "${target}" applied for your next checkout!`);
   };
 
@@ -135,7 +137,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
       <AnimatePresence mode="wait">
         {activeCategory === "plans" && (
           <motion.div key="plans" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={APPLE_TRANSITION}>
-            <BillingSettings />
+            <BillingSettings initialCoupon={appliedCoupon} />
           </motion.div>
         )}
 

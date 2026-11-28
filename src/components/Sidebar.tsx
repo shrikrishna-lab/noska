@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useNotificationPlatform } from "../features/notifications/Provider";
 import { useOpenSupportTicketCount } from "../features/support/api";
+import { isNoskaSpacesEnabled } from "../features/spaces/spacesClient";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { SPRING_PRESETS, StaggerContainer, StaggerItem } from "../features/motion/MotionSystem";
 import {
@@ -22,7 +23,11 @@ import {
   UserRound,
   Building2,
   BookOpen,
+  Bot,
+  Command,
+  Compass,
   Sparkles,
+  Workflow,
   PlusCircle,
   MessageSquare,
   RotateCw,
@@ -917,7 +922,7 @@ const Sidebar = memo(function Sidebar({
             <NoskaSection title="Intelligence" defaultExpanded={true}>
               {customConfig.itemVisibility?.commandCenter !== false && (
                 <NoskaNavItem
-                  icon={Sparkles}
+                  icon={Command}
                   label="Command Center"
                   active={appView === "commandCenter"}
                   onClick={(e) => onView("commandCenter", selectOptionsFromEvent(e))}
@@ -925,7 +930,7 @@ const Sidebar = memo(function Sidebar({
               )}
               {customConfig.itemVisibility?.agents !== false && (
                 <NoskaNavItem
-                  icon={Sparkles}
+                  icon={Bot}
                   label="Agents"
                   active={appView === "agents"}
                   onClick={(e) => onView("agents", selectOptionsFromEvent(e))}
@@ -933,7 +938,7 @@ const Sidebar = memo(function Sidebar({
               )}
               {customConfig.itemVisibility?.automations !== false && (
                 <NoskaNavItem
-                  icon={AnimatedVoice}
+                  icon={Workflow}
                   label="Automations"
                   active={appView === "automations"}
                   onClick={(e) => onView("automations", selectOptionsFromEvent(e))}
@@ -945,6 +950,14 @@ const Sidebar = memo(function Sidebar({
                   label="AI Meeting Capture"
                   active={appView === "meetingNote"}
                   onClick={(e) => onView("meetingNote", selectOptionsFromEvent(e))}
+                />
+              )}
+              {isNoskaSpacesEnabled() && (
+                <NoskaNavItem
+                  icon={Monitor}
+                  label="Noska Spaces"
+                  active={appView === "spaces"}
+                  onClick={(e) => onView("spaces", selectOptionsFromEvent(e))}
                 />
               )}
               <NoskaNavItem
@@ -962,7 +975,7 @@ const Sidebar = memo(function Sidebar({
             <NoskaSection title="Marketplace" defaultExpanded={true}>
               {customConfig.itemVisibility?.templates !== false && (
                 <NoskaNavItem
-                  icon={Sparkles}
+                  icon={LayoutGrid}
                   label="Browse Templates"
                   active={appView === "marketplace"}
                   onClick={(e) => onView("marketplace", selectOptionsFromEvent(e))}
@@ -970,7 +983,7 @@ const Sidebar = memo(function Sidebar({
               )}
               {customConfig.itemVisibility?.creatorStudio !== false && (
                 <NoskaNavItem
-                  icon={AnimatedUpload}
+                  icon={Palette}
                   label="Creator Studio"
                   active={appView === "creator"}
                   onClick={(e) => onView("creator", selectOptionsFromEvent(e))}
@@ -978,7 +991,7 @@ const Sidebar = memo(function Sidebar({
               )}
               {customConfig.itemVisibility?.agentDirectory !== false && (
                 <NoskaNavItem
-                  icon={AnimatedBookmark}
+                  icon={Compass}
                   label="Agent Directory"
                   onClick={(e) => onView("marketplace", selectOptionsFromEvent(e))}
                 />
@@ -1004,7 +1017,7 @@ const Sidebar = memo(function Sidebar({
           <div key="support">
             <NoskaSection title="Support" defaultExpanded={true}>
               {customConfig.itemVisibility?.helpCenter !== false && (
-                <NoskaNavItem icon={AnimatedBookmark} label="Help Center" onClick={onHelp} />
+                <NoskaNavItem icon={LifeBuoy} label="Help Center" onClick={onHelp} />
               )}
             </NoskaSection>
           </div>
@@ -1620,6 +1633,26 @@ const Sidebar = memo(function Sidebar({
                   <span className="truncate text-[13px]">Subscription</span>
                 </div>
                 <PlanBadge size="sm" />
+              </button>
+
+              {/* 3. Manage workspaces */}
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  onSettings("Workspaces");
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer text-neutral-800 dark:text-neutral-200 font-medium group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Layers size={16} className="text-neutral-600 dark:text-neutral-400 group-hover:text-black dark:group-hover:text-white shrink-0" />
+                  <span className="truncate text-[13px]">Manage workspaces</span>
+                </div>
+                {myWorkspaces.length > 0 && (
+                  <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-neutral-200 dark:bg-white/10 px-1.5 text-[10px] font-bold leading-none text-neutral-700 dark:text-neutral-300">
+                    {myWorkspaces.length}
+                  </span>
+                )}
               </button>
 
               {/* 3. Support Tickets (real open-ticket badge) */}

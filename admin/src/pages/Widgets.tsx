@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LayoutGrid, Search, Sparkles } from "lucide-react";
+import { LayoutGrid, RefreshCw, Search, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,8 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { useWidgetOverview, type WidgetCatalogRow, type WidgetPerWidget7d } from "@/lib/widgets";
+import {
+  useWidgetOverview,
+  useUpdateWidget,
+  type WidgetCatalogRow,
+  type WidgetPerWidget7d,
+} from "@/lib/widgets";
 import { formatRelativeTime } from "@/lib/utils";
+import toast from "react-hot-toast";
 
 const STATUS_BADGE: Record<string, "default" | "secondary" | "success" | "warning" | "destructive"> = {
   enabled: "success",
@@ -19,8 +25,6 @@ const STATUS_BADGE: Record<string, "default" | "secondary" | "success" | "warnin
   disabled: "destructive",
 };
 
-// Animated preview tile — a live miniature of each widget family so admins
-// can see the vibe of a widget without opening its detail page.
 const CATEGORY_PREVIEW: Record<string, { gradient: string; glyph: string }> = {
   productivity: { gradient: "from-violet-500 to-indigo-500", glyph: "✓" },
   ai: { gradient: "from-fuchsia-500 to-purple-600", glyph: "✦" },
@@ -45,11 +49,6 @@ function WidgetPreviewTile({ category }: { category: string }) {
       <div className="absolute inset-0 grid place-items-center text-base font-bold text-white drop-shadow">
         {meta.glyph}
       </div>
-      <motion.span
-        className="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full bg-white/90"
-        animate={{ opacity: [0.3, 1, 0.3] }}
-        transition={{ duration: 1.8, repeat: Infinity }}
-      />
     </div>
   );
 }
@@ -70,19 +69,68 @@ function Kpi({ label, value, hint }: { label: string; value: string | number; hi
     <Card>
       <CardContent className="p-4">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-bold">{value}</p>
+        <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
         {hint && <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>
   );
 }
 
+function InlineWidgetControls({ row }: { row: WidgetCatalogRow }) {
+  const updateWidget = useUpdateWidget(row.id);
+
+  const handleStatusChange = async (status: string) => {
+    try {
+      await updateWidget.mutateAsync({ status });
+      toast.success(`${row.name} set to ${status}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update widget status");
+    }
+  };
+
+  const handleRolloutChange = async (rollout: string) => {
+    const rollout_percent = Number(rollout);
+    try {
+      await updateWidget.mutateAsync({ rollout_percent });
+      toast.success(`${row.name} rollout set to ${rollout_percent}%`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update rollout");
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      <Select value={row.status} onValueChange={(v) => void handleStatusChange(v)} disabled={updateWidget.isPending}>
+        <SelectTrigger className="h-7 w-[108px] text-xs">
+          <Badge variant={STATUS_BADGE[row.status] ?? "default"}>{row.status}</Badge>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="enabled">enabled</SelectItem>
+          <SelectItem value="beta">beta</SelectItem>
+          <SelectItem value="disabled">disabled</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select value={String(row.rollout_percent)} onValueChange={(v) => void handleRolloutChange(v)} disabled={updateWidget.isPending}>
+        <SelectTrigger className="h-7 w-[78px] text-xs tabular-nums">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {[0, 10, 25, 50, 75, 100].map((pct) => (
+            <SelectItem key={pct} value={String(pct)}>{pct}%</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 export function Widgets() {
   const navigate = useNavigate();
-  const { data, isLoading, error } = useWidgetOverview();
+  const { data, isLoading, error, refetch, isFetching } = useWidgetOverview();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [platformFilter, setPlatformFilter] = useState("all");
 
   const perWidget = useMemo(
     () => new Map<string, WidgetPerWidget7d>((data?.per_widget_7d ?? []).map((w: WidgetPerWidget7d) => [w.widget_id, w])),
@@ -95,20 +143,29 @@ export function Widgets() {
     return rows.filter((row: WidgetCatalogRow) => {
       if (statusFilter !== "all" && row.status !== statusFilter) return false;
       if (categoryFilter !== "all" && row.category !== categoryFilter) return false;
+      if (platformFilter !== "all" && !(row.platforms ?? []).includes(platformFilter)) return false;
       if (q && !`${row.name} ${row.description ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [data, query, statusFilter, categoryFilter]);
+  }, [data, query, statusFilter, categoryFilter, platformFilter]);
 
   const topWidgets = useMemo(
     () => [...(data?.per_widget_7d ?? [])].sort((a: WidgetPerWidget7d, b: WidgetPerWidget7d) => b.renders - a.renders).slice(0, 5),
     [data],
   );
 
+  const categoryBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of data?.catalog ?? []) {
+      counts.set(row.category, (counts.get(row.category) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [data]);
+
   if (isLoading) return <LoadingState />;
   if (error || !data) {
     return (
-      <div className="space-y-6">
+      <div className="p-6 space-y-6">
         <PageHeader title="Widgets" description="Widget platform management" />
         <EmptyState
           icon={LayoutGrid}
@@ -123,13 +180,18 @@ export function Widgets() {
   const errorRate = events.renders > 0 ? ((events.errors / events.renders) * 100).toFixed(2) : "0.00";
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader
         title="Widgets"
-        description="Availability, rollout, health and analytics for the Noska widget platform"
+        description="Availability, inline rollout controls, health, and telemetry for the Noska widget platform"
+        actions={
+          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isFetching ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        }
       />
 
-      {/* Platform KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label="Total widgets" value={data.totals.total} hint={`${data.totals.enabled} enabled · ${data.totals.beta} beta · ${data.totals.disabled} disabled`} />
         <Kpi label="Renders (7d)" value={events.renders.toLocaleString()} hint={`${events.unique_users.toLocaleString()} unique users`} />
@@ -138,7 +200,6 @@ export function Widgets() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        {/* Catalog */}
         <Card>
           <CardContent className="p-0">
             <div className="flex flex-wrap items-center gap-2 border-b p-4">
@@ -164,6 +225,14 @@ export function Widgets() {
                   ))}
                 </SelectContent>
               </Select>
+              <Select value={platformFilter} onValueChange={setPlatformFilter}>
+                <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All platforms</SelectItem>
+                  <SelectItem value="web">Web</SelectItem>
+                  <SelectItem value="desktop">Desktop</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {filtered.length === 0 ? (
@@ -177,8 +246,7 @@ export function Widgets() {
                     <tr className="border-b text-left text-xs text-muted-foreground">
                       <th className="px-4 py-2.5 font-medium">Widget</th>
                       <th className="px-4 py-2.5 font-medium">Category</th>
-                      <th className="px-4 py-2.5 font-medium">Status</th>
-                      <th className="px-4 py-2.5 font-medium">Rollout</th>
+                      <th className="px-4 py-2.5 font-medium">Status & Rollout</th>
                       <th className="px-4 py-2.5 font-medium">Renders 7d</th>
                       <th className="px-4 py-2.5 font-medium">Errors 7d</th>
                       <th className="px-4 py-2.5 font-medium">Users 7d</th>
@@ -204,15 +272,14 @@ export function Widgets() {
                             </div>
                           </td>
                           <td className="px-4 py-2.5 text-muted-foreground">{CATEGORY_LABELS[row.category] ?? row.category}</td>
-                          <td className="px-4 py-2.5"><Badge variant={STATUS_BADGE[row.status] ?? "default"}>{row.status}</Badge></td>
-                          <td className="px-4 py-2.5 text-muted-foreground">{row.rollout_percent}%</td>
-                          <td className="px-4 py-2.5">{(stats?.renders ?? 0).toLocaleString()}</td>
-                          <td className="px-4 py-2.5">
+                          <td className="px-4 py-2.5"><InlineWidgetControls row={row} /></td>
+                          <td className="px-4 py-2.5 tabular-nums">{(stats?.renders ?? 0).toLocaleString()}</td>
+                          <td className="px-4 py-2.5 tabular-nums">
                             <span className={(stats?.errors ?? 0) > 0 ? "font-medium text-destructive" : "text-muted-foreground"}>
                               {(stats?.errors ?? 0).toLocaleString()}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 text-muted-foreground">{(stats?.users ?? 0).toLocaleString()}</td>
+                          <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{(stats?.users ?? 0).toLocaleString()}</td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground">{formatRelativeTime(row.updated_at)}</td>
                         </tr>
                       );
@@ -224,7 +291,6 @@ export function Widgets() {
           </CardContent>
         </Card>
 
-        {/* Top widgets sidebar */}
         <div className="space-y-4">
           <Card>
             <CardContent className="p-4">
@@ -246,7 +312,7 @@ export function Widgets() {
                         >
                           <span className="w-4 text-xs font-bold text-muted-foreground">{i + 1}</span>
                           <span className="min-w-0 flex-1 truncate font-medium">{row?.name ?? w.widget_id}</span>
-                          <span className="text-xs text-muted-foreground">{w.renders.toLocaleString()}</span>
+                          <span className="text-xs text-muted-foreground tabular-nums">{w.renders.toLocaleString()}</span>
                         </button>
                       </li>
                     );
@@ -255,13 +321,28 @@ export function Widgets() {
               )}
             </CardContent>
           </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <h3 className="mb-2 text-sm font-semibold">Categories</h3>
+              <dl className="space-y-1.5 text-sm">
+                {categoryBreakdown.map(([cat, count]) => (
+                  <div key={cat} className="flex justify-between">
+                    <dt className="text-muted-foreground">{CATEGORY_LABELS[cat] ?? cat}</dt>
+                    <dd className="font-medium tabular-nums">{count}</dd>
+                  </div>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardContent className="p-4">
               <h3 className="mb-2 text-sm font-semibold">Platform totals</h3>
               <dl className="space-y-1.5 text-sm">
-                <div className="flex justify-between"><dt className="text-muted-foreground">Interactions (7d)</dt><dd className="font-medium">{events.interactions.toLocaleString()}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted-foreground">Enabled by default</dt><dd className="font-medium">{data.catalog.filter((c) => c.default_enabled).length}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted-foreground">Partial rollouts</dt><dd className="font-medium">{data.catalog.filter((c) => c.status !== "disabled" && c.rollout_percent < 100).length}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Interactions (7d)</dt><dd className="font-medium tabular-nums">{events.interactions.toLocaleString()}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Enabled by default</dt><dd className="font-medium tabular-nums">{data.catalog.filter((c) => c.default_enabled).length}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Partial rollouts</dt><dd className="font-medium tabular-nums">{data.catalog.filter((c) => c.status !== "disabled" && c.rollout_percent < 100).length}</dd></div>
               </dl>
             </CardContent>
           </Card>

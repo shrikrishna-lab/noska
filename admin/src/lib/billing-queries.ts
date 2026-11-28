@@ -210,6 +210,14 @@ export const useUpdateCoupon = () => useBillingMutation(
   [["billing", "coupons"]],
 );
 
+export const useDeleteCoupon = () => useBillingMutation(
+  async (input: { id: string; reason: string }) => {
+    await adminUpdate("billing_coupons", input.id, { is_active: false });
+    await audit("coupon_deleted", "billing_coupon", input.id, null, null, { is_active: false }, input.reason);
+  },
+  [["billing", "coupons"]],
+);
+
 export const useCreateOverride = () => useBillingMutation(
   async (input: { user_id: string; feature_key: string; enabled?: boolean; limit_value?: number | null; expires_at?: string | null; reason: string }) => {
     const id = await adminInsert("billing_entitlement_overrides", {
@@ -220,7 +228,7 @@ export const useCreateOverride = () => useBillingMutation(
     await audit("override_created", "billing_override", id, input.user_id, null, input, input.reason);
     return id;
   },
-  [["billing", "overrides"]],
+  [["billing", "overrides"], ["billing", "user-overrides"], ["billing", "audit"]],
 );
 
 export const useRemoveOverride = () => useBillingMutation(
@@ -228,18 +236,60 @@ export const useRemoveOverride = () => useBillingMutation(
     await adminUpdate("billing_entitlement_overrides", input.id, { expires_at: new Date().toISOString() });
     await audit("override_removed", "billing_override", input.id, input.target_user_id ?? null, null, null, input.reason);
   },
-  [["billing", "overrides"]],
+  [["billing", "overrides"], ["billing", "user-overrides"], ["billing", "audit"]],
 );
 
 export const useAdminCancelSubscription = () => useBillingMutation(
   async (input: { id: string; at_period_end?: boolean; reason: string }) => {
+    const atPeriodEnd = input.at_period_end ?? true;
     await adminUpdate("billing_subscriptions", input.id, {
-      cancel_at_period_end: input.at_period_end ?? true,
+      cancel_at_period_end: atPeriodEnd,
       cancelled_at: new Date().toISOString(),
+      ...(atPeriodEnd ? {} : { status: "canceled" }),
     });
     await audit("subscription_cancelled", "billing_subscription", input.id, null, null, input, input.reason);
   },
-  [["billing", "subscriptions"]],
+  [["billing", "subscriptions"], ["billing", "user-subs"], ["billing", "audit"]],
+);
+
+export const useAdminGrantSubscription = () => useBillingMutation(
+  async (input: { user_id: string; plan_id: string | null; status?: string | null; amount?: number | null; currency?: string | null; reason: string }) => {
+    const id = await adminInsert("billing_subscriptions", {
+      user_id: input.user_id,
+      plan_id: input.plan_id,
+      provider: "admin",
+      status: input.status ?? "active",
+      billing_cycle: "monthly",
+      currency: input.currency ?? "usd",
+      amount: input.amount ?? null,
+      current_period_start: new Date().toISOString(),
+      current_period_end: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      created_at: new Date().toISOString(),
+    });
+    await audit("subscription_granted", "billing_subscription", id, input.user_id, null, input, input.reason);
+    return id;
+  },
+  [["billing", "subscriptions"], ["admin", "users"]],
+);
+
+export const useGrantTopupCredits = () => useBillingMutation(
+  async (input: { user_id: string; product_id: string; quantity?: number; reason: string }) => {
+    const product = await adminSelect<TopupProductRow>("billing_topup_products", "*", { eq: ["id", input.product_id], limit: 1 });
+    if (!product?.[0]) throw new Error("Product not found");
+    const credits = product[0].credits * (input.quantity ?? 1);
+    const id = await adminInsert("billing_topup_purchases", {
+      user_id: input.user_id,
+      product_id: input.product_id,
+      credits_granted: credits,
+      credits_used: 0,
+      status: "active",
+      expires_at: product[0].expiry_days ? new Date(Date.now() + product[0].expiry_days * 24 * 60 * 60 * 1000).toISOString() : null,
+      created_at: new Date().toISOString(),
+    });
+    await audit("topup_granted", "billing_topup_purchase", id, input.user_id, null, { product_id: input.product_id, credits }, input.reason);
+    return id;
+  },
+  [["billing", "topup-purchases"], ["admin", "users"]],
 );
 
 export const useAdminSetConfig = () => useBillingMutation(
@@ -274,6 +324,14 @@ export const useUpdateFeature = () => useBillingMutation(
   [["billing", "catalog"]],
 );
 
+export const useDeleteFeature = () => useBillingMutation(
+  async (input: { id: string; reason: string }) => {
+    await adminUpdate("billing_feature_catalog", input.id, { is_deprecated: true });
+    await audit("feature_deprecated", "billing_feature", input.id, null, null, { is_deprecated: true }, input.reason);
+  },
+  [["billing", "catalog"]],
+);
+
 export const useCreateTopupProduct = () => useBillingMutation(
   async (input: Record<string, unknown> & { reason?: string }) => {
     const { reason, ...data } = input;
@@ -288,6 +346,14 @@ export const useUpdateTopupProduct = () => useBillingMutation(
   async (input: { id: string; patch: Record<string, unknown>; reason?: string }) => {
     await adminUpdate("billing_topup_products", input.id, input.patch);
     await audit("topup_updated", "billing_topup", input.id, null, null, input.patch, input.reason ?? "");
+  },
+  [["billing", "topups"]],
+);
+
+export const useDeleteTopupProduct = () => useBillingMutation(
+  async (input: { id: string; reason: string }) => {
+    await adminUpdate("billing_topup_products", input.id, { is_active: false });
+    await audit("topup_deleted", "billing_topup", input.id, null, null, { is_active: false }, input.reason);
   },
   [["billing", "topups"]],
 );

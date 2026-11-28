@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widget",
+  "description": "Least-privilege capabilities for Noska Spaces floating widget windows (no fs, shell, http, updater, or process access).",
+  "local": true,
+  "windows": ["widget-*"],
+  "platforms": ["macOS", "windows", "linux"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-set-always-on-top",
+    "notification:default"
+  ]
+}

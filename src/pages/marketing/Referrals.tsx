@@ -1,700 +1,816 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { motion, AnimatePresence, useScroll, useTransform, useSpring } from "framer-motion";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
-  Gift, Users, Trophy, Star, Zap, Copy, Share2, QrCode, Check, ArrowRight,
-  Lock, Sparkles, Award, Brain, Palette, Infinity, Paintbrush, X, ChevronDown,
-  ExternalLink, Globe, MessageSquare,
-  Medal, Target, Crown
+  Gift,
+  Users,
+  Trophy,
+  Star,
+  Zap,
+  Copy,
+  Share2,
+  Check,
+  ArrowRight,
+  Lock,
+  Sparkles,
+  Award,
+  Brain,
+  Mail,
+  CheckCircle2,
+  Ticket,
+  Terminal,
+  ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react";
-import { Link } from "react-router-dom";
-import "./Referrals.css";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@clerk/react";
+import { supabase } from "../../lib/supabase";
+import { useLanguage } from "../../contexts/LanguageContext";
+import { getReferralsCopy } from "./referralsI18n";
+import {
+  fetchReferralSummary,
+  applyReferralCode,
+  type ReferralSummary,
+  type ReferralTier,
+} from "../../lib/billing/api";
 
-const NOSKA_BLUE = "#7CC8FF";
-const NOSKA_BEIGE = "#E6D5B8";
+type PublicReward = ReferralTier & {
+  description: string | null;
+  icon: string | null;
+  color: string | null;
+};
 
-const rewardPasses = [
-  { name: "Explorer Pass", days: 7, desc: "7 Days Pro", color: "#7CC8FF", delay: 0 },
-  { name: "Creator Pass", days: 15, desc: "15 Days Pro", color: "#8B5CF6", delay: 0.3 },
-  { name: "Team Pass", days: 30, desc: "30 Days Pro", color: "#10B981", delay: 0.6 },
-  { name: "Founder Pass", days: 90, desc: "90 Days Pro", color: "#F59E0B", delay: 0.9 },
-  { name: "Legend Pass", days: 365, desc: "365 Days Pro", color: "#6366F1", delay: 1.2 },
+const HOW_IT_WORKS = [
+  {
+    step: "01",
+    title: "Share your personal link",
+    desc: "Send your unique invite link, code, or ASCII pass to teammates, friends, or creators.",
+    icon: Share2,
+  },
+  {
+    step: "02",
+    title: "They join & start building",
+    desc: "Your friend signs up and applies your referral code during onboarding or in Billing.",
+    icon: Users,
+  },
+  {
+    step: "03",
+    title: "Unlock real rewards",
+    desc: "As invited friends activate paid plans, you unlock Pro days, AI credits, XP, and badges.",
+    icon: Trophy,
+  },
 ];
 
-const milestones = [
-  { friends: 1, reward: "7 Days Pro", icon: Zap, color: "#7CC8FF" },
-  { friends: 3, reward: "500 AI Credits", icon: Brain, color: "#8B5CF6" },
-  { friends: 5, reward: "30 Days Pro", icon: Zap, color: "#10B981" },
-  { friends: 10, reward: "Founder Badge", icon: Award, color: "#F59E0B" },
-  { friends: 25, reward: "Lifetime Beta Access", icon: Infinity, color: "#6366F1" },
+const FAQS = [
+  {
+    q: "How do I invite someone?",
+    a: "Sign in to get your personal invite link and code. Share the link directly, or have your friend enter your code in Settings → Plans & Billing → Referrals.",
+  },
+  {
+    q: "When do referral rewards unlock?",
+    a: "Invites are tracked immediately when your friend links your code. Tier rewards unlock automatically as invited friends activate a paid plan.",
+  },
+  {
+    q: "Is there a limit to how many friends I can invite?",
+    a: "No — you can invite as many friends as you like and keep climbing reward tiers.",
+  },
 ];
 
-const tasks = [
-  { title: "Invite a Friend", desc: "Both receive 7 Days Pro", icon: Gift, action: "Invite", color: "#7CC8FF" },
-  { title: "Publish a Template", desc: "250 AI Credits", icon: Palette, action: "Publish", color: "#8B5CF6" },
-  { title: "Share Workspace", desc: "Exclusive Theme", icon: Share2, action: "Share", color: "#10B981" },
-  { title: "Post about Noska", desc: "Founder XP", icon: MessageSquare, action: "Share", color: "#F59E0B" },
-];
-
-const secretRewards = [
-  { invites: 10, label: "10 Invites" },
-  { invites: 25, label: "25 Invites" },
-  { invites: 50, label: "50 Invites" },
-  { invites: 100, label: "100 Invites" },
-];
-
-const leaderboardData = [
-  { name: "Alex Chen", xp: 12500, referrals: 47, rewards: 12, avatar: "AC", color: "#FFD700" },
-  { name: "Mira Sato", xp: 9800, referrals: 38, rewards: 9, avatar: "MS", color: "#C0C0C0" },
-  { name: "James Wilson", xp: 7200, referrals: 29, rewards: 7, avatar: "JW", color: "#CD7F32" },
-];
-
-const levelThresholds = [0, 500, 1500, 3500, 7000, 12000, 20000, 35000, 50000, 100000];
-const levelNames = ["Newcomer", "Contributor", "Builder", "Creator", "Architect", "Innovator", "Pioneer", "Legend", "Visionary", "Mythic"];
-
-function useMousePosition() {
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  useEffect(() => {
-    const handler = (e: MouseEvent) => setPos({ x: e.clientX, y: e.clientY });
-    window.addEventListener("mousemove", handler);
-    return () => window.removeEventListener("mousemove", handler);
-  }, []);
-  return pos;
+function buildAsciiArt(mode: "pass" | "network" | "trophy", code: string, link: string): string {
+  const safeCode = (code || "NOSKA-PASS").slice(0, 14).padEnd(14, " ");
+  if (mode === "network") {
+    return [
+      "      [ YOU: " + safeCode.trim() + " ]",
+      "         /       |       \\",
+      "        v        v        v",
+      "   [Friend 1] [Friend 2] [Friend 3]",
+      "       |          |          |",
+      "   +7d Pro    +500 AI    +Founder XP",
+      "  ──────────────────────────────────",
+      "  Invite: " + (link || "https://www.noska.me/?ref=CODE"),
+    ].join("\n");
+  }
+  if (mode === "trophy") {
+    return [
+      "           ___________",
+      "          '._==_==_=_.'",
+      "          .-\\:      /-.",
+      "         | (|:.     |) |",
+      "          '-|:.     |-'",
+      "            \\::.    /",
+      "             '::. .'",
+      "               ) (",
+      "             _.' '._",
+      "            `\"\"\"\"\"\"\"`",
+      "   NOSKA REFERRAL · " + safeCode.trim(),
+    ].join("\n");
+  }
+  return [
+    "┌──────────────────────────────────────────┐",
+    "│  ✦ NOSKA · INVITE PASS                   │",
+    "│                                          │",
+    "│  CODE : " + safeCode + "                   │",
+    "│  PERK : Pro Days + AI Credits + XP       │",
+    "│                                          │",
+    "│  JOIN : " + (link ? link.slice(0, 32).padEnd(32, " ") : "https://www.noska.me/?ref=CODE  ") + " │",
+    "└──────────────────────────────────────────┘",
+  ].join("\n");
 }
 
-function ParticleLayer() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const mouse = useMousePosition();
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let animId: number;
-    const particles: Array<{ x: number; y: number; vx: number; vy: number; r: number; alpha: number }> = [];
-
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    for (let i = 0; i < 40; i++) {
-      particles.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        vx: (Math.random() - 0.5) * 0.3,
-        vy: (Math.random() - 0.5) * 0.3,
-        r: Math.random() * 2 + 1,
-        alpha: Math.random() * 0.3 + 0.1,
-      });
-    }
-
-    const animate = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      particles.forEach((p) => {
-        const dx = mouse.x - p.x;
-        const dy = mouse.y - p.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 200) {
-          p.vx -= dx * 0.00005;
-          p.vy -= dy * 0.00005;
-        }
-        p.vx += (Math.random() - 0.5) * 0.01;
-        p.vy += (Math.random() - 0.5) * 0.01;
-        p.vx *= 0.98;
-        p.vy *= 0.98;
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < 0) p.x = canvas.width;
-        if (p.x > canvas.width) p.x = 0;
-        if (p.y < 0) p.y = canvas.height;
-        if (p.y > canvas.height) p.y = 0;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(124, 200, 255, ${p.alpha})`;
-        ctx.fill();
-      });
-      animId = requestAnimationFrame(animate);
-    };
-    animate();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener("resize", resize);
-    };
-  }, []);
-
-  return <canvas ref={canvasRef} className="referral-particles" />;
-}
-
-function BackgroundEffects() {
-  return (
-    <div className="referral-bg">
-      <div className="referral-bg-spotlight" />
-      <div className="referral-bg-blob referral-bg-blob-1" />
-      <div className="referral-bg-blob referral-bg-blob-2" />
-      <div className="referral-bg-blob referral-bg-blob-3" />
-      <div className="referral-bg-grain" />
-      <ParticleLayer />
-    </div>
-  );
-}
-
-function RewardPassCard({ pass, index }: { pass: typeof rewardPasses[0]; index: number }) {
-  const [hovered, setHovered] = useState(false);
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 40, rotateZ: index % 2 === 0 ? -8 : 8 }}
-      animate={{ opacity: 1, y: 0, rotateZ: index % 2 === 0 ? -4 : 4 }}
-      transition={{ delay: 0.2 + index * 0.15, type: "spring", stiffness: 80, damping: 15 }}
-      whileHover={{ scale: 1.08, rotateZ: 0, y: -8 }}
-      onHoverStart={() => setHovered(true)}
-      onHoverEnd={() => setHovered(false)}
-      className="reward-pass-card"
-      style={{ borderColor: `${pass.color}40` }}
-    >
-      <div className="reward-pass-shine" />
-      <div className="reward-pass-content">
-        <div className="reward-pass-logo">N</div>
-        <p className="reward-pass-name">{pass.name}</p>
-        <p className="reward-pass-desc">{pass.desc}</p>
-      </div>
-      <motion.div
-        className="reward-pass-glow"
-        animate={{ opacity: hovered ? 1 : 0 }}
-        style={{ background: `radial-gradient(circle at center, ${pass.color}40, transparent)` }}
-      />
-    </motion.div>
-  );
-}
-
-function FloatingPasses() {
-  return (
-    <div className="floating-passes">
-      {rewardPasses.map((pass, i) => (
-        <div key={pass.name} className="floating-pass-wrapper" style={{ animationDelay: `${i * 0.4}s` }}>
-          <RewardPassCard pass={pass} index={i} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function HeroCard() {
+function InteractivePassCard({
+  code,
+  tierName,
+  activeReferrals,
+  isSignedIn,
+}: {
+  code: string;
+  tierName: string;
+  activeReferrals: number;
+  isSignedIn: boolean;
+}) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [hovered, setHovered] = useState(false);
+  const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
+  const [flipped, setFlipped] = useState(false);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+  const onMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!cardRef.current) return;
     const rect = cardRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ x: -y * 15, y: x * 15 });
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({ x: -(py - 0.5) * 14, y: (px - 0.5) * 14 });
+    setGlare({ x: px * 100, y: py * 100, opacity: 1 });
+  }, []);
+
+  const onLeave = useCallback(() => {
+    setTilt({ x: 0, y: 0 });
+    setGlare((g) => ({ ...g, opacity: 0 }));
   }, []);
 
   return (
-    <motion.div
-      ref={cardRef}
-      className="hero-card"
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => { setHovered(false); setTilt({ x: 0, y: 0 }); }}
-      animate={{ rotateX: tilt.x, rotateY: tilt.y }}
-      transition={{ type: "spring", stiffness: 200, damping: 25 }}
-      style={{ transformStyle: "preserve-3d" }}
-    >
+    <div className="mx-auto max-w-md [perspective:1000px]">
       <motion.div
-        className="hero-card-shine"
-        animate={{ opacity: hovered ? 1 : 0 }}
-        style={{ transform: "translateZ(30px)" }}
-      />
-      <div className="hero-card-inner" style={{ transform: "translateZ(20px)" }}>
-        <div className="hero-card-icon"><Gift /></div>
-        <h3 className="hero-card-title">Your Reward Pass</h3>
-        <p className="hero-card-subtitle">Start inviting friends to unlock</p>
-        <div className="hero-card-pass" style={{ transform: "translateZ(40px)" }}>
-          <span className="hero-card-pass-tier">Explorer</span>
-          <span className="hero-card-pass-value">7 Days Pro</span>
-        </div>
-        <div className="hero-card-code">
-          <span>noska.app/invite/</span>
-          <span className="hero-card-code-value">yourname</span>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-function ReferralHero() {
-  return (
-    <section className="referral-hero">
-      <div className="referral-hero-badge">
-        <Sparkles className="referral-hero-badge-icon" />
-        <span>Exclusive Rewards</span>
-      </div>
-      <motion.h1
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-        className="referral-hero-title"
+        ref={cardRef}
+        onMouseMove={onMove}
+        onMouseLeave={onLeave}
+        onClick={() => setFlipped((f) => !f)}
+        animate={{ rotateX: tilt.x, rotateY: tilt.y + (flipped ? 180 : 0) }}
+        transition={{ type: "spring", stiffness: 220, damping: 24 }}
+        className="relative h-56 w-full cursor-pointer select-none rounded-3xl border border-[#dcd0bc] bg-[#1c1b18] p-6 text-white shadow-[0_24px_60px_rgba(28,27,24,0.16)] [transform-style:preserve-3d]"
+        title="Click to flip pass"
       >
-        Build <span className="referral-hero-title-accent">Together.</span>
-      </motion.h1>
-      <motion.p
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2, duration: 0.6 }}
-        className="referral-hero-subtitle"
-      >
-        Invite friends to Noska and unlock exclusive rewards for both of you.
-      </motion.p>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ delay: 0.4, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-      >
-        <HeroCard />
-      </motion.div>
-    </section>
-  );
-}
+        {/* Dynamic warm foil glare */}
+        <div
+          className="pointer-events-none absolute inset-0 rounded-3xl transition-opacity duration-200"
+          style={{
+            opacity: glare.opacity,
+            background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(227,207,179,0.28), transparent 60%)`,
+          }}
+        />
 
-function ScrollReveal({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ delay, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-function CountUp({ end, duration = 2 }: { end: number; duration?: number }) {
-  const [count, setCount] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const counted = useRef(false);
-
-  useEffect(() => {
-    if (!ref.current || counted.current) return;
-    counted.current = true;
-    const startTime = performance.now();
-    const animate = (now: number) => {
-      const elapsed = (now - startTime) / 1000;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setCount(Math.floor(eased * end));
-      if (progress < 1) requestAnimationFrame(animate);
-    };
-    requestAnimationFrame(animate);
-  }, [end, duration]);
-
-  return <span ref={ref}>{count.toLocaleString()}</span>;
-}
-
-function ProgressCard() {
-  const total = 5;
-  const current = 2;
-  const pct = (current / total) * 100;
-
-  return (
-    <ScrollReveal>
-      <div className="progress-card">
-        <div className="progress-card-header">
-          <div>
-            <p className="progress-card-label">Friends Joined</p>
-            <h3 className="progress-card-value">{current} <span className="progress-card-total">/ {total}</span></h3>
-          </div>
-          <div className="progress-card-next">
-            <span className="progress-card-next-label">Next Reward</span>
-            <span className="progress-card-next-value">Creator Pass</span>
-          </div>
-        </div>
-        <div className="progress-bar-track">
-          <motion.div
-            className="progress-bar-fill"
-            initial={{ width: 0 }}
-            whileInView={{ width: `${pct}%` }}
-            viewport={{ once: true }}
-            transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-          />
-          <motion.div
-            className="progress-bar-dot"
-            initial={{ left: 0 }}
-            whileInView={{ left: `${pct}%` }}
-            viewport={{ once: true }}
-            transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-          />
-        </div>
-        <p className="progress-card-pct">{pct}% complete</p>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function MilestoneTimeline() {
-  return (
-    <ScrollReveal>
-      <div className="milestone-section">
-        <h2 className="section-title">Milestones</h2>
-        <p className="section-subtitle">Unlock greater rewards as you grow</p>
-        <div className="milestone-timeline">
-          {milestones.map((m, i) => (
-            <motion.div
-              key={m.friends}
-              className="milestone-item"
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.15, duration: 0.5 }}
-            >
-              <div className="milestone-connector">
-                <motion.div
-                  className="milestone-dot"
-                  style={{ borderColor: m.color }}
-                  whileInView={{ scale: [1, 1.3, 1] }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.15 + 0.3, duration: 0.5 }}
-                />
-                {i < milestones.length - 1 && <div className="milestone-line" />}
-              </div>
-              <div className="milestone-content">
-                <div className="milestone-icon" style={{ background: `${m.color}20`, color: m.color }}>
-                  <m.icon />
-                </div>
-                <div>
-                  <p className="milestone-friends">Friend #{m.friends}</p>
-                  <p className="milestone-reward">{m.reward}</p>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function TaskCard({ task, index }: { task: typeof tasks[0]; index: number }) {
-  const Icon = task.icon;
-  return (
-    <motion.div
-      className="task-card"
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ delay: index * 0.1, duration: 0.5 }}
-      whileHover={{ y: -4, boxShadow: "0 12px 40px rgba(0,0,0,0.08)" }}
-    >
-      <div className="task-card-icon" style={{ background: `${task.color}15`, color: task.color }}>
-        <Icon />
-      </div>
-      <div className="task-card-body">
-        <h3 className="task-card-title">{task.title}</h3>
-        <p className="task-card-desc">{task.desc}</p>
-      </div>
-      <button className="task-card-btn" style={{ background: task.color }}>
-        {task.action} <ArrowRight />
-      </button>
-    </motion.div>
-  );
-}
-
-function TaskSection() {
-  return (
-    <ScrollReveal>
-      <div className="task-section">
-        <h2 className="section-title">Complete Tasks</h2>
-        <p className="section-subtitle">Earn rewards by contributing to the community</p>
-        <div className="task-grid">
-          {tasks.map((task, i) => <TaskCard key={task.title} task={task} index={i} />)}
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function InviteLink() {
-  const [copied, setCopied] = useState(false);
-  const code = "yourname";
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(`https://noska.app/invite/${code}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <ScrollReveal>
-      <div className="invite-section">
-        <h2 className="section-title">Your Invite Link</h2>
-        <p className="section-subtitle">Share with friends to start earning</p>
-        <div className="invite-link-card">
-          <div className="invite-link-input">
-            <Globe className="invite-link-icon" />
-            <span className="invite-link-text">noska.app/invite/</span>
-            <span className="invite-link-code">{code}</span>
-          </div>
-          <div className="invite-link-actions">
-            <button className="invite-link-btn" onClick={handleCopy}>
-              {copied ? <Check /> : <Copy />}
-              <span>{copied ? "Copied" : "Copy"}</span>
-            </button>
-            <button className="invite-link-btn invite-link-btn-primary">
-              <Share2 /> <span>Share</span>
-            </button>
-            <button className="invite-link-btn">
-              <QrCode /> <span>QR</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function ReferralStats() {
-  const stats = [
-    { icon: Users, label: "Friends Joined", value: 12, color: "#7CC8FF" },
-    { icon: Target, label: "Active Referrals", value: 8, color: "#8B5CF6" },
-    { icon: Gift, label: "Rewards Earned", value: 5, color: "#F59E0B" },
-    { icon: Brain, label: "AI Credits", value: 1250, color: "#10B981" },
-    { icon: Share2, label: "Workspace Shares", value: 7, color: "#6366F1" },
-    { icon: Palette, label: "Templates Published", value: 3, color: "#E6D5B8" },
-  ];
-
-  return (
-    <ScrollReveal>
-      <div className="stats-section">
-        <h2 className="section-title">Your Dashboard</h2>
-        <p className="section-subtitle">Track your referral impact</p>
-        <div className="stats-grid">
-          {stats.map((s) => {
-            const Icon = s.icon;
-            return (
-              <div key={s.label} className="stat-card">
-                <div className="stat-card-icon" style={{ background: `${s.color}15` }}>
-                  <Icon style={{ color: s.color }} />
-                </div>
-                <div className="stat-card-body">
-                  <p className="stat-card-label">{s.label}</p>
-                  <p className="stat-card-value"><CountUp end={s.value} /></p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function Leaderboard() {
-  const medals = [Crown, Medal, Medal];
-
-  return (
-    <ScrollReveal>
-      <div className="leaderboard-section">
-        <h2 className="section-title">Top Builders</h2>
-        <p className="section-subtitle">This month's top contributors</p>
-        <div className="leaderboard-list">
-          {leaderboardData.map((user, i) => {
-            const MedalIcon = medals[i];
-            return (
-              <motion.div
-                key={user.name}
-                className="leaderboard-item"
-                initial={{ opacity: 0, x: -20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                whileHover={{ scale: 1.02, x: 4 }}
-              >
-                <div className="leaderboard-rank" style={{ color: user.color }}>
-                  <MedalIcon />
-                </div>
-                <div className="leaderboard-avatar" style={{ background: `${user.color}20`, color: user.color }}>
-                  {user.avatar}
-                </div>
-                <div className="leaderboard-info">
-                  <p className="leaderboard-name">{user.name}</p>
-                  <div className="leaderboard-stats">
-                    <span>{user.xp.toLocaleString()} XP</span>
-                    <span>{user.referrals} referrals</span>
-                    <span>{user.rewards} rewards</span>
-                  </div>
-                </div>
-                <div className="leaderboard-monthly">Monthly</div>
-              </motion.div>
-            );
-          })}
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
-
-function XPProgress() {
-  const level = 3;
-  const xp = 720;
-  const nextThreshold = levelThresholds[level];
-  const prevThreshold = levelThresholds[level - 1];
-  const progress = ((xp - prevThreshold) / (nextThreshold - prevThreshold)) * 100;
-
-  return (
-    <ScrollReveal>
-      <div className="xp-section">
-        <h2 className="section-title">Builder Level</h2>
-        <p className="section-subtitle">Level up by earning XP</p>
-        <div className="xp-card">
-          <div className="xp-header">
-            <div className="xp-level-info">
-              <span className="xp-level-badge">Level {level}</span>
-              <span className="xp-level-name">{levelNames[level - 1]}</span>
+        {/* Front Face */}
+        <div className="relative flex h-full flex-col justify-between [backface-visibility:hidden]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E3CFB3] text-xs font-bold text-[#1c1b18]">
+                ✦
+              </span>
+              <span className="font-serif text-base tracking-tight text-white">Noska Pass</span>
             </div>
-            <div className="xp-points">
-              <Star className="xp-star" />
-              <span>{xp.toLocaleString()} XP</span>
-            </div>
+            <span className="rounded-full border border-[#E3CFB3]/40 bg-[#E3CFB3]/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#E3CFB3]">
+              {tierName}
+            </span>
           </div>
-          <div className="progress-bar-track xp-bar">
-            <motion.div
-              className="progress-bar-fill xp-bar-fill"
-              initial={{ width: 0 }}
-              whileInView={{ width: `${progress}%` }}
-              viewport={{ once: true }}
-              transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
-            />
-          </div>
-          <p className="xp-next">{xp.toLocaleString()} / {nextThreshold.toLocaleString()} XP to next level</p>
-          <div className="xp-unlocks">
-            {["Themes", "Icons", "AI Credits", "Skins", "Badges", "Early Features"].map((u) => (
-              <div key={u} className="xp-unlock-item">
-                <div className="xp-unlock-check"><Sparkles /></div>
-                <span>{u}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
 
-function SecretRewards() {
-  return (
-    <ScrollReveal>
-      <div className="secret-section">
-        <h2 className="section-title">Secret Rewards</h2>
-        <p className="section-subtitle">Hidden treasures for top builders</p>
-        <div className="secret-grid">
-          {secretRewards.map((s) => (
-            <motion.div
-              key={s.invites}
-              className="secret-card"
-              whileHover={{ scale: 1.05, y: -4 }}
-            >
-              <div className="secret-card-lock">
-                <Lock />
-              </div>
-              <div className="secret-card-glow" />
-              <p className="secret-card-label">{s.label}</p>
-              <div className="secret-card-shimmer" />
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </ScrollReveal>
-  );
-}
+          <div className="space-y-1 text-left">
+            <p className="text-[11px] uppercase tracking-widest text-[#a09c94]">Personal Referral Code</p>
+            <p className="font-mono text-2xl font-bold tracking-wider text-[#E3CFB3]">
+              {code || "SIGN-IN-TO-UNLOCK"}
+            </p>
+          </div>
 
-function RewardModal({ onClose }: { onClose: () => void }) {
-  return (
-    <motion.div
-      className="reward-modal-overlay"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-    >
-      <motion.div
-        className="reward-modal-card"
-        initial={{ opacity: 0, scale: 0.8, rotateY: -90 }}
-        animate={{ opacity: 1, scale: 1, rotateY: 0 }}
-        exit={{ opacity: 0, scale: 0.8, rotateY: 90 }}
-        transition={{ type: "spring", stiffness: 200, damping: 20 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="reward-modal-confetti">
-          {Array.from({ length: 20 }).map((_, i) => (
-            <motion.div
-              key={i}
-              className="reward-modal-confetti-piece"
-              initial={{ opacity: 1, y: 0, rotate: 0, x: 0 }}
-              animate={{ opacity: 0, y: -200 - Math.random() * 300, rotate: Math.random() * 720, x: (Math.random() - 0.5) * 200 }}
-              transition={{ duration: 2, delay: Math.random() * 0.5, ease: "easeOut" }}
-              style={{ background: [NOSKA_BLUE, NOSKA_BEIGE, "#8B5CF6", "#10B981", "#F59E0B"][i % 5] }}
-            />
-          ))}
+          <div className="flex items-center justify-between text-[11px] text-[#a09c94]">
+            <span>{isSignedIn ? `${activeReferrals} active invites` : "Click card to flip"}</span>
+            <span className="font-mono text-[#E3CFB3]">↻ Flip</span>
+          </div>
         </div>
-        <div className="reward-modal-icon"><Gift /></div>
-        <h2 className="reward-modal-title">Reward Unlocked!</h2>
-        <div className="reward-modal-card-visual">
-          <span className="reward-modal-pass">7 Days Pro</span>
+
+        {/* Back Face */}
+        <div className="absolute inset-0 flex h-full flex-col justify-between rounded-3xl bg-[#262420] p-6 text-left [backface-visibility:hidden] [transform:rotateY(180deg)]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[11px] uppercase tracking-widest text-[#E3CFB3]">
+              Reward Protocol
+            </span>
+            <span className="font-mono text-[11px] text-[#a09c94]">v1.1</span>
+          </div>
+          <pre className="overflow-hidden font-mono text-[10.5px] leading-relaxed text-[#E3CFB3]/90">
+{`+------------------------------------+
+| 01  Share link or code             |
+| 02  Friend activates a paid plan   |
+| 03  Unlock Pro days + AI credits   |
++------------------------------------+`}
+          </pre>
+          <div className="flex items-center justify-between text-[11px] text-[#a09c94]">
+            <span>Verified server-side</span>
+            <span className="font-mono text-[#E3CFB3]">↻ Flip back</span>
+          </div>
         </div>
-        <p className="reward-modal-desc">You've unlocked 7 days of Noska Pro. Welcome to the builder community!</p>
-        <button className="reward-modal-btn" onClick={onClose}>
-          Continue Building <ArrowRight />
-        </button>
       </motion.div>
-    </motion.div>
-  );
-}
-
-function StickyMobileBar() {
-  return (
-    <div className="sticky-mobile-bar">
-      <button className="sticky-mobile-btn">
-        <Gift /> Invite Friends
-      </button>
     </div>
   );
 }
 
 export default function Referrals() {
-  const [showModal, setShowModal] = useState(false);
+  const navigate = useNavigate();
+  const { isSignedIn } = useAuth();
+  const { language } = useLanguage();
+  const copy = useMemo(() => getReferralsCopy(language), [language]);
+  const [summary, setSummary] = useState<ReferralSummary | null>(null);
+  const [publicRewards, setPublicRewards] = useState<PublicReward[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedAscii, setCopiedAscii] = useState(false);
+  const [inviteCodeInput, setInviteCodeInput] = useState("");
+  const [applying, setApplying] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [asciiMode, setAsciiMode] = useState<"pass" | "network" | "trophy">("pass");
+  const [simInvites, setSimInvites] = useState(3);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
-    const timeout = setTimeout(() => setShowModal(true), 3000);
-    return () => clearTimeout(timeout);
+    try {
+      const ref = new URLSearchParams(window.location.search).get("ref");
+      if (ref) setInviteCodeInput(ref.trim().toUpperCase());
+    } catch {
+      // ignore
+    }
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+
+    if (isSignedIn) {
+      fetchReferralSummary()
+        .then((res) => {
+          if (!cancelled) {
+            setSummary(res);
+            setPublicRewards(res.rewards ?? []);
+          }
+        })
+        .catch(() => {
+          void loadPublicRewards(cancelled);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    } else {
+      void loadPublicRewards(cancelled).finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    }
+
+    async function loadPublicRewards(isCancelled: boolean) {
+      try {
+        const { data } = await supabase
+          .from("referral_rewards")
+          .select("id,name,description,type,value,min_referrals,icon,color")
+          .eq("active", true)
+          .order("min_referrals", { ascending: true });
+        if (!isCancelled && Array.isArray(data)) {
+          setPublicRewards(data as PublicReward[]);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSignedIn]);
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://www.noska.me";
+  const referralLink = summary?.code ? `${origin}/?ref=${summary.code}` : "";
+
+  const rewardsList = useMemo(() => {
+    return (summary?.rewards?.length ? summary.rewards : publicRewards)
+      .slice()
+      .sort((a, b) => (a.min_referrals ?? 0) - (b.min_referrals ?? 0));
+  }, [summary, publicRewards]);
+
+  const activeReferrals = summary?.stats.active_referrals ?? 0;
+  const totalReferrals = summary?.stats.total_referrals ?? 0;
+  const nextTarget = summary?.next_tier?.min_referrals ?? rewardsList[0]?.min_referrals ?? 1;
+  const progressPct = Math.min(100, Math.round((activeReferrals / Math.max(nextTarget, 1)) * 100));
+
+  const simUnlocked = useMemo(
+    () => rewardsList.filter((r) => (r.min_referrals ?? 1) <= simInvites),
+    [rewardsList, simInvites]
+  );
+
+  const asciiArt = useMemo(
+    () => buildAsciiArt(asciiMode, summary?.code || "NOSKA-PASS", referralLink),
+    [asciiMode, summary?.code, referralLink]
+  );
+
+  const copyText = (text: string, which: "link" | "code" | "ascii") => {
+    if (!text) return;
+    navigator.clipboard?.writeText(text);
+    if (which === "link") {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } else if (which === "code") {
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } else {
+      setCopiedAscii(true);
+      setTimeout(() => setCopiedAscii(false), 2000);
+    }
+  };
+
+  const handleApplyCode = async () => {
+    const clean = inviteCodeInput.trim().toUpperCase();
+    if (!clean || applying) return;
+    setApplying(true);
+    setStatusMsg(null);
+    try {
+      await applyReferralCode(clean);
+      setStatusMsg({ type: "ok", text: `Referral code ${clean} linked to your account!` });
+      setInviteCodeInput("");
+      const updated = await fetchReferralSummary();
+      setSummary(updated);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not apply referral code.";
+      setStatusMsg({ type: "err", text: msg });
+    } finally {
+      setApplying(false);
+    }
+  };
+
   return (
-    <div className="referral-page">
-      <BackgroundEffects />
-      <div className="referral-content">
-        <ReferralHero />
-        <FloatingPasses />
-        <ProgressCard />
-        <MilestoneTimeline />
-        <TaskSection />
-        <InviteLink />
-        <ReferralStats />
-        <Leaderboard />
-        <XPProgress />
-        <SecretRewards />
+    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18] font-sans selection:bg-[#E3CFB3]">
+      <div className="mx-auto max-w-5xl px-6 py-16 sm:py-24 space-y-16">
+        {/* Hero + Interactive 3D Pass */}
+        <motion.section
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55 }}
+          className="text-center space-y-8"
+        >
+          <div className="space-y-4">
+            <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[#1c1b18]">
+              {copy.heroPre} {copy.heroItalic}
+            </h1>
+            <p className="mx-auto max-w-xl text-sm sm:text-base text-[#706c64] leading-relaxed">
+              {copy.heroSub}
+            </p>
+          </div>
+
+          <InteractivePassCard
+            code={summary?.code || (isSignedIn ? "LOADING..." : "NOSKA-INVITE")}
+            tierName={summary?.current_tier?.name || "Explorer Tier"}
+            activeReferrals={activeReferrals}
+            isSignedIn={Boolean(isSignedIn)}
+          />
+        </motion.section>
+
+        {/* Personal Invite Hub */}
+        <motion.section
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.45 }}
+          className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-6 sm:p-8 shadow-sm space-y-6"
+        >
+          {!isSignedIn ? (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="font-serif text-2xl font-normal text-[#1c1b18]">{copy.signInTitle}</h2>
+                <p className="text-xs sm:text-sm text-[#706c64]">
+                  {copy.signInSub}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/login")}
+                style={{ color: "#ffffff" }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1c1b18] hover:bg-black px-5 py-2.5 text-xs font-semibold text-white transition cursor-pointer shrink-0 shadow-xs"
+              >
+                <span>{copy.signInCta}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : loading && !summary ? (
+            <div className="py-8 text-center text-xs text-[#706c64]">Loading your referral profile…</div>
+          ) : (
+            <div className="space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-serif text-2xl font-normal text-[#1c1b18]">{copy.yourLinkTitle}</h2>
+                    {summary?.current_tier && (
+                      <span className="rounded-full bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium text-[#1c1b18]">
+                        {summary.current_tier.name}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#706c64] mt-1">
+                    {copy.yourLinkSub} <span className="font-mono font-semibold text-[#1c1b18]">{summary?.code}</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copyText(summary?.code ?? "", "code")}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#dcd0bc] bg-white hover:bg-[#ede8df] px-3.5 py-2 text-xs font-semibold text-[#1c1b18] transition cursor-pointer"
+                  >
+                    {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedCode ? copy.codeCopied : `${copy.copyCode}: ${summary?.code ?? "—"}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyText(referralLink, "link")}
+                    style={{ color: "#ffffff" }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1c1b18] hover:bg-black px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                  >
+                    {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedLink ? copy.linkCopied : copy.copyLink}
+                  </button>
+                </div>
+              </div>
+
+              {/* Share URL Bar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-[#e8e4db] bg-white p-2">
+                <input
+                  readOnly
+                  value={referralLink}
+                  className="flex-1 bg-transparent px-3 py-1.5 text-xs font-mono text-[#1c1b18] outline-none"
+                />
+                <div className="flex items-center gap-1.5 px-1">
+                  <a
+                    href={`mailto:?subject=${encodeURIComponent("Join me on Noska")}&body=${encodeURIComponent(`I'm using Noska for notes, workspaces, and AI agents. Join with my invite link: ${referralLink}`)}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#e8e4db] bg-[#faf9f6] hover:bg-[#ede8df] px-3 py-1.5 text-xs font-medium text-[#1c1b18] transition"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> Email
+                  </a>
+                  <a
+                    href={`https://twitter.com/intent/tweet?text=${encodeURIComponent("Building my workspace with Noska — join via my invite link:")}&url=${encodeURIComponent(referralLink)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#e8e4db] bg-[#faf9f6] hover:bg-[#ede8df] px-3 py-1.5 text-xs font-medium text-[#1c1b18] transition"
+                  >
+                    <Share2 className="h-3.5 w-3.5" /> Share on X
+                  </a>
+                </div>
+              </div>
+
+              {/* Real Stats Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.totalInvites}</p>
+                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{totalReferrals}</p>
+                  <p className="text-[11px] text-[#706c64]">{activeReferrals} {copy.active}</p>
+                </motion.div>
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.rewardsEarned}</p>
+                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{summary?.stats.rewards_earned ?? 0}</p>
+                  <p className="text-[11px] text-[#706c64]">{copy.unlockedTiers}</p>
+                </motion.div>
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.aiCredits}</p>
+                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{(summary?.stats.ai_credits ?? 0).toLocaleString()}</p>
+                  <p className="text-[11px] text-[#706c64]">{copy.bonusCredits}</p>
+                </motion.div>
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.levelXp}</p>
+                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">Lv.{summary?.stats.level ?? 1}</p>
+                  <p className="text-[11px] text-[#706c64]">{(summary?.stats.xp ?? 0).toLocaleString()} XP</p>
+                </motion.div>
+              </div>
+
+              {/* Next Tier Progress */}
+              <div className="rounded-2xl border border-[#e8e4db] bg-white p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#1c1b18]">
+                    {summary?.next_tier
+                      ? `Progress to ${summary.next_tier.name}`
+                      : "All current reward tiers unlocked"}
+                  </span>
+                  <span className="font-mono text-[#706c64]">
+                    {activeReferrals} / {nextTarget} active invites
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#ede8df]">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${progressPct}%` }}
+                    transition={{ duration: 0.7, ease: "easeOut" }}
+                    className="h-full rounded-full bg-[#1c1b18]"
+                  />
+                </div>
+              </div>
+
+              {/* Apply an Invite Code */}
+              {!summary?.referred ? (
+                <div className="rounded-2xl border border-[#e8e4db] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1c1b18]">
+                      <Ticket className="h-3.5 w-3.5" /> Were you invited by a friend?
+                    </div>
+                    <p className="text-[11px] text-[#706c64] mt-0.5">
+                      Enter their referral code to link your accounts.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={inviteCodeInput}
+                      onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
+                      placeholder="ENTER CODE"
+                      className="w-40 rounded-xl border border-[#dcd0bc] bg-[#faf9f6] px-3 py-1.5 text-xs font-mono uppercase text-[#1c1b18] outline-none focus:border-[#1c1b18]"
+                    />
+                    <button
+                      type="button"
+                      disabled={!inviteCodeInput.trim() || applying}
+                      onClick={() => void handleApplyCode()}
+                      style={{ color: "#ffffff" }}
+                      className="rounded-xl bg-[#1c1b18] hover:bg-black disabled:opacity-40 text-white px-4 py-1.5 text-xs font-semibold transition cursor-pointer"
+                    >
+                      {applying ? "Linking…" : "Apply"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 flex items-center gap-2 text-xs text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>
+                    You joined via a referral invite (status: <strong className="capitalize">{summary.referred.status}</strong>).
+                  </span>
+                </div>
+              )}
+
+              {statusMsg && (
+                <p className={`text-xs font-medium ${statusMsg.type === "ok" ? "text-emerald-700" : "text-rose-600"}`}>
+                  {statusMsg.text}
+                </p>
+              )}
+            </div>
+          )}
+        </motion.section>
+
+        {/* Interactive ASCII Invite Studio & Reward Simulator */}
+        <section className="grid gap-6 lg:grid-cols-2">
+          {/* Interactive ASCII Banner Generator */}
+          <div className="rounded-3xl border border-[#e8e4db] bg-[#1c1b18] p-6 text-white shadow-sm flex flex-col justify-between space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Terminal className="h-4 w-4 text-[#E3CFB3]" />
+                <span className="text-xs font-semibold tracking-wide text-[#E3CFB3]">
+                  ASCII Invite Card
+                </span>
+              </div>
+              <div className="flex items-center gap-1 rounded-xl bg-white/10 p-1">
+                {(["pass", "network", "trophy"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setAsciiMode(m)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium capitalize transition cursor-pointer ${
+                      asciiMode === m ? "bg-[#E3CFB3] text-[#1c1b18]" : "text-white/70 hover:text-white"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <motion.pre
+              key={asciiMode}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+              className="overflow-x-auto rounded-2xl bg-black/35 p-4 font-mono text-[11px] leading-relaxed text-[#E3CFB3]"
+            >
+              {asciiArt}
+            </motion.pre>
+
+            <div className="flex items-center justify-between text-[11px] text-white/60">
+              <span>Paste in Discord, Slack, or GitHub README</span>
+              <button
+                type="button"
+                onClick={() => copyText(asciiArt, "ascii")}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-medium text-white transition cursor-pointer"
+              >
+                {copiedAscii ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedAscii ? "Copied ASCII" : "Copy ASCII"}
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Reward Simulator */}
+          <div className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-5 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1c1b18]">
+                  <SlidersHorizontal className="h-3.5 w-3.5" /> Reward Simulator
+                </span>
+                <span className="rounded-full bg-[#E3CFB3]/60 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#1c1b18]">
+                  {simInvites} {simInvites === 1 ? "friend" : "friends"}
+                </span>
+              </div>
+              <h3 className="font-serif text-2xl font-normal text-[#1c1b18]">
+                See what you unlock at {simInvites} invites
+              </h3>
+            </div>
+
+            <div className="space-y-2">
+              <input
+                type="range"
+                min={1}
+                max={25}
+                value={simInvites}
+                onChange={(e) => setSimInvites(Number(e.target.value))}
+                className="w-full accent-[#1c1b18] cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] font-mono text-[#8c887f]">
+                <span>1 invite</span>
+                <span>5</span>
+                <span>10</span>
+                <span>15</span>
+                <span>25+</span>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#e8e4db] bg-white p-4 space-y-2 min-h-[96px]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8c887f]">
+                Unlocked at {simInvites} invites ({simUnlocked.length})
+              </p>
+              {simUnlocked.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {simUnlocked.map((r) => (
+                    <motion.span
+                      key={r.id}
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#dcd0bc] bg-[#E3CFB3]/40 px-2.5 py-1 text-xs font-medium text-[#1c1b18]"
+                    >
+                      <Check className="h-3 w-3 text-emerald-700" />
+                      {r.name}
+                    </motion.span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[#706c64]">
+                  Slide right to preview unlocked tiers from the rewards catalog.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Reward Tiers from DB */}
+        <section className="space-y-5">
+          <div>
+            <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">{copy.tiersTitle}</h2>
+            <p className="text-xs sm:text-sm text-[#706c64] mt-1">
+              {copy.tiersSub}
+            </p>
+          </div>
+
+          {rewardsList.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rewardsList.map((reward, idx) => {
+                const req = reward.min_referrals ?? 1;
+                const unlocked = isSignedIn && activeReferrals >= req;
+                return (
+                  <motion.div
+                    key={reward.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: idx * 0.05 }}
+                    whileHover={{ y: -3 }}
+                    className={`rounded-2xl border p-5 transition ${
+                      unlocked
+                        ? "border-[#1c1b18] bg-[#E3CFB3]/30"
+                        : "border-[#e8e4db] bg-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-9 w-9 rounded-xl bg-[#ede8df] flex items-center justify-center text-[#1c1b18]">
+                        {reward.type === "ai_credits" ? (
+                          <Brain className="h-4 w-4" />
+                        ) : reward.type === "pro_days" ? (
+                          <Zap className="h-4 w-4" />
+                        ) : reward.type === "badge" || reward.type === "founder_badge" ? (
+                          <Award className="h-4 w-4" />
+                        ) : (
+                          <Gift className="h-4 w-4" />
+                        )}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                          unlocked
+                            ? "bg-[#1c1b18] text-white"
+                            : "bg-[#f4f2ec] text-[#706c64]"
+                        }`}
+                      >
+                        {unlocked ? <Check className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                        {unlocked ? "Unlocked" : `${req} ${req === 1 ? "invite" : "invites"}`}
+                      </span>
+                    </div>
+                    <h3 className="mt-4 text-sm font-semibold text-[#1c1b18]">{reward.name}</h3>
+                    {reward.description && (
+                      <p className="mt-1 text-xs text-[#706c64] leading-relaxed">{reward.description}</p>
+                    )}
+                    <div className="mt-3 flex items-center gap-2 text-[11px] font-mono text-[#8c887f]">
+                      <Star className="h-3 w-3" />
+                      <span>
+                        {reward.type.replace(/_/g, " ")} · {reward.value}
+                      </span>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#e8e4db] bg-white p-8 text-center text-xs text-[#706c64]">
+              Reward tiers will appear here once configured in the Admin Panel.
+            </div>
+          )}
+        </section>
+
+        {/* How It Works */}
+        <section className="space-y-5">
+          <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">{copy.howTitle}</h2>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {HOW_IT_WORKS.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <motion.div
+                  key={item.step}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: idx * 0.08 }}
+                  whileHover={{ y: -3 }}
+                  className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-[#8c887f]">{item.step}</span>
+                    <div className="h-8 w-8 rounded-xl bg-white border border-[#e8e4db] flex items-center justify-center text-[#1c1b18]">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                  </div>
+                  <h3 className="text-sm font-semibold text-[#1c1b18]">{item.title}</h3>
+                  <p className="text-xs text-[#706c64] leading-relaxed">{item.desc}</p>
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Interactive FAQ Accordion */}
+        <section className="space-y-4">
+          <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">{copy.faqTitle}</h2>
+          <div className="divide-y divide-[#e8e4db] rounded-2xl border border-[#e8e4db] bg-white overflow-hidden">
+            {FAQS.map((f, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={f.q} className="p-5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 text-left cursor-pointer"
+                  >
+                    <h3 className="text-sm font-semibold text-[#1c1b18]">{f.q}</h3>
+                    <ChevronDown
+                      className={`h-4 w-4 text-[#706c64] transition-transform duration-200 ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.p
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                        className="overflow-hidden pt-2 text-xs text-[#706c64] leading-relaxed"
+                      >
+                        {f.a}
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
-      <AnimatePresence>
-        {showModal && <RewardModal onClose={() => setShowModal(false)} />}
-      </AnimatePresence>
-      <StickyMobileBar />
     </div>
   );
 }

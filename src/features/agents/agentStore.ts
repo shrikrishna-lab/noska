@@ -24,6 +24,9 @@ export interface NoskaAgent {
   instructions: string;
   status: "active" | "paused";
   modelClass: "fast" | "default" | "reasoning";
+  /** Optional BYOK provider & model override for this agent. */
+  preferredProvider?: string;
+  preferredModel?: string;
   trigger: TriggerSpec;
   contextScope: string[];
   permissions: PermissionSpec;
@@ -77,6 +80,8 @@ function rowToAgent(row: AgentRow): NoskaAgent {
     instructions: row.instructions || "",
     status: row.status === "paused" ? "paused" : "active",
     modelClass: (config.modelClass as NoskaAgent["modelClass"]) || "default",
+    preferredProvider: typeof config.preferredProvider === "string" ? config.preferredProvider : undefined,
+    preferredModel: typeof config.preferredModel === "string" ? config.preferredModel : undefined,
     trigger,
     contextScope: Array.isArray(config.contextScope) ? config.contextScope : [],
     permissions: { ...defaultPermissions(), ...(config.permissions || {}) },

@@ -18,7 +18,7 @@
 /* 1. Hero                                                           */
 /* ---------------------------------------------------------------- */
 .marketing .hero-section {
-  padding: 80px 0 48px 0;
+  padding: 68px 0 44px 0;
 }
 
 .marketing .hero-grid {
@@ -26,7 +26,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 56px;
   align-items: center;
-  padding-top: 48px;
+  padding-top: 24px;
 }
 
 .marketing .hero-eyebrow {
@@ -68,6 +68,8 @@
   display: inline-block;
   overflow: hidden;
   vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
 }
 
 .marketing .word-reveal-word {
@@ -543,7 +545,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: all var(--mkt-transition-fast);
+  transition: background-color var(--mkt-transition-fast), color var(--mkt-transition-fast), border-color var(--mkt-transition-fast);
 }
 
 .marketing .tab-btn:hover {
@@ -1281,8 +1283,8 @@
 .marketing .mkt-shiny-text {
   display: inline-block;
   font-family: var(--mkt-font-serif);
-  font-style: italic;
   font-weight: 500;
+  padding-right: 0.06em;
   background: linear-gradient(
     100deg,
     var(--mkt-text-secondary) 30%,
@@ -2051,25 +2053,24 @@
 /* ---------------------------------------------------------------- */
 .marketing .mkt-fade-text-section {
   position: relative;
-  padding: 130px 24px;
+  padding: 88px 24px;
   text-align: center;
 }
 
 .marketing .mkt-fade-text-line {
   position: relative;
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.32;
-  color: var(--mkt-border-strong);
+  color: var(--mkt-text-primary);
   margin: 0 auto;
   max-width: 680px;
 }
 
 .marketing .mkt-fade-text-accent {
   font-family: var(--mkt-font-serif);
-  font-style: italic;
-  color: var(--mkt-accent-purple);
+  color: var(--mkt-accent-orange);
 }
 
 /* ---------------------------------------------------------------- */

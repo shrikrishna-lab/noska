@@ -261,6 +261,10 @@ export async function refreshDesktopSession(): Promise<string | null> {
     if (r.status === "complete" && r.session) {
       // The server doesn't rotate the secret; keep presenting the same one.
       saveSession({ ...r.session, identity: r.session.identity ?? s.identity, refresh_secret: s.refresh_secret });
+      // Keep Realtime authorized with the newly minted token.
+      import("../supabase")
+        .then(({ supabase }) => supabase.realtime.setAuth(r.session!.access_token))
+        .catch(() => {});
       return r.session.access_token;
     }
     if (r.status === "unknown_code") clearSession();

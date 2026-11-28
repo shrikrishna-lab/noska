@@ -1,92 +1,94 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
     "connect-recommend": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "d9eb712dfa612977052804dc5f2ce3454a16e4d0c4d07065f59d87b5f435063f",
+      "computedHash": "d3c86ebd6ab35ea47d7a7a2f0e00b4e40ed560eb4b14be1c72ae3572f5eeece8",
       "wellKnownDigest": "sha256:d24b15cb93d8931e5ee37feafad06dfce3645559e76b1f395beb6873fb2cf978"
     },
     "connect-required-verification-information": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "289e0416bda85f6111d9125674c333ee899fcf88a97a9bfab394f6ee30cd6f5b",
+      "computedHash": "5cbc1c9cbc5f6b851c37f4a19995fe9fcffe796d63bef581615f047ce81c635e",
       "wellKnownDigest": "sha256:1637e446e1d0d9d2509de8f915844e0b10df546989c53407eb944817dea2ce7f"
     },
     "metronome": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "3a4a4c90fd437077a17265d251eb79007c5fd7ab7ce63a7a83ade867e5e69e3c",
+      "computedHash": "1e0f975f300aa76de2739446b7fd50ea07b6a7314027c3747d41fb38d722e646",
       "wellKnownDigest": "sha256:720dba693e49539a7c9b47df107005fab6d78c952ffaa13f253f837852db21c9"
     },
     "stripe-apps": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "264aefc35ac90ee6df5adb8d7cd34f5536f02b4471d61ba18e100cd9ca317d46",
+      "computedHash": "cdd7e7c698b3a8e33e2b1a6643865621cd5ee0c25d6539a4acf3b0d8e45f27a6",
       "wellKnownDigest": "sha256:22a8c565730a2ac59d3b1f53ab20944b6637934061d815070461e2a011d28bc4"
     },
     "stripe-best-practices": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "e9a13a7c87c67701153ab993815e64ce1af8c92702ce036bb89ac8e467f16a85",
+      "computedHash": "32342bdad4e16a3a673fdd919571570cf768f2fe8d54bdb32388bf3f8f41543e",
       "wellKnownDigest": "sha256:ba8fef6c4115301e41b99492496adcbefda2e196071d6652497f422197fb579a"
     },
     "stripe-directory": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "07ad90a28d62dcaab561413f97603bb9abb31c762c14b303ad7878eb6e2eab6a",
+      "computedHash": "5041375cd12d17d23ae69abe6b7034c458448e4970bf645115f285d4d12a78d5",
       "wellKnownDigest": "sha256:7fff24f219bc53d779bcdbddcbecac6b89972df53a56b9aff67918304d5f32b8"
     },
     "stripe-docs": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "ee4a51d34f11386fe6c9f991d5b2d32da69c851124a78a01403412bcf87e73d7",
+      "computedHash": "e4d4628efd7efb5558971920fcbf94176691fa279990a9a8b0833c12bf54bc0d",
       "wellKnownDigest": "sha256:354fb04e9c979223bfecabc994fff41c8da5b5ea155684f1b4ade3a6fed07bac"
     },
     "stripe-pay": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "e2e2a2ec4dedda239ab2500e691e0a211c53748e2b979e92d8e328c535aaf040",
+      "computedHash": "56e9faee3313a38a9c9472fe00e91f904efd6e1563daa11b168945b112adf8d3",
       "wellKnownDigest": "sha256:6648200e2ceb909ca1784f74c00a996f26df6d9eb3f4c6843d0468fdb5f10c58"
     },
     "stripe-projects": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "d5b674901c9eb8b1c21e9d3a22728f9a4e0a8a6e22737ce7c284ff8daa51a765",
+      "computedHash": "715032b349e3f18651981aecd18b422a1b85b80faa1f9bbfe5cdc1ee89d29be5",
       "wellKnownDigest": "sha256:5905176ef77e42d7914c794b589d38ff9da86849a54b681b1cfd46ddeafe0012"
     },
     "supabase": {
       "source": "supabase/agent-skills",
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
       "sourceType": "github",
       "skillPath": "skills/supabase/SKILL.md",
-      "computedHash": "61638e85394d2e39d1109cbf607593afb9733e0de19cdf0b52ec9bc32d95ea74"
+      "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1"
     },
     "supabase-postgres-best-practices": {
       "source": "supabase/agent-skills",
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
       "sourceType": "github",
       "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
-      "computedHash": "3639bed1f40b3fbadae79fee631c42c89b2d1f5c30b05d5aa3cca06422a6bbbc"
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505"
     },
     "typesafe-ai": {
       "source": "typesafe-ai/skills",
       "sourceType": "github",
       "skillPath": "skills/typesafe-ai/SKILL.md",
-      "computedHash": "a6ed7d8a3d2b2d962f8e44b17663767c433b7d1fc32d1ed0349a44f7372513e8"
+      "computedHash": "e2d1f6d68a1a79d44d401b9c6ba1afa042b14787ea8fdb0c78b8ff5f4740db80"
     },
     "upgrade-stripe": {
       "source": "docs.stripe.com",
       "sourceUrl": "https://docs.stripe.com",
       "sourceType": "well-known",
-      "computedHash": "fca59477f6e276880d64b8fb0963e7cf3067e04e332d96b15811061b4d7847cb",
+      "computedHash": "4acc73bdbd5a04957652f6d83270c1167aa0c1044ea72edd06646e96580e9278",
       "wellKnownDigest": "sha256:8a70f7bd8927aaa61d01883e607a4255e7d93ead0bfe5b3f342e10539d7469b2"
     }
   }

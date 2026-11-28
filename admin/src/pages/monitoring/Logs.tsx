@@ -43,24 +43,6 @@ export function MonitoringLogs() {
     );
   }
 
-  if (!logs || logs.length === 0) {
-    return (
-      <div className="p-6">
-        <PageHeader
-          title="Logs"
-          description="Platform audit trail and email delivery logs"
-          actions={
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-              <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-          }
-        />
-        <EmptyState title="No logs" description="No log entries match your filters." />
-      </div>
-    );
-  }
-
   return (
     <div className="p-6">
       <PageHeader
@@ -115,35 +97,41 @@ export function MonitoringLogs() {
         </CardContent>
       </Card>
 
-      <div className="space-y-1">
-        {logs.map((entry, i) => {
-          const LevelIcon = LEVEL_ICON[entry.level];
-          return (
-            <motion.div
-              key={entry.id}
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: Math.min(i * 0.01, 0.3) }}
-              className={`flex items-start gap-3 rounded-lg border bg-card px-4 py-2.5 transition-colors hover:bg-accent/50 ${entry.level === "error" ? "border-red-200 dark:border-red-900" : entry.level === "warn" ? "border-yellow-200 dark:border-yellow-900" : ""}`}
-            >
-              <LevelIcon className={`mt-0.5 h-4 w-4 shrink-0 ${entry.level === "error" ? "text-red-500" : entry.level === "warn" ? "text-yellow-500" : "text-muted-foreground"}`} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <Badge className={LEVEL_BADGE[entry.level]}>{entry.level}</Badge>
-                  <span className="text-xs text-muted-foreground">{entry.source.replace("_", " ")}</span>
-                  <span className="text-xs text-muted-foreground">{new Date(entry.timestamp).toLocaleTimeString()}</span>
-                </div>
-                <p className="mt-1 text-sm">{entry.message}</p>
-                {entry.detail && <p className="mt-0.5 text-xs text-muted-foreground">{entry.detail}</p>}
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
+      {!logs || logs.length === 0 ? (
+        <EmptyState title="No logs" description="No log entries match your filters." />
+      ) : (
+        <>
+          <div className="space-y-1">
+            {logs.map((entry, i) => {
+              const LevelIcon = LEVEL_ICON[entry.level];
+              return (
+                <motion.div
+                  key={entry.id}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: Math.min(i * 0.01, 0.3) }}
+                  className={`flex items-start gap-3 rounded-lg border bg-card px-4 py-2.5 transition-colors hover:bg-accent/50 ${entry.level === "error" ? "border-red-200 dark:border-red-900" : entry.level === "warn" ? "border-yellow-200 dark:border-yellow-900" : ""}`}
+                >
+                  <LevelIcon className={`mt-0.5 h-4 w-4 shrink-0 ${entry.level === "error" ? "text-red-500" : entry.level === "warn" ? "text-yellow-500" : "text-muted-foreground"}`} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Badge className={LEVEL_BADGE[entry.level]}>{entry.level}</Badge>
+                      <span className="text-xs text-muted-foreground">{entry.source.replace("_", " ")}</span>
+                      <span className="text-xs text-muted-foreground">{new Date(entry.timestamp).toLocaleTimeString()}</span>
+                    </div>
+                    <p className="mt-1 text-sm">{entry.message}</p>
+                    {entry.detail && <p className="mt-0.5 text-xs text-muted-foreground">{entry.detail}</p>}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
 
-      <p className="mt-4 text-center text-xs text-muted-foreground">
-        Showing {logs.length} entries (auto-refreshes every 15s)
-      </p>
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            Showing {logs.length} entries (auto-refreshes every 15s)
+          </p>
+        </>
+      )}
     </div>
   );
 }

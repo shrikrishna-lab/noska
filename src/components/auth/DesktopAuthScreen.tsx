@@ -20,6 +20,7 @@ import {
   subscribeBrowserAuth,
 } from "../../lib/desktop/browserAuth";
 import { devSignInLocal, isDevBypassAvailable } from "../../lib/devAuth";
+import { openExternal } from "../../lib/desktop/links";
 
 const TERMS_URL = "https://www.noska.me/terms";
 const PRIVACY_URL = "https://www.noska.me/privacy";
@@ -243,7 +244,13 @@ export default function DesktopAuthScreen() {
         <div className="flex items-center gap-4 mt-9">
           <a
             href={TERMS_URL}
-            onClick={(e) => { e.preventDefault(); import("../../lib/desktop/links").then(({ openExternal }) => void openExternal(TERMS_URL)); }}
+            onClick={(e) => {
+              e.preventDefault();
+              openExternal(TERMS_URL).catch((err) => {
+                console.error("Failed to open link:", err);
+                window.open(TERMS_URL, "_blank");
+              });
+            }}
             className="text-xs text-slate-400 hover:text-slate-600 transition"
           >
             Terms
@@ -251,7 +258,13 @@ export default function DesktopAuthScreen() {
           <span className="text-slate-300 text-xs">·</span>
           <a
             href={PRIVACY_URL}
-            onClick={(e) => { e.preventDefault(); import("../../lib/desktop/links").then(({ openExternal }) => void openExternal(PRIVACY_URL)); }}
+            onClick={(e) => {
+              e.preventDefault();
+              openExternal(PRIVACY_URL).catch((err) => {
+                console.error("Failed to open link:", err);
+                window.open(PRIVACY_URL, "_blank");
+              });
+            }}
             className="text-xs text-slate-400 hover:text-slate-600 transition"
           >
             Privacy

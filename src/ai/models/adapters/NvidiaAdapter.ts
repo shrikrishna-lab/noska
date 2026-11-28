@@ -20,28 +20,33 @@ export class NvidiaAdapter extends BaseProviderAdapter {
     }
 
     let models: NormalizedModel[] = [];
-    try {
-      const res = await this.fetchWithRetry(
-        `${baseUrl}/models`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
+    // NVIDIA NIM sends no CORS headers on /v1/models; in a browser context skip the
+    // direct fetch so DevTools doesn't log a blocked CORS preflight error every load.
+    const isBrowser = typeof window !== "undefined";
+    if (!isBrowser || !baseUrl.includes("integrate.api.nvidia.com")) {
+      try {
+        const res = await this.fetchWithRetry(
+          `${baseUrl}/models`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+            },
           },
-        },
-        { signal }
-      );
+          { signal }
+        );
 
-      if (res.ok) {
-        const data = await res.json();
-        const rawList = Array.isArray(data.data) ? data.data : [];
-        for (const item of rawList) {
-          const norm = this.normalizeModel(item);
-          if (norm) models.push(norm);
+        if (res.ok) {
+          const data = await res.json();
+          const rawList = Array.isArray(data.data) ? data.data : [];
+          for (const item of rawList) {
+            const norm = this.normalizeModel(item);
+            if (norm) models.push(norm);
+          }
         }
+      } catch {
+        // Fallback to top curated models if live models list is restricted
       }
-    } catch {
-      // Fallback to top curated models if live models list is restricted
     }
 
     if (models.length === 0) {

@@ -3,10 +3,10 @@ import { useRef } from 'react';
 import { useMarketingScrollContainer } from './useMarketingScrollContainer';
 
 const LINES = [
-  { text: 'Ideas become knowledge.' },
-  { text: 'Knowledge becomes structure.' },
-  { text: 'Your workspace should think with you.', accent: 'think with you' },
-  { text: 'Everything connected.' },
+  { text: 'Notes stay linked to the projects they belong to.' },
+  { text: 'Tasks stay synced with the docs that shaped them.' },
+  { text: 'Your workspace works with you.', accent: 'works with you' },
+  { text: 'Nothing gets lost in tabs.' },
 ];
 
 /**
@@ -18,7 +18,7 @@ const LINES = [
 export function ScrollFadeText() {
   return (
     <section className="mkt-fade-text-section mkt-container">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 48 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
         {LINES.map((line, i) => (
           <FadeLine key={i} line={line} />
         ))}
@@ -36,7 +36,7 @@ function FadeLine({ line }) {
     container: scrollContainer || undefined,
     offset: ['start 0.85', 'start 0.4', 'end 0.6', 'end 0.15'],
   });
-  const opacity = useTransform(scrollYProgress, [0, 0.3, 0.7, 1], [0.25, 1, 1, 0.25]);
+  const opacity = useTransform(scrollYProgress, [0, 0.3, 0.7, 1], [0.35, 1, 1, 0.35]);
   const y = useTransform(scrollYProgress, [0, 0.3], [14, 0]);
 
   const renderText = () => {

@@ -736,3 +736,24 @@
     width: auto;
   }
 }
+
+/* Editorial UI & Responsive Polish */
+.marketing .new-updated-page {
+  background-color: #faf9f6;
+  color: #1c1b18;
+  background-image: radial-gradient(circle at 50% 0%, rgba(227, 207, 179, 0.25) 0%, transparent 60%);
+  overflow-x: clip;
+}
+.marketing .nu-minimal-header {
+  border-bottom-color: #e8e4db;
+}
+.marketing .nu-header-badge {
+  background: #f8f6f0;
+  border-color: #dcd0bc;
+  color: #1c1b18;
+}
+@media (max-width: 640px) {
+  .marketing .nu-minimal-header {
+    padding: 48px 16px 28px;
+  }
+}

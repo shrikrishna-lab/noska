@@ -1,66 +1,133 @@
-import React from "react";
-import { Check, Sparkles } from "lucide-react";
+import React, { useState } from "react";
+import { motion } from "framer-motion";
+import { Check, ArrowRight, Loader2 } from "lucide-react";
 import { C } from "../../theme";
 import { useOnboarding } from "../../hooks/useOnboarding";
 
 const QUICK_ACTIONS = [
   { icon: "📝", label: "Write a page" },
-  { icon: "📊", label: "Create a database" },
-  { icon: "🤝", label: "Invite team" },
+  { icon: "📊", label: "Build a view" },
+  { icon: "🔌", label: "Connect MCP" },
 ];
 
 export default function DoneStep() {
   const { form, complete } = useOnboarding();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const workspaceName = form.workspaceName?.trim() || "Your workspace";
 
+  const handleLaunch = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await complete();
+    } catch (err: any) {
+      setSubmitError(err?.message || "Could not finish workspace setup. Please try again.");
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col items-center text-center gap-9">
-      <div className="flex flex-col items-center gap-6">
-        <div className="relative" style={{ animation: "bounceIn 0.5s ease" }}>
+    <div className="flex flex-col items-center text-center gap-7">
+      <div className="flex flex-col items-center gap-5">
+        <motion.div
+          className="relative"
+          initial={{ scale: 0.75, rotate: -8, opacity: 0 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 360, damping: 20 }}
+        >
           <div
-            className="w-[76px] h-[76px] rounded-2xl flex items-center justify-center text-3xl"
-            style={{ background: `linear-gradient(135deg,${C.purple},#4f46e5)`, boxShadow: "0 12px 40px rgba(124,58,237,0.35)" }}
+            className="w-[78px] h-[78px] rounded-2xl flex items-center justify-center text-3xl"
+            style={{ background: C.beige, border: `2px solid ${C.beigeDark}`, boxShadow: "0 14px 34px rgba(24,23,20,0.12)" }}
           >
             {form.workspaceIcon}
           </div>
-          <div
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.25, type: "spring", stiffness: 450, damping: 20 }}
             className="absolute -bottom-2 -right-2 w-7 h-7 rounded-full flex items-center justify-center border-2 border-white"
-            style={{ background: "#22c55e", animation: "popIn 0.4s 0.3s ease both" }}
+            style={{ background: "#168053" }}
           >
             <Check size={12} strokeWidth={3} className="text-white" />
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
+
         <div className="flex flex-col gap-2">
-          <h2 className="text-[22px] font-bold tracking-[-0.4px]" style={{ color: C.text }}>
-            {workspaceName} is ready 🎉
+          <h2 className="text-[26px] font-bold tracking-[-0.5px]" style={{ color: C.text }}>
+            {workspaceName} is live
           </h2>
-          <p className="text-sm leading-relaxed max-w-[300px]" style={{ color: C.muted }}>
-            You're all set. Start building something extraordinary with Noska.
+          <p className="text-sm leading-relaxed max-w-[320px]" style={{ color: C.muted }}>
+            Your handle, starter pages, and workspace preferences are locked in.
           </p>
         </div>
+
+        {/* Summary pills */}
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {form.username && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-mono font-semibold" style={{ background: "#fff", border: `1px solid ${C.border}`, color: C.text }}>
+              @{form.username}
+            </span>
+          )}
+          {form.teamSize && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{ background: "#fff", border: `1px solid ${C.border}`, color: C.muted }}>
+              {form.teamSize}
+            </span>
+          )}
+          {form.template && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{ background: C.purpleLight, color: C.text }}>
+              {form.template}
+            </span>
+          )}
+        </div>
       </div>
+
       <div className="w-full flex flex-col gap-3">
         <div className="grid grid-cols-3 gap-2">
           {QUICK_ACTIONS.map(({ icon, label }, i) => (
-            <button
+            <motion.div
               key={label}
-              className="flex flex-col items-center gap-2 px-3 py-4 rounded-xl transition-all duration-200 hover:shadow-md group"
-              style={{ background: "#fff", border: `1.5px solid ${C.border}`, animation: `fadeSlideIn 0.3s ease ${i * 80 + 300}ms both` }}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.06 }}
+              whileHover={{ y: -2 }}
+              className="flex flex-col items-center gap-2 px-3 py-3.5 rounded-2xl"
+              style={{ background: "#fff", border: `1px solid ${C.border}` }}
             >
               <span className="text-xl">{icon}</span>
-              <span className="text-xs leading-tight transition-colors" style={{ color: C.muted }}>{label}</span>
-            </button>
+              <span className="text-xs font-medium leading-tight" style={{ color: C.text }}>{label}</span>
+            </motion.div>
           ))}
         </div>
 
-        <button
-          onClick={complete}
-          className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold transition-all duration-200 hover:shadow-lg active:scale-[0.98]"
-          style={{ background: C.beige, color: "#5a3e20" }}
+        {submitError && (
+          <p className="text-xs font-medium" style={{ color: "#dc2626" }}>
+            {submitError}
+          </p>
+        )}
+
+        <motion.button
+          type="button"
+          onClick={handleLaunch}
+          disabled={submitting}
+          whileHover={submitting ? undefined : { y: -1, scale: 1.01 }}
+          whileTap={submitting ? undefined : { scale: 0.98 }}
+          transition={{ type: "spring", stiffness: 450, damping: 28 }}
+          className="w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-60"
+          style={{ background: "#181714", color: "#FAF8F4" }}
         >
-          <Sparkles size={16} />
-          Open {workspaceName}
-        </button>
+          {submitting ? (
+            <>
+              <Loader2 size={15} className="animate-spin" />
+              Registering @{form.username || "account"} &amp; creating workspace…
+            </>
+          ) : (
+            <>
+              Open {workspaceName} <ArrowRight size={15} />
+            </>
+          )}
+        </motion.button>
       </div>
     </div>
   );

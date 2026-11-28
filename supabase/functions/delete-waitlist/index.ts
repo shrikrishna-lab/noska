@@ -28,11 +28,12 @@ Deno.serve(async (req: Request) => {
     const sessionToken = authHeader.replace(/^Bearer\s+/i, "").trim()
     if (!sessionToken) return respond({ error: "Unauthorized" }, 401)
 
-    const { error: authErr } = await supabase.rpc("require_admin_role", {
+    const { data: adminData } = await supabase.rpc("require_admin_role", {
       p_token: sessionToken,
       p_min_role: "admin",
     })
-    if (authErr) return respond({ error: "Forbidden" }, 403)
+    if (!adminData) return respond({ error: "Forbidden" }, 403)
+    const adminId = adminData as string
 
     const body = await req.json()
     const waitlistId = body.waitlist_id as string | undefined
@@ -64,6 +65,22 @@ Deno.serve(async (req: Request) => {
       .eq("id", waitlistId)
 
     if (deleteErr) return respond({ error: "Database delete failed" }, 500)
+
+    // Insert into deleted_accounts so the admin panel Trash page shows it
+    if (entry) {
+      await supabase.from("deleted_accounts").insert({
+        id: entry.id,
+        original_id: entry.id,
+        account_type: "user",
+        name: entry.email || entry.id,
+        email: entry.email || null,
+        role: null,
+        metadata: { source: "waitlist_entry" },
+        deleted_by_admin_id: adminId,
+        deleted_by_name: adminId,
+        deleted_at: new Date().toISOString(),
+      })
+    }
 
     await supabase.rpc("recalculate_waitlist_positions")
 

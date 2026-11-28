@@ -62,25 +62,26 @@ export async function listWorkspaces(client: Client = supabase): Promise<Workspa
     if (userId) {
       const { data, error } = await client.from('workspaces')
         .select('id,name,owner_id,icon,color,created_at')
+        .is('deleted_at', null)
         .order('created_at', { ascending: true });
       if (!error && data) {
         const remoteRows = (data as WorkspaceRow[]).filter(row => row && isUuid(row.id));
-        // Merge remote and local rows, preferring server icon & color when set.
-        const map = new Map<string, WorkspaceRow>();
-        localRows.forEach(r => map.set(r.id, r));
-        remoteRows.forEach(r => {
-          const existing = map.get(r.id);
-          map.set(r.id, { ...r, icon: r.icon ?? existing?.icon, color: r.color ?? existing?.color });
-        });
-        const merged = Array.from(map.values()).sort((a, b) => 
-          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-        );
-        saveLocalWorkspaces(merged);
-        return merged;
+        // Authoritative server list when online + authenticated (prevents deleted ghosts)
+        const localById = new Map(localRows.map(r => [r.id, r]));
+        const synced = remoteRows.map(r => {
+          const cached = localById.get(r.id);
+          return {
+            ...r,
+            icon: r.icon ?? cached?.icon,
+            color: r.color ?? cached?.color,
+          };
+        }).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        saveLocalWorkspaces(synced);
+        return synced;
       }
     }
   } catch {
-    // Graceful fallback to local cache
+    // Graceful fallback to local cache when offline
   }
 
   // Fallback: If local cache is empty, check if there is an active workspace name to initialize default
@@ -122,27 +123,23 @@ export async function createWorkspaceRow(
     color: options?.color,
   };
 
-  try {
-    const userId = await getAuthUserId();
-    if (userId) {
-      localRow.owner_id = userId;
-      const { data, error } = await client.from('workspaces')
-        .insert({ name: trimmed, owner_id: userId, icon: options?.icon ?? null, color: options?.color ?? null })
-        .select('id,name,owner_id,icon,color,created_at')
-        .single();
-      if (error) {
-        if (isLimitError(error)) throw new WorkspaceLimitError(error.message);
-        // Supabase error: continue with local row to not block user
-      } else if (data) {
-        localRow.id = data.id;
-        localRow.created_at = data.created_at;
-        localRow.icon = (data as WorkspaceRow).icon ?? localRow.icon;
-        localRow.color = (data as WorkspaceRow).color ?? localRow.color;
-      }
+  const userId = await getAuthUserId().catch(() => null);
+  if (userId) {
+    localRow.owner_id = userId;
+    const { data, error } = await client.from('workspaces')
+      .insert({ name: trimmed, owner_id: userId, icon: options?.icon ?? null, color: options?.color ?? null })
+      .select('id,name,owner_id,icon,color,created_at')
+      .single();
+    if (error) {
+      if (isLimitError(error)) throw new WorkspaceLimitError(error.message);
+      throw new Error(error.message || 'Could not create workspace.');
     }
-  } catch (err) {
-    if (err instanceof WorkspaceLimitError) throw err;
-    // Otherwise continue and save locally
+    if (data) {
+      localRow.id = data.id;
+      localRow.created_at = data.created_at;
+      localRow.icon = (data as WorkspaceRow).icon ?? localRow.icon;
+      localRow.color = (data as WorkspaceRow).color ?? localRow.color;
+    }
   }
 
   // Save to local cache so it immediately shows up in workspace switcher
@@ -227,5 +224,81 @@ export async function renameWorkspace(id: string, name: string, client: Client =
   // Try updating in Supabase
   const { error } = await client.from('workspaces').update({ name: trimmed }).eq('id', id);
   if (error) throw error;
+}
+
+export async function updateWorkspace(
+  id: string,
+  patch: { name?: string; icon?: string | null; color?: string | null },
+  client: Client = supabase
+): Promise<void> {
+  if (!isUuid(id)) throw new Error('Invalid workspace.');
+  const payload: { name?: string; icon?: string | null; color?: string | null } = {};
+  if (patch.name !== undefined) {
+    const trimmed = patch.name.trim().slice(0, 80);
+    if (!trimmed) throw new Error('Workspace name is required.');
+    payload.name = trimmed;
+  }
+  if (patch.icon !== undefined) payload.icon = patch.icon;
+  if (patch.color !== undefined) payload.color = patch.color;
+  if (Object.keys(payload).length === 0) return;
+
+  const userId = await getAuthUserId().catch(() => null);
+  if (userId) {
+    const { error } = await client.from('workspaces').update(payload).eq('id', id);
+    if (error) throw error;
+  }
+
+  // Update local cache after authoritative write succeeds
+  const current = getLocalWorkspaces();
+  const target = current.find(r => r.id === id);
+  if (target) {
+    if (payload.name !== undefined) target.name = payload.name;
+    if (payload.icon !== undefined) target.icon = payload.icon ?? undefined;
+    if (payload.color !== undefined) target.color = payload.color ?? undefined;
+    saveLocalWorkspaces(current);
+  }
+}
+
+export async function deleteWorkspace(id: string, client: Client = supabase): Promise<void> {
+  if (!isUuid(id)) throw new Error('Invalid workspace.');
+  const current = getLocalWorkspaces();
+
+  const userId = await getAuthUserId().catch(() => null);
+  if (userId) {
+    // Check live DB workspace count rather than stale localStorage cache
+    const { data: liveRows } = await client
+      .from('workspaces')
+      .select('id')
+      .is('deleted_at', null);
+    if (Array.isArray(liveRows) && liveRows.length <= 1 && liveRows.some((r) => r.id === id)) {
+      throw new Error('You cannot delete your only workspace.');
+    }
+
+    // Clean up workspace pages & AI chats (best-effort)
+    try { await client.from('pages').delete().eq('workspace_id', id).eq('user_id', userId); } catch {}
+    try { await client.from('ai_chats').delete().eq('workspace_id', id).eq('user_id', userId); } catch {}
+
+    // Soft-delete so Admin Universal Trash & Restore can recover if needed;
+    // fall back to hard delete if soft-delete update is rejected.
+    const { error } = await client
+      .from('workspaces')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) {
+      const { error: hardErr } = await client
+        .from('workspaces')
+        .delete()
+        .eq('id', id);
+      if (hardErr) throw hardErr;
+    }
+  } else if (current.length <= 1) {
+    throw new Error('You cannot delete your only workspace.');
+  }
+
+  const next = current.filter(r => r.id !== id);
+  saveLocalWorkspaces(next);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('noska:workspace-deleted', { detail: { workspaceId: id } }));
+  }
 }
 

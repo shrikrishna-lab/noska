@@ -38,7 +38,7 @@ export function ScheduledEmails() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader
         title="Scheduled Emails"
         description={`${scheduled.length} campaigns scheduled`}

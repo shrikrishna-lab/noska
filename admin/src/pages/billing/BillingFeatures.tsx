@@ -9,13 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { useFeatureCatalog, useCreateFeature, useUpdateFeature } from "@/lib/billing-queries";
+import { useFeatureCatalog, useCreateFeature, useUpdateFeature, useDeleteFeature } from "@/lib/billing-queries";
 import toast from "react-hot-toast";
 
 export function BillingFeatures() {
   const catalog = useFeatureCatalog();
   const create = useCreateFeature();
   const update = useUpdateFeature();
+  const remove = useDeleteFeature();
   const [form, setForm] = useState({ feature_key: "", display_name: "", description: "", category: "general" });
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -31,7 +32,7 @@ export function BillingFeatures() {
   if (catalog.isLoading) return <LoadingState />;
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Feature Catalog" description="Central registry. Rename, recategorize, mark beta/deprecated without deploying code." />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
@@ -61,6 +62,13 @@ export function BillingFeatures() {
                   try { await update.mutateAsync({ id: r.id, patch: { is_deprecated: !r.is_deprecated }, reason: "admin toggle" }); toast.success("Updated"); }
                   catch { toast.error("Update failed"); }
                 }}>{r.is_deprecated ? "yes" : "no"}</Button>
+              ) },
+              { key: "id", label: "", render: (r) => (
+                <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
+                  if (!window.confirm(`Deprecate feature "${r.feature_key}"?`)) return;
+                  try { await remove.mutateAsync({ id: r.id, reason: "admin deprecated" }); toast.success("Feature deprecated"); }
+                  catch { toast.error("Deprecate failed"); }
+                }}>Deprecate</Button>
               ) },
             ]}
             data={catalog.data ?? []}

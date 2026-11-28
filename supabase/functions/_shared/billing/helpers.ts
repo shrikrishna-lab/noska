@@ -14,7 +14,7 @@ export function db() {
 export function allowedOrigin(req: Request): string {
   const o = req.headers.get("origin") || "";
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return o;
-  if (/^https:\/\/([\w-]+\.)?noska\.me$/.test(o)) return o;
+  if (/^https:\/\/([\w-]+\.)?noska\.me(:\d+)?$/.test(o)) return o;
   if (/^https:\/\/([\w-]+\.)?vercel\.app$/.test(o)) return o;
   if (/^tauri:\/\/localhost/.test(o)) return "tauri://localhost";
   return "https://app.noska.me";
@@ -339,7 +339,7 @@ export async function stripeWebhookValid(rawBody: string, header: string): Promi
 export function appOrigin(req: Request): string {
   const o = req.headers.get("origin") || "";
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return o;
-  if (/^https:\/\/([\w-]+\.)?noska\.me$/.test(o)) return o;
+  if (/^https:\/\/([\w-]+\.)?noska\.me(:\d+)?$/.test(o)) return o;
   if (/^https:\/\/([\w-]+\.)?vercel\.app$/.test(o)) return o;
   return Deno.env.get("SITE_URL") ?? "https://app.noska.me";
 }

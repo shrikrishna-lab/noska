@@ -139,13 +139,14 @@ export default function AgentWorkspace({ pages, currentUserId, onToast, toolCont
   }, [onToast]);
 
   return (
-    <div className="flex h-full bg-[var(--bg)]">
+    <div className="flex h-full bg-white text-[#1c1b18]">
       {/* Sidebar */}
-      <div className="w-52 border-r border-[var(--border)] shrink-0 flex flex-col">
-        <div className="p-4 border-b border-[var(--border)]">
-          <h2 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2"><Bot size={16} className="text-[var(--accent)]" /> Agents</h2>
+      <div className="w-56 border-r border-[#e8e4db] bg-[#f8f6f0] shrink-0 flex flex-col select-none">
+        <div className="px-4 pt-5 pb-3 border-b border-[#e8e4db]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">Intelligence</div>
+          <h2 className="text-lg font-normal font-serif text-[#1c1b18] flex items-center gap-2 mt-0.5"><Bot size={16} /> Agents</h2>
         </div>
-        <div className="flex-1 p-2 space-y-1">
+        <div className="flex-1 p-2.5 space-y-0.5">
           <TabButton icon={Bot} label="Custom Agents" active={tab === 'custom'} onClick={() => { setTab('custom'); setBuilder(null); }} count={agents.length} />
           <TabButton icon={History} label="Runs" active={tab === 'runs'} onClick={() => { setTab('runs'); setBuilder(null); }} />
           <TabButton icon={BrainCircuit} label="Memory" active={tab === 'memory'} onClick={() => { setTab('memory'); setBuilder(null); }} />
@@ -154,8 +155,8 @@ export default function AgentWorkspace({ pages, currentUserId, onToast, toolCont
           <TabButton icon={Globe} label="Agent Directory" active={tab === 'directory'} onClick={() => { setTab('directory'); setBuilder(null); }} />
           <TabButton icon={Settings} label="Agent Settings" active={tab === 'settings'} onClick={() => { setTab('settings'); setBuilder(null); }} />
         </div>
-        <div className="p-3 border-t border-[var(--border)]">
-          <button onClick={() => setBuilder("new")} className="flex items-center justify-center gap-1.5 w-full rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--accent)]/90 transition"><Plus size={13} /> New Agent</button>
+        <div className="p-3 border-t border-[#e8e4db]">
+          <button onClick={() => setBuilder("new")} className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#1c1b18] px-3 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"><Plus size={13} /> New Agent</button>
         </div>
       </div>
 
@@ -264,8 +265,8 @@ interface TabButtonProps {
 
 function TabButton({ icon: Icon, label, active, onClick, count }: TabButtonProps) {
   return (
-    <button onClick={onClick} className={`flex items-center gap-2 w-full px-3 py-2 rounded-lg text-xs font-medium transition ${active ? 'bg-[var(--accent)]/10 text-[var(--accent)]' : 'text-[var(--secondary)] hover:bg-[var(--hover)]'}`}>
-      <Icon size={14} /> {label} {count !== undefined && <span className="ml-auto text-[10px] text-[var(--muted)]">{count}</span>}
+    <button onClick={onClick} className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${active ? 'bg-[#ede8df] text-[#1c1b18]' : 'text-[#706c64] hover:bg-[#ede8df]/60 hover:text-[#1c1b18]'}`}>
+      <Icon size={14} /> {label} {count !== undefined && <span className="ml-auto text-[10px] text-[#8c887f]">{count}</span>}
     </button>
   );
 }
@@ -339,6 +340,8 @@ export function PersonalAgentView({ pages, onToast, toolContext }: { pages: unkn
         getContext: () => ({
           currentPage: toolContext?.currentPage as never,
           pages: ((toolContext?.pages?.length ? toolContext.pages : pages) ?? []) as never,
+          aiChats: (toolContext as { aiChats?: unknown } | undefined)?.aiChats as never,
+          activeChatId: (toolContext as { activeChatId?: unknown } | undefined)?.activeChatId as never,
           actions: (toolContext?.actions ?? {}) as never,
         }),
         instructions: [`You are ${name || 'Noska'} (${personality} personality). ${instructions}${planMode ? ' Propose a plan first and wait for confirmation before changing anything.' : ''}`],

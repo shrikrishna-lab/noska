@@ -166,19 +166,31 @@ export function WorkspaceMembersModal({
         )}
 
         <div className="max-h-[240px] overflow-y-auto space-y-1">
-          <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/5">
-            <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-[11px] font-bold text-white shrink-0">
-              {(workspace.owner_id || "?").charAt(0).toUpperCase()}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold truncate">Owner</div>
-              <div className="text-[10px] text-neutral-400 truncate">{workspace.owner_id}</div>
-            </div>
-          </div>
+          {(() => {
+            const ownerEntry = members.find((m) => m.user_id === workspace.owner_id);
+            const ownerLabel = ownerEntry?.username
+              ? `@${ownerEntry.username}`
+              : ownerEntry?.user_name || "Owner";
+            const ownerInitial = (ownerEntry?.username || ownerEntry?.user_name || workspace.owner_id || "?").charAt(0).toUpperCase();
+            return (
+              <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/5">
+                <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-[11px] font-bold text-white shrink-0">
+                  {ownerInitial}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold truncate">{ownerLabel}</span>
+                    <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Owner</span>
+                  </div>
+                  <div className="text-[10px] text-neutral-400 truncate">{workspace.owner_id}</div>
+                </div>
+              </div>
+            );
+          })()}
           {loading ? (
             <div className="px-2 py-3 text-[11px] text-neutral-400">Loading members…</div>
           ) : (
-            members.map((m) => (
+            members.filter((m) => m.user_id !== workspace.owner_id).map((m) => (
               <div key={m.user_id} className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/5">
                 <div className="h-7 w-7 rounded-full bg-neutral-300 dark:bg-neutral-700 flex items-center justify-center text-[11px] font-bold text-white shrink-0">
                   {((m.username || m.user_name || m.user_id) || "?").charAt(0).toUpperCase()}

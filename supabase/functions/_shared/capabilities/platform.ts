@@ -18,10 +18,11 @@ import {
   planTemplateInstantiation, canonicalWebhookPayload, signWebhook,
   generateWebhookSecret, webhookRetryDelayMs,
   validatePluginManifest, pluginPermissionGranted,
-  redirectUriAllowed, scopeSubset, pkceChallengeS256,
+  redirectUriAllowed, scopeSubset, pkceChallengeS256, sha256Hex,
   isValidEventType, OAUTH_CODE_TTL_MS, OAUTH_ACCESS_TTL_MS,
   EVENT_TYPES,
 } from "../core/pure.ts";
+import { assertSafePublicHttpsUrl } from "../core/ssrf.ts";
 
 /* ─── Workspaces ────────────────────────────────────────────────────────── */
 
@@ -457,8 +458,10 @@ export const webhooks = {
     let responseStatus: number | null = null;
     let errText: string | null = null;
     try {
+      await assertSafePublicHttpsUrl(String(endpoint.url));
       const res = await fetch(String(endpoint.url), {
         method: "POST",
+        redirect: "error",
         headers: {
           "Content-Type": "application/json",
           "X-Noska-Event-Id": eventId,
@@ -553,7 +556,7 @@ export const plugins = {
 
   async registerManifest(manifestInput: unknown, publisher: string) {
     const res = validatePluginManifest(manifestInput);
-    if (!res.ok) throw errors.validation(`Invalid manifest: ${res.errors.join("; ")}`);
+    if (res.ok === false) throw errors.validation(`Invalid manifest: ${res.errors.join("; ")}`);
     const m = res.manifest;
     const ins = {
       id: m.id, publisher, name: m.name, version: m.version, description: m.description ?? "",

@@ -15,15 +15,15 @@ export function PrimaryBtn({ onClick, disabled, children, fullWidth }: PrimaryBt
       type="button"
       onClick={onClick}
       disabled={disabled}
-      whileHover={disabled ? undefined : { scale: 1.02 }}
+      whileHover={disabled ? undefined : { y: -1, scale: 1.015 }}
       whileTap={disabled ? undefined : { scale: 0.97 }}
-      transition={{ type: "spring", stiffness: 450, damping: 28 }}
-      className={`${fullWidth ? "w-full" : ""} group relative flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl overflow-hidden transition-shadow duration-200 hover:shadow-lg disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer`}
-      style={{ background: `linear-gradient(135deg, ${C.purple} 0%, #4f46e5 100%)`, color: "#fff" }}
+      transition={{ type: "spring", stiffness: 460, damping: 28 }}
+      className={`${fullWidth ? "w-full" : ""} group relative flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl overflow-hidden transition-shadow duration-200 hover:shadow-md disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer`}
+      style={{ background: "#181714", color: "#FAF8F4" }}
     >
       <div
         className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-        style={{ background: "linear-gradient(135deg,#6d28d9,#4338ca)" }}
+        style={{ background: "#2b2924" }}
       />
       <span className="relative flex items-center gap-2">{children}</span>
     </motion.button>
@@ -40,9 +40,9 @@ export function SecondaryBtn({ onClick, children }: SecondaryBtnProps) {
     <motion.button
       type="button"
       onClick={onClick}
-      whileHover={{ scale: 1.02 }}
+      whileHover={{ scale: 1.015 }}
       whileTap={{ scale: 0.97 }}
-      transition={{ type: "spring", stiffness: 450, damping: 28 }}
+      transition={{ type: "spring", stiffness: 460, damping: 28 }}
       className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl transition-colors duration-150 hover:bg-black/5 cursor-pointer"
       style={{ color: C.muted }}
     >

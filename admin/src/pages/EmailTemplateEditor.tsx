@@ -325,7 +325,7 @@ export function EmailTemplateEditor() {
   if (!template) return <div className="p-6 text-center text-muted-foreground">Template not found</div>;
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader title="Edit Template" description={template.name}>
         <div className="flex gap-2">
           <VersionHistory templateId={id!} onRestore={(htmlContent, restoredBlocks) => {

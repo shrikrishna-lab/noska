@@ -155,4 +155,5 @@ export interface OverviewMetrics {
   resendStatus: "operational" | "degraded" | "outage" | "unknown";
   sentryStatus: "operational" | "degraded" | "outage" | "unknown";
   posthogStatus: "operational" | "degraded" | "outage" | "unknown";
+  posthogError?: string | null;
 }

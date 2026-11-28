@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { isMissingRpcError, rememberRecentOpId } from "./syncEngine";
 import type { Block, LineageEntry } from "../../types/blocks";
 export type { Block, LineageEntry };
 import type {
@@ -74,6 +75,9 @@ export interface Page {
   lineage: LineageEntry[];
   updatedAt?: string | null;
   createdAt?: string | null;
+  version?: number;
+  deletedAt?: string | null;
+  lastOpId?: string | null;
   /** Ordered list of child page ids — NOT a `pages` table column (grepped
    * types/supabase.ts's `pages` Row/Insert/Update: no `content` field
    * exists there). This is a purely client-side, session-computed field:
@@ -480,6 +484,85 @@ export async function savePages(pages: PageInput[], userId: string): Promise<voi
     .upsert(dbPages, { onConflict: "id" });
   if (error) throw error;
   invalidatePageBodies(userId);
+}
+
+export async function savePageOptimistic(
+  page: PageInput,
+  userId: string,
+  expectedVersion: number | null | undefined,
+  opId: string,
+): Promise<{ status: "ok" | "conflict"; row?: Page }> {
+  requireOwner(userId);
+  rememberRecentOpId(opId);
+  const dbPage = { ...mapPageToDb(page), user_id: userId };
+  try {
+    const { data, error } = await supabase.rpc("rpc_upsert_page" as never, {
+      p_page: dbPage,
+      p_expected_version: expectedVersion ?? null,
+      p_op_id: opId,
+    } as never);
+    if (error) {
+      if (isMissingRpcError(error)) {
+        await savePage(page, userId);
+        return { status: "ok" };
+      }
+      throw error;
+    }
+    invalidatePageBodies(userId);
+    const result = data as { status?: string; row?: Tables<"pages">; server_row?: Tables<"pages"> } | null;
+    if (result?.status === "conflict") {
+      return {
+        status: "conflict",
+        row: result.server_row ? mapPageFromDb(result.server_row) : undefined,
+      };
+    }
+    return {
+      status: "ok",
+      row: result?.row ? mapPageFromDb(result.row) : undefined,
+    };
+  } catch (err) {
+    if (isMissingRpcError(err)) {
+      await savePage(page, userId);
+      return { status: "ok" };
+    }
+    throw err;
+  }
+}
+
+export async function trashPageSubtreeRemote(
+  pageId: string,
+  trashed: boolean,
+  expectedVersion: number | null | undefined,
+  opId: string,
+): Promise<{ status: "ok" | "conflict"; rows?: Page[]; serverRow?: Page }> {
+  rememberRecentOpId(opId);
+  try {
+    const { data, error } = await supabase.rpc("rpc_trash_page_subtree" as never, {
+      p_page_id: pageId,
+      p_trashed: trashed,
+      p_expected_version: expectedVersion ?? null,
+      p_op_id: opId,
+    } as never);
+    if (error) {
+      if (isMissingRpcError(error)) return { status: "ok" };
+      throw error;
+    }
+    invalidatePageBodies();
+    const res = data as { status?: string; rows?: Tables<"pages">[]; server_row?: Tables<"pages"> } | null;
+    if (res?.status === "conflict") {
+      return {
+        status: "conflict",
+        serverRow: res.server_row ? mapPageFromDb(res.server_row) : undefined,
+      };
+    }
+    return {
+      status: "ok",
+      rows: Array.isArray(res?.rows) ? res.rows.map(mapPageFromDb) : undefined,
+    };
+  } catch (err) {
+    if (isMissingRpcError(err)) return { status: "ok" };
+    throw err;
+  }
 }
 
 /** Updates a shared page's content WITHOUT ever touching `user_id` —
@@ -988,12 +1071,13 @@ export async function suggestAvailableUsernames(
   const candidates = Array.from(new Set([
     `${base}_1`, `${base}_2`, `${base}_2026`, `${base}_app`, `${base}_noska`,
   ])).filter(isValidUsernameFormat);
-  const available: string[] = [];
-  for (const candidate of candidates) {
-    if (available.length >= limit) break;
-    if (await isUsernameAvailable(candidate, excludeUserId)) available.push(candidate);
-  }
-  return available;
+  const checks = await Promise.all(
+    candidates.map(async (candidate) => ({
+      candidate,
+      ok: await isUsernameAvailable(candidate, excludeUserId).catch(() => false),
+    }))
+  );
+  return checks.filter((c) => c.ok).map((c) => c.candidate).slice(0, limit);
 }
 
 /** Typed access to the security-definer user-directory RPCs (20260911200000).
@@ -1015,11 +1099,25 @@ function directoryRpc(fn: "search_user_directory" | "lookup_user_directory", arg
  * existing username (e.g. replaying onboarding, or re-focusing the field
  * without changing it): without this, a user's own row would always make
  * their current username look "taken" to themselves. */
-export async function isUsernameAvailable(username: string, excludeUserId?: string): Promise<boolean> {
-  const normalized = normalizeUsername(username);
-  if (!USERNAME_PATTERN.test(normalized)) return false;
+export type UsernameStatus = "available" | "owned" | "taken" | "invalid";
 
-  // Direct check first (fastest)
+export async function checkUsernameAvailability(
+  username: string,
+  excludeUserId?: string,
+): Promise<UsernameStatus> {
+  const normalized = normalizeUsername(username);
+  if (!USERNAME_PATTERN.test(normalized)) return "invalid";
+
+  // Check directory RPC first (security definer — sees ALL users, not just current owner)
+  try {
+    const { data, error } = await directoryRpc("lookup_user_directory", { p_username: normalized })
+      .maybeSingle();
+    if (!error && data) {
+      return excludeUserId && data.user_id === excludeUserId ? "owned" : "taken";
+    }
+  } catch {}
+
+  // Fallback direct check for current user's own row
   try {
     const { data } = await supabase
       .from("user_profiles")
@@ -1027,19 +1125,16 @@ export async function isUsernameAvailable(username: string, excludeUserId?: stri
       .eq("username", normalized)
       .maybeSingle();
     if (data) {
-      return excludeUserId ? data.user_id === excludeUserId : false;
+      return excludeUserId && data.user_id === excludeUserId ? "owned" : "taken";
     }
   } catch {}
 
-  try {
-    const { data, error } = await directoryRpc("lookup_user_directory", { p_username: normalized })
-      .maybeSingle();
-    if (!error && data) {
-      return excludeUserId ? data.user_id === excludeUserId : false;
-    }
-  } catch {}
+  return "available";
+}
 
-  return true;
+export async function isUsernameAvailable(username: string, excludeUserId?: string): Promise<boolean> {
+  const status = await checkUsernameAvailability(username, excludeUserId);
+  return status === "available" || status === "owned";
 }
 
 /** Sets/changes a user's username. Re-validates format and re-checks
@@ -1324,10 +1419,11 @@ export async function detectLocationFromIp(): Promise<Partial<UserProfileInput> 
 
 export async function upsertUserProfile(profile: UserProfileInput): Promise<Tables<"user_profiles"> | null> {
   requireOwner(profile?.userId);
+  const normalizedEmail = profile.email ? profile.email.trim().toLowerCase() : null;
   const payload: TablesInsert<"user_profiles"> = {
     user_id: profile.userId,
     user_name: profile.userName || "Workspace User",
-    email: profile.email || null,
+    email: normalizedEmail,
     avatar_url: profile.avatarUrl || null,
     bio: profile.bio || null,
     // `onboarding_complete` / `use_case` / `workspace_name` are only included
@@ -1376,7 +1472,20 @@ export async function upsertUserProfile(profile: UserProfileInput): Promise<Tabl
     .upsert(payload, { onConflict: "user_id" })
     .select()
     .maybeSingle();
-  if (error) throw error;
+  if (error) {
+    if (error.code === "23505" && normalizedEmail) {
+      const escapedEmail = normalizedEmail.replace(/[%_\\]/g, "\\$&");
+      const { data: existing } = await supabase
+        .from("user_profiles")
+        .select("*")
+        .ilike("email", escapedEmail)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (existing) return existing as Tables<"user_profiles">;
+    }
+    throw error;
+  }
   return data;
 }
 
@@ -2158,6 +2267,9 @@ export function mapPageFromDb(db: Tables<"pages">): Page {
     lineage: (db.lineage as unknown as LineageEntry[]) || [],
     updatedAt: db.updated_at,
     createdAt: db.created_at,
+    version: (db as { version?: number }).version,
+    deletedAt: (db as { deleted_at?: string | null }).deleted_at ?? null,
+    lastOpId: (db as { last_op_id?: string | null }).last_op_id ?? null,
     // Restored layout and positioning fields
     iconSize: meta.iconSize,
     iconPadding: meta.iconPadding,

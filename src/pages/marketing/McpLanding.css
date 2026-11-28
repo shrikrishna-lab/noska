@@ -589,3 +589,17 @@ h2 {
   transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease, filter .2s ease;
 }
 .mcp-deeplink:hover { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 16px 40px rgba(46, 95, 143, .36); }
+
+/* Smoothness & Mobile Hardening */
+.mcp-page {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+.mcp-page a,
+.mcp-page button {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mcp-page { scroll-behavior: auto; }
+  .mcp-page * { transition-duration: 0.01ms !important; }
+}

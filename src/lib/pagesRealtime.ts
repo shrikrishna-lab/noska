@@ -12,6 +12,10 @@ export interface PagesRealtimeHandlers {
   onPageUpsert: (page: Page) => void;
   /** DELETE on a page owned by the user (hard delete — trash is a soft flag). */
   onPageDelete: (pageId: string) => void;
+  /** Fired when channel subscribes or reconnects after an error/timeout/close. */
+  onSubscribed?: () => void;
+  /** Fired when channel hits CHANNEL_ERROR, TIMED_OUT, or CLOSED. */
+  onChannelIssue?: (status: string) => void;
 }
 
 /**
@@ -54,10 +58,42 @@ export function subscribeToPages(userId: string, handlers: PagesRealtimeHandlers
       }
     )
     .subscribe((status) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      if (status === "SUBSCRIBED") {
+        handlers.onSubscribed?.();
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         console.warn(`[pagesRealtime] channel for user ${userId}: ${status}`);
+        handlers.onChannelIssue?.(status);
       }
     });
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}
+
+export function subscribeToWorkspaces(
+  userId: string,
+  onWorkspaceChanged: () => void,
+): () => void {
+  const channel: RealtimeChannel = supabase
+    .channel(`workspaces:owner:${userId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "workspaces",
+        filter: `owner_id=eq.${userId}`,
+      },
+      () => {
+        try {
+          onWorkspaceChanged();
+        } catch (e) {
+          console.warn("[pagesRealtime] failed to process workspace change:", e);
+        }
+      },
+    )
+    .subscribe();
 
   return () => {
     void supabase.removeChannel(channel);

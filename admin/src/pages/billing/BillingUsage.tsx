@@ -30,7 +30,7 @@ export function BillingUsage() {
   if (usage.isLoading) return <LoadingState />;
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Usage & AI Credits" description="Consumption by user, workspace, feature and billing period." />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {totals.slice(0, 8).map(([k, v]) => (

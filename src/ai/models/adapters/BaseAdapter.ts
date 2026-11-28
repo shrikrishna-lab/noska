@@ -238,10 +238,13 @@ export abstract class BaseProviderAdapter implements ProviderAdapter {
     const override = KNOWN_MODEL_OVERRIDES[modelId] || KNOWN_MODEL_OVERRIDES[`${this.provider}/${modelId}`];
     const rawCaps = raw?.capabilities;
     const rawModalities: string[] = Array.isArray(raw?.supported_modalities) ? raw.supported_modalities : [];
+    const rawOutputModalities: string[] = Array.isArray(raw?.architecture?.output_modalities)
+      ? raw.architecture.output_modalities
+      : Array.isArray(raw?.output_modalities) ? raw.output_modalities : [];
     const rawMethods: string[] = Array.isArray(raw?.supportedGenerationMethods) ? raw.supportedGenerationMethods : [];
 
     const id = (modelId || "").toLowerCase();
-    const isImageGen = id.includes("dall-e") || id.includes("gpt-image") || id.includes("imagen") || id.includes("flux") || id.includes("sdxl") || rawModalities.includes("image_generation") || rawMethods.includes("predict") || rawMethods.includes("generateImage");
+    const isImageGen = id.includes("dall-e") || id.includes("gpt-image") || id.includes("imagen") || id.includes("flux") || id.includes("sdxl") || rawModalities.includes("image_generation") || rawOutputModalities.includes("image") || rawMethods.includes("predict") || rawMethods.includes("generateImage");
     const isEmbeddings = id.includes("embedding") || id.includes("embed") || id.includes("ada-002");
 
     // Vision

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BrandIcon } from "@/components/ui/BrandIcon";
+import { IntegrationErrorNotice } from "@/components/ui/IntegrationErrorNotice";
 import { useOverviewMetrics } from "@/lib/monitoring/hooks";
 import { formatNumber } from "@/lib/utils";
 
@@ -38,7 +39,7 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 export function MonitoringOverview() {
-  const { data: metrics, isLoading } = useOverviewMetrics();
+  const { data: metrics, isLoading, refetch, isRefetching } = useOverviewMetrics();
 
   if (isLoading) {
     return (
@@ -81,8 +82,8 @@ export function MonitoringOverview() {
         title="Operations Center"
         description="System health and key metrics at a glance"
         actions={
-          <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-            <Activity className="mr-2 h-4 w-4" />
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
+            <Activity className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         }
@@ -96,6 +97,18 @@ export function MonitoringOverview() {
           Auto-refreshing every 30s
         </Badge>
       </div>
+
+      {metrics.posthogError && (
+        <div className="mb-6">
+          <IntegrationErrorNotice
+            service="PostHog"
+            error={new Error(metrics.posthogError)}
+            notConfiguredHint="Set POSTHOG_PERSONAL_TOKEN (with the query:read scope) and POSTHOG_PROJECT_ID on the monitoring-posthog edge function."
+            onRetry={() => refetch()}
+            isRetrying={isRefetching}
+          />
+        </div>
+      )}
 
       <motion.div variants={container} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {kpis.map((kpi) => (

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, Camera, MapPin, AtSign, Mail, Loader2, Check, Sparkles, UserRound,
@@ -86,9 +87,12 @@ export default function ProfileModal({
     }
   }, [open, currentUsername, loadProfile]);
 
-  // Escape to close
+  // Escape to close & clear any stale body pointer-events lock from menus/dialogs
   useEffect(() => {
     if (!open) return;
+    if (typeof document !== "undefined" && document.body.style.pointerEvents === "none") {
+      document.body.style.pointerEvents = "";
+    }
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -205,15 +209,17 @@ export default function ProfileModal({
   const displayUsername = currentUsername ? `@${currentUsername}` : "@username";
   const locationString = [city, state, country].filter(Boolean).join(", ") || "Location not set";
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 p-4 bg-black/45 backdrop-blur-md saturate-[120%] flex items-center justify-center select-none"
-          onMouseDown={onClose}
+          className="fixed inset-0 z-[9999] p-4 bg-black/45 backdrop-blur-md saturate-[120%] flex items-center justify-center select-none pointer-events-auto"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
         >
           {/* Subtle soft localized glow behind the card */}
           <div
@@ -253,11 +259,12 @@ export default function ProfileModal({
                   className="flex flex-col justify-between min-h-[460px]"
                 >
                   {/* Top Bar: Share Button + Close Button */}
-                  <div className="relative flex items-center justify-end w-full gap-2 mb-1">
+                  <div className="relative z-20 flex items-center justify-end w-full gap-2 mb-1 pointer-events-auto">
                     <motion.button
+                      type="button"
                       whileHover={{ scale: 1.08 }}
                       whileTap={{ scale: 0.9 }}
-                      onClick={handleShareProfile}
+                      onClick={(e) => { e.stopPropagation(); void handleShareProfile(); }}
                       className="grid h-10 w-10 place-items-center rounded-full bg-white/70 hover:bg-white text-[#1e293b] border border-black/[0.04] shadow-sm hover:shadow transition cursor-pointer"
                       title="Share profile"
                     >
@@ -269,9 +276,11 @@ export default function ProfileModal({
                     </motion.button>
 
                     <motion.button
+                      type="button"
                       whileHover={{ scale: 1.08 }}
                       whileTap={{ scale: 0.9 }}
-                      onClick={onClose}
+                      onClick={(e) => { e.stopPropagation(); onClose(); }}
+                      aria-label="Close profile"
                       className="grid h-10 w-10 place-items-center rounded-full bg-black/5 hover:bg-black/10 text-slate-600 transition cursor-pointer"
                       title="Close"
                     >
@@ -566,6 +575,7 @@ export default function ProfileModal({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

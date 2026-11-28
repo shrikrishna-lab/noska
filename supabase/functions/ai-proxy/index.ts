@@ -15,6 +15,10 @@
 //  - Response bodies (including SSE streams) are passed through untouched
 //    with permissive CORS headers so the browser can read them
 
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js";
+import { verifyClerkJwt } from "../_shared/core/clerk_jwt.ts";
+
 const UPSTREAM: Record<string, { base: string; auth: "bearer" | "x-api-key" | "x-goog" }> = {
   openrouter: { base: "https://openrouter.ai/api/v1", auth: "bearer" },
   anthropic: { base: "https://api.anthropic.com/v1", auth: "x-api-key" },
@@ -75,6 +79,38 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json(401, { error: "ai-proxy: missing x-noska-provider-key header" });
   }
 
+  // Enforce AI kill switch & optional Clerk JWT + per-user rate limit
+  const sbUrl = Deno.env.get("SUPABASE_URL");
+  const sbServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (sbUrl && sbServiceKey) {
+    const admin = createClient(sbUrl, sbServiceKey, { auth: { persistSession: false } });
+    const { data: switches } = await admin
+      .from("ai_kill_switches")
+      .select("scope,enabled,reason")
+      .in("scope", ["global", "ai_proxy", "voice"])
+      .eq("enabled", false)
+      .limit(1);
+    if (switches && switches.length > 0) {
+      return json(503, { error: switches[0].reason || "AI services are temporarily paused." });
+    }
+
+    const clerkHeader = req.headers.get("x-noska-clerk-token") || "";
+    if (clerkHeader) {
+      const sub = await verifyClerkJwt(clerkHeader).catch(() => null);
+      if (!sub) {
+        return json(401, { error: "ai-proxy: invalid Clerk token" });
+      }
+      const { data: rl } = await admin.rpc("consume_api_rate_limit", {
+        p_key_id: `ai-proxy:${sub}`,
+        p_limit: 60,
+        p_window_seconds: 60,
+      });
+      if (rl === false) {
+        return json(429, { error: "ai-proxy: rate limit exceeded" });
+      }
+    }
+  }
+
   const headers = new Headers();
   if (upstream.auth === "bearer") headers.set("Authorization", `Bearer ${providerKey}`);
   else if (upstream.auth === "x-api-key") headers.set("x-api-key", providerKey);
@@ -96,7 +132,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     upstreamRes = await fetch(target, {
       method: req.method,
       headers,
-      body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.text(),
+      body: req.method === "GET" ? undefined : await req.text(),
     });
   } catch (err) {
     return json(502, { error: `ai-proxy: upstream unreachable: ${err instanceof Error ? err.message : "unknown"}` });

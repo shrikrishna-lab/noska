@@ -16,7 +16,7 @@ vi.mock("@clerk/react", () => ({
   useAuth: () => authState,
 }));
 
-const platform = { isDesktop: () => false };
+const platform: { isDesktop: () => boolean } = vi.hoisted(() => ({ isDesktop: (): boolean => false }));
 vi.mock("../../lib/desktop/platform", () => ({
   isDesktop: () => platform.isDesktop(),
 }));
@@ -44,11 +44,11 @@ beforeEach(() => {
 });
 
 describe("MarketingShell", () => {
-  it("desktop: renders the app regardless of auth state (never marketing)", () => {
+  it("desktop: renders the app regardless of auth state (never marketing)", async () => {
     platform.isDesktop = () => true;
     authState.isLoaded = false;
     renderAt("/");
-    expect(screen.getByTestId("app-root")).toBeTruthy();
+    expect(await screen.findByTestId("app-root")).toBeTruthy();
     expect(screen.queryByTestId("marketing-layout")).toBeNull();
   });
 

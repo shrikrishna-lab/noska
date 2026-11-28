@@ -17,7 +17,7 @@ export function BillingCustomers() {
     !q || `${c.user_id} ${c.email ?? ""} ${c.name ?? ""}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Customers & Invoices" description="Billing profiles with country, GSTIN and invoice history." />
       <div className="mb-4">
         <Input className="max-w-xs" placeholder="Search customer…" value={q} onChange={(e) => setQ(e.target.value)} />

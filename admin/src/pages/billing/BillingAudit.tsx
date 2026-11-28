@@ -8,7 +8,7 @@ export function BillingAudit() {
   const audit = useBillingAudit();
   if (audit.isLoading) return <LoadingState />;
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Billing Audit Log" description="Every admin and billing mutation: actor, target, before/after, reason." />
       <DataTable
         columns={[

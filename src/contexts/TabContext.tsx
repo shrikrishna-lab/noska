@@ -40,7 +40,8 @@ export const VIEW_META: Record<string, { icon: string; title: string }> = {
   shared: { icon: "👥", title: "Shared" },
   teamspace: { icon: "🏢", title: "Teamspace" },
   companyHome: { icon: "🏢", title: "Company" },
-  companySettings: { icon: "⚙️", title: "Company Settings" }
+  companySettings: { icon: "⚙️", title: "Company Settings" },
+  spaces: { icon: "🧩", title: "Noska Spaces" }
 };
 
 interface TabContextValue {

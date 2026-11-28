@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase, SUPABASE_ENABLED, getAdminToken } from "./supabase";
 import { subscribeRealtime, subscribeRealtimeInvalidation } from "./realtime";
 import { adminApi } from "./admin-api";
-import type { SupportTicket, SupportMessage, BannedUser, DeletedAccount, DemoRequest } from "./types";
+import type { SupportTicket, SupportMessage, BannedUser, DeletedAccount, DemoRequest, AdminTrashItem, FeatureRequestItem } from "./types";
 import type { FeatureFlag, FeedbackItem, EmailCampaign, RoadmapItem, Integration, ApiKey, NotificationItem } from "./types";
 
 function token(): string {
@@ -268,6 +268,7 @@ export function useUserSessions(clerkId: string | undefined) {
 // ── Pages / Workspaces ──
 export interface PageRow {
   id: string; title: string; user_id: string | null;
+  workspace_id?: string | null;
   created_at: string | null; updated_at: string | null;
   trashed: boolean; blocks: unknown;
 }
@@ -275,6 +276,22 @@ export function usePages() {
   return useQuery({
     queryKey: ["admin", "pages"],
     queryFn: () => adminSelect<PageRow>("pages", "id,title,user_id,created_at,updated_at,trashed", { order: "created_at desc" }),
+  });
+}
+
+export function usePageDetail(pageId: string | null) {
+  return useQuery({
+    queryKey: ["admin", "pages", "detail", pageId],
+    queryFn: async () => {
+      if (!pageId) return null;
+      const rows = await adminSelect<PageRow>(
+        "pages",
+        "id,title,blocks,user_id,created_at,updated_at,trashed",
+        { eq: ["id", pageId], limit: 1 },
+      );
+      return rows[0] ?? null;
+    },
+    enabled: !!pageId,
   });
 }
 
@@ -861,12 +878,41 @@ export function useDeleteTeam() {
 
 // ── Workspaces ──
 export interface DbWorkspace {
-  id: string; name: string; owner_id: string | null; created_at: string; updated_at: string;
+  id: string;
+  name: string;
+  owner_id: string | null;
+  icon?: string | null;
+  color?: string | null;
+  deleted_at?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 export function useWorkspaces() {
   return useQuery({
     queryKey: ["admin", "workspaces"],
     queryFn: () => adminSelect<DbWorkspace>("workspaces", "*", { order: "created_at desc" }),
+  });
+}
+
+export function useCreateWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { name: string; owner_id?: string | null; icon?: string | null; color?: string | null }) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_insert", {
+        p_session_token: token(),
+        p_table: "workspaces",
+        p_data: {
+          name: data.name,
+          owner_id: data.owner_id || null,
+          icon: data.icon || "🗂️",
+          color: data.color || null,
+        },
+        p_min_role: "support",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "workspaces"] }),
   });
 }
 
@@ -1228,7 +1274,10 @@ export function useDeleteUserData() {
     mutationFn: async (user_id: string) => {
       await adminApi.users.delete(user_id);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "users"] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      qc.invalidateQueries({ queryKey: ["admin", "deleted-accounts"] });
+    },
   });
 }
 
@@ -1247,7 +1296,10 @@ export function useRestoreAccount() {
     mutationFn: async (account_id: string) => {
       await adminApi.users.restore(account_id);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "deleted-accounts"] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "deleted-accounts"] });
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
   });
 }
 
@@ -1257,7 +1309,10 @@ export function usePermanentDeleteAccount() {
     mutationFn: async (account_id: string) => {
       await adminApi.users.permanentDelete(account_id);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "deleted-accounts"] }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "deleted-accounts"] });
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
   });
 }
 
@@ -1313,6 +1368,205 @@ export function usePermanentDeletePage() {
   });
 }
 
+// ── Universal Trash (Workspaces, AI Chats, Dashboards, Templates, Admin Records) ──
+export interface DeletedWorkspaceRow {
+  id: string;
+  name: string | null;
+  owner_id: string | null;
+  deleted_at: string | null;
+  created_at: string | null;
+}
+
+export function useDeletedWorkspaces() {
+  return useQuery({
+    queryKey: ["admin", "deleted-workspaces"],
+    queryFn: async () => {
+      const rows = await adminSelect<DeletedWorkspaceRow>("workspaces", "id,name,owner_id,deleted_at,created_at", { order: "deleted_at desc" });
+      return rows.filter((w) => Boolean(w.deleted_at));
+    },
+    refetchInterval: 30000,
+  });
+}
+
+export function useRestoreWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (workspaceId: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_update", {
+        p_session_token: token(), p_table: "workspaces", p_id: workspaceId,
+        p_data: { deleted_at: null }, p_min_role: "admin",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "deleted-workspaces"] });
+      qc.invalidateQueries({ queryKey: ["admin", "workspaces"] });
+    },
+  });
+}
+
+export function usePermanentDeleteWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (workspaceId: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_delete", {
+        p_session_token: token(), p_table: "workspaces", p_id: workspaceId, p_min_role: "admin",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "deleted-workspaces"] });
+      qc.invalidateQueries({ queryKey: ["admin", "workspaces"] });
+    },
+  });
+}
+
+export interface ArchivedChatRow {
+  id: string;
+  name: string | null;
+  user_id: string | null;
+  chat_type: string | null;
+  archived: boolean;
+  updated_at: string | null;
+  created_at: string | null;
+}
+
+export function useArchivedChats() {
+  return useQuery({
+    queryKey: ["admin", "archived-chats"],
+    queryFn: () => adminSelect<ArchivedChatRow>(
+      "ai_chats",
+      "id,name,user_id,chat_type,archived,updated_at,created_at",
+      { order: "updated_at desc", eq: ["archived", true] }
+    ),
+    refetchInterval: 30000,
+  });
+}
+
+export function useRestoreArchivedChat() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (chatId: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_update", {
+        p_session_token: token(), p_table: "ai_chats", p_id: chatId,
+        p_data: { archived: false, updated_at: new Date().toISOString() }, p_min_role: "admin",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "archived-chats"] }); },
+  });
+}
+
+export function usePermanentDeleteChat() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (chatId: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_delete", {
+        p_session_token: token(), p_table: "ai_chats", p_id: chatId, p_min_role: "admin",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "archived-chats"] }); },
+  });
+}
+
+export interface ArchivedAssetRow {
+  id: string;
+  title?: string | null;
+  name?: string | null;
+  user_id?: string | null;
+  archived: boolean;
+  updated_at?: string | null;
+  created_at?: string | null;
+  assetType: "noska_dashboards" | "noska_templates";
+}
+
+export function useArchivedAssets() {
+  return useQuery({
+    queryKey: ["admin", "archived-assets"],
+    queryFn: async () => {
+      const [dashboards, templates] = await Promise.all([
+        adminSelect<Omit<ArchivedAssetRow, "assetType">>("noska_dashboards", "*", { order: "updated_at desc", eq: ["archived", true] }).catch(() => []),
+        adminSelect<Omit<ArchivedAssetRow, "assetType">>("noska_templates", "*", { order: "updated_at desc", eq: ["archived", true] }).catch(() => []),
+      ]);
+      return [
+        ...dashboards.map((d) => ({ ...d, assetType: "noska_dashboards" as const })),
+        ...templates.map((t) => ({ ...t, assetType: "noska_templates" as const })),
+      ];
+    },
+    refetchInterval: 30000,
+  });
+}
+
+export function useRestoreArchivedAsset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, table }: { id: string; table: "noska_dashboards" | "noska_templates" }) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_update", {
+        p_session_token: token(), p_table: table, p_id: id,
+        p_data: { archived: false, updated_at: new Date().toISOString() }, p_min_role: "admin",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "archived-assets"] }); },
+  });
+}
+
+export function usePermanentDeleteArchivedAsset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, table }: { id: string; table: "noska_dashboards" | "noska_templates" }) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_delete", {
+        p_session_token: token(), p_table: table, p_id: id, p_min_role: "admin",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "archived-assets"] }); },
+  });
+}
+
+export function useAdminTrashItems() {
+  return useQuery({
+    queryKey: ["admin", "admin-trash"],
+    queryFn: () => adminSelect<AdminTrashItem>("admin_trash", "*", { order: "deleted_at desc" }),
+    refetchInterval: 30000,
+  });
+}
+
+export function useRestoreAdminTrashItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (trashId: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_restore_trash_item", {
+        p_session_token: token(), p_trash_id: trashId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "admin-trash"] }); },
+  });
+}
+
+export function usePermanentDeleteAdminTrashItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (trashId: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_permanent_delete_trash_item", {
+        p_session_token: token(), p_trash_id: trashId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "admin-trash"] }); },
+  });
+}
+
 // ── Support Messages (Live Chat) ──
 export function useSupportMessages(ticketId: string) {
   const [visible, setVisible] = useState(() => typeof document !== "undefined" && document.visibilityState === "visible");
@@ -1326,7 +1580,7 @@ export function useSupportMessages(ticketId: string) {
     queryKey: ["admin", "support-messages", ticketId],
     queryFn: () => adminSelect<SupportMessage>("support_messages", "*", { order: "created_at asc", eq: ["ticket_id", ticketId] }),
     enabled: !!ticketId && visible,
-    refetchInterval: visible ? 30_000 : false,
+    refetchInterval: visible ? 3_000 : false,
     refetchIntervalInBackground: false,
     staleTime: 0,
   });
@@ -2079,7 +2333,7 @@ export function useUpdateUserProfile() {
   return useMutation({
     mutationFn: async ({ id, ...data }: {
       id: string;
-      user_name?: string | null; username?: string | null; bio?: string | null;
+      user_name?: string | null; username?: string | null; email?: string | null; bio?: string | null;
       avatar_url?: string | null; use_case?: string | null; workspace_name?: string | null;
       onboarding_complete?: boolean | null; role?: string | null;
     }) => {
@@ -2712,6 +2966,44 @@ export function useDeleteDemoRequest() {
   });
 }
 
+// ── Feature & Service Requests ──
+export function useFeatureRequests() {
+  return useQuery({
+    queryKey: ["admin", "feature-requests"],
+    queryFn: () => adminSelect<FeatureRequestItem>("feature_requests", "*", { order: "created_at desc" }),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useUpdateFeatureRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Record<string, unknown> }) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_update", {
+        p_session_token: token(), p_table: "feature_requests", p_id: id,
+        p_data: { ...data, updated_at: new Date().toISOString() }, p_min_role: "support",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "feature-requests"] }),
+  });
+}
+
+export function useDeleteFeatureRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_delete", {
+        p_session_token: token(), p_table: "feature_requests", p_id: id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "feature-requests"] }),
+  });
+}
+
 // ── Feedback Mutations ──
 export function useUpdateFeedbackStatus() {
   const qc = useQueryClient();
@@ -2725,6 +3017,340 @@ export function useUpdateFeedbackStatus() {
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "feedback"] }),
+  });
+}
+
+export function useDeleteFeedback() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      const { error } = await supabase.rpc("admin_delete", {
+        p_session_token: token(), p_table: "feedback", p_id: id, p_min_role: "support",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "feedback"] }),
+  });
+}
+
+// ── Model Usage & Cost Analytics (combines audit_events + ai_chats messages) ──
+export interface ModelMetricRow {
+  model: string;
+  provider: string;
+  requests: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  estimatedTokens: number;
+  costUsd: number;
+  uniqueUsers: number;
+  lastUsedAt: string | null;
+}
+
+export interface ModelUsageAnalytics {
+  models: ModelMetricRow[];
+  totalRequests: number;
+  totalTokens: number;
+  totalCostUsd: number;
+  avgLatencyMs: number;
+  dailyTrend: Array<{ date: string; requests: number; cost: number }>;
+}
+
+function estimateModelCostPer1MTokens(model: string, provider: string): number {
+  const m = model.toLowerCase();
+  const p = provider.toLowerCase();
+  if (p === "local" || m.includes("local") || m.includes("ollama")) return 0;
+  if (m.includes("opus")) return 15.0;
+  if (m.includes("sonnet")) return 3.0;
+  if (m.includes("haiku")) return 0.8;
+  if (m.includes("gpt-4o-mini")) return 0.3;
+  if (m.includes("gpt-4o") || m.includes("gpt-4")) return 5.0;
+  if (m.includes("gemini") && m.includes("pro")) return 2.5;
+  if (m.includes("gemini") && m.includes("flash")) return 0.2;
+  if (m.includes("gemma") || m.includes("llama")) return 0.15;
+  return 1.0;
+}
+
+export function useModelUsageAnalytics() {
+  return useQuery({
+    queryKey: ["admin", "models-analytics"],
+    queryFn: async (): Promise<ModelUsageAnalytics> => {
+      if (!SUPABASE_ENABLED || !supabase) {
+        return { models: [], totalRequests: 0, totalTokens: 0, totalCostUsd: 0, avgLatencyMs: 0, dailyTrend: [] };
+      }
+      const [auditRows, chatRows] = await Promise.all([
+        adminSelect<{
+          ai_model: string | null;
+          ai_provider: string | null;
+          ai_latency_ms: number | null;
+          ai_cost: number | null;
+          ai_prompt_tokens: number | null;
+          ai_completion_tokens: number | null;
+          user_id: string | null;
+          created_at: string | null;
+        }>("audit_events", "ai_model, ai_provider, ai_latency_ms, ai_cost, ai_prompt_tokens, ai_completion_tokens, user_id, created_at", {
+          order: "created_at desc",
+          limit: 500,
+        }).catch(() => []),
+        adminSelect<{
+          id: string;
+          user_id: string | null;
+          messages: Array<{
+            role?: string;
+            text?: string;
+            model?: string;
+            provider?: string;
+            latencyMs?: number;
+            tokens?: number;
+            cost?: number;
+          }> | null;
+          created_at: string | null;
+          updated_at: string | null;
+        }>("ai_chats", "id, user_id, messages, created_at, updated_at", {
+          order: "updated_at desc",
+          limit: 500,
+        }).catch(() => []),
+      ]);
+
+      type Acc = {
+        provider: string;
+        requests: number;
+        latencies: number[];
+        tokens: number;
+        cost: number;
+        users: Set<string>;
+        lastUsedAt: string | null;
+      };
+      const map = new Map<string, Acc>();
+      const dailyMap = new Map<string, { requests: number; cost: number }>();
+
+      const recordEvent = (
+        model: string,
+        provider: string,
+        latencyMs: number | null,
+        tokens: number,
+        explicitCost: number | null,
+        userId: string | null,
+        at: string | null,
+      ) => {
+        const key = model.trim() || "unknown";
+        if (!map.has(key)) {
+          map.set(key, {
+            provider: provider || "unknown",
+            requests: 0,
+            latencies: [],
+            tokens: 0,
+            cost: 0,
+            users: new Set<string>(),
+            lastUsedAt: at,
+          });
+        }
+        const acc = map.get(key)!;
+        acc.requests += 1;
+        if (latencyMs != null && latencyMs > 0) acc.latencies.push(latencyMs);
+        acc.tokens += tokens;
+        const computedCost = explicitCost != null
+          ? explicitCost
+          : (tokens / 1_000_000) * estimateModelCostPer1MTokens(key, acc.provider);
+        acc.cost += computedCost;
+        if (userId) acc.users.add(userId);
+        if (at && (!acc.lastUsedAt || at > acc.lastUsedAt)) acc.lastUsedAt = at;
+
+        if (at) {
+          const day = at.slice(0, 10);
+          const cur = dailyMap.get(day) ?? { requests: 0, cost: 0 };
+          cur.requests += 1;
+          cur.cost += computedCost;
+          dailyMap.set(day, cur);
+        }
+      };
+
+      for (const e of auditRows) {
+        if (!e.ai_model) continue;
+        const tok = (e.ai_prompt_tokens ?? 0) + (e.ai_completion_tokens ?? 0);
+        recordEvent(e.ai_model, e.ai_provider ?? "unknown", e.ai_latency_ms, tok, e.ai_cost, e.user_id, e.created_at);
+      }
+
+      for (const chat of chatRows) {
+        const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+        const at = chat.updated_at || chat.created_at;
+        for (const m of msgs) {
+          if (m.role !== "ai" && !m.model) continue;
+          const modelName = m.model || "noska-assistant";
+          const providerName = m.provider || (modelName.includes("claude") ? "Anthropic" : modelName.includes("gpt") ? "OpenAI" : modelName.includes("gemini") ? "Google" : "Noska AI");
+          const estTokens = typeof m.tokens === "number" && m.tokens > 0
+            ? m.tokens
+            : Math.max(24, Math.round(((m.text || "").length) / 4));
+          recordEvent(
+            modelName,
+            providerName,
+            typeof m.latencyMs === "number" ? m.latencyMs : null,
+            estTokens,
+            typeof m.cost === "number" ? m.cost : null,
+            chat.user_id,
+            at,
+          );
+        }
+      }
+
+      const models: ModelMetricRow[] = Array.from(map.entries())
+        .map(([model, acc]) => {
+          const sortedLat = [...acc.latencies].sort((a, b) => a - b);
+          const avgLatencyMs = sortedLat.length
+            ? Math.round(sortedLat.reduce((s, n) => s + n, 0) / sortedLat.length)
+            : 0;
+          const p95LatencyMs = sortedLat.length
+            ? sortedLat[Math.min(sortedLat.length - 1, Math.floor(sortedLat.length * 0.95))]
+            : 0;
+          return {
+            model,
+            provider: acc.provider,
+            requests: acc.requests,
+            avgLatencyMs,
+            p95LatencyMs,
+            estimatedTokens: acc.tokens,
+            costUsd: acc.cost,
+            uniqueUsers: acc.users.size,
+            lastUsedAt: acc.lastUsedAt,
+          };
+        })
+        .sort((a, b) => b.requests - a.requests);
+
+      const totalRequests = models.reduce((s, m) => s + m.requests, 0);
+      const totalTokens = models.reduce((s, m) => s + m.estimatedTokens, 0);
+      const totalCostUsd = models.reduce((s, m) => s + m.costUsd, 0);
+      const latModels = models.filter((m) => m.avgLatencyMs > 0);
+      const avgLatencyMs = latModels.length
+        ? Math.round(latModels.reduce((s, m) => s + m.avgLatencyMs, 0) / latModels.length)
+        : 0;
+
+      const dailyTrend = Array.from(dailyMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-14)
+        .map(([day, val]) => ({ date: day.slice(5), requests: val.requests, cost: Number(val.cost.toFixed(4)) }));
+
+      return { models, totalRequests, totalTokens, totalCostUsd, avgLatencyMs, dailyTrend };
+    },
+    refetchInterval: 60000,
+  });
+}
+
+// ── Comprehensive Platform Analytics ──
+export interface PlatformAnalyticsData {
+  days: number;
+  totals: {
+    users: number;
+    pages: number;
+    activePages: number;
+    aiChats: number;
+    workspaces: number;
+    eventsInWindow: number;
+    signupsInWindow: number;
+    avgRating: number;
+  };
+  dailySeries: Array<{ date: string; signups: number; activity: number; pages: number }>;
+  topActions: Array<{ action: string; count: number }>;
+  feedbackByCategory: Array<{ category: string; count: number }>;
+}
+
+export function usePlatformAnalytics(days = 30) {
+  return useQuery({
+    queryKey: ["admin", "platform-analytics", days],
+    queryFn: async (): Promise<PlatformAnalyticsData> => {
+      if (!SUPABASE_ENABLED || !supabase) {
+        return {
+          days,
+          totals: { users: 0, pages: 0, activePages: 0, aiChats: 0, workspaces: 0, eventsInWindow: 0, signupsInWindow: 0, avgRating: 0 },
+          dailySeries: [],
+          topActions: [],
+          feedbackByCategory: [],
+        };
+      }
+      const [users, events, pages, chats, workspaces, feedback] = await Promise.all([
+        adminSelect<{ created_at: string | null }>("user_profiles", "created_at", { order: "created_at asc", limit: 2000 }).catch(() => []),
+        adminSelect<{ action: string | null; created_at: string | null }>("audit_events", "action, created_at", { order: "created_at desc", limit: 2000 }).catch(() => []),
+        adminSelect<{ created_at: string | null; trashed: boolean | null }>("pages", "created_at, trashed", { order: "created_at desc", limit: 2000 }).catch(() => []),
+        adminSelect<{ created_at: string | null }>("ai_chats", "created_at", { order: "created_at desc", limit: 1000 }).catch(() => []),
+        adminSelect<{ created_at: string | null }>("workspaces", "created_at", { order: "created_at desc", limit: 1000 }).catch(() => []),
+        adminSelect<{ rating: number; category: string }>("feedback", "rating, category", { limit: 500 }).catch(() => []),
+      ]);
+
+      const now = new Date();
+      const labels: string[] = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        labels.push(d.toISOString().slice(0, 10));
+      }
+      const labelSet = new Set(labels);
+
+      const signupMap = new Map<string, number>();
+      const activityMap = new Map<string, number>();
+      const pageMap = new Map<string, number>();
+      const actionCounts = new Map<string, number>();
+
+      let signupsInWindow = 0;
+      for (const u of users) {
+        if (!u.created_at) continue;
+        const day = u.created_at.slice(0, 10);
+        if (labelSet.has(day)) {
+          signupsInWindow++;
+          signupMap.set(day, (signupMap.get(day) ?? 0) + 1);
+        }
+      }
+
+      let eventsInWindow = 0;
+      for (const e of events) {
+        if (e.action) actionCounts.set(e.action, (actionCounts.get(e.action) ?? 0) + 1);
+        if (!e.created_at) continue;
+        const day = e.created_at.slice(0, 10);
+        if (labelSet.has(day)) {
+          eventsInWindow++;
+          activityMap.set(day, (activityMap.get(day) ?? 0) + 1);
+        }
+      }
+
+      for (const p of pages) {
+        if (!p.created_at) continue;
+        const day = p.created_at.slice(0, 10);
+        if (labelSet.has(day)) pageMap.set(day, (pageMap.get(day) ?? 0) + 1);
+      }
+
+      const catMap = new Map<string, number>();
+      let ratingSum = 0;
+      for (const f of feedback) {
+        ratingSum += Number(f.rating || 0);
+        if (f.category) catMap.set(f.category, (catMap.get(f.category) ?? 0) + 1);
+      }
+
+      return {
+        days,
+        totals: {
+          users: users.length,
+          pages: pages.length,
+          activePages: pages.filter((p) => !p.trashed).length,
+          aiChats: chats.length,
+          workspaces: workspaces.length,
+          eventsInWindow,
+          signupsInWindow,
+          avgRating: feedback.length > 0 ? Number((ratingSum / feedback.length).toFixed(2)) : 0,
+        },
+        dailySeries: labels.map((d) => ({
+          date: d.slice(5),
+          signups: signupMap.get(d) ?? 0,
+          activity: activityMap.get(d) ?? 0,
+          pages: pageMap.get(d) ?? 0,
+        })),
+        topActions: Array.from(actionCounts.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8)
+          .map(([action, count]) => ({ action, count })),
+        feedbackByCategory: Array.from(catMap.entries())
+          .sort((a, b) => b[1] - a[1])
+          .map(([category, count]) => ({ category, count })),
+      };
+    },
+    refetchInterval: 60000,
   });
 }
 

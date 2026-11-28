@@ -2,7 +2,7 @@ import { useRef, useState, useCallback, useEffect } from 'react';
 
 export type ScrollState = 'following' | 'near_bottom' | 'user_scrolling' | 'detached';
 
-const NEAR_BOTTOM_THRESHOLD = 100; // px from bottom to consider "near"
+const NEAR_BOTTOM_THRESHOLD = 48; // px from bottom to consider "near"
 const SCROLL_THROTTLE_MS = 16; // ~60fps
 
 export interface UseChatScrollReturn {
@@ -62,19 +62,15 @@ export function useChatScroll(): UseChatScrollReturn {
       const scrolledUp = currentScrollTop < lastScrollTopRef.current - 5;
       lastScrollTopRef.current = currentScrollTop;
 
-      if (scrolledUp && isGeneratingRef.current) {
-        // User scrolled upward during generation — detach
-        userScrolledRef.current = true;
-        setScrollState('detached');
-      } else if (isNearBottom()) {
+      if (isNearBottom()) {
         // User is near bottom — resume following if generating
-        if (isGeneratingRef.current) {
-          userScrolledRef.current = false;
-          setScrollState('following');
-        } else {
-          setScrollState('near_bottom');
+        userScrolledRef.current = false;
+        setScrollState(isGeneratingRef.current ? 'following' : 'near_bottom');
+      } else {
+        // User is scrolled away from bottom (either during generation or idle)
+        if (scrolledUp && isGeneratingRef.current) {
+          userScrolledRef.current = true;
         }
-      } else if (userScrolledRef.current) {
         setScrollState('detached');
       }
     });

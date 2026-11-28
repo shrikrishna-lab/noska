@@ -19,6 +19,7 @@ import { aiManager, buildReasoningDirective } from "../AIManager";
 import { getAgent } from "../agents";
 import { getToolInstructions, getToolSchemas, parseToolCalls, stripToolCalls, runTool } from "../tools";
 import { buildContext } from "../ContextBuilder";
+import { getMemory } from "../memory";
 import { uid, now } from "../../utils/blockModel";
 import { classifyIntent, classifyIntentSmart, isAgenticIntent } from "./intent";
 import { buildPlan } from "./planner";
@@ -528,11 +529,13 @@ export class AgentRuntime {
     }
 
     const toolCtx = options.getContext?.();
-    if (toolCtx && (toolCtx.currentPage || (toolCtx.pages && toolCtx.pages.length > 0))) {
+    const memory = getMemory();
+    if ((toolCtx && (toolCtx.currentPage || (toolCtx.pages && toolCtx.pages.length > 0))) || Object.keys(memory).length > 0) {
       const contextString = buildContext({
-        page: toolCtx.currentPage as never,
-        pages: toolCtx.pages as never[],
+        page: toolCtx?.currentPage as never,
+        pages: (toolCtx?.pages || []) as never[],
         options: aiManager.getConfig().context,
+        memory,
       });
       if (contextString) sections.push(`---\n\n## Workspace Context\n\n${contextString}`);
     }
@@ -542,6 +545,8 @@ export class AgentRuntime {
 
   private async runAnswerStep(step: PlanStep, options: RuntimeJobOptions, context: ExecutionContext): Promise<{ ok: boolean; text?: string; isText?: boolean; fatal?: boolean; detail?: string }> {
     const selection = selectModel("default");
+    const providerId = options.preferredProvider || selection.providerId;
+    const modelId = options.preferredModel || selection.modelId;
     const messages = [{ role: "user", content: this.buildUserPrompt(step.instruction || options.goal, options) }];
     const usage = usageSink(context);
     try {
@@ -551,8 +556,8 @@ export class AgentRuntime {
           messages,
           maxTokens,
           effort: context.effort,
-          providerId: selection.providerId,
-          modelId: selection.modelId,
+          providerId,
+          modelId,
           onUsage: usage.onUsage,
         })
       );

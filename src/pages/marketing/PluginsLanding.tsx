@@ -1,36 +1,130 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight, ArrowUpRight, ShieldCheck, Lock, RotateCcw, Puzzle,
   GitBranch, Calendar, Mail, MessageSquare, Hash, CircleDashed, Check,
+  FileText, HardDrive, Table2, PenTool, Layers, Cloud, Database, CreditCard, Activity, Zap, Terminal,
+  Video, Box as BoxIcon, Briefcase, ShoppingBag, Workflow, Users, Globe,
 } from 'lucide-react';
+import { supabaseAnon } from '../../lib/supabase';
 import { Reveal, Stagger, staggerItem } from './components/Reveal';
 import { TiltCard } from './components/TiltCard';
 import { HoldToConfirm } from './components/HoldToConfirm';
 import { CursorFollower } from './components/CursorFollower';
 import './PluginsLanding.css';
 
-/* ─── Honest registry state: only what V5 actually ships ─── */
-const PLUGINS = [
-  { id: 'github', name: 'GitHub', icon: GitBranch, tint: 'sage', state: 'design-partner',
-    blurb: 'Issues, pull requests & repositories — mirrored into tasks.',
-    perms: ['github.repositories.read', 'github.issues.read', 'github.issues.write'] },
-  { id: 'gcal', name: 'Google Calendar', icon: Calendar, tint: 'blue', state: 'coming-soon',
-    blurb: 'Deadlines become review tasks before they become surprises.',
-    perms: ['calendar.events.read'] },
-  { id: 'gmail', name: 'Gmail', icon: Mail, tint: 'red', state: 'coming-soon',
-    blurb: 'Surface commitment emails; draft replies in your voice.',
-    perms: ['gmail.read', 'gmail.drafts.write'] },
-  { id: 'slack', name: 'Slack', icon: Hash, tint: 'purple', state: 'coming-soon',
-    blurb: 'Mentions become tasks. Channels stay searchable.',
-    perms: ['slack.channels.read', 'slack.messages.search'] },
-  { id: 'discord', name: 'Discord', icon: MessageSquare, tint: 'orange', state: 'coming-soon',
-    blurb: 'Community signals, captured where work happens.',
-    perms: ['discord.channels.read'] },
-  { id: 'linear', name: 'Linear', icon: CircleDashed, tint: 'charcoal', state: 'coming-soon',
-    blurb: 'Issue sync for teams who plan in cycles.',
-    perms: ['linear.issues.read', 'linear.projects.read'] },
+type PluginItem = {
+  id: string;
+  name: string;
+  icon: typeof GitBranch;
+  tint: string;
+  state: 'live' | 'coming-soon';
+  blurb: string;
+  perms: string[];
+};
+
+/* ─── Synced with live Noska app connectors (31 live + Sentry) ─── */
+const INITIAL_PLUGINS: PluginItem[] = [
+  { id: 'google-workspace', name: 'Google Workspace', icon: Globe, tint: 'blue', state: 'live',
+    blurb: 'Gmail, Drive, Calendar, Docs & Sheets — read emails, docs, events, and spreadsheets.',
+    perms: ['gmail.read', 'drive.files.read', 'calendar.events.read', 'docs.read', 'sheets.write'] },
+  { id: 'm365', name: 'Microsoft 365', icon: Mail, tint: 'blue', state: 'live',
+    blurb: 'Outlook Mail, OneDrive, SharePoint, Microsoft Teams, and Calendar.',
+    perms: ['m365.mail.read', 'm365.files.read', 'm365.teams.read', 'm365.calendar.read'] },
+  { id: 'atlassian', name: 'Atlassian', icon: Layers, tint: 'blue', state: 'live',
+    blurb: 'Link Jira Software issues, sprint boards, velocity metrics, and Confluence spaces.',
+    perms: ['jira.issues.read', 'jira.issues.write', 'confluence.spaces.read'] },
+  { id: 'github', name: 'GitHub', icon: GitBranch, tint: 'sage', state: 'live',
+    blurb: 'Repositories, pull requests, issues, commits, releases, and Actions workflows.',
+    perms: ['github.repositories.read', 'github.issues.read', 'github.pulls.read', 'github.actions.read'] },
+  { id: 'slack', name: 'Slack', icon: Hash, tint: 'purple', state: 'live',
+    blurb: 'Connect workspace channels, direct messages, canvases, and message search.',
+    perms: ['slack.channels.read', 'slack.messages.search', 'slack.messages.write'] },
+  { id: 'notion', name: 'Notion', icon: FileText, tint: 'charcoal', state: 'live',
+    blurb: 'Search workspace pages, read and create databases, and sync blocks bi-directionally.',
+    perms: ['notion.pages.read', 'notion.databases.write'] },
+  { id: 'figma', name: 'Figma', icon: PenTool, tint: 'purple', state: 'live',
+    blurb: 'Embed live design frames, inspect UI component tokens, and review feedback.',
+    perms: ['figma.files.read', 'figma.tokens.read'] },
+  { id: 'linear', name: 'Linear', icon: CircleDashed, tint: 'charcoal', state: 'live',
+    blurb: 'Streamlined project planning, cycle tracking, issue management, and roadmaps.',
+    perms: ['linear.issues.read', 'linear.cycles.read'] },
+  { id: 'clickup', name: 'ClickUp', icon: Layers, tint: 'purple', state: 'live',
+    blurb: 'Manage tasks, spaces, folders, sprint lists, and team goals.',
+    perms: ['clickup.tasks.read', 'clickup.spaces.read'] },
+  { id: 'asana', name: 'Asana', icon: Layers, tint: 'red', state: 'live',
+    blurb: 'Team projects, task assignments, portfolio milestones, and workflow automation.',
+    perms: ['asana.tasks.read', 'asana.projects.read'] },
+  { id: 'discord', name: 'Discord', icon: MessageSquare, tint: 'orange', state: 'live',
+    blurb: 'Post announcements, manage guild channels, and trigger bot actions.',
+    perms: ['discord.guilds.read', 'discord.channels.write'] },
+  { id: 'zoom', name: 'Zoom', icon: Video, tint: 'blue', state: 'live',
+    blurb: 'Schedule meetings, retrieve cloud recording transcripts, and generate AI recaps.',
+    perms: ['zoom.meetings.read', 'zoom.recordings.read'] },
+  { id: 'dropbox', name: 'Dropbox', icon: HardDrive, tint: 'blue', state: 'live',
+    blurb: 'Enterprise cloud storage, team folder synchronization, and file access governance.',
+    perms: ['dropbox.files.read'] },
+  { id: 'box', name: 'Box', icon: BoxIcon, tint: 'blue', state: 'live',
+    blurb: 'Enterprise content cloud for secure document previews, search, and DLP governance.',
+    perms: ['box.files.read'] },
+  { id: 'vercel', name: 'Vercel', icon: Cloud, tint: 'charcoal', state: 'live',
+    blurb: 'Frontend cloud deployments, deployment logs, project environments, and domains.',
+    perms: ['vercel.projects.read', 'vercel.deployments.read'] },
+  { id: 'airtable', name: 'Airtable', icon: Table2, tint: 'orange', state: 'live',
+    blurb: 'Relational spreadsheet bases, custom records, automations, and interface views.',
+    perms: ['airtable.bases.read', 'airtable.records.write'] },
+  { id: 'hubspot', name: 'HubSpot', icon: Briefcase, tint: 'orange', state: 'live',
+    blurb: 'Inbound CRM for contacts, company accounts, deal pipelines, and support tickets.',
+    perms: ['hubspot.crm.read', 'hubspot.deals.read'] },
+  { id: 'salesforce', name: 'Salesforce', icon: Cloud, tint: 'blue', state: 'live',
+    blurb: 'Enterprise CRM accounts, sales leads, opportunities, cases, and analytics.',
+    perms: ['salesforce.objects.read', 'salesforce.reports.read'] },
+  { id: 'intercom', name: 'Intercom', icon: Users, tint: 'blue', state: 'live',
+    blurb: 'Customer conversation inbox, support chat transcripts, and Help Center articles.',
+    perms: ['intercom.conversations.read', 'intercom.articles.read'] },
+  { id: 'zendesk', name: 'Zendesk', icon: MessageSquare, tint: 'sage', state: 'live',
+    blurb: 'Customer support ticket management, satisfaction metrics, macros, and knowledge base.',
+    perms: ['zendesk.tickets.read', 'zendesk.macros.read'] },
+  { id: 'shopify', name: 'Shopify', icon: ShoppingBag, tint: 'sage', state: 'live',
+    blurb: 'E-commerce store orders, product catalog inventory, and customer fulfillments.',
+    perms: ['shopify.orders.read', 'shopify.products.read'] },
+  { id: 'make', name: 'Make', icon: Workflow, tint: 'purple', state: 'live',
+    blurb: 'Trigger complex visual automation scenarios and exchange webhook payloads.',
+    perms: ['make.scenarios.run'] },
+  { id: 'n8n', name: 'n8n', icon: Workflow, tint: 'red', state: 'live',
+    blurb: 'Fair-code visual workflow automation, self-hosted endpoints, and webhook runners.',
+    perms: ['n8n.workflows.run'] },
+  { id: 'gitlab', name: 'GitLab', icon: GitBranch, tint: 'orange', state: 'live',
+    blurb: 'Merge requests, repository browsing, issue tracking, and GitLab CI/CD triggers.',
+    perms: ['gitlab.projects.read', 'gitlab.merge_requests.read'] },
+  { id: 'bitbucket', name: 'Bitbucket', icon: GitBranch, tint: 'blue', state: 'live',
+    blurb: 'Git code repositories, pull requests, branch permissions, and Bitbucket Pipelines.',
+    perms: ['bitbucket.repositories.read', 'bitbucket.pipelines.read'] },
+  { id: 'custom-mcp', name: 'Custom MCP Server', icon: Terminal, tint: 'charcoal', state: 'live',
+    blurb: 'Connect any remote MCP server over HTTPS with a bearer token.',
+    perms: ['mcp.tools.call'] },
+  { id: 'supabase', name: 'Supabase', icon: Database, tint: 'sage', state: 'live',
+    blurb: 'Manage projects, tables, and edge functions, and run read-only SQL via MCP.',
+    perms: ['supabase.projects.read', 'supabase.sql.read'] },
+  { id: 'cloudflare', name: 'Cloudflare', icon: Cloud, tint: 'orange', state: 'live',
+    blurb: 'Inspect and manage Workers, KV, R2, DNS records, and account settings.',
+    perms: ['cloudflare.workers.read', 'cloudflare.dns.read'] },
+  { id: 'stripe', name: 'Stripe', icon: CreditCard, tint: 'purple', state: 'live',
+    blurb: 'Inspect balances, customers, payments, subscriptions, and invoices via MCP.',
+    perms: ['stripe.customers.read', 'stripe.invoices.read'] },
+  { id: 'posthog', name: 'PostHog', icon: Activity, tint: 'orange', state: 'live',
+    blurb: 'Query product analytics, manage feature flags, and inspect session replays.',
+    perms: ['posthog.analytics.read', 'posthog.flags.read'] },
+  { id: 'zapier', name: 'Zapier', icon: Zap, tint: 'orange', state: 'live',
+    blurb: 'Run Zapier workflows and reach 8,000+ connected apps via Zapier MCP.',
+    perms: ['zapier.actions.run'] },
+  { id: 'sentry', name: 'Sentry', icon: Activity, tint: 'red', state: 'live',
+    blurb: 'Turn production exceptions into triage tasks.',
+    perms: ['sentry.issues.read'] },
+  { id: 'trello', name: 'Trello', icon: Layers, tint: 'blue', state: 'coming-soon',
+    blurb: 'Board and card sync for lightweight workflows.',
+    perms: ['trello.boards.read'] },
 ];
 
 const MARQUEE_A = ['issues', 'pull requests', 'calendar events', 'messages', 'deadlines', 'channels', 'repositories'];
@@ -44,10 +138,31 @@ const LIFECYCLE = [
 ];
 
 export default function PluginsLanding() {
+  const [plugins, setPlugins] = useState<PluginItem[]>(INITIAL_PLUGINS);
   const [grants, setGrants] = useState({ read: true, write: false });
   const [installed, setInstalled] = useState(false);
   const [stage, setStage] = useState('enabled');
   const [hot, setHot] = useState(false); // red-shift during hold-to-revoke
+
+  useEffect(() => {
+    let cancelled = false;
+    (supabaseAnon as any)
+      .from('connectors')
+      .select('name,is_active')
+      .then(({ data }: { data: Array<{ name: string; is_active: boolean }> | null }) => {
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        const statusByName = new Map(data.map((r) => [r.name.toLowerCase(), Boolean(r.is_active)]));
+        setPlugins((prev) =>
+          prev.map((item) => {
+            const active = statusByName.get(item.name.toLowerCase());
+            if (active === undefined || item.state === 'live') return item;
+            return { ...item, state: active ? 'live' : 'coming-soon' };
+          })
+        );
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const allGranted = grants.read && grants.write;
 
@@ -183,12 +298,12 @@ export default function PluginsLanding() {
           <Reveal><span className="pgl-kicker">01 — The registry</span></Reveal>
           <Reveal delay={0.06} blur><h2 className="pgl-h2">First-party, by design.</h2></Reveal>
           <Stagger className="pgl-grid">
-            {PLUGINS.map((pl) => (
+            {plugins.map((pl) => (
               <motion.article key={pl.id} className={`pgl-card pgl-tint-${pl.tint}`} variants={staggerItem}>
                 <header>
                   <span className="pgl-card-icon"><pl.icon size={20} /></span>
-                  <span className={`pgl-badge pgl-badge-${pl.state}`}>
-                    {pl.state === 'design-partner' ? 'Design partner' : 'Coming soon'}
+                  <span className={`pgl-badge ${pl.state === 'live' ? 'pgl-badge-design-partner' : 'pgl-badge-coming-soon'}`}>
+                    {pl.state === 'live' ? 'Live' : 'Coming soon'}
                   </span>
                 </header>
                 <h3>{pl.name}</h3>

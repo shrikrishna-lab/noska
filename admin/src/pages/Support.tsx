@@ -14,7 +14,7 @@ import { formatRelativeTime, initialsFromName } from "@/lib/utils";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { SupportTicket, SupportMessage } from "@/lib/types";
-import { MessageSquare, Send, Monitor, Gamepad2, X, Loader2, Trash2, UserCheck, Clock, Search, UserPlus, UserX, ArrowUpNarrowWide, Inbox } from "lucide-react";
+import { MessageSquare, Send, Monitor, Gamepad2, X, Loader2, Trash2, UserCheck, Clock, Search, UserPlus, UserX, ArrowUpNarrowWide, Inbox, Sparkles, CheckCircle2, RefreshCw, Download } from "lucide-react";
 import toast from "react-hot-toast";
 
 const priorityColors: Record<string, "secondary" | "warning" | "destructive" | "default"> = {
@@ -172,10 +172,21 @@ function ChatPanel({ ticket, adminNameById, onClose }: {
 
   const assigneeName = ticket.assigned_to ? adminNameById.get(ticket.assigned_to) || "Unknown admin" : null;
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <Portal>
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="flex h-[82vh] w-full max-w-2xl flex-col rounded-xl border bg-background shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="flex h-[82vh] w-full max-w-2xl flex-col rounded-xl border bg-background shadow-2xl">
         <div className="flex items-center justify-between gap-2 border-b p-4">
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 truncate font-semibold">
@@ -267,7 +278,24 @@ function ChatPanel({ ticket, adminNameById, onClose }: {
           <div ref={bottomRef} />
         </div>
 
-        <div className="border-t p-3">
+        <div className="border-t p-3 space-y-2">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: "Investigating", text: "Hi! We are looking into this right now and will update you shortly." },
+              { label: "Need details", text: "Could you share a screenshot or steps to reproduce so we can resolve this faster?" },
+              { label: "Fixed", text: "Good news — this has been resolved! Please refresh your workspace and let us know if you need anything else." },
+              { label: "Feature logged", text: "Thank you for the suggestion! We've logged this feature request with our product team." },
+            ].map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() => setText(c.text)}
+                className="rounded-md border bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
           <div className="flex gap-2">
             <Input
               value={text}
@@ -319,12 +347,14 @@ function ChatBubble({ message, isAdmin }: { message: SupportMessage; isAdmin: bo
 }
 
 export function Support() {
-  const { data: tickets, isLoading } = useSupportTickets();
+  const { data: tickets, isLoading, refetch, isFetching } = useSupportTickets();
   const { data: admins } = useAdminUsers();
   const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
   const [tab, setTab] = useState<StatusTab>("all");
   const [query, setQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [urgentFirst, setUrgentFirst] = useState(true);
   useRealtimeInvalidate(["admin", "support-tickets"], "support_tickets", "*");
 
@@ -341,7 +371,17 @@ export function Support() {
       inProgress: list.filter((t) => t.status === "in_progress").length,
       unassigned: list.filter((t) => !t.assigned_to && t.status !== "closed" && t.status !== "resolved").length,
       urgent: list.filter((t) => t.priority === "urgent" && t.status !== "closed" && t.status !== "resolved").length,
+      featureRequests: list.filter((t) => String(t.category) === "feature" || String(t.category) === "feature_request").length,
+      resolved: list.filter((t) => t.status === "resolved" || t.status === "closed").length,
     };
+  }, [tickets]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(["feature", "bug", "technical", "billing", "integrations", "account"]);
+    for (const t of tickets || []) {
+      if (t.category) set.add(t.category);
+    }
+    return Array.from(set);
   }, [tickets]);
 
   const visible = useMemo(() => {
@@ -349,6 +389,8 @@ export function Support() {
     const list = (tickets || []).filter((t) => {
       if (tab !== "all" && t.status !== tab) return false;
       if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
+      if (categoryFilter !== "all" && t.category !== categoryFilter) return false;
+      if (unassignedOnly && t.assigned_to) return false;
       if (!q) return true;
       return (
         t.subject.toLowerCase().includes(q) ||
@@ -362,24 +404,31 @@ export function Support() {
         || +new Date(b.last_update) - +new Date(a.last_update));
     }
     return list;
-  }, [tickets, tab, query, priorityFilter, urgentFirst]);
+  }, [tickets, tab, query, priorityFilter, categoryFilter, urgentFirst]);
 
   if (isLoading) return <div className="p-6"><PageHeader title="Support Tickets" description="Manage customer support with live chat" /><LoadingState count={5} /></div>;
 
   return (
     <div className="p-6">
       <PageHeader
-        title="Support Tickets"
-        description="Manage customer support — live chat, screen share, take control"
+        title="Support Tickets & Requests"
+        description="Monitor & manage bug reports, feature requests, billing, and live support chat"
+        actions={
+          <Button variant="outline" size="sm" onClick={() => { void refetch(); toast.success("Refreshed"); }} disabled={isFetching}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+        }
       />
 
       {/* Stats */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
         {[
           { label: "Open", value: stats.open, icon: <Inbox className="h-4 w-4 text-destructive" /> },
           { label: "In progress", value: stats.inProgress, icon: <Clock className="h-4 w-4 text-amber-500" /> },
+          { label: "Feature requests", value: stats.featureRequests, icon: <Sparkles className="h-4 w-4 text-purple-500" /> },
           { label: "Unassigned", value: stats.unassigned, icon: <UserX className="h-4 w-4 text-muted-foreground" /> },
           { label: "Urgent", value: stats.urgent, icon: <ArrowUpNarrowWide className="h-4 w-4 text-destructive" /> },
+          { label: "Resolved", value: stats.resolved, icon: <CheckCircle2 className="h-4 w-4 text-emerald-500" /> },
         ].map((s) => (
           <div key={s.label} className="rounded-lg border bg-card p-4">
             <div className="flex items-center gap-2">{s.icon}<p className="text-2xl font-bold">{s.value}</p></div>
@@ -403,6 +452,17 @@ export function Support() {
             </Button>
           ))}
         </div>
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="h-8 w-[140px] text-xs capitalize">
+            <SelectValue placeholder="Category" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {categories.map((c) => (
+              <SelectItem key={c} value={c} className="capitalize">{c.replace(/_/g, " ")}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={priorityFilter} onValueChange={setPriorityFilter}>
           <SelectTrigger className="h-8 w-[120px] text-xs">
             <SelectValue placeholder="Priority" />
@@ -423,6 +483,43 @@ export function Support() {
           title="Sort urgent tickets first"
         >
           <ArrowUpNarrowWide className="mr-1 h-3.5 w-3.5" /> Urgent first
+        </Button>
+        <Button
+          variant={unassignedOnly ? "secondary" : "outline"}
+          size="sm"
+          className="h-8 text-xs"
+          onClick={() => setUnassignedOnly((v) => !v)}
+          title="Show unassigned tickets only"
+        >
+          <UserX className="mr-1 h-3.5 w-3.5" /> Unassigned
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 text-xs"
+          onClick={() => {
+            const rows = visible.map((t) => [
+              t.ticket_number || t.id,
+              t.subject.replace(/"/g, '""'),
+              t.category,
+              t.priority,
+              t.status,
+              t.email || "",
+              t.created_at,
+            ].map((v) => `"${String(v)}"`).join(","));
+            const csv = ["Ticket,Subject,Category,Priority,Status,Email,Created", ...rows].join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `noska-support-tickets-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toast.success(`Exported ${visible.length} tickets`);
+          }}
+          title="Export visible tickets to CSV"
+        >
+          <Download className="mr-1 h-3.5 w-3.5" /> Export
         </Button>
         <div className="relative ml-auto w-full sm:w-64">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />

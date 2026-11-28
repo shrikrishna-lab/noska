@@ -264,56 +264,72 @@ export function Waitlist() {
   };
 
   const handleApprove = async (row: DbWaitlistEntry, opts?: { openPreviewOnEmailFailure?: boolean }) => {
+    if (!supabase) { toast.error("Supabase not available"); return false; }
     const token = getAdminToken();
     if (!token) { toast.error("No session"); return false; }
-    const { data, error } = await supabase!.functions.invoke("approve-waitlist", {
-      body: { waitlist_id: row.id, admin_name: row.name },
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (error || !data?.success) {
-      // Keep approval functional if the optional email Edge Function is not
-      // deployed or temporarily unavailable: the secured admin RPC still
-      // records the invite state and code, and the admin can share the invite
-      // link manually from the Preview modal once the service recovers.
-      const inviteCode = Math.random().toString(36).slice(2, 10).toUpperCase();
-      const fallback = await supabase!.rpc("admin_update", {
-        p_session_token: token,
-        p_table: "waitlist_entries",
-        p_id: row.id,
-        p_data: {
-          status: "invited",
-          invite_code: inviteCode,
-          approved_at: new Date().toISOString(),
-          email_status: "pending",
-        },
-        p_min_role: "support",
+
+    try {
+      const { data, error } = await supabase.functions.invoke("approve-waitlist", {
+        body: { waitlist_id: row.id, admin_name: row.name },
+        headers: { Authorization: `Bearer ${token}` },
       });
-      if (fallback.error) { toast.error(fallback.error.message || error?.message || "Failed to approve"); return false; }
+
+      if (error) {
+        // Edge function returned an error — fall back to direct DB update
+        // so approval still works even if the email service is down.
+        const fallback = await supabase.rpc("admin_update", {
+          p_session_token: token,
+          p_table: "waitlist_entries",
+          p_id: row.id,
+          p_data: {
+            status: "invited",
+            invite_code: Math.random().toString(36).slice(2, 10).toUpperCase(),
+            approved_at: new Date().toISOString(),
+            email_status: "pending",
+          },
+          p_min_role: "support",
+        });
+        if (fallback.error) { toast.error(fallback.error.message || "Failed to approve"); return false; }
+        qc.invalidateQueries({ queryKey: ["admin", "waitlist"] });
+        if (opts?.openPreviewOnEmailFailure !== false) {
+          setPreviewEntry({ ...row, status: "invited", invite_code: "generated-server-side" });
+        }
+        toast.error(`${row.name} approved, but the invite service is unavailable — NO email was sent. Share the invite link from the preview.`);
+        return true;
+      }
+
+      if (!data?.success) {
+        toast.error(data?.error || "Approval failed");
+        return false;
+      }
+
+      // Edge function succeeded
       qc.invalidateQueries({ queryKey: ["admin", "waitlist"] });
-      if (opts?.openPreviewOnEmailFailure !== false) setPreviewEntry({ ...row, status: "invited", invite_code: inviteCode });
-      toast.error(`${row.name} approved, but the invite service is unavailable — NO email was sent. Share the invite link from the preview.`);
+
+      if (data.email_sent === true) {
+        toast.success(data.clerk_invitation_id
+          ? `${row.name} approved — Clerk invitation sent + email delivered`
+          : `${row.name} approved & invited via email`);
+      } else {
+        // Approval worked but email didn't go out
+        if (opts?.openPreviewOnEmailFailure !== false) {
+          setPreviewEntry({ ...row, status: "invited", invite_code: data.invite_code ?? row.invite_code });
+        }
+        toast.error(
+          `${row.name} approved, but the email failed: ${data.email_error ?? "unknown reason"} — share the invite link from the preview.`,
+          { duration: 8000 },
+        );
+      }
       return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve");
+      return false;
     }
-    // Edge function succeeded — may have created a Clerk invitation
-    qc.invalidateQueries({ queryKey: ["admin", "waitlist"] });
-    if (data.email_sent === true) {
-      toast.success(data.clerk_invitation_id
-        ? `${row.name} approved — Clerk invitation sent + email delivered`
-        : `${row.name} approved & invited via email`);
-    } else {
-      // Approval itself worked; the email did not go out. Surface the real
-      // reason from the edge function and hand the admin the link to share.
-      if (opts?.openPreviewOnEmailFailure !== false) setPreviewEntry({ ...row, status: "invited", invite_code: data.invite_code });
-      toast.error(
-        `${row.name} approved, but the email failed: ${data.email_error ?? "unknown reason"} — share the invite link from the preview.`,
-        { duration: 8000 },
-      );
-    }
-    return true;
   };
 
   const handleBulkApprove = async () => {
     if (!selectedIds.size) return;
+    if (!await confirm({ title: "Approve entries", description: `Approve ${selectedIds.size} selected entries and send invites?`, variant: "confirm", confirmText: "Approve All" })) return;
     setBulkAction("approve");
     const ids = Array.from(selectedIds);
     let success = 0;

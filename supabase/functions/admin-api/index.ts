@@ -6,6 +6,9 @@ import { posthogAnalytics } from "./services/analytics.ts";
 import { sentryErrors } from "./services/errors.ts";
 import { resendEmail } from "./services/email.ts";
 import { vercelDeployments } from "./services/deployments.ts";
+import { adminStorage } from "./services/storage.ts";
+import { adminDatabase } from "./services/database.ts";
+import { adminPlatform } from "./services/platform.ts";
 
 serve(async (req: Request) => {
   const cors = handleCors(req);
@@ -35,6 +38,12 @@ serve(async (req: Request) => {
         return res(await resendEmail(action, payload));
       case "deployments":
         return res(await vercelDeployments(action, payload));
+      case "storage":
+        return res(await adminStorage(action, payload));
+      case "database":
+        return res(await adminDatabase(action, payload));
+      case "platform":
+        return res(await adminPlatform(action, payload));
       default:
         return resError(`Unknown service: ${service}`, 400);
     }

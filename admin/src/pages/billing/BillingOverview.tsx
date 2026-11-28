@@ -58,7 +58,7 @@ export function BillingOverview() {
   if (subs.isLoading || pays.isLoading) return <LoadingState />;
   if (!subs.data?.length && !pays.data?.length) {
     return (
-      <div>
+      <div className="p-6 space-y-6">
         <PageHeader title="Billing Overview" description="Revenue and subscription health from live billing data." />
         <EmptyState title="No billing data yet" description="Metrics appear here once subscriptions and payments exist." />
       </div>
@@ -82,7 +82,7 @@ export function BillingOverview() {
   ];
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="Billing Overview" description="Revenue and subscription health from live billing data." />
       <div className="mb-4 flex gap-2">
         {RANGES.map((r) => (

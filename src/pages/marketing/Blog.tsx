@@ -1,12 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, ArrowRight, Tag, Search, Clock, Sparkles, Mail, Check, BookOpen, TrendingUp, X } from 'lucide-react';
-import { Reveal, Stagger, staggerItem } from './components/Reveal';
+import { motion } from 'framer-motion';
+import { Calendar, ArrowRight, Search, Clock, Sparkles, Mail, Check, X } from 'lucide-react';
 import { supabaseAnon } from '../../lib/supabase';
 import { getCachedOrFetch } from '../../lib/staticContentCache';
 import { EgressMonitor } from '../../lib/egressMonitor';
-import './Blog.css';
 
 interface BlogPost {
   id: string;
@@ -21,7 +19,6 @@ interface BlogPost {
   featured?: boolean;
 }
 
-// Fallback high-quality blog posts when database is empty
 const fallbackPosts: BlogPost[] = [
   {
     id: 'f1',
@@ -89,8 +86,13 @@ const fallbackPosts: BlogPost[] = [
     tags: ['Design', 'Productivity'],
     published_at: '2026-06-20T08:45:00Z',
     read_time: '5 min read',
-  }
+  },
 ];
+
+function fmtDate(d: string | null) {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
 export default function Blog() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
@@ -114,18 +116,12 @@ export default function Blog() {
               .select('id, title, slug, excerpt, author, cover_image, tags, published_at, read_time, featured')
               .eq('published', true)
               .order('published_at', { ascending: false });
-
-            if (!error && data && data.length > 0) {
-              return data as BlogPost[];
-            }
+            if (!error && data && data.length > 0) return data as BlogPost[];
             return fallbackPosts;
           },
           5 * 60 * 1000
         );
-
-        if (isMounted) {
-          setPosts(postsData);
-        }
+        if (isMounted) setPosts(postsData);
       } catch {
         if (isMounted) setPosts(fallbackPosts);
       } finally {
@@ -133,9 +129,7 @@ export default function Blog() {
       }
     }
     fetchPosts();
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, []);
 
   const allTags = useMemo(() => {
@@ -144,245 +138,260 @@ export default function Blog() {
     return ['All', ...Array.from(set).sort()];
   }, [posts]);
 
-  const featuredPost = useMemo(() => {
-    return posts.find((p) => p.featured) || posts[0];
-  }, [posts]);
-
-  const nonFeaturedPosts = useMemo(() => {
-    if (!featuredPost) return posts;
-    return posts.filter((p) => p.id !== featuredPost.id);
-  }, [posts, featuredPost]);
+  const featuredPost = useMemo(() => posts.find((p) => p.featured) || posts[0], [posts]);
+  const nonFeaturedPosts = useMemo(
+    () => (featuredPost ? posts.filter((p) => p.id !== featuredPost.id) : posts),
+    [posts, featuredPost]
+  );
 
   const filteredPosts = useMemo(() => {
     return nonFeaturedPosts.filter((post) => {
       const matchesTag = activeTag === 'All' || post.tags?.includes(activeTag);
+      const q = searchQuery.trim().toLowerCase();
       const matchesSearch =
-        searchQuery.trim() === '' ||
-        post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (post.excerpt && post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()));
+        !q ||
+        post.title.toLowerCase().includes(q) ||
+        (post.excerpt && post.excerpt.toLowerCase().includes(q));
       return matchesTag && matchesSearch;
     });
   }, [nonFeaturedPosts, activeTag, searchQuery]);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newsletterEmail) return;
+    if (!newsletterEmail.trim()) return;
+    try {
+      await (supabaseAnon as any).from('newsletter_subscribers').insert({
+        email: newsletterEmail.trim(),
+        source: 'blog',
+      });
+    } catch {
+      // keep friendly UI feedback even if duplicate
+    }
     setNewsletterSubscribed(true);
-    setTimeout(() => {
-      setNewsletterEmail('');
-    }, 2000);
+    setNewsletterEmail('');
+    setTimeout(() => setNewsletterSubscribed(false), 4000);
   };
 
   return (
-    <div className="blog-wrapper">
-      {/* Background Soft Glow & Grid Accent */}
-      <div className="blog-ambient-glow" />
-
-      {/* Hero Header */}
-      <section className="blog-hero mkt-container">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
+    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18] font-sans selection:bg-[#E3CFB3]">
+      <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24 space-y-14">
+        {/* Hero */}
+        <motion.section
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.45 }}
+          className="text-center space-y-4"
         >
-          <span className="blog-eyebrow">
-            <Sparkles size={13} /> The Noska Journal
-          </span>
-          <h1 className="blog-hero-title">
-            Thoughts, Systems & <span className="blog-title-italic">Craft</span>.
+          <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[#1c1b18] leading-[1.06]">
+            Notes on thinking, craft, and AI.
           </h1>
-          <p className="blog-hero-subtitle">
-            Deep-dives into software architecture, spatial UI design, local-first data systems, and the future of creative thought.
+          <p className="mx-auto max-w-xl text-sm sm:text-base text-[#706c64] leading-relaxed">
+            Engineering notes, spatial design essays, and dispatches from the team building Noska.
           </p>
-        </motion.div>
-      </section>
+        </motion.section>
 
-      {/* Featured Main Article Card */}
-      {featuredPost && (
-        <section className="blog-featured-section mkt-container">
-          <Reveal delay={0.1}>
-            <Link to={`/blog/${featuredPost.slug}`} className="blog-featured-card">
-              <div className="featured-image-container">
-                <img 
-                  src={featuredPost.cover_image || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'} 
-                   alt={featuredPost.title}
-                   width={1200}
-                   height={800}
-                   fetchPriority="high"
-                   decoding="async"
-                   loading="eager"
-                />
-                <span className="featured-pill-badge">
-                  <TrendingUp size={12} /> Featured Article
-                </span>
-              </div>
-              <div className="featured-card-content">
-                <div className="featured-meta">
-                  <span className="meta-tag">{featuredPost.tags?.[0] || 'Article'}</span>
-                  <span className="meta-dot">•</span>
-                  <span className="meta-time">
-                    <Clock size={12} /> {featuredPost.read_time || '5 min read'}
-                  </span>
-                  {featuredPost.published_at && (
-                    <>
-                      <span className="meta-dot">•</span>
-                      <span className="meta-date">
-                        {new Date(featuredPost.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <h2 className="featured-card-title">{featuredPost.title}</h2>
-                <p className="featured-card-excerpt">{featuredPost.excerpt}</p>
-                <div className="featured-card-footer">
-                  <div className="author-info">
-                    <div className="author-avatar">{featuredPost.author.charAt(0)}</div>
-                    <span className="author-name">{featuredPost.author}</span>
-                  </div>
-                  <span className="read-more-btn">
-                    Read Story <ArrowRight size={14} />
-                  </span>
-                </div>
-              </div>
-            </Link>
-          </Reveal>
-        </section>
-      )}
-
-      {/* Filter Tabs & Search Bar Header */}
-      <section className="blog-controls-section mkt-container">
-        <div className="controls-bar">
-          {/* Category Tabs */}
-          <div className="category-pills">
-            {allTags.map((tag) => {
-              const isActive = activeTag === tag;
-              return (
-                <button
-                  key={tag}
-                  className={`pill-btn ${isActive ? 'active' : ''}`}
-                  onClick={() => setActiveTag(tag)}
-                >
-                  {tag}
-                  {isActive && (
-                    <motion.div
-                      layoutId="activePill"
-                      className="active-pill-bg"
-                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                    />
-                  )}
-                </button>
-              );
-            })}
+        {/* Search & Tag Filter Bar */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-y border-[#e8e4db] py-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {allTags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setActiveTag(tag)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  activeTag === tag
+                    ? 'bg-[#1c1b18] text-white'
+                    : 'bg-[#f8f6f0] border border-[#e8e4db] text-[#706c64] hover:text-[#1c1b18] hover:bg-[#ede8df]'
+                }`}
+                style={activeTag === tag ? { color: '#ffffff' } : undefined}
+              >
+                {tag}
+              </button>
+            ))}
           </div>
 
-          {/* Realtime Search Input */}
-          <div className="search-input-box">
-            <Search size={15} className="search-icon" />
+          <div className="flex items-center gap-2 rounded-xl border border-[#e8e4db] bg-white px-3 py-2 md:w-64">
+            <Search className="h-3.5 w-3.5 text-[#8c887f] shrink-0" />
             <input
               type="text"
-              placeholder="Search articles..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search articles..."
+              className="w-full bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
             />
             {searchQuery && (
-              <button className="clear-search-btn" onClick={() => setSearchQuery('')}>
-                <X size={14} />
+              <button type="button" onClick={() => setSearchQuery('')} className="text-[#8c887f] hover:text-[#1c1b18] cursor-pointer">
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
         </div>
-      </section>
 
-      {/* Grid of Blog Posts */}
-      <section className="blog-grid-section mkt-container">
-        {loading ? (
-          <div className="blog-loading-state">
-            <div className="blog-spinner" />
-            <p>Loading journal entries...</p>
-          </div>
-        ) : filteredPosts.length === 0 ? (
-          <div className="blog-empty-state">
-            <BookOpen size={36} className="text-zinc-400 mb-3" />
-            <h3>No articles found</h3>
-            <p>Try searching for a different keyword or select another tag.</p>
-            <button className="btn-reset-filters" onClick={() => { setActiveTag('All'); setSearchQuery(''); }}>
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <Stagger className="blog-grid">
-            {filteredPosts.map((post) => (
-              <motion.div key={post.id} variants={staggerItem}>
-                <Link to={`/blog/${post.slug}`} className="blog-post-card">
-                  <div className="card-image-wrap">
-                    <img
-                      src={post.cover_image || 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=800&q=80'}
-                      alt={post.title}
-                      loading="lazy"
-                    />
-                    {post.tags?.[0] && (
-                      <span className="card-tag-badge">{post.tags[0]}</span>
+        {/* Featured Story */}
+        {!loading && featuredPost && activeTag === 'All' && !searchQuery.trim() && (
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="overflow-hidden rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] shadow-xs"
+          >
+            <Link to={`/blog/${featuredPost.slug}`} className="grid md:grid-cols-2 group">
+              <div className="aspect-[16/10] md:aspect-auto overflow-hidden bg-[#ede8df]">
+                {featuredPost.cover_image && (
+                  <img
+                    src={featuredPost.cover_image}
+                    alt={featuredPost.title}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                )}
+              </div>
+              <div className="flex flex-col justify-between p-7 sm:p-10 space-y-5">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1c1b18]">
+                      Featured
+                    </span>
+                    {featuredPost.tags?.slice(0, 2).map((t) => (
+                      <span key={t} className="text-[11px] font-medium text-[#706c64]">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18] group-hover:underline decoration-[#dcd0bc] underline-offset-4">
+                    {featuredPost.title}
+                  </h2>
+                  {featuredPost.excerpt && (
+                    <p className="text-xs sm:text-sm text-[#706c64] leading-relaxed">
+                      {featuredPost.excerpt}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-4 border-t border-[#e8e4db] text-xs text-[#706c64]">
+                  <div className="flex items-center gap-3">
+                    <span className="font-medium text-[#1c1b18]">{featuredPost.author}</span>
+                    {featuredPost.published_at && (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" /> {fmtDate(featuredPost.published_at)}
+                      </span>
+                    )}
+                    {featuredPost.read_time && (
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" /> {featuredPost.read_time}
+                      </span>
                     )}
                   </div>
-                  <div className="card-body">
-                    <div className="card-meta">
-                      <span className="meta-read-time">
-                        <Clock size={12} /> {post.read_time || '5 min read'}
-                      </span>
-                      {post.published_at && (
-                        <span className="meta-date">
-                          {new Date(post.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#1c1b18]">
+                    Read <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </span>
+                </div>
+              </div>
+            </Link>
+          </motion.section>
+        )}
+
+        {/* Articles Grid */}
+        {loading ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="h-80 rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] animate-pulse" />
+            ))}
+          </div>
+        ) : filteredPosts.length > 0 ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredPosts.map((post, i) => (
+              <motion.div
+                key={post.id}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: Math.min(i * 0.05, 0.25) }}
+              >
+                <Link
+                  to={`/blog/${post.slug}`}
+                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e8e4db] bg-white transition hover:-translate-y-1 hover:shadow-md"
+                >
+                  <div className="aspect-[16/10] overflow-hidden bg-[#f8f6f0]">
+                    {post.cover_image && (
+                      <img
+                        src={post.cover_image}
+                        alt={post.title}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {post.tags?.slice(0, 2).map((t) => (
+                          <span key={t} className="rounded-full bg-[#f8f6f0] border border-[#e8e4db] px-2 py-0.5 text-[10px] font-medium text-[#706c64]">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                      <h3 className="font-serif text-lg font-normal text-[#1c1b18] leading-snug group-hover:underline decoration-[#dcd0bc] underline-offset-4">
+                        {post.title}
+                      </h3>
+                      {post.excerpt && (
+                        <p className="text-xs text-[#706c64] line-clamp-2 leading-relaxed">
+                          {post.excerpt}
+                        </p>
                       )}
                     </div>
-                    <h3 className="card-title">{post.title}</h3>
-                    {post.excerpt && <p className="card-excerpt">{post.excerpt}</p>}
-                    
-                    <div className="card-footer">
-                      <span className="author-label">By {post.author}</span>
-                      <span className="card-link">
-                        Read <ArrowRight size={13} />
-                      </span>
+                    <div className="flex items-center justify-between pt-3 border-t border-[#e8e4db] text-[11px] text-[#8c887f]">
+                      <span>{post.author}</span>
+                      <span>{post.read_time || fmtDate(post.published_at)}</span>
                     </div>
                   </div>
                 </Link>
               </motion.div>
             ))}
-          </Stagger>
-        )}
-      </section>
-
-      {/* Newsletter Subscription Box */}
-      <section className="blog-newsletter-section mkt-container">
-        <Reveal delay={0.2}>
-          <div className="newsletter-card">
-            <div className="newsletter-content">
-              <span className="newsletter-eyebrow"><Mail size={14} /> Newsletter</span>
-              <h2>Stay updated with Noska engineering & design.</h2>
-              <p>Get our latest deep-dives, architectural breakdowns, and product updates delivered straight to your inbox.</p>
-            </div>
-            <form onSubmit={handleSubscribe} className="newsletter-form">
-              <div className="form-field-wrap">
-                <input
-                  type="email"
-                  placeholder="Enter your email address"
-                  value={newsletterEmail}
-                  onChange={(e) => setNewsletterEmail(e.target.value)}
-                  required
-                />
-                <button type="submit" className="btn-subscribe" disabled={newsletterSubscribed}>
-                  {newsletterSubscribed ? <Check size={16} /> : 'Subscribe'}
-                </button>
-              </div>
-              {newsletterSubscribed && (
-                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="subscription-success">
-                  Thanks for subscribing! Check your inbox soon.
-                </motion.p>
-              )}
-            </form>
           </div>
-        </Reveal>
-      </section>
+        ) : (
+          <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-12 text-center space-y-2">
+            <p className="font-serif text-xl text-[#1c1b18]">No matching articles</p>
+            <p className="text-xs text-[#706c64]">Try clearing your search or selecting another topic.</p>
+          </div>
+        )}
+
+        {/* Newsletter */}
+        <section className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-1.5 max-w-md">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1c1b18]">
+              <Mail className="h-3.5 w-3.5" /> Stay in the loop
+            </div>
+            <h3 className="font-serif text-2xl font-normal text-[#1c1b18]">Get new essays & releases</h3>
+            <p className="text-xs text-[#706c64]">
+              Occasional dispatches on spatial software, local-first engineering, and Noska updates.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+            <input
+              type="email"
+              required
+              value={newsletterEmail}
+              onChange={(e) => setNewsletterEmail(e.target.value)}
+              placeholder="you@company.com"
+              className="rounded-xl border border-[#dcd0bc] bg-white px-4 py-2.5 text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none focus:border-[#1c1b18] sm:w-64"
+            />
+            <button
+              type="submit"
+              style={{ color: '#ffffff' }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1c1b18] hover:bg-black px-5 py-2.5 text-xs font-semibold text-white transition cursor-pointer shrink-0"
+            >
+              {newsletterSubscribed ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" /> Subscribed
+                </>
+              ) : (
+                <>
+                  Subscribe <ArrowRight className="h-3.5 w-3.5" />
+                </>
+              )}
+            </button>
+          </form>
+        </section>
+      </div>
     </div>
   );
 }

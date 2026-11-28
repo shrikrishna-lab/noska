@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { useTopupProducts, useTopupPurchases, useCreateTopupProduct, useUpdateTopupProduct } from "@/lib/billing-queries";
+import { useTopupProducts, useTopupPurchases, useCreateTopupProduct, useUpdateTopupProduct, useDeleteTopupProduct } from "@/lib/billing-queries";
 import toast from "react-hot-toast";
 
 export function BillingTopups() {
@@ -16,6 +16,7 @@ export function BillingTopups() {
   const purchases = useTopupPurchases();
   const create = useCreateTopupProduct();
   const update = useUpdateTopupProduct();
+  const remove = useDeleteTopupProduct();
   const [form, setForm] = useState({ name: "", slug: "", credits: "500", price: "99", currency: "INR", expiry_days: "30" });
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -35,7 +36,7 @@ export function BillingTopups() {
   if (products.isLoading) return <LoadingState />;
 
   return (
-    <div>
+    <div className="p-6 space-y-6">
       <PageHeader title="AI Credit Top-ups" description="Credit packs users can buy. Prices, credits and expiry are admin-configurable." />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
@@ -62,10 +63,17 @@ export function BillingTopups() {
               { key: "price", label: "Price", render: (r) => `${r.currency} ${r.price}` },
               { key: "is_active", label: "Active", render: (r) => <Badge variant={r.is_active ? "success" : "secondary"}>{r.is_active ? "yes" : "no"}</Badge> },
               { key: "id", label: "", render: (r) => (
-                <Button size="sm" variant="outline" onClick={async () => {
-                  try { await update.mutateAsync({ id: r.id, patch: { is_active: !r.is_active }, reason: "admin toggle" }); toast.success("Updated"); }
-                  catch { toast.error("Update failed"); }
-                }}>{r.is_active ? "Disable" : "Enable"}</Button>
+                <>
+                  <Button size="sm" variant="outline" onClick={async () => {
+                    try { await update.mutateAsync({ id: r.id, patch: { is_active: !r.is_active }, reason: "admin toggle" }); toast.success("Updated"); }
+                    catch { toast.error("Update failed"); }
+                  }}>{r.is_active ? "Disable" : "Enable"}</Button>
+                  <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
+                    if (!window.confirm(`Deactivate top-up pack "${r.name}"?`)) return;
+                    try { await remove.mutateAsync({ id: r.id, reason: "admin deactivated" }); toast.success("Pack deactivated"); }
+                    catch { toast.error("Deactivate failed"); }
+                  }}>Deactivate</Button>
+                </>
               ) },
             ]}
             data={products.data ?? []}

@@ -47,8 +47,8 @@ function ProvisionModal({ onClose }: { onClose: () => void }) {
       const now = new Date();
       const renews = new Date(now.getTime() + parseInt(durationDays || "30") * 86400000);
       await provision.mutateAsync({
-        customer_name: name,
-        email: email || `${name.toLowerCase().replace(/\s+/g, ".")}@example.com`,
+        customer_name: name.trim(),
+        email: email.trim(),
         plan,
         mrr: parseFloat(mrr) || 0,
         started_at: now.toISOString(),
