@@ -1315,6 +1315,24 @@ export function ReleasesPage() {
   const publishedCount = releases.length - draftCount;
 
   const draftReleases = releases.filter((r) => r.draft);
+  const latestFailedRun = runs.find(
+    (r) =>
+      (r.conclusion === "failure" || r.conclusion === "timed_out") &&
+      /^desktop-v\d+\.\d+\.\d+/.test(r.head_branch ?? ""),
+  );
+  const failedVersionCandidate = latestFailedRun
+    ? (latestFailedRun.head_branch ?? "").replace(/^desktop-v/, "")
+    : null;
+  const latestFailedVersion =
+    failedVersionCandidate &&
+    !runs.some(
+      (r) =>
+        r.conclusion === "success" &&
+        r.head_branch === `desktop-v${failedVersionCandidate}` &&
+        new Date(r.created_at).getTime() > new Date(latestFailedRun!.created_at).getTime(),
+    )
+      ? failedVersionCandidate
+      : null;
   const runChartData = [...runs]
     .slice(0, 10)
     .reverse()
@@ -2708,6 +2726,27 @@ export function ReleasesPage() {
                   ? `Suggested: ${recommended} — ${recommendedReason}.`
                   : "Semver, must be greater than current version unless force re-releasing."}
               </p>
+              {latestFailedVersion && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-red-500/25 bg-red-500/[0.05] px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">
+                    Last failed build:{" "}
+                    <span className="font-mono font-semibold text-red-600 dark:text-red-400">
+                      v{latestFailedVersion}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVersion(latestFailedVersion);
+                      setForceReRelease(true);
+                      toast.success(`Loaded failed v${latestFailedVersion} with Force re-release enabled`);
+                    }}
+                    className="shrink-0 rounded-full border border-red-500/30 bg-background px-2.5 py-0.5 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
+                  >
+                    Use failed v{latestFailedVersion}
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
