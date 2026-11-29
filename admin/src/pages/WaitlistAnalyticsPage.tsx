@@ -77,39 +77,72 @@ export default function WaitlistAnalyticsPage() {
   if (isLoading) return <div className="p-6"><PageHeader title="Waitlist Analytics" description="Metrics and charts" /><LoadingState count={5} /></div>;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Waitlist Analytics"
-        description="Detailed metrics and insights"
-        actions={
-          <button onClick={() => navigate("/admin/waitlist")} className="inline-flex items-center gap-1.5 rounded-lg border bg-background px-3 py-1.5 text-sm hover:bg-accent">
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Waitlist
-          </button>
-        }
-      />
-
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card><CardContent className="p-4 flex items-center gap-3"><Users className="h-5 w-5 text-primary" /><div><p className="text-2xl font-bold">{stats?.total ?? 0}</p><p className="text-xs text-muted-foreground">Total Signups</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><TrendingUp className="h-5 w-5 text-blue-500" /><div><p className="text-2xl font-bold">{stats?.todaySignups ?? 0}</p><p className="text-xs text-muted-foreground">Today</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><MailCheck className="h-5 w-5 text-amber-500" /><div><p className="text-2xl font-bold">{stats?.invited ?? 0}</p><p className="text-xs text-muted-foreground">Invited</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><UserCheck className="h-5 w-5 text-green-500" /><div><p className="text-2xl font-bold">{stats?.accepted ?? 0}</p><p className="text-xs text-muted-foreground">Accepted</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><Clock className="h-5 w-5 text-orange-500" /><div><p className="text-2xl font-bold">{stats?.pending ?? 0}</p><p className="text-xs text-muted-foreground">Pending</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><XCircle className="h-5 w-5 text-red-500" /><div><p className="text-2xl font-bold">{stats?.rejected ?? 0}</p><p className="text-xs text-muted-foreground">Rejected</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><Globe className="h-5 w-5 text-purple-500" /><div><p className="text-2xl font-bold">{stats?.conversion ?? 0}%</p><p className="text-xs text-muted-foreground">Conversion Rate</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><Users className="h-5 w-5 text-cyan-500" /><div><p className="text-2xl font-bold">{Object.keys(stats?.countryData ?? {}).length}</p><p className="text-xs text-muted-foreground">Countries</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><Clock className="h-5 w-5 text-rose-500" /><div><p className="text-2xl font-bold">{stats?.avgApprovalTime ?? "—"}</p><p className="text-xs text-muted-foreground">Avg Approval Time</p></div></CardContent></Card>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Waitlist Analytics</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Conversion pipeline, geography, and referral performance</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate("/admin/waitlist")}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-4 text-xs font-medium text-foreground hover:bg-muted/60"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Waitlist
+        </button>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Signups Over Time (Last 30 Days)</CardTitle></CardHeader>
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          { label: "Total Signups", value: stats?.total ?? 0, icon: Users, tone: "text-primary" },
+          { label: "Joined Today", value: stats?.todaySignups ?? 0, icon: TrendingUp, tone: "text-sky-600" },
+          { label: "Invited", value: stats?.invited ?? 0, icon: MailCheck, tone: "text-amber-600" },
+          { label: "Accepted", value: stats?.accepted ?? 0, icon: UserCheck, tone: "text-emerald-600" },
+          { label: "Conversion", value: `${stats?.conversion ?? 0}%`, icon: Globe, tone: "text-violet-600" },
+        ].map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">{k.label}</span>
+                <Icon className={`h-4 w-4 ${k.tone}`} />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
+        {[
+          { label: "Pending", value: stats?.pending ?? 0, icon: Clock, tone: "text-orange-600" },
+          { label: "Rejected", value: stats?.rejected ?? 0, icon: XCircle, tone: "text-rose-600" },
+          { label: "Countries", value: Object.keys(stats?.countryData ?? {}).length, icon: Globe, tone: "text-cyan-600" },
+          { label: "Avg Approval Time", value: stats?.avgApprovalTime ?? "—", icon: Clock, tone: "text-rose-600" },
+        ].map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="rounded-2xl border border-border/80 bg-muted/30 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">{k.label}</span>
+                <Icon className={`h-4 w-4 ${k.tone}`} />
+              </div>
+              <p className="mt-2 text-xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <Card className="rounded-3xl border-border/80 shadow-xs">
+          <CardHeader><CardTitle className="text-sm font-semibold">Signups Over Time (Last 30 Days)</CardTitle></CardHeader>
           <CardContent>
             {signupsOverTime.length > 0 ? (
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={signupsOverTime}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                   <Tooltip />
                   <Line type="monotone" dataKey="count" stroke="#7c3aed" strokeWidth={2} dot={false} />
                 </LineChart>
@@ -118,8 +151,8 @@ export default function WaitlistAnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Status Distribution</CardTitle></CardHeader>
+        <Card className="rounded-3xl border-border/80 shadow-xs">
+          <CardHeader><CardTitle className="text-sm font-semibold">Status Distribution</CardTitle></CardHeader>
           <CardContent>
             {statusPieData.length > 0 ? (
               <ResponsiveContainer width="100%" height={250}>
@@ -134,35 +167,35 @@ export default function WaitlistAnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Country Distribution</CardTitle></CardHeader>
+        <Card className="rounded-3xl border-border/80 shadow-xs">
+          <CardHeader><CardTitle className="text-sm font-semibold">Country Distribution</CardTitle></CardHeader>
           <CardContent>
             {stats && Object.keys(stats.countryData).length > 0 ? (
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={Object.entries(stats.countryData).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, value]) => ({ name, value }))} layout="vertical">
-                  <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={80} />
+                  <XAxis type="number" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={80} axisLine={false} tickLine={false} />
                   <Tooltip />
-                  <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="value" fill="#3b82f6" radius={[0, 6, 6, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <p className="text-sm text-muted-foreground py-8 text-center">No country data</p>}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Top Referrers</CardTitle></CardHeader>
+        <Card className="rounded-3xl border-border/80 shadow-xs">
+          <CardHeader><CardTitle className="text-sm font-semibold">Top Referrers</CardTitle></CardHeader>
           <CardContent>
             {stats?.topReferrers && stats.topReferrers.length > 0 ? (
               <div className="space-y-3">
                 {stats.topReferrers.map((r, i) => (
-                  <div key={r.id} className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-muted-foreground w-5">#{i + 1}</span>
+                  <div key={r.id} className="flex items-center gap-3 rounded-xl bg-muted/40 px-3 py-2">
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground w-5">#{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{r.name}</p>
                       <p className="text-xs text-muted-foreground truncate">{r.email}</p>
                     </div>
-                    <Badge variant="secondary">{r.referral_count} refs</Badge>
+                    <Badge variant="secondary" className="tabular-nums">{r.referral_count} refs</Badge>
                   </div>
                 ))}
               </div>

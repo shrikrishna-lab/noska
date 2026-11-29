@@ -261,39 +261,39 @@ export function AnnouncementCardsPage() {
   const FormIcon = ICON_OPTIONS.find((i) => i.value === form.icon)?.Icon ?? Info;
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Announcement Cards"
-        description="Banners shown inside the Noska web & desktop app"
-        actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-              <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              New Card
-            </Button>
-          </div>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Announcement Cards</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Banners shown inside the Noska web and desktop app</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => refetch()} disabled={isRefetching}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={openCreate}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            New Card
+          </Button>
+        </div>
+      </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="rounded-2xl border-border/80 shadow-xs">
           <CardContent className="flex items-center gap-3 py-4">
             <Megaphone className="h-5 w-5 text-muted-foreground" />
             <div>
-              <p className="text-lg font-bold">{activeCount}</p>
+              <p className="text-2xl font-semibold tabular-nums">{activeCount}</p>
               <p className="text-xs text-muted-foreground">Live now</p>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="rounded-2xl border-border/80 shadow-xs">
           <CardContent className="flex items-center gap-3 py-4">
             <Clockish />
             <div>
-              <p className="text-lg font-bold">{scheduledCount}</p>
+              <p className="text-2xl font-semibold tabular-nums">{scheduledCount}</p>
               <p className="text-xs text-muted-foreground">Scheduled</p>
             </div>
           </CardContent>

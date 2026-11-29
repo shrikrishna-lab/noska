@@ -168,38 +168,89 @@ export function AdminAccounts() {
   if (isLoading) return <div className="p-6"><PageHeader title="Administrator Accounts" description="Manage platform administrators" /><LoadingState count={3} /></div>;
 
 return (
-    <div className="p-6">
-      <PageHeader title="Administrator Accounts" description="Manage platform administrators" actions={<Button size="sm" onClick={() => setShowInvite(true)}><Plus className="mr-1 h-3.5 w-3.5" /> Invite Admin</Button>} />
-
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" /><p className="text-2xl font-bold">{stats.total}</p></div><p className="text-xs text-muted-foreground">Total admins</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-destructive" /><p className="text-2xl font-bold">{stats.superAdmins}</p></div><p className="text-xs text-muted-foreground">Super admins</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2"><UserCheck className="h-4 w-4 text-emerald-500" /><p className="text-2xl font-bold">{stats.active}</p></div><p className="text-xs text-muted-foreground">Ever logged in</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2"><Shield className="h-4 w-4 text-amber-500" /><p className="text-2xl font-bold">{stats.byRole.support ?? 0}</p></div><p className="text-xs text-muted-foreground">Support team</p></CardContent></Card>
-      </div>
-
-      <div className="relative mb-4 max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Search admins by name or email..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
-      </div>
-
-      {filtered.length > 0 ? (
-        <DataTable columns={columns} data={filtered} searchable={false} />
-      ) : (
-        <EmptyState title={search ? "No matching admins" : "No administrators"} description={search ? "Try a different search term." : "Administrator accounts will appear here once created."} />
-      )}
-      <section className="mt-6 rounded-xl border bg-card p-4">
-        <div className="mb-4"><h2 className="text-sm font-semibold">Role access matrix</h2><p className="text-xs text-muted-foreground">Permission presets are enforced again by Supabase RPCs for every mutation.</p></div>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {Object.entries(ROLE_CAPABILITIES).map(([role, capabilities]) => (
-            <div key={role} className="rounded-lg border p-3">
-              <div className="mb-2 flex items-center justify-between gap-2"><Badge variant={roleColors[role] ?? "secondary"}>{roleLabels[role] ?? role}</Badge><span className="text-[11px] text-muted-foreground">{capabilities.length} areas</span></div>
-              <p className="mb-2 text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role as keyof typeof ROLE_DESCRIPTIONS]}</p>
-              <div className="flex flex-wrap gap-1">{capabilities.map((capability) => <span key={capability} className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{capability.replaceAll("_", " ")}</span>)}</div>
-            </div>
-          ))}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Administrator Accounts</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage platform administrators and role-based access presets</p>
         </div>
-      </section>
+        <Button size="sm" onClick={() => setShowInvite(true)} className="h-9 rounded-full bg-foreground px-4 text-xs font-medium text-background hover:bg-foreground/90">
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> Invite Admin
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {[
+          { label: "Total admins", value: stats.total, sub: "Provisioned accounts", icon: Users, tone: "bg-indigo-500/12 text-indigo-600" },
+          { label: "Super admins", value: stats.superAdmins, sub: "Full root access", icon: ShieldCheck, tone: "bg-rose-500/12 text-rose-600" },
+          { label: "Ever logged in", value: stats.active, sub: "Verified sign-ins", icon: UserCheck, tone: "bg-emerald-500/12 text-emerald-600" },
+          { label: "Support team", value: stats.byRole.support ?? 0, sub: "Support operators", icon: Shield, tone: "bg-amber-500/12 text-amber-600" },
+        ].map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${k.tone}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
+              </div>
+              <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{k.sub}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="space-y-5 xl:col-span-8">
+          <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h2 className="text-sm font-semibold text-foreground">Administrator Directory</h2>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input placeholder="Search admins by name or email..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
+              </div>
+            </div>
+            {filtered.length > 0 ? (
+              <DataTable columns={columns} data={filtered} searchable={false} />
+            ) : (
+              <EmptyState title={search ? "No matching admins" : "No administrators"} description={search ? "Try a different search term." : "Administrator accounts will appear here once created."} />
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-4 xl:col-span-4">
+          <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Role Access Matrix</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">Enforced by Supabase RPCs on every mutation</p>
+            </div>
+            <div className="space-y-2.5">
+              {Object.entries(ROLE_CAPABILITIES).map(([role, capabilities], idx) => {
+                const bg = idx % 3 === 0 ? "bg-indigo-50/75 dark:bg-indigo-950/25" : idx % 3 === 1 ? "bg-emerald-50/75 dark:bg-emerald-950/25" : "bg-rose-50/75 dark:bg-rose-950/25";
+                return (
+                  <div key={role} className={`rounded-2xl p-3.5 ${bg}`}>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <Badge variant={roleColors[role] ?? "secondary"}>{roleLabels[role] ?? role}</Badge>
+                      <span className="text-[11px] font-medium tabular-nums text-muted-foreground">{capabilities.length} areas</span>
+                    </div>
+                    <p className="mb-2 text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role as keyof typeof ROLE_DESCRIPTIONS]}</p>
+                    <div className="flex flex-wrap gap-1">
+                      {capabilities.map((capability) => (
+                        <span key={capability} className="rounded-md bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {capability.replaceAll("_", " ")}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {showInvite && <InviteModal onClose={() => setShowInvite(false)} />}
     </div>
   );

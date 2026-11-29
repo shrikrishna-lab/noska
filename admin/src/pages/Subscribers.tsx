@@ -134,81 +134,108 @@ export function Subscribers() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Subscribers" description={`${stats.active} active subscribers`}>
-        <Button variant="outline" onClick={handleExport}><Download className="mr-1 h-4 w-4" /> Export</Button>
-        <Button onClick={() => setShowAdd(true)}><UserPlus className="mr-1 h-4 w-4" /> Add Subscriber</Button>
-      </PageHeader>
-
-      <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold">{stats.total}</p><p className="text-xs text-muted-foreground">Total</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold text-emerald-500">{stats.active}</p><p className="text-xs text-muted-foreground">Active</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold text-amber-500">{stats.unsubscribed}</p><p className="text-xs text-muted-foreground">Unsubscribed</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold text-red-500">{stats.bounced}</p><p className="text-xs text-muted-foreground">Bounced</p></CardContent></Card>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Subscribers</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{stats.active} active subscribers across platform channels</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={handleExport}>
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export
+          </Button>
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowAdd(true)}>
+            <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Add Subscriber
+          </Button>
+        </div>
       </div>
 
-      <div className="flex gap-3 items-center">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search by email or name..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
-        </div>
-        <select
-          className="flex h-9 w-36 rounded-lg border border-input bg-transparent px-3 py-1 text-sm"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="unsubscribed">Unsubscribed</option>
-          <option value="bounced">Bounced</option>
-        </select>
-        <div className="flex gap-1 rounded-lg border border-input bg-transparent p-0.5">
+      {/* Team-Members style 4 bordered KPI cards */}
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center gap-1.5">
           {SOURCES.map((src) => (
             <button
               key={src}
+              type="button"
               onClick={() => setSourceFilter(src)}
               className={cn(
-                "px-2.5 py-1 rounded-md text-xs font-medium transition-colors capitalize",
-                sourceFilter === src ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                "rounded-xl px-3 py-1.5 text-xs font-medium transition-colors capitalize",
+                sourceFilter === src ? "bg-muted text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
               )}
             >
-              {src === "signup" ? "Roadmap" : src === "all" ? "All" : src}
+              {src === "signup" ? "Roadmap" : src === "all" ? "All Sources" : src}
             </button>
+          ))}
+        </div>
+
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+          {[
+            { label: "Total Subscribers", value: stats.total, tone: "text-foreground" },
+            { label: "Active Now", value: stats.active, tone: "text-emerald-600" },
+            { label: "Unsubscribed", value: stats.unsubscribed, tone: "text-amber-600" },
+            { label: "Bounced", value: stats.bounced, tone: "text-rose-600" },
+          ].map((k) => (
+            <div key={k.label} className="rounded-2xl border border-border/70 bg-background/60 p-4">
+              <p className="text-xs font-medium text-muted-foreground">{k.label}</p>
+              <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${k.tone}`}>{k.value}</p>
+            </div>
           ))}
         </div>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          {filtered.length === 0 ? (
-            <div className="p-12 text-center text-muted-foreground">
-              <Users className="mx-auto h-12 w-12 mb-3 opacity-30" />
-              <p>No subscribers found</p>
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-52 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input placeholder="Search by email or name..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
+          </div>
+          <select
+            className="flex h-8 w-36 rounded-lg border border-input bg-background px-3 py-1 text-xs"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="unsubscribed">Unsubscribed</option>
+            <option value="bounced">Bounced</option>
+          </select>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="p-12 text-center text-muted-foreground">
+            <Users className="mx-auto h-10 w-10 mb-3 opacity-30" />
+            <p className="text-sm">No subscribers found</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border/70">
+            <div className="grid grid-cols-12 items-center gap-3 px-3 py-2 text-xs font-medium text-muted-foreground">
+              <span className="col-span-4">Email</span>
+              <span className="col-span-3">Name</span>
+              <span className="col-span-2">Status</span>
+              <span className="col-span-1">Source</span>
+              <span className="col-span-2 text-right">Subscribed</span>
             </div>
-          ) : (
-            <div className="divide-y">
-              <div className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-muted-foreground bg-muted/30">
-                <span className="flex-1">Email</span>
-                <span className="w-28">Name</span>
-                <span className="w-20">Status</span>
-                <span className="w-24">Source</span>
-                <span className="w-28">Subscribed</span>
-              </div>
-              {filtered.map((s) => (
-                <div key={s.id} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted/20">
-                  <span className="flex-1 truncate">{s.email}</span>
-                  <span className="w-28 truncate text-muted-foreground">{s.name || "—"}</span>
-                  <span className="w-20">
-                    <Badge variant="outline" className="text-[10px] capitalize">{s.status}</Badge>
+            {filtered.map((s) => {
+              const isAct = s.status === "active";
+              return (
+                <div key={s.id} className="grid grid-cols-12 items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/30">
+                  <span className="col-span-4 truncate font-medium">{s.email}</span>
+                  <span className="col-span-3 truncate text-xs text-muted-foreground">{s.name || "—"}</span>
+                  <span className="col-span-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${isAct ? "bg-sky-500/12 text-sky-700" : "bg-amber-500/12 text-amber-700"
+                      }`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${isAct ? "bg-sky-500" : "bg-amber-500"}`} />
+                      {s.status}
+                    </span>
                   </span>
-                  <span className="w-24 text-muted-foreground text-xs capitalize">{s.source === "signup" ? "Roadmap" : s.source}</span>
-                  <span className="w-28 text-xs text-muted-foreground">{new Date(s.subscribed_at).toLocaleDateString()}</span>
+                  <span className="col-span-1 text-xs text-muted-foreground capitalize truncate">{s.source === "signup" ? "Roadmap" : s.source}</span>
+                  <span className="col-span-2 text-right text-xs tabular-nums text-muted-foreground">{new Date(s.subscribed_at).toLocaleDateString()}</span>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       <AddSubscriberDialog open={showAdd} onOpenChange={setShowAdd} />
     </div>

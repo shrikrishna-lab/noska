@@ -100,37 +100,63 @@ export function FeatureFlags() {
 
   if (isLoading) return <div className="p-6"><PageHeader title="Feature Flags" description="Toggle and manage feature flags" /><LoadingState count={6} /></div>;
 
+  const totalFlags = (flags ?? []).length;
+  const enabledFlags = (flags ?? []).filter((f) => f.enabled).length;
+  const partialRollout = (flags ?? []).filter((f) => f.rollout_percent > 0 && f.rollout_percent < 100).length;
+
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Feature Flags"
-        description="Toggle and manage feature flags"
-        actions={<Button size="sm" onClick={() => setShowForm(true)}><Plus className="mr-1 h-3.5 w-3.5" /> Create Flag</Button>}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Feature Flag Inventory</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Toggle and manage staged rollouts across Noska</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowForm(true)}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> Create Flag
+        </Button>
+      </div>
+
+      <Input
+        placeholder="Search feature flags by name or key..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="h-10 rounded-2xl bg-card px-4 text-sm"
       />
 
-      <div className="mb-4">
-        <Input placeholder="Search feature flags..." value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm h-9" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: "Total Flags", value: totalFlags, note: "Registered toggles." },
+          { label: "Enabled", value: enabledFlags, note: "Active in production." },
+          { label: "Disabled", value: totalFlags - enabledFlags, note: "Currently off." },
+          { label: "Partial Rollout", value: partialRollout, note: "Percentage-gated." },
+        ].map((k) => (
+          <div key={k.label} className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">{k.label}</p>
+            <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{k.note}</p>
+          </div>
+        ))}
       </div>
 
       {filtered.length > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((flag) => (
-            <Card key={flag.id} className={flag.enabled ? "border-primary/20" : ""}>
+            <Card key={flag.id} className={`rounded-2xl shadow-xs ${flag.enabled ? "border-emerald-500/35" : "border-border/80"}`}>
               <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <Flag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span className="font-medium text-sm truncate">{flag.name}</span>
-                      <Badge variant={categoryColors[flag.category] ?? "secondary"} className="text-[9px] px-1.5">{flag.category}</Badge>
+                      <span className="font-semibold text-sm truncate">{flag.name}</span>
+                      <Badge variant={categoryColors[flag.category] ?? "secondary"} className="rounded-full text-[10px] px-2">{flag.category}</Badge>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{flag.description}</p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
-                      Key: <code className="rounded bg-muted px-1">{flag.key}</code>
+                    <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">{flag.description}</p>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">
+                      Key: <code className="rounded bg-muted px-1.5 py-0.5">{flag.key}</code>
                     </p>
-                    <div className="mt-2 flex items-center gap-2">
-                      <Progress value={flag.rollout_percent} className="h-1 w-16" />
-                      <span className="text-[10px] text-muted-foreground">{flag.rollout_percent}%</span>
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <Progress value={flag.rollout_percent} className="h-1.5 w-20" />
+                      <span className="text-[11px] tabular-nums text-muted-foreground">{flag.rollout_percent}%</span>
                     </div>
                     {flag.updated_at && <p className="mt-1 text-[10px] text-muted-foreground">Updated {formatRelativeTime(flag.updated_at)}</p>}
                   </div>

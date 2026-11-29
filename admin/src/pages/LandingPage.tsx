@@ -102,8 +102,16 @@ export function LandingPage() {
   if (isLoading) return <div className="p-6"><PageHeader title="Landing Page" description="Edit landing page content" /><LoadingState count={6} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader title="Landing Page" description="Edit every section of the landing page" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Landing Page</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Edit every section of the public landing page</p>
+        </div>
+        <span className="inline-flex h-8 items-center rounded-full border border-border/80 bg-card px-3.5 text-xs font-medium tabular-nums text-foreground">
+          {sections?.length ?? 0} sections
+        </span>
+      </div>
       {sections && sections.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sections.map((sec) => (

@@ -95,63 +95,77 @@ export function TransactionalEmails() {
   const active = (templates ?? []).filter((t) => t.status === "published");
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Transactional Emails"
-        description="Automated email flows triggered by user actions"
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Transactional Emails</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Automated email flows triggered by user actions</p>
+        </div>
+        <span className="inline-flex h-9 items-center rounded-full border border-border/80 bg-card px-4 text-xs font-medium tabular-nums text-foreground">
+          {active.length} published / {(templates ?? []).length} total
+        </span>
+      </div>
 
-      {templates && templates.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {(templates ?? []).map((tpl) => (
-            <Card key={tpl.id} className={tpl.status === "archived" ? "opacity-50" : ""}>
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="rounded-lg p-2 bg-indigo-100 dark:bg-indigo-900/30">
+      <div className="rounded-3xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-border/70 pb-3">
+          <span className="relative pb-2 text-sm font-medium text-foreground">
+            Configured Templates
+            <span className="absolute inset-x-0 -bottom-[13px] h-0.5 rounded-full bg-rose-500" />
+          </span>
+        </div>
+
+        {templates && templates.length > 0 ? (
+          <div className="space-y-2.5">
+            {(templates ?? []).map((tpl) => {
+              const isPublished = active.some((a) => a.id === tpl.id);
+              return (
+                <div
+                  key={tpl.id}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/70 px-4 py-3.5 transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md ${
+                    tpl.status === "archived" ? "opacity-55" : ""
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="rounded-xl p-2 bg-indigo-100 dark:bg-indigo-900/30 shrink-0">
                       <Mail className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                     </div>
-                    <div>
-                      <CardTitle className="text-sm">{tpl.name}</CardTitle>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <ArrowRight className="h-3 w-3" /> {tpl.subject || "No subject"}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-foreground truncate">{tpl.name}</p>
+                        <Badge variant={isPublished ? "default" : "outline"} className="rounded-full text-[10px]">
+                          {tpl.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {tpl.subject || "No subject"} {tpl.updated_at ? `· Updated ${formatRelativeTime(tpl.updated_at)}` : ""}
                       </p>
                     </div>
                   </div>
-                  <Badge variant={active.some((a) => a.id === tpl.id) ? "default" : "outline"} className="text-[10px]">
-                    {tpl.status}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-muted-foreground mb-3">
-                  {tpl.description || "No description"}
-                  {tpl.updated_at ? ` · Updated ${formatRelativeTime(tpl.updated_at)}` : ""}
-                </p>
-                <div className="flex gap-2">
-                  <Link to={`/email-templates/${tpl.id}/edit`}>
-                    <Button variant="outline" size="sm" className="text-xs">
-                      <Bell className="mr-1 h-3 w-3" /> Configure
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link to={`/email-templates/${tpl.id}/edit`}>
+                      <Button variant="outline" size="sm" className="h-8 rounded-full text-xs">
+                        <Bell className="mr-1 h-3 w-3" /> Configure
+                      </Button>
+                    </Link>
+                    <Button variant="outline" size="sm" className="h-8 rounded-full text-xs" onClick={() => setTesting(tpl)}>
+                      <RotateCcw className="mr-1 h-3 w-3" /> Test
                     </Button>
-                  </Link>
-                  <Button variant="outline" size="sm" className="text-xs" onClick={() => setTesting(tpl)}>
-                    <RotateCcw className="mr-1 h-3 w-3" /> Test
-                  </Button>
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <EmptyState
-          title="No email templates"
-          description="Transactional email templates will appear here once created."
-          icon={FileText}
-        />
-      )}
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            title="No email templates"
+            description="Transactional email templates will appear here once created."
+            icon={FileText}
+          />
+        )}
+      </div>
 
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Automation Rules</CardTitle></CardHeader>
+      <Card className="rounded-3xl border-border/80 shadow-xs">
+        <CardHeader><CardTitle className="text-sm font-semibold">Automation Rules</CardTitle></CardHeader>
         <CardContent className="text-sm text-muted-foreground">
           <p>Transactional emails are sent automatically based on events. Configure which templates to use for each trigger above. When no template is assigned, the system will use the default built-in email.</p>
         </CardContent>

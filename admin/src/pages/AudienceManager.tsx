@@ -285,15 +285,46 @@ export function AudienceManager() {
   );
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Audience Manager" description="Manage email audiences and segments">
-        <Button variant="outline" onClick={() => setTargetedOpen(true)}><MapPin className="mr-1 h-4 w-4" /> Targeted Email</Button>
-        <Button onClick={() => setShowCreateSegment(true)}><Users className="mr-1 h-4 w-4" /> Create Segment</Button>
-      </PageHeader>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Audience Manager</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage email audiences, location targets, and custom segments</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => setTargetedOpen(true)}>
+            <MapPin className="mr-1.5 h-3.5 w-3.5" /> Targeted Email
+          </Button>
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowCreateSegment(true)}>
+            <Users className="mr-1.5 h-3.5 w-3.5" /> Create Segment
+          </Button>
+        </div>
+      </div>
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Search audiences..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Audiences</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums">{audiences.length}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Total Users</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums">{(userCount ?? 0).toLocaleString()}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Waitlist</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums">{(waitlistCount ?? 0).toLocaleString()}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Campaigns Sent</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums">{(campaigns ?? []).length}</p>
+          </div>
+        </div>
+
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input placeholder="Search audiences..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 rounded-full pl-9 text-xs" />
+        </div>
       </div>
 
       <Card>

@@ -77,11 +77,14 @@ export function Settings() {
   if (isLoading) return <div className="p-6"><PageHeader title="Settings" description="Platform configuration and preferences" /><LoadingState count={4} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader title="Settings" description="Platform configuration and preferences" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Platform Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Configure general, brand, auth, billing, security, email, and system preferences</p>
+      </div>
 
       <Tabs defaultValue="general" className="space-y-6">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto gap-1 rounded-2xl p-1.5">
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="brand">Brand</TabsTrigger>
           <TabsTrigger value="auth">Authentication</TabsTrigger>

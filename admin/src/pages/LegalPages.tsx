@@ -113,14 +113,43 @@ export function LegalPages() {
 
   if (isLoading) return <div className="p-6"><PageHeader title="Legal Pages" description="Manage privacy, terms, and other legal pages" /><LoadingState count={3} /></div>;
 
+  const list = pages ?? [];
+  const publishedCount = list.filter((p) => p.published).length;
+
   return (
-    <div className="p-6">
-      <PageHeader title="Legal Pages" description="Manage privacy, terms, and other legal pages" actions={<Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="mr-1 h-3.5 w-3.5" /> New Page</Button>} />
-      {pages && pages.length > 0 ? (
-        <DataTable columns={columns} data={pages} searchable={false} />
-      ) : (
-        <EmptyState title="No legal pages" description="Create legal pages like Privacy Policy and Terms of Service." />
-      )}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Legal Pages</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage privacy policy, terms of service, and compliance pages</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => { setEditing(null); setShowForm(true); }}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> New Page
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Total Pages</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{list.length}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Published</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-emerald-600">{publishedCount}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Drafts</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{list.length - publishedCount}</p>
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+        {list.length > 0 ? (
+          <DataTable columns={columns} data={list} searchable={false} />
+        ) : (
+          <EmptyState title="No legal pages" description="Create legal pages like Privacy Policy and Terms of Service." />
+        )}
+      </div>
       {showForm && <LegalForm page={editing ?? undefined} onClose={() => { setShowForm(false); setEditing(null); }} />}
     </div>
   );

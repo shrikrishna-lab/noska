@@ -24,45 +24,70 @@ export function BillingWebhooks() {
   const sanitized = sel ? JSON.stringify(sanitize(sel.payload), null, 2).slice(0, 4000) : "";
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Webhook Monitor" description="Stripe + Razorpay event deliveries. Click a row for the sanitized payload." />
-      <div className="mb-4 flex flex-wrap gap-2">
-        {[undefined, "processed", "failed", "received", "processing"].map((s) => (
-          <Button key={s ?? "all"} size="sm" variant={filter === s ? "default" : "outline"} onClick={() => setFilter(s)}>
-            {s ?? "all"}
-          </Button>
-        ))}
-        <span className="mx-1 self-center text-xs text-muted-foreground">provider:</span>
-        {[undefined, "stripe", "razorpay"].map((p) => (
-          <Button key={p ?? "all"} size="sm" variant={provider === p ? "default" : "outline"} onClick={() => setProvider(p)}>
-            {p ?? "all"}
-          </Button>
-        ))}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Webhook Monitor</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Stripe and Razorpay event deliveries — click any row to inspect payload</p>
+        </div>
+        <span className="inline-flex h-9 items-center rounded-full border border-border/80 bg-card px-4 text-xs font-medium tabular-nums text-foreground">
+          {rows.length} deliveries
+        </span>
       </div>
-      <DataTable
-        columns={[
-          { key: "provider", label: "Provider", render: (r) => <span className="text-xs">{r.provider}</span> },
-          { key: "event_type", label: "Event", render: (r) => <span className="font-mono">{r.event_type}</span> },
-          { key: "processing_status", label: "Status", render: (r) => (
-            <Badge variant={r.processing_status === "processed" ? "success" : r.processing_status === "failed" ? "destructive" : "warning"}>{r.processing_status}</Badge>
-          ) },
-          { key: "signature_valid", label: "Signature", render: (r) => (r.signature_valid ? "valid" : "INVALID") },
-          { key: "created_at", label: "Received", sortable: true, render: (r) => new Date(r.created_at).toLocaleString("en-IN") },
-          { key: "error_message", label: "Error", render: (r) => <span className="max-w-xs truncate text-xs">{r.error_message ?? "—"}</span> },
-        ]}
-        data={rows}
-        rowKey={(r) => r.id}
-        emptyMessage="No webhook events."
-        onRowClick={(r) => setSelected(r.id)}
-      />
+
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/70 pb-4">
+          {[undefined, "processed", "failed", "received", "processing"].map((s) => (
+            <Button key={s ?? "all"} size="sm" variant={filter === s ? "default" : "outline"} className="h-8 rounded-full text-xs capitalize" onClick={() => setFilter(s)}>
+              {s ?? "All statuses"}
+            </Button>
+          ))}
+          <span className="mx-1 h-4 w-px bg-border" />
+          {[undefined, "stripe", "razorpay"].map((p) => (
+            <Button key={p ?? "all"} size="sm" variant={provider === p ? "default" : "outline"} className="h-8 rounded-full text-xs capitalize" onClick={() => setProvider(p)}>
+              {p ?? "All providers"}
+            </Button>
+          ))}
+        </div>
+
+        <DataTable
+          columns={[
+            { key: "provider", label: "Provider", render: (r) => <span className="text-xs font-medium capitalize">{r.provider}</span> },
+            { key: "event_type", label: "Event", render: (r) => <span className="font-mono text-xs">{r.event_type}</span> },
+            {
+              key: "processing_status",
+              label: "Status",
+              render: (r) => {
+                const ok = r.processing_status === "processed";
+                const bad = r.processing_status === "failed";
+                return (
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    ok ? "bg-emerald-500/12 text-emerald-700" : bad ? "bg-rose-500/12 text-rose-700" : "bg-amber-500/12 text-amber-700"
+                  }`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-emerald-500" : bad ? "bg-rose-500" : "bg-amber-500"}`} />
+                    {r.processing_status}
+                  </span>
+                );
+              },
+            },
+            { key: "signature_valid", label: "Signature", render: (r) => (r.signature_valid ? "Valid" : "INVALID") },
+            { key: "created_at", label: "Date & Time", sortable: true, render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{new Date(r.created_at).toLocaleString("en-IN")}</span> },
+            { key: "error_message", label: "Error", render: (r) => <span className="max-w-xs truncate text-xs text-muted-foreground">{r.error_message ?? "—"}</span> },
+          ]}
+          data={rows}
+          rowKey={(r) => r.id}
+          emptyMessage="No webhook events."
+          onRowClick={(r) => setSelected(r.id)}
+        />
+      </div>
       {sel && (
         <Portal>
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setSelected(null)}>
-            <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-xl bg-background p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl border bg-background p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <h2 className="font-mono text-sm font-semibold">{sel.event_type}</h2>
               <p className="text-xs text-muted-foreground">Event ID: {sel.event_id} · {new Date(sel.created_at).toLocaleString("en-IN")}</p>
-              <pre className="mt-3 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs">{sanitized}</pre>
-              <Button className="mt-4" onClick={() => setSelected(null)}>Close</Button>
+              <pre className="mt-3 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs">{sanitized}</pre>
+              <Button className="mt-4 rounded-full" onClick={() => setSelected(null)}>Close</Button>
             </div>
           </div>
         </Portal>

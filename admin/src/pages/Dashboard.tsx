@@ -972,8 +972,8 @@ function PerformanceAnalyticsSection() {
             <div className={cn(
               "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium border",
               healthScore >= 80 ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" :
-              healthScore >= 50 ? "bg-amber-500/10 text-amber-600 border-amber-500/20" :
-              "bg-red-500/10 text-red-600 border-red-500/20"
+                healthScore >= 50 ? "bg-amber-500/10 text-amber-600 border-amber-500/20" :
+                  "bg-red-500/10 text-red-600 border-red-500/20"
             )}>
               <div className={cn("h-1.5 w-1.5 rounded-full", healthScore >= 80 ? "bg-emerald-500" : healthScore >= 50 ? "bg-amber-500" : "bg-red-500")} />
               Health: {healthScore}%
@@ -1082,8 +1082,8 @@ function PerformanceAnalyticsSection() {
                 <div key={i} className={cn(
                   "flex items-start gap-2 rounded-lg p-2.5 text-xs leading-relaxed",
                   s.severity === "critical" ? "bg-red-500/8 text-red-600" :
-                  s.severity === "warn" ? "bg-amber-500/8 text-amber-700" :
-                  "bg-emerald-500/8 text-emerald-700"
+                    s.severity === "warn" ? "bg-amber-500/8 text-amber-700" :
+                      "bg-emerald-500/8 text-emerald-700"
                 )}>
                   <span className="shrink-0 mt-0.5">{s.icon}</span>
                   <span>{s.text}</span>
@@ -1154,144 +1154,293 @@ export function Dashboard() {
     { id: "ai", title: "AI Chats", value: formatNumber(stats.totalChats), icon: Bot, subtitle: `${formatNumber(stats.totalEvents)} today` },
   ];
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const failedWebhooks = (deliveries ?? []).filter((d: any) => d.status === "failed" || d.success === false).length;
+  const enabledFlags = (flags ?? []).filter((f: any) => f.enabled).length;
+
   return (
     <>
-      <motion.div variants={container} initial="hidden" animate="show" className="p-6 space-y-6">
+      <motion.div variants={container} initial="hidden" animate="show" className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
         <motion.div variants={itemAnim} className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-          <PageHeader title="Dashboard" description="Platform overview and key metrics" />
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => trigger({ type: "backup", onConfirm: async () => {} })}>
-              <Database className="mr-2 h-4 w-4" /> Backup
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">{greeting}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {openTickets} open support {openTickets === 1 ? "ticket" : "tickets"} and {waitlistPending} waitlist {waitlistPending === 1 ? "entry" : "entries"} pending review
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => trigger({ type: "backup", onConfirm: async () => { } })}>
+              <Database className="mr-1.5 h-3.5 w-3.5" /> Backup
             </Button>
-            <Button variant="outline" size="sm" onClick={() => trigger({ type: "restore", onConfirm: async () => {} })}>
-              <RotateCcw className="mr-2 h-4 w-4" /> Restore
+            <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => trigger({ type: "restore", onConfirm: async () => { } })}>
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Restore
             </Button>
           </div>
         </motion.div>
 
-        <motion.div variants={itemAnim}>
-          <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-700 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-800 p-6 sm:p-8">
-            <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PGNpcmNsZSBjeD0iMzAiIGN5PSIzMCIgcj0iMiIvPjwvZz48L2c+PC9zdmc+')] opacity-50" />
-            <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-medium text-white/60">Total platform users</p>
-                <p className="mt-1 text-4xl font-bold tracking-tight text-white sm:text-5xl">
-                  {formatNumber(stats.totalUsers)}
-                </p>
-                <div className="mt-3 flex items-center gap-4 flex-wrap">
-                  <div className="flex items-center gap-1.5">
-                    <div className="h-2 w-2 rounded-full bg-emerald-400" />
-                    <span className="text-sm text-white/70">{formatNumber(stats.totalPages)} pages</span>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          {/* Left 8 columns */}
+          <div className="space-y-5 xl:col-span-8">
+            {/* Spotlight hero card */}
+            <motion.div variants={itemAnim}>
+              <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-sky-50 via-card to-emerald-50/70 p-5 sm:p-6 shadow-xs dark:from-sky-950/35 dark:via-card dark:to-emerald-950/20">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/85 px-3 py-1 text-xs font-medium text-foreground">
+                    <Radio className="h-3.5 w-3.5 text-emerald-600" />
+                    <span className="tabular-nums">{activeUsers} live collab {activeUsers === 1 ? "session" : "sessions"}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/85 px-3 py-1 text-xs font-medium text-muted-foreground tabular-nums">
+                    <Activity className="h-3.5 w-3.5" />
+                    {formatNumber(stats.totalAudit)} audit events
+                  </span>
+                </div>
+
+                <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Total platform users</p>
+                    <h2 className="mt-1 text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+                      {formatNumber(stats.totalUsers)}
+                    </h2>
+                    <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <FileText className="h-3.5 w-3.5" /> {formatNumber(stats.totalPages)} pages
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <Bot className="h-3.5 w-3.5" /> {formatNumber(stats.totalChats)} AI chats
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                        <UserPlus className="h-3.5 w-3.5" /> {formatNumber(todaySignups)} joined today
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Bot className="h-3.5 w-3.5 text-white/50" />
-                    <span className="text-sm text-white/70">{formatNumber(stats.totalChats)} AI chats</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-white/50" />
-                    <span className="text-sm text-white/70">Live</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 rounded-full bg-background/90 px-4 text-xs font-medium"
+                      onClick={() => setDetailModal("users")}
+                    >
+                      <Users className="mr-1.5 h-3.5 w-3.5" /> Inspect users
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-9 rounded-full bg-lime-300 px-4 text-xs font-semibold text-zinc-950 hover:bg-lime-200"
+                      onClick={() => setDetailModal("audit")}
+                    >
+                      <Activity className="mr-1.5 h-3.5 w-3.5" /> Open audit feed
+                    </Button>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl border border-white/15 bg-white/8 p-3 backdrop-blur-sm">
-                  <Users className="h-6 w-6 text-white" />
-                </div>
-                <div className="rounded-xl border border-white/15 bg-white/8 p-3 backdrop-blur-sm">
-                  <Activity className="h-6 w-6 text-white" />
-                </div>
-                <div className="rounded-xl border border-white/15 bg-white/8 p-3 backdrop-blur-sm">
-                  <BarChart3 className="h-6 w-6 text-white" />
-                </div>
-              </div>
+            </motion.div>
+
+            {/* 3 KPI strip */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {[
+                {
+                  id: "pages",
+                  label: "Workspace pages",
+                  value: formatNumber(stats.totalPages),
+                  pill: "Active",
+                  icon: FileText,
+                },
+                {
+                  id: "ai",
+                  label: "AI conversations",
+                  value: formatNumber(stats.totalChats),
+                  pill: `+${formatNumber(stats.totalEvents)} today`,
+                  icon: Bot,
+                },
+                {
+                  id: "tickets",
+                  label: "Support tickets",
+                  value: formatNumber(ticketTotal),
+                  pill: `${openTickets} open`,
+                  icon: Ticket,
+                },
+              ].map((k) => {
+                const Icon = k.icon;
+                return (
+                  <button
+                    key={k.id}
+                    type="button"
+                    onClick={() => setDetailModal(k.id)}
+                    className="group rounded-2xl border border-border/80 bg-card p-4 text-left shadow-xs transition-[box-shadow,border-color] hover:border-border hover:shadow-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-muted text-foreground">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="rounded-full bg-lime-200/80 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-zinc-900">
+                        {k.pill}
+                      </span>
+                    </div>
+                    <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{k.label}</p>
+                  </button>
+                );
+              })}
             </div>
+
+            {/* Operations schedule / queue */}
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base font-semibold">Operations queue</CardTitle>
+                  <Badge variant="outline" className="rounded-full text-[11px] font-normal tabular-nums">
+                    {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDetailModal("users")}
+                  className="flex w-full items-center justify-between gap-4 rounded-2xl bg-lime-300/85 px-4 py-3 text-left text-zinc-950 transition-colors hover:bg-lime-300"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-16 shrink-0 text-xs font-semibold tabular-nums">Live</span>
+                    <div className="h-7 w-0.5 shrink-0 rounded-full bg-zinc-950/25" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">Active collaboration sessions</p>
+                      <p className="truncate text-xs text-zinc-800">{activeUsers} active workspaces online right now</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-white/85 px-3 py-1 text-[11px] font-semibold text-zinc-900">
+                    Inspect
+                  </span>
+                </button>
+
+                {[
+                  {
+                    id: "waitlist",
+                    tag: "Waitlist",
+                    title: "Waitlist queue",
+                    sub: `${formatNumber(waitlistCount ?? 0)} total entries, ${waitlistPending} pending approval`,
+                    cta: "Review",
+                  },
+                  {
+                    id: "campaigns",
+                    tag: "Email",
+                    title: "Email campaigns",
+                    sub: `${campaignCount} total campaigns, ${activeCampaigns} active or scheduled`,
+                    cta: "Details",
+                  },
+                  {
+                    id: "feedback",
+                    tag: "Feedback",
+                    title: "Customer feedback",
+                    sub: `${formatNumber(feedbackCount)} submissions, ${avgRating} average rating`,
+                    cta: "Inspect",
+                  },
+                ].map((row) => (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => setDetailModal(row.id)}
+                    className="flex w-full items-center justify-between gap-4 rounded-2xl border border-border/70 bg-background/60 px-4 py-3 text-left transition-colors hover:bg-muted/50"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">{row.tag}</span>
+                      <div className="h-7 w-0.5 shrink-0 rounded-full bg-border" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">{row.title}</p>
+                        <p className="truncate text-xs text-muted-foreground">{row.sub}</p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-border/80 bg-card px-3 py-1 text-[11px] font-medium text-foreground">
+                      {row.cta}
+                    </span>
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
           </div>
-        </motion.div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {KPI_CARDS.map((kpi) => (
-            <button
-              key={kpi.id}
-              onClick={() => setDetailModal(kpi.id)}
-              className="text-left w-full"
-            >
-              <KpiCard
-                title={kpi.title}
-                value={kpi.value}
-                trend={kpi.trend}
-                icon={kpi.icon}
-                subtitle={kpi.subtitle}
-                className="cursor-pointer transition-all hover:ring-2 hover:ring-primary/20"
-              />
-            </button>
-          ))}
-        </div>
+          {/* Right 4 columns */}
+          <div className="space-y-5 xl:col-span-4">
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base font-semibold">Highlights</CardTitle>
+                  <Badge variant="outline" className="rounded-full text-[11px] font-normal">Live summary</Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs text-muted-foreground">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+                  <p>
+                    <span className="font-medium text-foreground tabular-nums">{formatNumber(todaySignups)}</span> new signups today across{" "}
+                    <span className="font-medium text-foreground tabular-nums">{formatNumber(stats.totalPages)}</span> workspace pages.
+                  </p>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Flag className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <p>
+                    <span className="font-medium text-foreground tabular-nums">{enabledFlags}</span> of{" "}
+                    <span className="font-medium text-foreground tabular-nums">{(flags ?? []).length}</span> feature flags enabled;{" "}
+                    <span className="font-medium text-foreground tabular-nums">{(banned ?? []).length}</span> banned accounts.
+                  </p>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Bot className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+                  <p>
+                    <span className="font-medium text-foreground tabular-nums">{formatNumber(stats.totalEvents)}</span> AI events logged today across{" "}
+                    <span className="font-medium text-foreground tabular-nums">{formatNumber(stats.totalChats)}</span> total chats.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailModal("audit")}
+                  className="inline-flex items-center gap-1 pt-1 text-xs font-medium text-foreground hover:underline"
+                >
+                  View full audit feed <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </CardContent>
+            </Card>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <button onClick={() => setDetailModal("waitlist")} className="text-left w-full">
-            <Card className="cursor-pointer transition-all hover:ring-2 hover:ring-primary/20">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Waitlist</p>
-                    <p className="text-2xl font-bold tracking-tight">{formatNumber(waitlistCount ?? 0)}</p>
-                    <p className="text-[11px] text-muted-foreground">{waitlistPending} pending approval</p>
-                  </div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:bg-rose-500/15">
-                    <List className="h-4 w-4" />
-                  </div>
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base font-semibold">Action items</CardTitle>
+                  <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-rose-600">
+                    {openTickets + waitlistPending + failedWebhooks} pending
+                  </span>
                 </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {[
+                  { id: "tickets", label: `Triage ${openTickets} open support tickets`, tag: "Tickets", active: openTickets > 0 },
+                  { id: "waitlist", label: `Review ${waitlistPending} waitlist requests`, tag: "Waitlist", active: waitlistPending > 0 },
+                  { id: "webhooks", label: `Check ${failedWebhooks} failed webhook deliveries`, tag: "Webhooks", active: failedWebhooks > 0 },
+                  { id: "broadcasts", label: `Manage ${(broadcasts ?? []).length} platform broadcasts`, tag: "Broadcasts", active: false },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setDetailModal(item.id)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${item.active ? "border-lime-500 bg-lime-300/60" : "border-border bg-muted/40"
+                        }`}>
+                        {item.active && <span className="h-1.5 w-1.5 rounded-full bg-zinc-900" />}
+                      </span>
+                      <span className="truncate text-xs font-medium text-foreground">{item.label}</span>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {item.tag}
+                    </span>
+                  </button>
+                ))}
               </CardContent>
             </Card>
-          </button>
-          <button onClick={() => setDetailModal("campaigns")} className="text-left w-full">
-            <Card className="cursor-pointer transition-all hover:ring-2 hover:ring-primary/20">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Email Campaigns</p>
-                    <p className="text-2xl font-bold tracking-tight">{campaignCount}</p>
-                    <p className="text-[11px] text-muted-foreground">{activeCampaigns} active</p>
-                  </div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:bg-sky-500/15">
-                    <Send className="h-4 w-4" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </button>
-          <button onClick={() => setDetailModal("feedback")} className="text-left w-full">
-            <Card className="cursor-pointer transition-all hover:ring-2 hover:ring-primary/20">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Feedback</p>
-                    <p className="text-2xl font-bold tracking-tight">{formatNumber(feedbackCount)}</p>
-                    <p className="text-[11px] text-muted-foreground">{avgRating} avg rating</p>
-                  </div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:bg-amber-500/15">
-                    <Star className="h-4 w-4" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </button>
-          <button onClick={() => setDetailModal("tickets")} className="text-left w-full">
-            <Card className="cursor-pointer transition-all hover:ring-2 hover:ring-primary/20">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Support Tickets</p>
-                    <p className="text-2xl font-bold tracking-tight">{ticketTotal}</p>
-                    <p className="text-[11px] text-muted-foreground">{openTickets} open</p>
-                  </div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:bg-orange-500/15">
-                    <Ticket className="h-4 w-4" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </button>
+
+            <NotificationsFeed />
+          </div>
         </div>
 
         <motion.div variants={itemAnim} className="grid gap-6 lg:grid-cols-2">
@@ -1346,11 +1495,8 @@ export function Dashboard() {
           </Card>
         </motion.div>
 
-        <motion.div variants={itemAnim} className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <RecentUsers />
-          </div>
-          <NotificationsFeed />
+        <motion.div variants={itemAnim}>
+          <RecentUsers />
         </motion.div>
 
         <motion.div variants={itemAnim}>

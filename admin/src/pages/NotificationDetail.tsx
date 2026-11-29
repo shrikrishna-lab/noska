@@ -87,10 +87,10 @@ export function NotificationDetail() {
     : Info;
 
   return (
-    <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <Button variant="ghost" size="sm" onClick={handleBack}>
-          <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+    <div className="mx-auto max-w-5xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs" onClick={handleBack}>
+          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back
         </Button>
         <div className="flex items-center gap-1">
           {isUnread ? (

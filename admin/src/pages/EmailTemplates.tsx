@@ -459,11 +459,15 @@ export function EmailTemplates() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Email Templates" description="Create and manage email templates">
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={importing}>
-            <Upload className="mr-1 h-4 w-4" /> {importing ? "Importing..." : "Import"}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Email Templates</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Create, import, localize, and manage reusable email templates</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="h-9 rounded-full text-xs" onClick={() => fileInputRef.current?.click()} disabled={importing}>
+            <Upload className="mr-1.5 h-3.5 w-3.5" /> {importing ? "Importing..." : "Import"}
           </Button>
           <input ref={fileInputRef} type="file" accept=".json,.html,.htm" multiple className="hidden"
             onChange={(e) => {
@@ -472,28 +476,30 @@ export function EmailTemplates() {
               e.target.value = "";
             }}
           />
-          <Button variant="outline" onClick={() => setShowPasteHtml(true)}>
-            <FileText className="mr-1 h-4 w-4" /> Paste HTML
+          <Button variant="outline" size="sm" className="h-9 rounded-full text-xs" onClick={() => setShowPasteHtml(true)}>
+            <FileText className="mr-1.5 h-3.5 w-3.5" /> Paste HTML
           </Button>
-          <Button variant="outline" onClick={handleExport} disabled={!templates?.length}>
-            <Download className="mr-1 h-4 w-4" /> Export
+          <Button variant="outline" size="sm" className="h-9 rounded-full text-xs" onClick={handleExport} disabled={!templates?.length}>
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export
           </Button>
-          <Button onClick={() => setShowCreate(true)}><Plus className="mr-1 h-4 w-4" /> New Template</Button>
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowCreate(true)}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> New Template
+          </Button>
         </div>
-      </PageHeader>
+      </div>
 
-      <div className="flex gap-3 items-center flex-wrap">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs flex gap-3 items-center flex-wrap">
+        <div className="relative flex-1 min-w-52 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             placeholder="Search templates..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            className="h-9 rounded-full pl-9 text-xs"
           />
         </div>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="w-44"><SelectValue placeholder="All Categories" /></SelectTrigger>
+          <SelectTrigger className="h-9 w-44 rounded-full text-xs"><SelectValue placeholder="All Categories" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Categories</SelectItem>
             {CATEGORIES.map((c) => (
@@ -502,7 +508,7 @@ export function EmailTemplates() {
           </SelectContent>
         </Select>
         <Select value={localeFilter} onValueChange={setLocaleFilter}>
-          <SelectTrigger className="w-40"><Languages className="mr-1 h-3.5 w-3.5" /><SelectValue placeholder="All Languages" /></SelectTrigger>
+          <SelectTrigger className="h-9 w-40 rounded-full text-xs"><Languages className="mr-1 h-3.5 w-3.5" /><SelectValue placeholder="All Languages" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Languages</SelectItem>
             {SUPPORTED_LOCALES.map((l) => (
@@ -510,6 +516,7 @@ export function EmailTemplates() {
             ))}
           </SelectContent>
         </Select>
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{filtered.length} templates</span>
       </div>
 
       {filtered.length === 0 ? (

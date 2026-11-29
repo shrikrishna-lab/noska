@@ -82,8 +82,11 @@ export function SocialLinksPage() {
   if (isLoading) return <div className="p-6"><PageHeader title="Social Links" description="Manage social media links" /><LoadingState count={6} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader title="Social Links" description="Edit social media and community links" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Social Links</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Edit public social media and community links</p>
+      </div>
       {links && links.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {links.map((link) => (

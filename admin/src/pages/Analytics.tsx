@@ -43,118 +43,156 @@ export function Analytics() {
   const hasData = data.dailySeries.length > 0 || data.topActions.length > 0;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Analytics"
-        description="Real-time growth, workspace activity, content creation, and event breakdown"
-        actions={
-          <div className="flex items-center gap-2">
-            <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-              <SelectTrigger className="w-[120px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7">Last 7 days</SelectItem>
-                <SelectItem value="14">Last 14 days</SelectItem>
-                <SelectItem value="30">Last 30 days</SelectItem>
-                <SelectItem value="90">Last 90 days</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline" size="sm" onClick={exportCsv}>
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              Export CSV
-            </Button>
-          </div>
-        }
-      />
-
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-6">
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" />Users</div><p className="mt-1 text-2xl font-bold tabular-nums">{data.totals.users}</p><p className="text-[11px] text-muted-foreground">+{data.totals.signupsInWindow} in {days}d</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><FileText className="h-3.5 w-3.5" />Active Pages</div><p className="mt-1 text-2xl font-bold tabular-nums">{data.totals.activePages}</p><p className="text-[11px] text-muted-foreground">{data.totals.pages} total</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><MessageSquare className="h-3.5 w-3.5" />AI Chats</div><p className="mt-1 text-2xl font-bold tabular-nums">{data.totals.aiChats}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" />Workspaces</div><p className="mt-1 text-2xl font-bold tabular-nums">{data.totals.workspaces}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Activity className="h-3.5 w-3.5" />Events ({days}d)</div><p className="mt-1 text-2xl font-bold tabular-nums">{data.totals.eventsInWindow}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Star className="h-3.5 w-3.5 text-amber-500" />Avg Rating</div><p className="mt-1 text-2xl font-bold tabular-nums">{data.totals.avgRating || "—"}</p></CardContent></Card>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Analytics</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Growth, workspace activity, content creation, and event breakdown</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
+            <SelectTrigger className="h-9 w-[130px] rounded-full text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">Last 7 days</SelectItem>
+              <SelectItem value="14">Last 14 days</SelectItem>
+              <SelectItem value="30">Last 30 days</SelectItem>
+              <SelectItem value="90">Last 90 days</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={exportCsv}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+        </div>
       </div>
 
       {!hasData ? (
         <EmptyState title="No analytics data yet" description="Analytics will populate as users interact with the platform." />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle className="text-sm font-medium">Signups & Pages Created ({days}d)</CardTitle></CardHeader>
-            <CardContent>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={data.dailySeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} />
-                    <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }} />
-                    <Legend />
-                    <Area type="monotone" dataKey="signups" name="Signups" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.15)" strokeWidth={2} />
-                    <Area type="monotone" dataKey="pages" name="Pages" stroke="#d97706" fill="rgba(217, 119, 6, 0.12)" strokeWidth={2} />
-                  </AreaChart>
-                </ResponsiveContainer>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Left 3 stacked KPIs */}
+          <div className="space-y-4 lg:col-span-3">
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Users</span>
+                <Users className="h-4 w-4 text-sky-500" />
               </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle className="text-sm font-medium">Daily Activity ({days}d)</CardTitle></CardHeader>
-            <CardContent>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.dailySeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} />
-                    <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }} />
-                    <Bar dataKey="activity" name="Events" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{data.totals.users}</p>
+              <p className="mt-1 text-[11px] text-emerald-600 tabular-nums">+{data.totals.signupsInWindow} in {days}d</p>
+            </div>
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Active Pages</span>
+                <FileText className="h-4 w-4 text-emerald-500" />
               </div>
-            </CardContent>
-          </Card>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{data.totals.activePages}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">{data.totals.pages} total</p>
+            </div>
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>AI Chats &amp; Spaces</span>
+                <MessageSquare className="h-4 w-4 text-rose-500" />
+              </div>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{data.totals.aiChats}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">{data.totals.workspaces} workspaces</p>
+            </div>
+          </div>
 
-          <Card>
-            <CardHeader><CardTitle className="text-sm font-medium">Top Platform Actions</CardTitle></CardHeader>
-            <CardContent className="space-y-2.5">
-              {data.topActions.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No audit events recorded yet.</p>
-              ) : (
-                data.topActions.map((item) => {
-                  const max = Math.max(1, data.topActions[0].count);
-                  const pct = Math.max(4, Math.round((item.count / max) * 100));
-                  return (
-                    <div key={item.action} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-mono">{item.action}</span>
-                        <span className="font-semibold tabular-nums">{item.count}</span>
+          {/* Center 5 cols: Main charts */}
+          <div className="space-y-5 lg:col-span-5">
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader><CardTitle className="text-sm font-semibold">Signups &amp; Pages Created ({days}d)</CardTitle></CardHeader>
+              <CardContent>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={data.dailySeries}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} axisLine={false} tickLine={false} />
+                      <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px" }} />
+                      <Legend />
+                      <Area type="monotone" dataKey="signups" name="Signups" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.16)" strokeWidth={2} />
+                      <Area type="monotone" dataKey="pages" name="Pages" stroke="#d97706" fill="rgba(217, 119, 6, 0.12)" strokeWidth={2} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader><CardTitle className="text-sm font-semibold">Daily Activity ({days}d)</CardTitle></CardHeader>
+              <CardContent>
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.dailySeries}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} axisLine={false} tickLine={false} />
+                      <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px" }} />
+                      <Bar dataKey="activity" name="Events" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right 4 cols: Summary split + Top Actions + Feedback */}
+          <div className="space-y-5 lg:col-span-4">
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardContent className="p-5 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Events ({days}d)</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">{data.totals.eventsInWindow}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-muted-foreground">Avg Rating</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-600">{data.totals.avgRating || "—"}</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader><CardTitle className="text-sm font-semibold">Top Platform Actions</CardTitle></CardHeader>
+              <CardContent className="space-y-2.5">
+                {data.topActions.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No audit events recorded yet.</p>
+                ) : (
+                  data.topActions.map((item) => {
+                    const max = Math.max(1, data.topActions[0].count);
+                    const pct = Math.max(4, Math.round((item.count / max) * 100));
+                    return (
+                      <div key={item.action} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-mono">{item.action}</span>
+                          <span className="font-semibold tabular-nums">{item.count}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div className="h-full rounded-full bg-foreground/80" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div className="h-full rounded-full bg-foreground/80" style={{ width: `${pct}%` }} />
-                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader><CardTitle className="text-sm font-semibold">Feedback by Category</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                {data.feedbackByCategory.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No feedback categorized yet.</p>
+                ) : (
+                  data.feedbackByCategory.map((item) => (
+                    <div key={item.category} className="flex items-center justify-between rounded-xl border border-border/70 px-3 py-2 text-xs">
+                      <Badge variant="outline" className="capitalize">{item.category}</Badge>
+                      <span className="font-semibold tabular-nums">{item.count}</span>
                     </div>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle className="text-sm font-medium">Feedback by Category</CardTitle></CardHeader>
-            <CardContent className="space-y-2.5">
-              {data.feedbackByCategory.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No feedback categorized yet.</p>
-              ) : (
-                data.feedbackByCategory.map((item) => (
-                  <div key={item.category} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
-                    <Badge variant="outline" className="capitalize">{item.category}</Badge>
-                    <span className="font-semibold tabular-nums">{item.count}</span>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
     </div>

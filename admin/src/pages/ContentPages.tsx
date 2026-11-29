@@ -123,15 +123,40 @@ export function ContentPages() {
 
   if (isLoading) return <div className="p-6"><PageHeader title="Pages" description="All platform documents" /><LoadingState count={5} /></div>;
 
-  return (
-    <div className="p-6">
-      <PageHeader title="Pages" description={`${total ?? 0} total documents across all workspaces`} />
+  const list = pages ?? [];
+  const activeCount = list.filter((p) => !p.trashed).length;
+  const trashedCount = list.filter((p) => p.trashed).length;
 
-      {pages && pages.length > 0 ? (
-        <DataTable columns={columns} data={pages} searchable searchPlaceholder="Search by title..." />
-      ) : (
-        <EmptyState title="No pages found" description="Pages will appear here once users create documents." icon={FileText} />
-      )}
+  return (
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Page Inventory</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{total ?? list.length} total documents across all workspaces</p>
+      </div>
+
+      {/* Room-Inventory style 4 crisp KPI cards */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: "Total Pages", value: total ?? list.length, note: "Across all workspaces." },
+          { label: "Active", value: activeCount, note: "Published and editable." },
+          { label: "In Trash", value: trashedCount, note: "Pending permanent deletion." },
+          { label: "Loaded in View", value: list.length, note: "Synced from Supabase." },
+        ].map((k) => (
+          <div key={k.label} className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">{k.label}</p>
+            <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{k.note}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+        {list.length > 0 ? (
+          <DataTable columns={columns} data={list} searchable searchPlaceholder="Search by title..." />
+        ) : (
+          <EmptyState title="No pages found" description="Pages will appear here once users create documents." icon={FileText} />
+        )}
+      </div>
 
       {previewPage && <PagePreview page={previewPage} onClose={() => setPreviewPage(null)} />}
 

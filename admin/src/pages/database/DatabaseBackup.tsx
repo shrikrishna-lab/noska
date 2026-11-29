@@ -152,23 +152,23 @@ export function DatabaseBackup() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Database Backup & Snapshots"
-        description="Export full JSON/SQL restore backups or save live DB snapshots for one-click rollback"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => runExport("sql")} disabled={running !== null || selected.length === 0}>
-              <FileCode2 className="h-3.5 w-3.5 mr-1" />
-              {running === "sql" ? "Generating SQL..." : "Download SQL (.sql)"}
-            </Button>
-            <Button size="sm" onClick={() => runExport("json")} disabled={running !== null || selected.length === 0}>
-              <Download className="h-3.5 w-3.5 mr-1" />
-              {running === "json" ? "Exporting..." : "Download Backup (.json)"}
-            </Button>
-          </div>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-stone-100/75 dark:bg-stone-900/40 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Database Backup &amp; Snapshots</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Export JSON/SQL restore backups or save live DB snapshots for one-click rollback</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="h-9 rounded-full bg-background px-4 text-xs" onClick={() => runExport("sql")} disabled={running !== null || selected.length === 0}>
+            <FileCode2 className="mr-1.5 h-3.5 w-3.5" />
+            {running === "sql" ? "Generating SQL..." : "Download SQL (.sql)"}
+          </Button>
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => runExport("json")} disabled={running !== null || selected.length === 0}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            {running === "json" ? "Exporting..." : "Download Backup (.json)"}
+          </Button>
+        </div>
+      </div>
 
       {error && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">

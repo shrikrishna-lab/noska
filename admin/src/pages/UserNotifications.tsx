@@ -1,32 +1,25 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import {
+  AlertTriangle,
   Bell,
-  Check,
   CheckCircle2,
-  Copy,
-  Flame,
+  CreditCard,
   Inbox,
-  Laptop,
-  Layers,
+  Info,
   Megaphone,
   Radio,
   Search,
   Send,
+  Settings,
+  Shield,
   Sparkles,
   Trash2,
   UserRound,
-  Users,
   X,
-  AlertTriangle,
-  Info,
-  Activity,
-  Heart,
-  Zap,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,12 +60,66 @@ const itemVariants: Variants = {
   },
 };
 
-const SEVERITY_COLOR: Record<string, { bg: string; text: string; border: string }> = {
-  info: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  success: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  warning: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  critical: { bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200" },
+const SEVERITY_META: Record<
+  string,
+  { label: string; bg: string; text: string; border: string; iconBg: string; icon: typeof Info }
+> = {
+  info: {
+    label: "Info",
+    bg: "bg-blue-50",
+    text: "text-blue-700",
+    border: "border-blue-200",
+    iconBg: "from-blue-500 to-indigo-500",
+    icon: Info,
+  },
+  success: {
+    label: "Success",
+    bg: "bg-emerald-50",
+    text: "text-emerald-700",
+    border: "border-emerald-200",
+    iconBg: "from-emerald-500 to-teal-500",
+    icon: CheckCircle2,
+  },
+  warning: {
+    label: "Warning",
+    bg: "bg-amber-50",
+    text: "text-amber-700",
+    border: "border-amber-200",
+    iconBg: "from-amber-400 to-orange-500",
+    icon: AlertTriangle,
+  },
+  critical: {
+    label: "Critical",
+    bg: "bg-rose-50",
+    text: "text-rose-700",
+    border: "border-rose-200",
+    iconBg: "from-rose-500 to-red-600",
+    icon: AlertTriangle,
+  },
 };
+
+const CATEGORY_META: Record<string, { label: string; icon: typeof Megaphone }> = {
+  broadcast: { label: "Broadcast", icon: Megaphone },
+  system: { label: "System", icon: Settings },
+  task: { label: "Task", icon: CheckCircle2 },
+  mention: { label: "Mention", icon: UserRound },
+  ai: { label: "AI", icon: Sparkles },
+  automation: { label: "Automation", icon: Shield },
+  invite: { label: "Invite", icon: CreditCard },
+};
+
+function formatRelativeTime(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 0) return "just now";
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
 
 function WhiteTactileKpi({
   label,
@@ -97,7 +144,7 @@ function WhiteTactileKpi({
   return (
     <motion.div
       variants={itemVariants}
-      className="group flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
+      className="group flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
     >
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-extrabold text-zinc-400 uppercase tracking-wider">{label}</span>
@@ -125,10 +172,29 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
   const [severity, setSeverity] = useState("info");
   const [broadcast, setBroadcast] = useState(true);
   const [userIdsText, setUserIdsText] = useState("");
+  const [resolvedLabels, setResolvedLabels] = useState<Record<string, string>>({});
   const [isTest, setIsTest] = useState(false);
   const [lookupEmail, setLookupEmail] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose, submitting]);
+
+  const parsedUserIds = useMemo(
+    () => [...new Set(userIdsText.split(/[\s,]+/).filter(Boolean))],
+    [userIdsText],
+  );
+
+  const removeUserId = (idToRemove: string) => {
+    const next = parsedUserIds.filter((id) => id !== idToRemove);
+    setUserIdsText(next.join(", "));
+  };
 
   const lookupUser = async () => {
     const query = lookupEmail.trim();
@@ -137,16 +203,20 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
     try {
       let rows: { id: string; user_name: string | null; email: string | null }[] = [];
 
-      // 1. Direct ID / UUID match
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query) || query.startsWith("user_")) {
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query)) {
         rows = await adminSelect<{ id: string; user_name: string | null; email: string | null }>(
           "user_profiles",
           "id,user_name,email",
           { eq: ["id", query], limit: 1 },
         );
+      } else if (query.startsWith("user_")) {
+        rows = await adminSelect<{ id: string; user_name: string | null; email: string | null }>(
+          "user_profiles",
+          "id,user_name,email",
+          { eq: ["user_id", query], limit: 1 },
+        );
       }
 
-      // 2. Email match
       if (rows.length === 0 && query.includes("@")) {
         rows = await adminSelect<{ id: string; user_name: string | null; email: string | null }>(
           "user_profiles",
@@ -155,7 +225,6 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
         );
       }
 
-      // 3. Username match
       if (rows.length === 0) {
         rows = await adminSelect<{ id: string; user_name: string | null; email: string | null }>(
           "user_profiles",
@@ -164,7 +233,6 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
         );
       }
 
-      // 4. Fallback Email match (case-insensitive email without @ typed)
       if (rows.length === 0 && !query.includes("@")) {
         rows = await adminSelect<{ id: string; user_name: string | null; email: string | null }>(
           "user_profiles",
@@ -174,26 +242,27 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
       }
 
       if (rows.length === 0) {
-        // If it's a valid formatted ID or Clerk ID, allow adding directly
-        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query) || query.startsWith("user_")) {
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query)) {
           setUserIdsText((prev) => {
             const existing = new Set(prev.split(/[\s,]+/).filter(Boolean));
             existing.add(query);
             return [...existing].join(", ");
           });
-          toast.success(`Added target ID: ${query}`);
+          toast.success(`Added target UUID: ${query}`);
           setLookupEmail("");
         } else {
-          toast.error(`No user found for "${query}" (checked username, email & ID)`);
+          toast.error(`No user found for "${query}" (checked username, email, Clerk ID & UUID)`);
         }
       } else {
         const found = rows[0];
+        const label = found.user_name ? `@${found.user_name}` : found.email || found.id;
+        setResolvedLabels((prev) => ({ ...prev, [found.id]: label }));
         setUserIdsText((prev) => {
           const existing = new Set(prev.split(/[\s,]+/).filter(Boolean));
           existing.add(found.id);
           return [...existing].join(", ");
         });
-        toast.success(`Added ${found.user_name || found.email || found.id}`);
+        toast.success(`Added ${label}`);
         setLookupEmail("");
       }
     } catch (e) {
@@ -204,12 +273,11 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
 
   const handleSubmit = async () => {
     if (!canSend || !title.trim() || submitting || (isTest && broadcast)) return;
-    const userIds = [...new Set(userIdsText.split(/[\s,]+/).filter(Boolean))];
-    if (userIds.length > 500) {
+    if (parsedUserIds.length > 500) {
       toast.error("Target at most 500 users per send");
       return;
     }
-    if (!broadcast && userIds.length === 0) {
+    if (!broadcast && parsedUserIds.length === 0) {
       toast.error("Add at least one target user id or enable Broadcast");
       return;
     }
@@ -222,7 +290,7 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
             confirmText: "Broadcast Now",
           }
         : {
-            title: `Deliver to ${userIds.length} user${userIds.length === 1 ? "" : "s"}?`,
+            title: `Deliver to ${parsedUserIds.length} user${parsedUserIds.length === 1 ? "" : "s"}?`,
             description: `“${title}” will be delivered directly to their Notification Center${isTest ? " as a labelled TEST" : ""}.`,
             variant: "confirm",
             confirmText: "Send Notification",
@@ -239,7 +307,7 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
         severity,
         broadcast,
         isTest,
-        userIds: broadcast ? [] : userIds,
+        userIds: broadcast ? [] : parsedUserIds,
       },
       {
         onSuccess: (res) => {
@@ -254,21 +322,29 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
     );
   };
 
+  const sevMeta = SEVERITY_META[severity] || SEVERITY_META.info;
+  const SevIcon = sevMeta.icon;
+  const catMeta = CATEGORY_META[category] || CATEGORY_META.broadcast;
+
   return (
     <Portal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md animate-fade-in">
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md animate-fade-in"
+        onClick={() => !submitting && onClose()}
+      >
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
           transition={{ type: "spring", stiffness: 400, damping: 30 }}
+          onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border border-black/[0.08] bg-white/95 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)]"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-zinc-100">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-[0_6px_20px_rgba(245,158,11,0.3)]">
-                <Send className="h-6 w-6" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-[0_6px_20px_rgba(245,158,11,0.28)]">
+                <Send className="h-5 w-5" />
               </div>
               <div>
                 <h3 className="text-lg font-black text-zinc-900 tracking-tight">Create In-App Notification</h3>
@@ -276,33 +352,39 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
             <motion.button
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.92 }}
               onClick={onClose}
               disabled={submitting}
+              aria-label="Close composer"
               className="rounded-full p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 transition-colors cursor-pointer"
             >
               <X className="h-5 w-5" />
             </motion.button>
           </div>
 
-          {/* Apple-Style Live Dynamic Capsule Preview */}
-          <div className="my-4 rounded-2xl border border-black/[0.06] bg-zinc-50/70 p-3.5 shadow-inner">
+          {/* Live Capsule Preview */}
+          <div className="my-4 rounded-2xl border border-black/[0.06] bg-zinc-50/75 p-3.5 shadow-inner">
             <div className="flex items-center justify-between text-[10px] font-mono font-bold text-zinc-400 mb-2 uppercase tracking-wider">
-              <span>Live Apple-Grade Preview</span>
-              <span className="flex items-center gap-1 text-amber-600">
-                <Sparkles className="h-3 w-3" /> Realtime Capsule
+              <span>Live Client Preview</span>
+              <span className="flex items-center gap-1.5">
+                <span className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold ${sevMeta.bg} ${sevMeta.text} ${sevMeta.border}`}>
+                  {sevMeta.label}
+                </span>
+                <span className="rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[9px] font-semibold text-zinc-600">
+                  {catMeta.label}
+                </span>
               </span>
             </div>
             <div className="flex items-start gap-3 rounded-xl bg-white p-3.5 border border-black/[0.06] shadow-sm">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shrink-0 shadow-xs">
-                <Bell className="h-4.5 w-4.5" />
+              <div className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${sevMeta.iconBg} text-white shrink-0 shadow-xs`}>
+                <SevIcon className="h-4.5 w-4.5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     {isTest && (
-                      <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800">
+                      <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800 shrink-0">
                         TEST
                       </span>
                     )}
@@ -310,7 +392,7 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
                       {title.trim() || "Notification Title Preview"}
                     </p>
                   </div>
-                  <span className="text-[10px] text-zinc-400 font-mono">now</span>
+                  <span className="text-[10px] text-zinc-400 font-mono shrink-0">now</span>
                 </div>
                 <p className="text-xs text-zinc-500 mt-0.5 line-clamp-2 leading-relaxed">
                   {body.trim() || "Message body preview will render here across Desktop & Web clients."}
@@ -321,7 +403,10 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="composer-title" className="text-xs font-bold text-zinc-700">Notification Title</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="composer-title" className="text-xs font-bold text-zinc-700">Notification Title</Label>
+                <span className="text-[10px] font-mono text-zinc-400">{title.length}/140</span>
+              </div>
               <Input
                 id="composer-title"
                 value={title}
@@ -333,7 +418,10 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="composer-body" className="text-xs font-bold text-zinc-700">Message Body</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="composer-body" className="text-xs font-bold text-zinc-700">Message Body</Label>
+                <span className="text-[10px] font-mono text-zinc-400">{body.length}/500</span>
+              </div>
               <Textarea
                 id="composer-body"
                 value={body}
@@ -353,11 +441,13 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-zinc-200">
-                    <SelectItem value="broadcast">📢 General Broadcast</SelectItem>
-                    <SelectItem value="system">⚙️ System Alert</SelectItem>
-                    <SelectItem value="feature">✨ Feature Update</SelectItem>
-                    <SelectItem value="billing">💳 Billing / Account</SelectItem>
-                    <SelectItem value="security">🛡️ Security Alert</SelectItem>
+                    <SelectItem value="broadcast">General Broadcast</SelectItem>
+                    <SelectItem value="system">System Alert</SelectItem>
+                    <SelectItem value="task">Task Update</SelectItem>
+                    <SelectItem value="mention">Mention</SelectItem>
+                    <SelectItem value="ai">AI Activity</SelectItem>
+                    <SelectItem value="automation">Automation</SelectItem>
+                    <SelectItem value="invite">Invite</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -369,10 +459,10 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-zinc-200">
-                    <SelectItem value="info">🔵 Info</SelectItem>
-                    <SelectItem value="success">🟢 Success</SelectItem>
-                    <SelectItem value="warning">🟡 Warning</SelectItem>
-                    <SelectItem value="critical">🔴 Critical</SelectItem>
+                    <SelectItem value="info">Info</SelectItem>
+                    <SelectItem value="success">Success</SelectItem>
+                    <SelectItem value="warning">Warning</SelectItem>
+                    <SelectItem value="critical">Critical</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -402,10 +492,38 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
                     className="h-9 text-xs rounded-lg bg-white border-zinc-200"
                     onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void lookupUser())}
                   />
-                  <Button variant="outline" size="sm" className="h-9 text-xs cursor-pointer" onClick={() => void lookupUser()} disabled={lookingUp || !lookupEmail.trim()}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs cursor-pointer"
+                    onClick={() => void lookupUser()}
+                    disabled={lookingUp || !lookupEmail.trim()}
+                  >
                     {lookingUp ? "Searching..." : "Lookup"}
                   </Button>
                 </div>
+
+                {parsedUserIds.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {parsedUserIds.map((id) => (
+                      <span
+                        key={id}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700"
+                      >
+                        <span className="truncate max-w-[180px]">{resolvedLabels[id] || id}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeUserId(id)}
+                          aria-label={`Remove ${id}`}
+                          className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 <Textarea
                   value={userIdsText}
                   onChange={(e) => setUserIdsText(e.target.value)}
@@ -441,11 +559,17 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
                   !title.trim() ||
                   submitting ||
                   (isTest && broadcast) ||
-                  (!broadcast && userIdsText.split(/[\s,]+/).filter(Boolean).length === 0)
+                  (!broadcast && parsedUserIds.length === 0)
                 }
               >
                 <Send className="h-4 w-4" />
-                {submitting ? "Delivering..." : isTest ? "Send Test Capsule" : broadcast ? "Broadcast to All Users" : "Deliver to Targeted Users"}
+                {submitting
+                  ? "Delivering..."
+                  : isTest
+                    ? "Send Test Capsule"
+                    : broadcast
+                      ? "Broadcast to All Users"
+                      : `Deliver to ${parsedUserIds.length} User${parsedUserIds.length === 1 ? "" : "s"}`}
               </Button>
             </motion.div>
           </div>
@@ -456,17 +580,28 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
 }
 
 export function UserNotifications() {
+  const { user } = useAuth();
+  const canSend = hasRole(user, "admin");
   const [activeTab, setActiveTab] = useState<"operations" | "legacy">("operations");
+  const [composing, setComposing] = useState(false);
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-4">
-      {/* Page Header */}
       <PageHeader
         title="User Notifications"
         description="Monitor delivery pipelines, realtime telemetry, and cross-platform notifications hub"
+        actions={
+          <Button
+            disabled={!canSend}
+            onClick={() => setComposing(true)}
+            className="h-9 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold rounded-lg px-4 text-xs gap-1.5 cursor-pointer transition-colors"
+          >
+            <Send className="h-3.5 w-3.5" /> Send Notification
+          </Button>
+        }
       />
 
-      {/* Apple-Style Segmented Tab Bar with Smooth Spring Indicator */}
+      {/* Segmented Tab Bar */}
       <div className="inline-flex p-1 rounded-xl bg-zinc-100/90 border border-black/[0.06] shadow-2xs">
         <button
           type="button"
@@ -530,23 +665,41 @@ export function UserNotifications() {
             transition={{ duration: 0.2 }}
             className="mt-2"
           >
-            <LegacyUserNotifications />
+            <LegacyUserNotifications onCompose={() => setComposing(true)} />
           </motion.div>
         )}
       </AnimatePresence>
+
+      <AnimatePresence>{composing && <ComposerModal onClose={() => setComposing(false)} />}</AnimatePresence>
     </div>
   );
 }
 
-function LegacyUserNotifications() {
+function LegacyUserNotifications({ onCompose }: { onCompose: () => void }) {
   const { user } = useAuth();
   const canSend = hasRole(user, "admin");
   const { data, isLoading, error } = useUserNotificationOverview();
   const deleteNotification = useDeleteUserNotification();
   const confirm = useConfirmDialog();
-  const [composing, setComposing] = useState(false);
+  const [search, setSearch] = useState("");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "broadcast" | "targeted" | "test">("all");
 
   const recent = useMemo(() => data?.recent ?? [], [data]);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return recent.filter((row) => {
+      if (scopeFilter === "broadcast" && !row.broadcast) return false;
+      if (scopeFilter === "targeted" && row.broadcast) return false;
+      if (scopeFilter === "test" && !row.is_test) return false;
+      if (!q) return true;
+      return (
+        row.title.toLowerCase().includes(q) ||
+        row.body.toLowerCase().includes(q) ||
+        row.target_label.toLowerCase().includes(q) ||
+        row.category.toLowerCase().includes(q)
+      );
+    });
+  }, [recent, search, scopeFilter]);
 
   const handleDelete = async (id: string, title: string) => {
     if (!canSend) return;
@@ -584,132 +737,190 @@ function LegacyUserNotifications() {
       animate="show"
       className="space-y-4"
     >
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-extrabold text-zinc-900">In-App Broadcasts & Notifications</h3>
-          <p className="text-[11px] text-zinc-500">Manage live broadcasts and inspect recipient read rates</p>
-        </div>
-        <Button
-          disabled={!canSend}
-          onClick={() => setComposing(true)}
-          className="h-8 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold rounded-lg px-3 text-xs shadow-[0_2px_10px_rgba(245,158,11,0.25)] gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
-        >
-          <Send className="h-3.5 w-3.5" /> Send Notification
-        </Button>
-      </div>
-
-      {/* Tactile KPI Pods */}
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <WhiteTactileKpi
-          label="Sent (30d)"
-          value={kpis.sent_30d}
-          hint={`${kpis.recipients_30d.toLocaleString()} recipient deliveries`}
-          icon={Send}
-          accent="amber"
-        />
-        <WhiteTactileKpi
-          label="Read Rate (30d)"
-          value={kpis.read_rate_30d != null ? `${kpis.read_rate_30d}%` : "—"}
-          hint="Confirmed read receipts"
-          icon={CheckCircle2}
-          accent="emerald"
-        />
-        <WhiteTactileKpi
-          label="Broadcasts (30d)"
-          value={kpis.broadcasts_30d}
-          hint="All-users active sends"
-          icon={Megaphone}
-          accent="purple"
-        />
-        <WhiteTactileKpi
-          label="Test Runs (30d)"
-          value={kpis.tests_30d}
-          hint="Targeted test sends"
-          icon={Sparkles}
-          accent="rose"
-        />
-      </div>
-
-      {/* Activity Cards Deck */}
+      {/* Unified 4-Stat Strip */}
       <motion.div
         variants={itemVariants}
-        className="rounded-2xl border border-black/[0.06] bg-white p-4 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-3.5"
+        className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-100 rounded-xl border border-zinc-200/80 bg-white"
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-2xs">
-              <Bell className="h-3.5 w-3.5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-extrabold text-zinc-900">Recent Sent Notifications</h3>
-              <p className="text-[11px] text-zinc-500">Live DB synchronization across all devices</p>
-            </div>
-          </div>
-          <span className="text-[11px] font-mono text-zinc-400">Auto-updating</span>
+        <div className="p-4">
+          <span className="text-xs font-medium text-zinc-500">Sent (30d)</span>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-900">{kpis.sent_30d}</p>
+          <p className="text-xs text-zinc-400 mt-0.5">{kpis.recipients_30d.toLocaleString()} recipient deliveries</p>
         </div>
-
-        {recent.length === 0 ? (
-          <div className="p-8 text-center rounded-xl border border-black/[0.06] bg-zinc-50/50">
-            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-100 text-zinc-400">
-              <Inbox className="h-4.5 w-4.5" />
-            </div>
-            <h4 className="mt-2 font-bold text-xs text-zinc-900">No Notifications Sent Yet</h4>
-            <p className="mt-0.5 text-[11px] text-zinc-500">Click 'Send Notification' above to publish your first in-app alert.</p>
-          </div>
-        ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {recent.map((row) => (
-              <div
-                key={row.id}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-black/[0.06] bg-white p-3.5 shadow-2xs transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/60 hover:shadow-xs"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-0.5 max-w-[170px]">
-                      <div className="flex items-center gap-1.5">
-                        {row.is_test && (
-                          <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[8px] font-extrabold px-1.5 py-0.2 rounded-full shadow-2xs">
-                            TEST
-                          </span>
-                        )}
-                        <h4 className="font-extrabold text-xs text-zinc-900 truncate">{row.title}</h4>
-                      </div>
-                      {row.body && <p className="text-[11px] text-zinc-500 line-clamp-2 mt-0.5">{row.body}</p>}
-                    </div>
-
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 cursor-pointer"
-                      title="Delete notification"
-                      disabled={!canSend || deleteNotification.isPending}
-                      onClick={() => void handleDelete(row.id, row.title)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2 border-t border-zinc-100 flex items-center justify-between text-[10px]">
-                  <span className="font-mono text-zinc-500 font-medium">
-                    {row.broadcast ? (
-                      <span className="text-amber-600 font-bold">All Users</span>
-                    ) : (
-                      row.target_label
-                    )}
-                  </span>
-
-                  <span className="text-emerald-600 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" /> {row.read_count.toLocaleString()} reads
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="p-4">
+          <span className="text-xs font-medium text-zinc-500">Read rate (30d)</span>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-700">
+            {kpis.read_rate_30d != null ? `${kpis.read_rate_30d}%` : "—"}
+          </p>
+          <p className="text-xs text-zinc-400 mt-0.5">Confirmed read receipts</p>
+        </div>
+        <div className="p-4">
+          <span className="text-xs font-medium text-zinc-500">Broadcasts (30d)</span>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-900">{kpis.broadcasts_30d}</p>
+          <p className="text-xs text-zinc-400 mt-0.5">All-users active sends</p>
+        </div>
+        <div className="p-4">
+          <span className="text-xs font-medium text-zinc-500">Test runs (30d)</span>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-900">{kpis.tests_30d}</p>
+          <p className="text-xs text-zinc-400 mt-0.5">Targeted test sends</p>
+        </div>
       </motion.div>
 
-      {composing && <ComposerModal onClose={() => setComposing(false)} />}
+      {/* Sent Notifications Ledger (flat, table-first, no card-in-card) */}
+      <motion.section variants={itemVariants} className="space-y-3 pt-1">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-900">Recent sent notifications</h3>
+            <p className="text-xs text-zinc-500">
+              {filtered.length} of {recent.length} notifications
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 sm:w-52">
+              <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search title, body, target…"
+                className="h-8 pl-8 text-xs rounded-lg bg-zinc-50/70 border-zinc-200/80"
+              />
+            </div>
+
+            <div className="inline-flex rounded-lg bg-zinc-100/90 p-0.5 border border-black/[0.05]">
+              {(["all", "broadcast", "targeted", "test"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setScopeFilter(tab)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
+                    scopeFilter === tab
+                      ? "bg-white text-zinc-900 shadow-2xs"
+                      : "text-zinc-500 hover:text-zinc-900"
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="p-8 text-center rounded-xl border border-zinc-200/80 bg-white">
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-400">
+              <Inbox className="h-5 w-5" />
+            </div>
+            <h4 className="mt-2.5 font-semibold text-xs text-zinc-900">
+              {recent.length === 0 ? "No notifications sent yet" : "No matching notifications"}
+            </h4>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              {recent.length === 0
+                ? "Click 'Send Notification' above to publish your first in-app alert."
+                : "Try clearing the search query or switching the filter."}
+            </p>
+            {recent.length === 0 && canSend && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onCompose}
+                className="mt-3 h-8 text-xs rounded-lg cursor-pointer"
+              >
+                <Send className="h-3 w-3 mr-1.5" /> Send first notification
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-zinc-200/80 bg-white">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-zinc-200 bg-zinc-50/70 text-zinc-600 font-medium">
+                  <th className="px-3.5 py-2.5">Notification</th>
+                  <th className="px-3 py-2.5">Category</th>
+                  <th className="px-3 py-2.5">Severity</th>
+                  <th className="px-3 py-2.5">Target</th>
+                  <th className="px-3 py-2.5">Reads</th>
+                  <th className="px-3 py-2.5">Sent</th>
+                  <th className="px-3 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {filtered.map((row) => {
+                  const sev = SEVERITY_META[row.severity] || SEVERITY_META.info;
+                  const cat = CATEGORY_META[row.category] || { label: row.category || "General", icon: Bell };
+                  const CatIcon = cat.icon;
+
+                  return (
+                    <tr key={row.id} className="hover:bg-zinc-50/70 transition-colors">
+                      <td className="px-3.5 py-2.5 max-w-[280px]">
+                        <div className="flex items-center gap-1.5">
+                          {row.is_test && (
+                            <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-medium px-1.5 py-0 rounded">
+                              Test
+                            </span>
+                          )}
+                          <span className="font-semibold text-zinc-900 truncate" title={row.title}>
+                            {row.title}
+                          </span>
+                        </div>
+                        {row.body && (
+                          <p className="text-xs text-zinc-500 truncate mt-0.5" title={row.body}>
+                            {row.body}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-3 py-2.5 text-zinc-700 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CatIcon className="h-3.5 w-3.5 text-zinc-500" />
+                          <span>{cat.label}</span>
+                        </span>
+                      </td>
+
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${sev.bg} ${sev.text} ${sev.border}`}
+                        >
+                          {sev.label}
+                        </span>
+                      </td>
+
+                      <td className="px-3 py-2.5 text-zinc-600 whitespace-nowrap">
+                        {row.broadcast ? (
+                          <span className="font-medium text-zinc-900">All users</span>
+                        ) : (
+                          <span className="font-mono text-[11px]">{row.target_label}</span>
+                        )}
+                      </td>
+
+                      <td className="px-3 py-2.5 tabular-nums font-medium text-emerald-700 whitespace-nowrap">
+                        {row.read_count.toLocaleString()}
+                      </td>
+
+                      <td className="px-3 py-2.5 text-zinc-500 tabular-nums whitespace-nowrap" title={row.created_by_email || undefined}>
+                        {formatRelativeTime(row.created_at)}
+                      </td>
+
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 cursor-pointer"
+                          title="Delete notification"
+                          disabled={!canSend || deleteNotification.isPending}
+                          onClick={() => void handleDelete(row.id, row.title)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </motion.section>
     </motion.div>
   );
 }

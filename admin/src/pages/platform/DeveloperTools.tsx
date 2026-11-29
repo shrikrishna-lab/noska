@@ -109,31 +109,35 @@ export default function DeveloperTools() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Developer Tools"
-        description="Live MCP Playground, Tool Explorer, API Documentation, Request Tester, Webhook Inspector, and Connection Diagnostics."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Developer Tools</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Live MCP Playground, Tool Explorer, API Docs, Request Tester, Webhook Inspector, and Connection Diagnostics
+            </p>
+          </div>
+          <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-        }
-      />
+        </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b pb-3">
-        {TABS.map((t) => (
-          <Button
-            key={t.id}
-            variant={activeTab === t.id ? "default" : "ghost"}
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => navigate(t.path)}
-          >
-            <t.icon className="mr-1.5 h-3.5 w-3.5" />
-            {t.label}
-          </Button>
-        ))}
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((t) => (
+            <Button
+              key={t.id}
+              variant={activeTab === t.id ? "default" : "outline"}
+              size="sm"
+              className="h-8 rounded-full text-xs"
+              onClick={() => navigate(t.path)}
+            >
+              <t.icon className="mr-1.5 h-3.5 w-3.5" />
+              {t.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {activeTab === "mcp-playground" && (

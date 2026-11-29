@@ -112,19 +112,45 @@ export function Subscriptions() {
   if (isLoading) return <div className="p-6"><PageHeader title="Subscriptions" description="Manage customer subscriptions" /><LoadingState count={4} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader title="Subscriptions" description="Manage customer subscriptions" actions={<Button size="sm" onClick={() => setShowProvision(true)}><Plus className="mr-1 h-3.5 w-3.5" /> Provision</Button>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground"><DollarSign className="mr-1 inline h-3 w-3" />MRR</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{formatCurrency(totalMrr)}</p></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground"><CreditCard className="mr-1 inline h-3 w-3" />Active</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{activeCount}</p></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground"><Users className="mr-1 inline h-3 w-3" />Total</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{subs?.length ?? 0}</p></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground"><TrendingUp className="mr-1 inline h-3 w-3" />Canceled</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-destructive">{canceledCount}</p></CardContent></Card>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Subscriptions</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage customer subscriptions and provisioned seats</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowProvision(true)}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> Provision
+        </Button>
       </div>
-      {subs && subs.length > 0 ? (
-        <DataTable columns={columns} data={subs} searchPlaceholder="Search subscriptions..." />
-      ) : (
-        <EmptyState title="No subscriptions" description="Subscriptions will appear here once customers sign up or you provision one." />
-      )}
+
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5"><DollarSign className="h-3.5 w-3.5" /> MRR</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{formatCurrency(totalMrr)}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5 text-emerald-600" /> Active</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{activeCount}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Users className="h-3.5 w-3.5 text-sky-600" /> Total</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{subs?.length ?? 0}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5"><TrendingUp className="h-3.5 w-3.5 text-rose-600" /> Canceled</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-destructive">{canceledCount}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+        {subs && subs.length > 0 ? (
+          <DataTable columns={columns} data={subs} searchPlaceholder="Search subscriptions..." />
+        ) : (
+          <EmptyState title="No subscriptions" description="Subscriptions will appear here once customers sign up or you provision one." />
+        )}
+      </div>
       {showProvision && <ProvisionModal onClose={() => setShowProvision(false)} />}
     </div>
   );

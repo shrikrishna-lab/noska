@@ -62,8 +62,16 @@ export function WaitlistSettingsPage() {
   if (isLoading) return <div className="p-6"><PageHeader title="Waitlist Settings" description="Configure waitlist behavior" /><LoadingState count={1} /></div>;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Waitlist Settings" description="Configure waitlist collection and behavior" actions={<Button size="sm" onClick={handleSave} disabled={update.isPending}><Save className="mr-1 h-3.5 w-3.5" /> Save</Button>} />
+    <div className="mx-auto max-w-5xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Waitlist Settings</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Configure waitlist collection fields, verification, and auto-approval rules</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={handleSave} disabled={update.isPending}>
+          <Save className="mr-1.5 h-3.5 w-3.5" /> Save
+        </Button>
+      </div>
 
       <Card>
         <CardContent className="p-6 space-y-4">

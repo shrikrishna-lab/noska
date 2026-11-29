@@ -119,48 +119,185 @@ export function DemoRequests() {
     },
   ];
 
+  const tabCounts = useMemo(() => {
+    const list = requests || [];
+    return {
+      all: list.length,
+      new: list.filter((r) => r.status === "new").length,
+      contacted: list.filter((r) => r.status === "contacted").length,
+      qualified: list.filter((r) => r.status === "qualified").length,
+      closed: list.filter((r) => r.status === "closed").length,
+      lost: list.filter((r) => r.status === "lost").length,
+    };
+  }, [requests]);
+
   if (isLoading) return <LoadingState />;
 
+  const demoTabs = [
+    { key: "all", label: "All requests" },
+    { key: "new", label: "New" },
+    { key: "contacted", label: "Contacted" },
+    { key: "qualified", label: "Qualified" },
+    { key: "closed", label: "Closed" },
+  ] as const;
+
   return (
-    <div className="p-6 space-y-6">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-5">
       <PageHeader
         title="Demo Requests"
-        description="Manage incoming sales demo requests"
+        description="Manage incoming sales demo requests and enterprise inquiries"
         actions={
-          <Button variant="outline" size="sm" onClick={() => { void refetch(); toast.success("Refreshed"); }} disabled={isFetching}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => { void refetch(); toast.success("Refreshed"); }} disabled={isFetching}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </Button>
         }
       />
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            className="w-full rounded-md border border-input bg-background pl-9 pr-3 py-2 text-sm"
-            placeholder="Search by name, email, company..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      <div className="rounded-3xl border border-border/70 bg-muted/30 p-3 sm:p-5">
+        <div className="flex flex-wrap items-end gap-1.5 px-1">
+          {demoTabs.map((t) => {
+            const isActive = statusFilter === t.key;
+            const count = tabCounts[t.key];
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setStatusFilter(t.key)}
+                className={`inline-flex items-center gap-2 rounded-t-2xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-card text-foreground shadow-xs border border-b-0 border-border/80 relative z-10 -mb-px pb-3"
+                    : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
+                }`}
+              >
+                <span className={`flex h-5 w-5 items-center justify-center rounded-full ${
+                  isActive ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground"
+                }`}>
+                  {t.key === "closed" ? <Check className="h-3 w-3" /> : <Mail className="h-3 w-3" />}
+                </span>
+                <span>{t.label}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  isActive ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[160px]">
-            <SelectValue placeholder="All statuses" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {Object.entries(STATUS_CONFIG).map(([k, v]) => (
-              <SelectItem key={k} value={k}>{v.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
 
-      {filtered.length === 0 ? (
-        <EmptyState icon={Mail} title="No demo requests" description="Requests from the enterprise page will appear here." />
-      ) : (
-        <DataTable columns={columns} data={filtered} searchable={false} />
-      )}
+        <div className="rounded-2xl rounded-tl-none border border-border/80 bg-card p-4 sm:p-6 shadow-xs">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                {statusFilter === "all" ? "All demo requests" : `${STATUS_CONFIG[statusFilter]?.label ?? statusFilter} leads`}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Showing <span className="font-medium tabular-nums text-foreground">{filtered.length}</span> requests
+              </p>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <input
+                className="h-8 w-full rounded-lg border border-input bg-background pl-8 pr-3 text-xs"
+                placeholder="Search by name, email, company..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <EmptyState icon={Mail} title="No demo requests" description="Requests from the enterprise page will appear here." />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((row) => {
+                const cfg = STATUS_CONFIG[row.status] ?? { label: row.status, variant: "secondary" as const, color: "" };
+                const initials = (row.company || row.name || "D").slice(0, 2).toUpperCase();
+                const isClosed = row.status === "closed";
+                const createdLabel = new Date(row.created_at).toLocaleDateString("en-US", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                });
+                return (
+                  <div
+                    key={row.id}
+                    className="flex flex-col justify-between rounded-2xl border border-border/80 bg-background/60 p-4 transition-[box-shadow,border-color] hover:border-border hover:shadow-sm"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted text-xs font-semibold text-foreground">
+                            {initials}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-foreground">{row.company || row.name}</p>
+                            <p className="truncate text-[11px] text-muted-foreground">{row.name}</p>
+                          </div>
+                        </div>
+                        <Badge variant={cfg.variant} className="shrink-0 text-[10px]">{cfg.label}</Badge>
+                      </div>
+
+                      <div className="mt-3.5 grid grid-cols-2 gap-2">
+                        <div className="rounded-xl bg-muted/55 px-3 py-2">
+                          <p className="text-[11px] text-muted-foreground">Team size</p>
+                          <p className="mt-0.5 truncate text-xs font-semibold tabular-nums text-foreground">
+                            {row.employees ? `${row.employees} emp.` : "Not specified"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-muted/55 px-3 py-2">
+                          <p className="text-[11px] text-muted-foreground">Submitted</p>
+                          <p className="mt-0.5 truncate text-xs font-semibold tabular-nums text-foreground">
+                            {createdLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3.5">
+                        <p className="truncate text-xs font-medium text-foreground">{row.email}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                          {row.notes?.trim() || "No internal triage notes added yet."}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="h-9 flex-1 rounded-xl text-xs font-medium"
+                        onClick={() => { setSelectedRequest(row.id); setDetailNotes(row.notes ?? ""); }}
+                      >
+                        <Eye className="mr-1.5 h-3.5 w-3.5" /> View details
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isClosed}
+                        className="h-9 flex-1 rounded-xl bg-foreground text-xs font-medium text-background hover:bg-foreground/90 disabled:opacity-55"
+                        onClick={() => { void handleStatusChange(row.id, "closed"); }}
+                      >
+                        <Check className="mr-1.5 h-3.5 w-3.5" /> {isClosed ? "Closed" : "Mark closed"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 shrink-0 rounded-xl text-muted-foreground hover:text-destructive"
+                        onClick={() => { void handleDelete(row.id, row.name); }}
+                        title="Delete request"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
 
       {detail && (
         <Portal>

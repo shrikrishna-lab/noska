@@ -43,8 +43,11 @@ export function Integrations() {
   if (isLoading) return <div className="p-6"><PageHeader title="Integrations" description="Manage third-party integrations" /><LoadingState count={4} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader title="Integrations" description="Manage third-party integrations" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Third-Party Integrations</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Manage external integrations, sync state, and connections</p>
+      </div>
       {integrations && integrations.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {integrations.map((int: Integration) => {

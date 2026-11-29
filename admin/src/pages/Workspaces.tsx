@@ -278,42 +278,111 @@ export function Workspaces() {
     );
   }
 
+  const activePct = stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 100;
+
   return (
-    <div className="p-6 space-y-4">
-      <PageHeader title="Workspaces" description={`${visibleWorkspaces.length} ${showDeleted ? "deleted" : "active"} workspaces on the platform`}>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Workspaces</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {visibleWorkspaces.length} {showDeleted ? "deleted" : "active"} workspaces on the platform
+          </p>
+        </div>
         <div className="flex items-center gap-2">
-          <Button variant={showDeleted ? "default" : "outline"} onClick={() => setShowDeleted((s) => !s)}>
+          <Button variant={showDeleted ? "default" : "outline"} size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => setShowDeleted((s) => !s)}>
             {showDeleted ? "Show Active" : "Show Deleted"}
           </Button>
-          <Button onClick={() => setShowCreate(true)}>
-            <Plus className="h-4 w-4 mr-2" />
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowCreate(true)}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
             Create Workspace
           </Button>
         </div>
-      </PageHeader>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5" />Total</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.total}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3.5 w-3.5 text-emerald-500" />Active</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.active}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Archive className="h-3.5 w-3.5 text-rose-500" />Soft-Deleted</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.deleted}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><FileText className="h-3.5 w-3.5" />Active Pages</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.activePages}</p></CardContent></Card>
       </div>
 
-      {errorMsg && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-xs text-destructive">
-          {errorMsg}
+      {/* PeopleFlow-style 12-col workspace overview */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Left 3 stacked KPIs */}
+        <div className="space-y-4 lg:col-span-4">
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Total Workspaces</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{stats.total}</p>
+            </div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-500/12 text-sky-600">
+              <Building2 className="h-5 w-5" />
+            </span>
+          </div>
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Active Workspaces</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{stats.active}</p>
+            </div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600">
+              <Building2 className="h-5 w-5" />
+            </span>
+          </div>
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Active Pages</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{stats.activePages}</p>
+            </div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/12 text-rose-600">
+              <FileText className="h-5 w-5" />
+            </span>
+          </div>
         </div>
-      )}
 
-      {visibleWorkspaces.length > 0 ? (
-        <DataTable columns={columns} data={visibleWorkspaces} searchPlaceholder="Search workspaces..." />
-      ) : (
-        <EmptyState
-          title={showDeleted ? "No deleted workspaces" : "No workspaces"}
-          description={showDeleted ? "Soft-deleted workspaces appear here." : "Create your first workspace to get started."}
-          icon={Building2}
-        />
-      )}
+        {/* Right 8 cols: Split health bar + Recent workspaces feed */}
+        <div className="space-y-5 lg:col-span-8">
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Workspace Health</h2>
+                <p className="text-xs text-muted-foreground">Active vs soft-deleted workspace split</p>
+              </div>
+              <span className="text-2xl font-semibold tabular-nums text-foreground">{activePct}%</span>
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-xs">
+              <div>
+                <p className="text-muted-foreground">Active</p>
+                <p className="font-semibold tabular-nums text-foreground">{stats.active} spaces</p>
+                <div className="mt-1.5 h-3 rounded-lg bg-emerald-400/75" />
+              </div>
+              <div>
+                <p className="text-muted-foreground">Soft-Deleted</p>
+                <p className="font-semibold tabular-nums text-foreground">{stats.deleted} spaces</p>
+                <div className="mt-1.5 h-3 rounded-lg bg-rose-300/80" />
+              </div>
+              <div>
+                <p className="text-muted-foreground">Avg Pages</p>
+                <p className="font-semibold tabular-nums text-foreground">
+                  {stats.active > 0 ? Math.round(stats.activePages / stats.active) : 0} / space
+                </p>
+                <div className="mt-1.5 h-3 rounded-lg bg-sky-300/80" />
+              </div>
+            </div>
+          </div>
+
+          {errorMsg && (
+            <div className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+            {visibleWorkspaces.length > 0 ? (
+              <DataTable columns={columns} data={visibleWorkspaces} searchPlaceholder="Search workspaces..." />
+            ) : (
+              <EmptyState
+                title={showDeleted ? "No deleted workspaces" : "No workspaces"}
+                description={showDeleted ? "Soft-deleted workspaces appear here." : "Create your first workspace to get started."}
+                icon={Building2}
+              />
+            )}
+          </div>
+        </div>
+      </div>
 
       {(showCreate || editWs) && createPortal(
         <WorkspaceDialog

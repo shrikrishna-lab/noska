@@ -296,37 +296,86 @@ export function LaunchControl() {
   if (isLoading) return <div className="p-6"><PageHeader title="Launch Control" description="Manage launch mode and global settings" /><LoadingState count={3} /></div>;
   if (!merged) return <div className="p-6"><PageHeader title="Launch Control" description="Manage launch mode and global settings" /><p className="text-muted-foreground">No launch settings found.</p></div>;
 
+  const featureFlagsList = [
+    { label: "Pricing", enabled: merged.show_pricing },
+    { label: "Blog", enabled: merged.show_blog },
+    { label: "Docs", enabled: merged.show_docs },
+    { label: "Changelog", enabled: merged.show_changelog },
+    { label: "Login", enabled: merged.show_login },
+    { label: "Signup", enabled: merged.show_signup },
+    { label: "Waitlist", enabled: merged.show_waitlist },
+    { label: "Community", enabled: merged.show_community },
+  ];
+  const enabledCount = featureFlagsList.filter((f) => f.enabled).length;
+  const readinessPct = Math.round((enabledCount / featureFlagsList.length) * 100);
+
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Launch Control"
-        description={`Current mode: ${MODE_LABELS[merged.launch_mode] ?? merged.launch_mode}`}
-        actions={
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      {/* Crextio-style warm header + readiness bars */}
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">Launch Control</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Active mode: <span className="font-medium text-foreground">{MODE_LABELS[merged.launch_mode] ?? merged.launch_mode}</span>
+            </p>
+          </div>
           <div className="flex items-center gap-2">
             {dirty && (
               <>
-                <Button variant="outline" size="sm" onClick={handleReset}>
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" /> Discard
+                <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={handleReset}>
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Discard
                 </Button>
-                <Button size="sm" onClick={handleSave} disabled={updateSettings.isPending}>
-                  <Sparkles className="mr-1 h-3.5 w-3.5" /> Publish Changes
+                <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={handleSave} disabled={updateSettings.isPending}>
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Publish Changes
                 </Button>
               </>
             )}
-            <Button variant="ghost" size="sm" onClick={() => setShowAudit(!showAudit)}>
-              <History className="mr-1 h-3.5 w-3.5" /> Audit Log
+            <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={() => setShowAudit(!showAudit)}>
+              <History className="mr-1.5 h-3.5 w-3.5" /> Audit Log
             </Button>
           </div>
-        }
-      />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-center">
+          <div className="grid grid-cols-3 gap-2 lg:col-span-6">
+            <div className="rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white flex items-center justify-between">
+              <span>Mode</span>
+              <span className="capitalize">{MODE_LABELS[merged.launch_mode]}</span>
+            </div>
+            <div className="rounded-full bg-amber-300 px-4 py-2 text-xs font-semibold text-zinc-950 flex items-center justify-between tabular-nums">
+              <span>Flags</span>
+              <span>{readinessPct}%</span>
+            </div>
+            <div className="rounded-full border border-border/80 bg-background/85 px-4 py-2 text-xs font-medium text-foreground flex items-center justify-between">
+              <span>Pricing</span>
+              <span>{merged.show_pricing ? "Visible" : "Hidden"}</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-4 lg:col-span-6 text-right">
+            <div>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">{stats?.total ?? 0}</p>
+              <p className="text-[11px] text-muted-foreground">Total Waitlist</p>
+            </div>
+            <div>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">{stats?.today ?? 0}</p>
+              <p className="text-[11px] text-muted-foreground">Today&apos;s Signups</p>
+            </div>
+            <div>
+              <p className="text-2xl font-semibold tabular-nums text-foreground">{enabledCount}/{featureFlagsList.length}</p>
+              <p className="text-[11px] text-muted-foreground">Enabled Surfaces</p>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {showAudit && auditLogs && auditLogs.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Recent Changes</CardTitle></CardHeader>
+        <Card className="rounded-3xl border-border/80 shadow-xs">
+          <CardHeader><CardTitle className="text-sm font-semibold">Recent Changes</CardTitle></CardHeader>
           <CardContent className="p-0">
             <div className="divide-y max-h-60 overflow-y-auto">
               {auditLogs.map((log) => (
-                <div key={log.id} className="px-4 py-2.5 text-xs flex items-center justify-between">
+                <div key={log.id} className="px-5 py-3 text-xs flex items-center justify-between">
                   <div>
                     <span className="font-medium">{log.admin_name ?? "Unknown"}</span>
                     <span className="text-muted-foreground"> — {log.action} </span>
@@ -341,19 +390,34 @@ export function LaunchControl() {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><CardContent className="p-4 flex items-center gap-3"><Globe className="h-5 w-5 text-primary" /><div><p className="text-2xl font-bold capitalize">{MODE_LABELS[merged.launch_mode]}</p><p className="text-xs text-muted-foreground">Launch Mode</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><Users className="h-5 w-5 text-blue-500" /><div><p className="text-2xl font-bold">{stats?.total ?? 0}</p><p className="text-xs text-muted-foreground">Total Waitlist</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><Clock className="h-5 w-5 text-amber-500" /><div><p className="text-2xl font-bold">{stats?.today ?? 0}</p><p className="text-xs text-muted-foreground">Today's Signups</p></div></CardContent></Card>
-        <Card><CardContent className="p-4 flex items-center gap-3"><EyeOff className="h-5 w-5 text-muted-foreground" /><div><p className="text-2xl font-bold">{merged.show_pricing ? "Visible" : "Hidden"}</p><p className="text-xs text-muted-foreground">Pricing Page</p></div></CardContent></Card>
-      </div>
+      {/* Dark Launch Checklist rail + Mode Selector */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <Card className="rounded-3xl border-border/80 shadow-xs h-full">
+            <CardHeader><CardTitle className="text-base font-semibold">Launch Mode</CardTitle></CardHeader>
+            <CardContent>
+              <ModeSelector value={merged.launch_mode} onChange={handleModeChange} />
+            </CardContent>
+          </Card>
+        </div>
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Launch Mode</CardTitle></CardHeader>
-        <CardContent>
-          <ModeSelector value={merged.launch_mode} onChange={handleModeChange} />
-        </CardContent>
-      </Card>
+        <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-sm lg:col-span-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Launch Checklist</h2>
+            <span className="text-sm font-semibold tabular-nums text-amber-300">{enabledCount}/{featureFlagsList.length}</span>
+          </div>
+          <div className="space-y-2">
+            {featureFlagsList.map((item) => (
+              <div key={item.label} className="flex items-center justify-between rounded-xl bg-white/8 px-3 py-2 text-xs">
+                <span className={item.enabled ? "text-white" : "text-white/55"}>{item.label}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.enabled ? "bg-amber-300 text-zinc-950" : "bg-white/10 text-white/60"}`}>
+                  {item.enabled ? "Live" : "Hidden"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <Card>
         <CardHeader><CardTitle className="text-base">Feature Flags</CardTitle></CardHeader>

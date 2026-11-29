@@ -170,29 +170,123 @@ export function Teams() {
   }
 
   return (
-    <div className="p-6 space-y-5">
-      <PageHeader
-        title="Teams"
-        description="Create, edit, and manage real teams across workspaces"
-        actions={
-          <Button onClick={() => setShowCreate(true)}>
-            <Plus className="h-4 w-4 mr-1.5" />Create Team
-          </Button>
-        }
-      />
-
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" />Total Teams</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.total}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><UserCheck className="h-3.5 w-3.5" />Total Members</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.members}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><FolderKanban className="h-3.5 w-3.5" />Workspaces</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.workspaces}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" />Teams with Lead</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.withLead}</p></CardContent></Card>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Teams</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Overview of teams, leads, and workspace allocation</p>
+        </div>
+        <Button onClick={() => setShowCreate(true)} className="h-9 rounded-full bg-foreground px-4 text-xs font-medium text-background hover:bg-foreground/90">
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> Create Team
+        </Button>
       </div>
 
-      {teams && teams.length > 0 ? (
-        <DataTable columns={columns} data={teams} searchPlaceholder="Search teams..." />
-      ) : (
-        <EmptyState title="No teams yet" description="Create your first team to get started." icon={Users} />
-      )}
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+        {[
+          { label: "Total Teams", value: stats.total, sub: "Active groups", icon: Users, tone: "bg-indigo-500/12 text-indigo-600" },
+          { label: "Total Members", value: stats.members, sub: "Across all teams", icon: UserCheck, tone: "bg-emerald-500/12 text-emerald-600" },
+          { label: "Workspaces", value: stats.workspaces, sub: "Linked spaces", icon: FolderKanban, tone: "bg-rose-500/12 text-rose-600" },
+          { label: "Teams with Lead", value: stats.withLead, sub: `${stats.total - stats.withLead} unassigned`, icon: Users, tone: "bg-amber-500/12 text-amber-600" },
+        ].map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${k.tone}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
+              </div>
+              <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{k.sub}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="space-y-5 xl:col-span-8">
+          <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Team Capacity & Coverage</h2>
+                <p className="text-xs text-muted-foreground">Member and workspace distribution across teams</p>
+              </div>
+              <Badge variant="outline" className="rounded-full text-[11px] font-normal tabular-nums">{stats.total} teams</Badge>
+            </div>
+            {teams && teams.length > 0 ? (
+              <div className="space-y-3">
+                {teams.slice(0, 5).map((t) => {
+                  const pct = stats.members > 0 ? Math.max(8, Math.round(((t.member_count ?? 0) / stats.members) * 100)) : 20;
+                  return (
+                    <div key={t.id} className="grid grid-cols-12 items-center gap-3">
+                      <div className="col-span-5 sm:col-span-4 flex items-center gap-2.5 min-w-0">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
+                          {t.name?.charAt(0)?.toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-foreground">{t.name}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">{t.lead_name || "No lead assigned"}</p>
+                        </div>
+                      </div>
+                      <div className="col-span-5 sm:col-span-6">
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-indigo-500/80" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                      <div className="col-span-2 text-right text-xs font-semibold tabular-nums text-foreground">
+                        {t.member_count ?? 0} mbrs
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="py-6 text-center text-xs text-muted-foreground">Create a team to view capacity metrics.</p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs">
+            <div className="mb-3">
+              <h2 className="text-sm font-semibold text-foreground">Team Directory</h2>
+            </div>
+            {teams && teams.length > 0 ? (
+              <DataTable columns={columns} data={teams} searchPlaceholder="Search teams..." />
+            ) : (
+              <EmptyState title="No teams yet" description="Create your first team to get started." icon={Users} />
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-4 xl:col-span-4">
+          <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Team Highlights</h2>
+            <div className="rounded-2xl bg-indigo-50/75 dark:bg-indigo-950/25 p-4">
+              <p className="text-xs font-semibold text-foreground">Workspace Allocation</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                <span className="font-semibold tabular-nums text-foreground">{stats.workspaces}</span> workspaces linked across{" "}
+                <span className="font-semibold tabular-nums text-foreground">{stats.total}</span> active teams.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-emerald-50/75 dark:bg-emerald-950/25 p-4">
+              <p className="text-xs font-semibold text-foreground">Leadership Coverage</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                <span className="font-semibold tabular-nums text-foreground">{stats.withLead}</span> of{" "}
+                <span className="font-semibold tabular-nums text-foreground">{stats.total}</span> teams have a designated team lead.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-rose-50/75 dark:bg-rose-950/25 p-4">
+              <p className="text-xs font-semibold text-foreground">Average Team Size</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                <span className="font-semibold tabular-nums text-foreground">
+                  {stats.total > 0 ? (stats.members / stats.total).toFixed(1) : "0.0"}
+                </span>{" "}
+                members per team on average.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {(showCreate || editTeam) && (
         <TeamDialog

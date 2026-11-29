@@ -325,21 +325,25 @@ export function EmailTemplateEditor() {
   if (!template) return <div className="p-6 text-center text-muted-foreground">Template not found</div>;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Edit Template" description={template.name}>
-        <div className="flex gap-2">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-r from-lime-100/65 via-amber-50/40 to-card dark:from-lime-950/25 dark:via-card dark:to-card p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Edit Template</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{template.name}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <VersionHistory templateId={id!} onRestore={(htmlContent, restoredBlocks) => {
             setBlocks(restoredBlocks);
             setDirty(true);
           }} />
-          <Button variant="outline" size="sm" onClick={() => navigate("/email-templates")}>
-            <ArrowLeft className="mr-1 h-4 w-4" /> Back
+          <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={() => navigate("/email-templates")}>
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back
           </Button>
-          <Button size="sm" onClick={handleSave} disabled={saving || !dirty}>
-            <Save className="mr-1 h-4 w-4" /> {saving ? "Saving..." : "Save"}
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={handleSave} disabled={saving || !dirty}>
+            <Save className="mr-1.5 h-3.5 w-3.5" /> {saving ? "Saving..." : "Save"}
           </Button>
         </div>
-      </PageHeader>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Left: Editor */}

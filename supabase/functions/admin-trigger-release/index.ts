@@ -399,11 +399,11 @@ Deno.serve(async (req: Request) => {
   const admin = await validateAdmin(await getAuthToken(req));
   if (!admin) return resError("Unauthorized: invalid or expired admin session", 401);
 
-  const body: { action?: string; version?: string; notes?: string } = {};
+  const body: { action?: string; version?: string; notes?: string; run_id?: number } = {};
   try { Object.assign(body, await req.json()); } catch { /* ignore */ }
 
   try {
-    if (body.action === "status" || body.action === "runs" || body.action === "releases" || body.action === "whatsnew" || body.action === "preflight" || body.action === "mobile_status") {
+    if (body.action === "status" || body.action === "runs" || body.action === "releases" || body.action === "whatsnew" || body.action === "preflight" || body.action === "mobile_status" || body.action === "run_jobs") {
       if (!requireRole(admin, "support")) return resError("Forbidden", 403);
     } else if (body.action === "delete_draft" || body.action === "delete_release" || body.action === "retry") {
       if (!requireRole(admin, "admin")) return resError("Forbidden: admin role required", 403);
@@ -1122,6 +1122,25 @@ Deno.serve(async (req: Request) => {
       return res({ runs: runsR.data!.workflow_runs ?? [] });
     }
 
+    if (body.action === "run_jobs") {
+      const runId = Number(body.run_id);
+      if (!Number.isFinite(runId) || runId <= 0) return resError("run_id is required", 400);
+      const jobsR = await gh<{
+        jobs: Array<{
+          id: number;
+          name: string;
+          status: string;
+          conclusion: string | null;
+          html_url: string;
+          started_at?: string;
+          completed_at?: string;
+          steps?: Array<{ name: string; status: string; conclusion: string | null; number: number }>;
+        }>;
+      }>(token, `/repos/${REPO}/actions/runs/${runId}/jobs?per_page=30`);
+      if (!jobsR.ok) return resError(`GitHub API ${jobsR.status}: ${jobsR.raw}`, 502);
+      return res({ jobs: jobsR.data?.jobs ?? [] });
+    }
+
     if (body.action === "releases") {
       const releasesR = await gh<GitHubRelease[]>(token, `/repos/${REPO}/releases?per_page=12`);
       if (!releasesR.ok) return resError(`GitHub API ${releasesR.status}: ${releasesR.raw}`, 502);
@@ -1298,7 +1317,7 @@ Deno.serve(async (req: Request) => {
     if (platforms.length === 0) {
       return resError("Select at least one target platform (windows, macos, linux)", 400);
     }
-    const platformTagSuffix = platforms.length < 3 ? ` [platforms:${platforms.join(",")}]` : "";
+    const platformTagSuffix = platforms.length < 3 ? `\n[platforms:${platforms.join(",")}]` : "";
     const notes = String(body.notes ?? "").trim();
     const tag = `desktop-v${version}`;
 

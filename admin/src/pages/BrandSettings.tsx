@@ -37,12 +37,16 @@ export function BrandSettings() {
   if (isLoading) return <LoadingState />;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Brand Settings" description="Centralize your email branding">
-        <Button onClick={handleSave} disabled={update.isPending}>
-          <Save className="mr-1 h-4 w-4" /> {update.isPending ? "Saving..." : "Save Changes"}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Brand Settings</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Centralize your email and platform branding identity</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={handleSave} disabled={update.isPending}>
+          <Save className="mr-1.5 h-3.5 w-3.5" /> {update.isPending ? "Saving..." : "Save Changes"}
         </Button>
-      </PageHeader>
+      </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

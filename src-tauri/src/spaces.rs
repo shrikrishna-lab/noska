@@ -274,18 +274,20 @@ fn spawn_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result<(), String
     let monitors = collect_monitors(app);
     let (cx, cy, cw, ch) = clamp_to_monitors(cfg.x, cfg.y, cfg.width, cfg.height, &monitors);
     let url_str = format!("widgets.html#/{}/{}", cfg.widget_type, cfg.id);
-    let win = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url_str.into()))
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url_str.into()))
         .title(&cfg.title)
         .inner_size(cw as f64, ch as f64)
         .min_inner_size(220.0, 180.0)
         .max_inner_size(1200.0, 1200.0)
         .position(cx as f64, cy as f64)
         .decorations(false)
-        .transparent(true)
         .shadow(true)
         .resizable(true)
         .always_on_top(cfg.always_on_top)
-        .skip_taskbar(cfg.skip_taskbar)
+        .skip_taskbar(cfg.skip_taskbar);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.transparent(true);
+    let win = builder
         .build()
         .map_err(|e| format!("Failed to create widget window: {e}"))?;
 

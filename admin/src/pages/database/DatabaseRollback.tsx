@@ -90,16 +90,16 @@ export function DatabaseRollback() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Database Rollback & Restore"
-        description="Roll back live database tables from saved snapshots, uploaded .json backups, or row version history"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5 mr-1" />Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-stone-100/75 dark:bg-stone-900/40 p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Database Rollback &amp; Restore</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Roll back live database tables from saved snapshots, uploaded .json backups, or row version history</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full bg-background px-4 text-xs" onClick={() => refetch()}>
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
+        </Button>
+      </div>
 
       {message && (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm">

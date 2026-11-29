@@ -79,23 +79,23 @@ export function Models() {
   const models = data?.models ?? [];
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Models"
-        description="Real-time AI model usage, token volume, latency, and estimated cost across chats and audit events"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isFetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">AI Models</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Real-time AI model usage, token volume, latency, and estimated cost</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => void refetch()} disabled={isFetching}>
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
+      </div>
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Activity className="h-3.5 w-3.5" />Total Requests</div><p className="mt-1 text-2xl font-bold tabular-nums">{(data?.totalRequests ?? 0).toLocaleString()}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Cpu className="h-3.5 w-3.5" />Active Models</div><p className="mt-1 text-2xl font-bold tabular-nums">{models.length}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Zap className="h-3.5 w-3.5" />Avg Latency</div><p className="mt-1 text-2xl font-bold tabular-nums">{data?.avgLatencyMs ? `${data.avgLatencyMs}ms` : "—"}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground"><DollarSign className="h-3.5 w-3.5" />Est. Total Cost</div><p className="mt-1 text-2xl font-bold tabular-nums">${(data?.totalCostUsd ?? 0).toFixed(4)}</p><p className="text-[11px] text-muted-foreground mt-0.5">{(data?.totalTokens ?? 0).toLocaleString()} est. tokens</p></CardContent></Card>
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Activity className="h-3.5 w-3.5" />Total Requests</div><p className="mt-2 text-2xl font-semibold tabular-nums">{(data?.totalRequests ?? 0).toLocaleString()}</p></div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Cpu className="h-3.5 w-3.5" />Active Models</div><p className="mt-2 text-2xl font-semibold tabular-nums">{models.length}</p></div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><div className="flex items-center gap-2 text-xs text-muted-foreground"><Zap className="h-3.5 w-3.5" />Avg Latency</div><p className="mt-2 text-2xl font-semibold tabular-nums">{data?.avgLatencyMs ? `${data.avgLatencyMs}ms` : "—"}</p></div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><div className="flex items-center gap-2 text-xs text-muted-foreground"><DollarSign className="h-3.5 w-3.5" />Est. Total Cost</div><p className="mt-2 text-2xl font-semibold tabular-nums">${(data?.totalCostUsd ?? 0).toFixed(4)}</p><p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">{(data?.totalTokens ?? 0).toLocaleString()} est. tokens</p></div>
       </div>
 
       {models.length > 0 ? (

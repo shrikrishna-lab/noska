@@ -7,32 +7,22 @@ import {
   Bell,
   Check,
   CheckCircle2,
-  Clock,
   Copy,
-  ExternalLink,
-  Eye,
-  Filter as FilterIcon,
-  Flame,
   FlaskConical,
-  Inbox,
   Laptop,
-  Layers,
-  LayoutGrid,
-  List,
   Mail,
   Megaphone,
+  MoreVertical,
   Radio,
   RefreshCw,
   Search,
   Send,
-  Shield,
   ShieldCheck,
   Smartphone,
   Sparkles,
-  TrendingUp,
   X,
-  Zap,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -441,9 +431,32 @@ export function NotificationPlatform() {
   const overview = useNotificationPlatformOverview();
   const [filters, setFilters] = useState(defaults);
   const [composing, setComposing] = useState(false);
-  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [activeUnderlineTab, setActiveUnderlineTab] = useState<"all" | "sent" | "delivered" | "failed" | "test">("all");
   const data = overview.data;
-  const rows = useMemo(() => filterNotificationDeliveries(data?.recent ?? [], filters), [data, filters]);
+  const rows = useMemo(() => {
+    const base = filterNotificationDeliveries(data?.recent ?? [], filters);
+    if (activeUnderlineTab === "all") return base;
+    if (activeUnderlineTab === "test") return base.filter((r) => r.is_test);
+    return base.filter((r) => r.status === activeUnderlineTab);
+  }, [data, filters, activeUnderlineTab]);
+  const dailyActivity = useMemo(() => {
+    const days: Array<{ key: string; label: string; count: number }> = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const label = new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(d).slice(0, 2);
+      days.push({ key, label, count: 0 });
+    }
+    for (const r of data?.recent ?? []) {
+      const k = r.created_at.slice(0, 10);
+      const bucket = days.find((d) => d.key === k);
+      if (bucket) bucket.count += 1;
+    }
+    const max = Math.max(1, ...days.map((d) => d.count));
+    return { days, max };
+  }, [data]);
   const healthy = Boolean(data && !overview.isError);
   const sendAvailable = healthy && Boolean(data?.channels.some((channel) => channel.available));
 
@@ -464,177 +477,322 @@ export function NotificationPlatform() {
       animate="show"
       className="space-y-4"
     >
-      {/* ── Compact Apple-Grade Hero Card ───────────────────────────────────── */}
-      <motion.div
-        variants={itemVariants}
-        className="relative overflow-hidden rounded-2xl border border-black/[0.06] bg-gradient-to-b from-white to-zinc-50/50 p-4 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
-      >
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 h-48 w-48 rounded-full bg-amber-400/10 blur-2xl pointer-events-none" />
-
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-[0_4px_12px_rgba(245,158,11,0.25)] shrink-0 cursor-pointer"
-            >
-              <Zap className="h-5 w-5" />
-            </motion.div>
-
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-black text-zinc-900 tracking-tight">
-                  Notification Operations Hub
-                </h2>
-                <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[9px] font-extrabold px-2 py-0.2 rounded-full shadow-2xs">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  REALTIME
-                </span>
-              </div>
-              <p className="text-xs text-zinc-500 max-w-lg truncate">
-                Live delivery pipelines, client telemetry telemetry, and cross-platform routing.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 rounded-lg bg-white border-zinc-200/90 text-zinc-700 hover:bg-zinc-50 shadow-2xs gap-1.5 text-xs font-semibold cursor-pointer px-3"
-              disabled={overview.isFetching}
-              onClick={() => void overview.refetch()}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${overview.isFetching ? "animate-spin text-amber-500" : ""}`} />
-              <span>{overview.isFetching ? "Syncing..." : "Sync Logs"}</span>
-            </Button>
-
-            <Button
-              size="sm"
-              className="h-8 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold px-3.5 text-xs shadow-[0_2px_10px_rgba(245,158,11,0.25)] gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
-              disabled={!sendAvailable}
-              onClick={() => setComposing(true)}
-            >
-              <FlaskConical className="h-3.5 w-3.5" />
-              <span>Targeted Test</span>
-            </Button>
-          </div>
-        </div>
-      </motion.div>
-
       {overview.isLoading ? (
         <LoadingState />
       ) : overview.isError || !data ? (
-        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-2xs">
+        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 shrink-0">
-              <AlertTriangle className="h-4 w-4" />
-            </div>
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
             <div>
-              <h3 className="font-bold text-zinc-900 text-xs">Telemetry Bridge Offline</h3>
-              <p className="text-[11px] text-zinc-600">{notificationPlatformError(overview.error)}</p>
+              <h3 className="font-semibold text-zinc-900 text-xs">Telemetry bridge offline</h3>
+              <p className="text-xs text-zinc-600">{notificationPlatformError(overview.error)}</p>
             </div>
           </div>
         </div>
       ) : (
-        <>
-          {/* ── Compact 4-Card Hero Metric Grid ──────────────────────────────── */}
-          <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-            {/* Card 1: Total Records */}
-            <motion.div
-              variants={itemVariants}
-              className="group flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold text-zinc-400 uppercase tracking-wider">Total Records</span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
-                  <Bell className="h-3.5 w-3.5" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* ── Left 8-col: Bento Telemetry + Floating-Row Ledger ───────────── */}
+          <div className="lg:col-span-8 space-y-5 min-w-0">
+            {/* Top 2-card Bento: 7-Day Activity Bars + 30-Day Breakdown */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <motion.div
+                variants={itemVariants}
+                className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-zinc-900">Delivery activity</h3>
+                    <p className="text-xs text-zinc-500">Last 7 days from recent receipts</p>
+                  </div>
+                  <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium tabular-nums text-zinc-700">
+                    {metric(data.kpis.deliveries)} total
+                  </span>
                 </div>
-              </div>
-              <div className="mt-2">
-                <p className="text-2xl font-black tracking-tight text-zinc-900">{metric(data.kpis.notifications)}</p>
-                <p className="text-[11px] text-zinc-400 font-medium truncate mt-0.5">Rows in database</p>
-              </div>
-            </motion.div>
 
-            {/* Card 2: Sent / Queued */}
-            <motion.div
-              variants={itemVariants}
-              className="group flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold text-zinc-400 uppercase tracking-wider">Sent / Queued</span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100">
-                  <Send className="h-3.5 w-3.5" />
+                <div className="mt-5 flex items-end justify-between gap-2 h-28 px-1">
+                  {dailyActivity.days.map((d, idx) => {
+                    const pct = d.count === 0 ? 8 : Math.max(16, Math.round((d.count / dailyActivity.max) * 100));
+                    const isPeak = d.count > 0 && d.count === dailyActivity.max;
+                    return (
+                      <div key={d.key} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                        <span className="text-[10px] font-medium tabular-nums text-zinc-400 group-hover:text-zinc-900 transition-colors">
+                          {d.count}
+                        </span>
+                        <div className="w-full max-w-[14px] flex-1 flex items-end">
+                          <div
+                            title={`${d.key}: ${d.count} deliveries`}
+                            className={`w-full rounded-full transition-colors ${
+                              isPeak ? "bg-lime-400" : idx === dailyActivity.days.length - 1 ? "bg-zinc-900" : "bg-zinc-200 group-hover:bg-zinc-400"
+                            }`}
+                            style={{ height: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-[11px] text-zinc-500">{d.label}</span>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
-              <div className="mt-2">
-                <p className="text-2xl font-black tracking-tight text-emerald-600">{metric(data.kpis.sent)}</p>
-                <p className="text-[11px] text-zinc-400 font-medium truncate mt-0.5">{metric(data.kpis.deliveries)} receipts created</p>
-              </div>
-            </motion.div>
+              </motion.div>
 
-            {/* Card 3: Failed / Buffer */}
-            <motion.div
-              variants={itemVariants}
-              className="group flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold text-zinc-400 uppercase tracking-wider">Failed / Buffer</span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-50 text-rose-600 border border-rose-100">
-                  <AlertCircle className="h-3.5 w-3.5" />
+              <motion.div
+                variants={itemVariants}
+                className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 space-y-2.5"
+              >
+                <div className="flex items-center justify-between pb-1">
+                  <h3 className="text-sm font-semibold text-zinc-900">30-day overview</h3>
+                  <span className="text-xs text-zinc-400">Live counts</span>
                 </div>
-              </div>
-              <div className="mt-2">
-                <p className={`text-2xl font-black tracking-tight ${(data.kpis.failed ?? 0) > 0 ? "text-rose-600" : "text-zinc-900"}`}>
-                  {metric(data.kpis.failed)}
-                </p>
-                <p className="text-[11px] text-zinc-400 font-medium truncate mt-0.5">{metric(data.kpis.pending)} pending in queue</p>
-              </div>
-            </motion.div>
 
-            {/* Card 4: Read Receipts */}
-            <motion.div
-              variants={itemVariants}
-              className="group flex flex-col justify-between rounded-2xl border border-black/[0.06] bg-white p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold text-zinc-400 uppercase tracking-wider">Read Receipts</span>
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-600 border border-purple-100">
-                  <Eye className="h-3.5 w-3.5" />
-                </div>
-              </div>
-              <div className="mt-2">
-                <p className="text-2xl font-black tracking-tight text-purple-600">{metric(data.kpis.read)}</p>
-                <p className="text-[11px] text-zinc-400 font-medium truncate mt-0.5">
-                  {data.kpis.read_rate == null ? "No rate available" : `${data.kpis.read_rate.toFixed(1)}% confirmed rate`}
-                </p>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* ── Compact Channel Routing Matrix ────────────────────────────────── */}
-          <motion.div
-            variants={itemVariants}
-            className="rounded-2xl border border-black/[0.06] bg-white p-4 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-2xs">
-                  <Radio className="h-3.5 w-3.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-zinc-900">Delivery Channels</h3>
-                  <p className="text-[11px] text-zinc-500">Routing matrix with fallback protocol</p>
-                </div>
-              </div>
-
-              <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100/90 px-2.5 py-0.5 font-mono text-[11px] text-zinc-700 border border-black/[0.06]">
-                Reminders: <strong className="text-amber-600 font-extrabold">{metric(data.kpis.reminders_pending)}</strong>
-              </span>
+                {[
+                  {
+                    label: "Notifications created",
+                    sub: "Database records",
+                    val: metric(data.kpis.notifications),
+                    icon: Bell,
+                    tint: "bg-amber-50 text-amber-700",
+                  },
+                  {
+                    label: "Sent or queued",
+                    sub: `${metric(data.kpis.deliveries)} receipts`,
+                    val: metric(data.kpis.sent),
+                    icon: Send,
+                    tint: "bg-emerald-50 text-emerald-700",
+                  },
+                  {
+                    label: "Failed or pending",
+                    sub: `${metric(data.kpis.pending)} in queue`,
+                    val: metric(data.kpis.failed),
+                    icon: AlertCircle,
+                    tint: "bg-rose-50 text-rose-700",
+                  },
+                  {
+                    label: "Read receipts",
+                    sub: data.kpis.read_rate == null ? "No rate yet" : `${data.kpis.read_rate.toFixed(1)}% confirmed`,
+                    val: metric(data.kpis.read),
+                    icon: Check,
+                    tint: "bg-indigo-50 text-indigo-700",
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.label}
+                      className="flex items-center justify-between rounded-xl bg-zinc-50/80 px-3 py-2 border border-zinc-100"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`flex h-7 w-7 items-center justify-center rounded-lg shrink-0 ${item.tint}`}>
+                          <Icon className="h-3.5 w-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-zinc-900 truncate">{item.label}</p>
+                          <p className="text-[11px] text-zinc-500 truncate">{item.sub}</p>
+                        </div>
+                      </div>
+                      <span className="text-sm font-bold tabular-nums text-zinc-900 pl-2">{item.val}</span>
+                    </div>
+                  );
+                })}
+              </motion.div>
             </div>
 
-            <div className="mt-3.5 grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {/* Floating-Row Delivery Ledger */}
+            <motion.section variants={itemVariants} className="rounded-2xl border border-zinc-200/80 bg-[#FAF9F7] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-5 border-b border-zinc-200/80">
+                  {(
+                    [
+                      { id: "all", label: "All deliveries" },
+                      { id: "sent", label: "Sent" },
+                      { id: "delivered", label: "Delivered" },
+                      { id: "failed", label: "Failed" },
+                      { id: "test", label: "Test" },
+                    ] as const
+                  ).map((t) => {
+                    const active = activeUnderlineTab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setActiveUnderlineTab(t.id)}
+                        className={`pb-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors cursor-pointer ${
+                          active
+                            ? "border-rose-500 text-zinc-900"
+                            : "border-transparent text-zinc-400 hover:text-zinc-700"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative w-full sm:w-52">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                    <Input
+                      placeholder="Search title or user..."
+                      value={filters.search}
+                      onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                      className="pl-8 h-8 text-xs rounded-lg border-zinc-200 bg-white"
+                    />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-lg bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50 gap-1.5 text-xs font-medium cursor-pointer px-2.5 shrink-0"
+                    disabled={overview.isFetching}
+                    onClick={() => void overview.refetch()}
+                  >
+                    <RefreshCw className={`h-3 w-3 ${overview.isFetching ? "animate-spin" : ""}`} />
+                  </Button>
+                </div>
+              </div>
+
+              {rows.length === 0 ? (
+                <div className="p-8 text-center rounded-xl border border-zinc-200/70 bg-white">
+                  <Radio className="h-5 w-5 text-zinc-400 mx-auto" />
+                  <h4 className="mt-2 font-semibold text-xs text-zinc-900">No matching deliveries</h4>
+                  <p className="mt-0.5 text-xs text-zinc-500">Switch tabs, clear search, or dispatch a test notification.</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="hidden md:grid grid-cols-12 gap-3 px-4 py-2 rounded-lg bg-white/80 border border-zinc-200/60 text-[11px] font-semibold text-zinc-500">
+                    <div className="col-span-4">Notification</div>
+                    <div className="col-span-2">Channel</div>
+                    <div className="col-span-2">Recipient</div>
+                    <div className="col-span-2">Status</div>
+                    <div className="col-span-1">Time</div>
+                    <div className="col-span-1 text-right">Action</div>
+                  </div>
+
+                  {rows.map((row) => {
+                    const meta = channelMeta[row.channel] || channelMeta.in_app;
+                    const Icon = meta.icon;
+                    return (
+                      <div
+                        key={row.id}
+                        className="relative grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center rounded-xl bg-white px-4 py-3 border border-zinc-200/70 transition-[box-shadow,transform,border-color] duration-150 hover:shadow-[0_10px_28px_rgba(15,23,42,0.07)] hover:-translate-y-0.5 hover:border-zinc-300 hover:z-10"
+                      >
+                        <div className="md:col-span-4 flex items-center gap-2.5 min-w-0">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700 shrink-0">
+                            <Icon className="h-3.5 w-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              {row.is_test && (
+                                <span className="bg-amber-100 text-amber-800 text-[10px] font-medium px-1.5 py-0 rounded shrink-0">
+                                  Test
+                                </span>
+                              )}
+                              <p className="text-xs font-semibold text-zinc-900 truncate">{row.title}</p>
+                            </div>
+                            <p className="text-[11px] text-zinc-400 font-mono truncate">
+                              #{row.notification_id.slice(0, 8)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="md:col-span-2 text-xs text-zinc-600 font-medium truncate">
+                          {meta.label}
+                        </div>
+
+                        <div className="md:col-span-2 min-w-0">
+                          <span className="font-mono text-[11px] text-zinc-600 truncate block" title={row.user_id}>
+                            {row.user_id.slice(0, 12)}…
+                          </span>
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+                              row.status === "failed"
+                                ? "bg-rose-50 text-rose-700"
+                                : row.status === "delivered"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {row.status}
+                          </span>
+                        </div>
+
+                        <div className="md:col-span-1 text-[11px] text-zinc-500 tabular-nums whitespace-nowrap">
+                          {formatDate(row.created_at)}
+                        </div>
+
+                        <div className="md:col-span-1 flex justify-end">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label="Row actions"
+                                className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 cursor-pointer transition-colors"
+                              >
+                                <MoreVertical className="h-3.5 w-3.5" />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44 rounded-xl">
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  navigator.clipboard.writeText(row.user_id);
+                                  toast.success("Copied user ID");
+                                }}
+                              >
+                                <Copy className="h-3.5 w-3.5 mr-2" /> Copy user ID
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  navigator.clipboard.writeText(row.notification_id);
+                                  toast.success("Copied notification ID");
+                                }}
+                              >
+                                <Copy className="h-3.5 w-3.5 mr-2" /> Copy notification ID
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </motion.section>
+          </div>
+
+          {/* ── Right 4-col: Dark Dispatch Card + Channel Readiness List ────── */}
+          <motion.aside variants={itemVariants} className="lg:col-span-4 space-y-4">
+            <div className="rounded-2xl bg-[#181714] text-white p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-zinc-300">Noska Dispatch</span>
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-zinc-200">
+                  Live test
+                </span>
+              </div>
+              <div>
+                <h3 className="text-base font-bold tracking-tight">Verify client delivery</h3>
+                <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
+                  Send a labelled test notification to specific users and watch realtime receipt telemetry.
+                </p>
+              </div>
+              <Button
+                type="button"
+                disabled={!sendAvailable}
+                onClick={() => setComposing(true)}
+                className="h-9 rounded-full bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-xs px-4 gap-1.5 cursor-pointer transition-colors"
+              >
+                <FlaskConical className="h-3.5 w-3.5" />
+                Send test dispatch
+              </Button>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-0.5">
+                <h3 className="text-sm font-semibold text-zinc-900">Channel readiness</h3>
+                <span className="text-xs text-zinc-500 tabular-nums">
+                  {metric(data.kpis.reminders_pending)} reminders
+                </span>
+              </div>
+
               {["broadcast", "desktop", "in_app", "push", "email"].map((name) => {
                 const channel = data.channels.find((c) => c.channel === name);
                 const meta = channelMeta[name] || channelMeta.in_app;
@@ -644,296 +802,35 @@ export function NotificationPlatform() {
                 return (
                   <div
                     key={name}
-                    className="group relative flex flex-col justify-between rounded-xl border border-black/[0.06] bg-white p-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.06)] hover:border-black/[0.1] hover:-translate-y-0.5 transform-gpu transition-all duration-200"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-white p-3 transition-colors hover:border-zinc-300"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className={`flex h-8 w-8 items-center justify-center rounded-lg border ${meta.bgCircle} transition-transform duration-200 group-hover:scale-105`}>
-                          <Icon className="h-4 w-4" />
-                        </div>
-
-                        {isAvail ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            ACTIVE
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/80">
-                            <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
-                            {channel ? "STANDBY" : "OFFLINE"}
-                          </span>
-                        )}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`flex h-8 w-8 items-center justify-center rounded-lg border shrink-0 ${meta.bgCircle}`}>
+                        <Icon className="h-4 w-4" />
                       </div>
-
-                      <h4 className="mt-2.5 text-xs font-bold text-zinc-900 group-hover:text-amber-600 transition-colors">{meta.label}</h4>
-                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                        {meta.desc}
-                      </p>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-zinc-900 truncate">{meta.label}</p>
+                        <p className="text-[11px] text-zinc-500 truncate" title={channel?.reason || meta.desc}>
+                          {channel?.reason || meta.desc}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="mt-3 pt-2.5 border-t border-zinc-100 flex items-center justify-between text-[10px] font-mono">
-                      <span className="text-zinc-400 font-medium">Protocol</span>
-                      <span className="capitalize font-bold text-zinc-700 bg-zinc-100/80 px-1.5 py-0.5 rounded border border-black/[0.04]">
-                        {name.replace("_", " ")}
+                    {isAvail ? (
+                      <span className="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-[11px] font-medium shrink-0">
+                        Active
                       </span>
-                    </div>
+                    ) : (
+                      <span className="rounded-full bg-zinc-100 text-zinc-600 px-2.5 py-0.5 text-[11px] font-medium shrink-0">
+                        {channel ? "Standby" : "Client"}
+                      </span>
+                    )}
                   </div>
                 );
               })}
             </div>
-          </motion.div>
-
-          {/* ── Compact Recent Deliveries Activity & Filter Controls ─────────── */}
-          <motion.div
-            variants={itemVariants}
-            className="rounded-2xl border border-black/[0.06] bg-white p-4 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-3.5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-2xs">
-                  <Activity className="h-3.5 w-3.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-zinc-900">Recent Delivery Activity</h3>
-                  <p className="text-[11px] text-zinc-500">
-                    Showing <strong>{rows.length}</strong> of <strong>{data.recent.length}</strong> packets
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center rounded-lg border border-black/[0.06] bg-zinc-100/80 p-0.5">
-                  <button
-                    onClick={() => setViewMode("cards")}
-                    className={`flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                      viewMode === "cards" ? "bg-white text-zinc-900 shadow-2xs" : "text-zinc-500 hover:text-zinc-900"
-                    }`}
-                  >
-                    <LayoutGrid className="h-3 w-3" /> Cards
-                  </button>
-                  <button
-                    onClick={() => setViewMode("table")}
-                    className={`flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                      viewMode === "table" ? "bg-white text-zinc-900 shadow-2xs" : "text-zinc-500 hover:text-zinc-900"
-                    }`}
-                  >
-                    <List className="h-3 w-3" /> Table
-                  </button>
-                </div>
-
-                {filters !== defaults && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setFilters(defaults)}
-                    className="h-7 text-[11px] text-zinc-500 hover:text-zinc-900 rounded-lg cursor-pointer px-2"
-                  >
-                    Clear
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* Compact Filter Bar */}
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-              <div className="relative sm:col-span-2">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
-                <Input
-                  placeholder="Search packet, recipient, UUID..."
-                  value={filters.search}
-                  onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                  className="pl-8 h-8 text-xs rounded-lg border-zinc-200/90 bg-white focus:border-amber-400"
-                />
-                {filters.search && (
-                  <button
-                    onClick={() => setFilters({ ...filters, search: "" })}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-
-              <select
-                value={filters.channel}
-                onChange={(e) => setFilters({ ...filters, channel: e.target.value })}
-                className="h-8 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs text-zinc-700 focus:outline-none focus:border-amber-400"
-              >
-                <option value="all">All Channels</option>
-                <option value="broadcast">Broadcast</option>
-                <option value="desktop">Desktop Tauri</option>
-                <option value="in_app">In-App</option>
-                <option value="push">Web Push</option>
-                <option value="email">Email</option>
-              </select>
-
-              <select
-                value={filters.status}
-                onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                className="h-8 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs text-zinc-700 focus:outline-none focus:border-amber-400"
-              >
-                <option value="all">All Statuses</option>
-                <option value="delivered">Delivered</option>
-                <option value="sent">Sent</option>
-                <option value="pending">Pending</option>
-                <option value="failed">Failed</option>
-              </select>
-
-              <select
-                value={filters.mode}
-                onChange={(e) => setFilters({ ...filters, mode: e.target.value })}
-                className="h-8 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs text-zinc-700 focus:outline-none focus:border-amber-400"
-              >
-                <option value="all">All Modes</option>
-                <option value="production">Production</option>
-                <option value="test">Test Sends</option>
-              </select>
-
-              <select
-                value={filters.read}
-                onChange={(e) => setFilters({ ...filters, read: e.target.value })}
-                className="h-8 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs text-zinc-700 focus:outline-none focus:border-amber-400"
-              >
-                <option value="all">All Read Status</option>
-                <option value="read">Confirmed Read</option>
-                <option value="unread">Unread / Pending</option>
-              </select>
-            </div>
-
-            {/* Display Content */}
-            {rows.length === 0 ? (
-              <div className="p-8 text-center rounded-xl border border-black/[0.06] bg-zinc-50/50">
-                <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-100 text-zinc-400">
-                  <Radio className="h-4.5 w-4.5" />
-                </div>
-                <h4 className="mt-2 font-bold text-xs text-zinc-900">No Matching Deliveries</h4>
-                <p className="mt-0.5 text-[11px] text-zinc-500">Adjust search filters or dispatch a test packet.</p>
-              </div>
-            ) : viewMode === "cards" ? (
-              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {rows.map((row) => {
-                  const meta = channelMeta[row.channel] || channelMeta.in_app;
-                  const Icon = meta.icon;
-
-                  return (
-                    <div
-                      key={row.id}
-                      className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-black/[0.06] bg-white p-3.5 shadow-2xs transform-gpu transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/60 hover:shadow-xs"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <div className={`flex h-8 w-8 items-center justify-center rounded-lg border ${meta.bgCircle}`}>
-                              <Icon className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <h4 className="font-extrabold text-xs text-zinc-900 truncate max-w-[160px]">{row.title}</h4>
-                              <p className="text-[10px] text-zinc-500 font-medium capitalize">{meta.label}</p>
-                            </div>
-                          </div>
-
-                          {row.is_test && (
-                            <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[8px] font-extrabold px-1.5 py-0.2 rounded-full shadow-2xs">
-                              TEST
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap items-center gap-1">
-                          <CopyChip text={row.user_id} label={`User: ${row.user_id}`} />
-                          <CopyChip text={row.notification_id} label={`ID: ${row.notification_id.slice(0, 6)}…`} />
-                        </div>
-                      </div>
-
-                      <div className="mt-3 pt-2 border-t border-zinc-100 flex items-center justify-between text-[10px]">
-                        <span
-                          className={`font-bold capitalize px-2 py-0.2 rounded-full ${
-                            row.status === "failed"
-                              ? "bg-rose-100 text-rose-800"
-                              : row.status === "delivered"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-zinc-100 text-zinc-700"
-                          }`}
-                        >
-                          {row.status}
-                        </span>
-
-                        <span className="text-zinc-400 font-mono">
-                          {formatDate(row.created_at)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-black/[0.06]">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-zinc-200 bg-zinc-50/80 text-zinc-500 font-bold">
-                      <th className="px-3.5 py-2.5">Packet & Recipient</th>
-                      <th className="px-3 py-2.5">Channel</th>
-                      <th className="px-3 py-2.5">Status</th>
-                      <th className="px-3 py-2.5">Read Receipt</th>
-                      <th className="px-3 py-2.5">Time</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-100">
-                    {rows.map((row) => (
-                      <tr key={row.id} className="hover:bg-zinc-50/80 transition-colors">
-                        <td className="px-3.5 py-2">
-                          <div className="flex items-center gap-1.5">
-                            {row.is_test && (
-                              <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[8px] px-1 py-0 font-bold rounded">
-                                TEST
-                              </span>
-                            )}
-                            <span className="font-bold text-zinc-900 text-xs truncate">{row.title}</span>
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[10px]">
-                            <CopyChip text={row.user_id} label={`User: ${row.user_id}`} />
-                          </div>
-                        </td>
-
-                        <td className="px-3 py-2 text-zinc-700 font-medium text-xs">
-                          {channelMeta[row.channel]?.label ?? row.channel}
-                        </td>
-
-                        <td className="px-3 py-2">
-                          <span
-                            className={`text-[9px] font-bold capitalize px-2 py-0.5 rounded-full ${
-                              row.status === "failed"
-                                ? "bg-rose-100 text-rose-800"
-                                : row.status === "delivered"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-zinc-100 text-zinc-700"
-                            }`}
-                          >
-                            {row.status}
-                          </span>
-                        </td>
-
-                        <td className="px-3 py-2 text-zinc-500 text-xs">
-                          {row.read_at ? (
-                            <span className="text-emerald-600 font-bold flex items-center gap-1">
-                              <Check className="h-3 w-3" /> {formatDate(row.read_at)}
-                            </span>
-                          ) : (
-                            <span className="text-zinc-400 text-[11px]">Unconfirmed</span>
-                          )}
-                        </td>
-
-                        <td className="px-3 py-2 text-zinc-400 whitespace-nowrap text-[11px]">
-                          {formatDate(row.created_at)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </motion.div>
-        </>
+          </motion.aside>
+        </div>
       )}
 
       {composing && <TestComposer available={sendAvailable} onClose={() => setComposing(false)} />}

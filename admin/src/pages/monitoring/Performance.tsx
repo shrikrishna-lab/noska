@@ -34,36 +34,41 @@ export function MonitoringPerformance() {
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Performance"
-        description={`Core Web Vitals from PostHog (p75, ${formatNumber(metrics.vitalsSamples)} samples, last 24h)`}
-        actions={
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-emerald-50/85 via-card to-lime-50/70 dark:from-emerald-950/30 dark:via-card dark:to-lime-950/20 p-6 shadow-xs space-y-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="text-xs font-medium text-muted-foreground">Core Web Vitals · p75</span>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">PERFORMANCE TELEMETRY</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {formatNumber(metrics.vitalsSamples)} samples collected from PostHog ({range} window)
+            </p>
+          </div>
           <div className="flex items-center gap-2">
-            <div className="flex overflow-hidden rounded-md border">
+            <div className="flex overflow-hidden rounded-full border border-border/70 bg-background/85 p-1">
               {(["1h", "24h", "7d"] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => setRange(r)}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${range === r ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${range === r ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {r}
                 </button>
               ))}
             </div>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-              <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
+            <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={() => refetch()} disabled={isRefetching}>
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
               Refresh
             </Button>
           </div>
-        }
-      />
+        </div>
 
-      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        {vitals.map((v) => (
-          <KpiCard key={v.title} {...v} />
-        ))}
+        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {vitals.map((v) => (
+            <KpiCard key={v.title} {...v} />
+          ))}
+        </div>
       </div>
 
       {metrics.posthogError && (

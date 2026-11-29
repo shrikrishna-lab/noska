@@ -70,16 +70,16 @@ export function Webhooks() {
   };
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Webhooks"
-        description="Manage webhook endpoints and monitor deliveries"
-        actions={
-          <Button onClick={() => setShowCreate(!showCreate)}>
-            <Plus className="mr-1 h-4 w-4" /> New Endpoint
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Webhooks</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage webhook endpoints and monitor outbound event deliveries</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-indigo-600 px-4 text-xs text-white hover:bg-indigo-700" onClick={() => setShowCreate(!showCreate)}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> New Endpoint
+        </Button>
+      </div>
 
       {showCreate && (
         <Card className="mb-6">
@@ -107,11 +107,10 @@ export function Webhooks() {
                     key={event}
                     type="button"
                     onClick={() => toggleEvent(event)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                      form.events.includes(event)
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${form.events.includes(event)
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border text-muted-foreground hover:border-primary/50"
-                    }`}
+                      }`}
                   >
                     {event}
                   </button>
@@ -196,8 +195,8 @@ export function Webhooks() {
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                   {d.status === "success" ? <CheckCircle2 className={`h-4 w-4 ${DELIVERY_COLORS[d.status]}`} /> :
-                   d.status === "failed" ? <XCircle className={`h-4 w-4 ${DELIVERY_COLORS[d.status]}`} /> :
-                   <Loader2 className={`h-4 w-4 animate-spin ${DELIVERY_COLORS[d.status]}`} />}
+                    d.status === "failed" ? <XCircle className={`h-4 w-4 ${DELIVERY_COLORS[d.status]}`} /> :
+                      <Loader2 className={`h-4 w-4 animate-spin ${DELIVERY_COLORS[d.status]}`} />}
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium">{d.event}</span>

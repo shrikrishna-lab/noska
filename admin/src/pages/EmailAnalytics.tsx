@@ -190,40 +190,94 @@ export function EmailAnalytics() {
 
   if (isLoading) return <div className="p-6"><PageHeader title="Email Analytics" /><LoadingState count={4} /></div>;
 
+  const pipelineStages = [
+    { label: "Sent", value: sent, tone: "bg-lime-300 text-zinc-950", bar: "bg-zinc-900/15" },
+    { label: "Delivered", value: delivered, tone: "bg-muted text-foreground", bar: "bg-zinc-900/12" },
+    { label: "Opened", value: opened, tone: "bg-muted text-foreground", bar: "bg-zinc-900/10" },
+    { label: "Clicked", value: clicked, tone: "bg-muted text-foreground", bar: "bg-zinc-900/8" },
+    { label: "Bounced", value: bounced, tone: "bg-zinc-900 text-white", bar: "bg-lime-300" },
+  ];
+  const maxStage = Math.max(sent, total, 1);
+
   return (
     <TooltipProvider delayDuration={400}>
-    <div className="space-y-6 p-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeader title="Email Analytics" description="Track sent, delivered, opened, clicked, bounced, and complained emails" className="min-w-0" />
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Email Analytics</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Track sent, delivered, opened, clicked, and bounced email performance</p>
+        </div>
         <Tabs value={timeRange} onValueChange={setTimeRange}>
-          <TabsList>
+          <TabsList className="rounded-full">
             {TIME_RANGES.map((r) => (
-              <TabsTrigger key={r.value} value={r.value} className="text-xs">{r.label}</TabsTrigger>
+              <TabsTrigger key={r.value} value={r.value} className="rounded-full text-xs">{r.label}</TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
       </div>
 
-      <motion.div variants={container} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <motion.div variants={item}>
-          <KpiCard title="Total Events" value={total} icon={Mail} subtitle={`${uniqueRecipients} unique recipients`} />
-        </motion.div>
-        <motion.div variants={item}>
-          <KpiCard title="Delivery Rate" value={`${deliveryRate}%`} icon={TrendingUp} subtitle={`${delivered} delivered / ${sent} sent`} />
-        </motion.div>
-        <motion.div variants={item}>
-          <KpiCard title="Open Rate" value={`${openRate}%`} icon={Eye} subtitle={`${opened} opened / ${delivered} delivered`} />
-        </motion.div>
-        <motion.div variants={item}>
-          <KpiCard title="Click Rate" value={`${clickRate}%`} icon={MousePointerClick} subtitle={`${clicked} clicked / ${opened} opened`} />
-        </motion.div>
-        <motion.div variants={item}>
-          <KpiCard title="Bounce Rate" value={`${bounceRate}%`} icon={AlertTriangle} subtitle={`${bounced} bounced / ${sent} sent`} />
-        </motion.div>
-        <motion.div variants={item}>
-          <KpiCard title="Unique Recipients" value={uniqueRecipients} icon={Users} subtitle="Total distinct emails" />
-        </motion.div>
-      </motion.div>
+      {/* 6 compact KPIs + lime conversion highlight */}
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+        {[
+          { label: "Total Events", value: total, sub: `${uniqueRecipients} recipients`, highlight: false },
+          { label: "Sent", value: sent, sub: "Dispatched", highlight: false },
+          { label: "Delivered", value: `${deliveryRate}%`, sub: `${delivered} delivered`, highlight: false },
+          { label: "Open Rate", value: `${openRate}%`, sub: `${opened} opened`, highlight: false },
+          { label: "Bounce Rate", value: `${bounceRate}%`, sub: `${bounced} bounced`, highlight: false },
+          { label: "Click Rate", value: `${clickRate}%`, sub: `${clicked} clicked`, highlight: true },
+        ].map((k) => (
+          <div
+            key={k.label}
+            className={`rounded-2xl border p-4 shadow-xs ${
+              k.highlight
+                ? "border-lime-400/70 bg-lime-300/90 text-zinc-950"
+                : "border-border/80 bg-card text-foreground"
+            }`}
+          >
+            <p className={`text-xs ${k.highlight ? "text-zinc-800 font-medium" : "text-muted-foreground"}`}>{k.label}</p>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <p className="text-2xl font-semibold tracking-tight tabular-nums">{k.value}</p>
+              <span className={`text-[11px] tabular-nums ${k.highlight ? "text-zinc-800" : "text-muted-foreground"}`}>{k.sub}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Leasing-pipeline style hatched funnel */}
+      <div className="rounded-3xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Delivery Pipeline</h2>
+            <p className="text-xs text-muted-foreground">Sent to engaged conversion across the selected window</p>
+          </div>
+          <Badge variant="outline" className="rounded-full text-xs tabular-nums">
+            {uniqueRecipients} unique recipients
+          </Badge>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {pipelineStages.map((st, idx) => {
+            const pct = Math.max(12, Math.round((st.value / maxStage) * 100));
+            return (
+              <div key={st.label} className="rounded-2xl border border-border/70 bg-muted/25 p-3.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${st.tone}`}>{st.label}</span>
+                  <span className="text-[11px] tabular-nums text-muted-foreground">#{idx + 1}</span>
+                </div>
+                <div className="my-4 h-16 flex items-end">
+                  <div
+                    className={`w-full rounded-xl ${st.bar}`}
+                    style={{
+                      height: `${pct}%`,
+                      backgroundImage: idx < 4 ? "repeating-linear-gradient(135deg, transparent, transparent 4px, rgba(0,0,0,0.06) 4px, rgba(0,0,0,0.06) 8px)" : undefined,
+                    }}
+                  />
+                </div>
+                <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{st.value}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       <motion.div variants={container} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {sortedEvents.map(([event, count]) => {

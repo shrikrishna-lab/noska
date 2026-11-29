@@ -126,15 +126,17 @@ export function CTAManager() {
   if (isLoading) return <div className="p-6"><PageHeader title="CTA Buttons" description="Manage website buttons" /><LoadingState count={8} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="CTA Buttons"
-        description={`${buttons?.length ?? 0} buttons · Global mode: ${MODE_LABELS[launchSettings?.launch_mode ?? "waitlist"]}`}
-      />
-      <div className="mb-4">
-        <div className="relative max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input placeholder="Search buttons..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-9 text-sm" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">CTA Buttons</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {buttons?.length ?? 0} buttons · Global mode: <span className="font-medium text-foreground">{MODE_LABELS[launchSettings?.launch_mode ?? "waitlist"]}</span>
+          </p>
+        </div>
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input placeholder="Search buttons..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 rounded-full pl-9 text-xs" />
         </div>
       </div>
       {filtered.length > 0 ? (

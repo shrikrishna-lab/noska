@@ -235,20 +235,20 @@ export function WidgetDetail() {
   const errRate = totals && totals.renders > 0 ? ((totals.errors / totals.renders) * 100).toFixed(2) : "0.00";
 
   return (
-    <div className="space-y-6">
-      <Link to="/widgets" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> All widgets
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <Link to="/widgets" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-3.5 w-3.5" /> All widgets
       </Link>
-      <PageHeader
-        title={widget.name}
-        description={widget.description ?? ""}
-        actions={
-          <div className="flex items-center gap-2">
-            <Badge variant={STATUS_BADGE[widget.status] ?? "default"}>{widget.status}</Badge>
-            <Badge variant="outline">v{widget.version}</Badge>
-          </div>
-        }
-      />
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-r from-lime-100/60 via-amber-50/40 to-card dark:from-lime-950/20 dark:via-card dark:to-card p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{widget.name}</h1>
+          {widget.description && <p className="mt-1 text-sm text-muted-foreground">{widget.description}</p>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant={STATUS_BADGE[widget.status] ?? "default"} className="rounded-full">{widget.status}</Badge>
+          <Badge variant="outline" className="rounded-full">v{widget.version}</Badge>
+        </div>
+      </div>
 
       <Tabs defaultValue="overview">
         <TabsList>

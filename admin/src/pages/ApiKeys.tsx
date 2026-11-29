@@ -90,20 +90,26 @@ export function ApiKeys() {
   if (isLoading) return <div className="p-6"><PageHeader title="API Keys" description="Manage API keys" /><LoadingState count={3} /></div>;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="API Keys" description="Manage API keys for external access" actions={
-        <Button size="sm" onClick={() => setShowModal(true)}>
-          <Plus className="mr-1 h-3.5 w-3.5" /> Generate Key
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">API Keys</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage and rotate API keys for external access</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowModal(true)}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> Generate Key
         </Button>
-      } />
-      {keys && keys.length > 0 ? (
-        <DataTable columns={columns} data={keys} searchable={false} />
-      ) : (
-        <EmptyState
-          title="No API keys"
-          description="Generate your first API key to get started."
-        />
-      )}
+      </div>
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+        {keys && keys.length > 0 ? (
+          <DataTable columns={columns} data={keys} searchable={false} />
+        ) : (
+          <EmptyState
+            title="No API keys"
+            description="Generate your first API key to get started."
+          />
+        )}
+      </div>
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={handleClose}>

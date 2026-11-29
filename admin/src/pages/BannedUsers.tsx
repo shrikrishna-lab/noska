@@ -57,13 +57,23 @@ export function BannedUsers() {
   if (isLoading) return <div className="p-6"><PageHeader title="Banned Users" description="Manage banned platform users" /><LoadingState count={5} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader title="Banned Users" description="View and manage banned users — soft bans restrict access, hard bans also delete user data" />
-      {banned && banned.length > 0 ? (
-        <DataTable columns={[...columns, actionColumn]} data={banned} searchPlaceholder="Search banned users..." />
-      ) : (
-        <EmptyState title="No banned users" description="Banned users will appear here when users are banned from the platform." />
-      )}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Banned Users</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Soft bans restrict access; hard bans also remove user data</p>
+        </div>
+        <span className="inline-flex h-9 items-center rounded-full border border-rose-200 bg-rose-500/10 px-4 text-xs font-medium tabular-nums text-rose-700">
+          {banned?.length ?? 0} restricted
+        </span>
+      </div>
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+        {banned && banned.length > 0 ? (
+          <DataTable columns={[...columns, actionColumn]} data={banned} searchPlaceholder="Search banned users..." />
+        ) : (
+          <EmptyState title="No banned users" description="Banned users will appear here when users are banned from the platform." />
+        )}
+      </div>
     </div>
   );
 }

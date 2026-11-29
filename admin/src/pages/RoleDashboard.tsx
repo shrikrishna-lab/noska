@@ -35,24 +35,34 @@ export function RoleDashboard() {
   const capabilities = ROLE_CAPABILITIES[user.role] ?? [];
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="My workspace" description="Role-scoped tools, permissions and live activity" />
-      <Card className="border-primary/20 bg-primary/[0.03]">
-        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2"><Badge>{ROLE_LABELS[user.role]}</Badge><span className="text-xs text-muted-foreground">Signed in as {user.email}</span></div>
-            <h2 className="text-xl font-semibold">Your Noska control center</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{ROLE_DESCRIPTIONS[user.role]}</p>
-          </div>
-          <Button asChild variant="outline"><Link to="/"><Activity className="mr-2 h-4 w-4" />Open overview</Link></Button>
-        </CardContent>
-      </Card>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">My Workspace</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Role-scoped tools, permissions, and live activity</p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs">
+          <Link to="/"><Activity className="mr-1.5 h-3.5 w-3.5" />Open overview</Link>
+        </Button>
+      </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {can(user, "users") && <Metric label="Users" value={users} href="/users" />}
-        {can(user, "content") && <Metric label="Pages" value={pages} href="/pages" />}
-        {can(user, "waitlist") && <Metric label="Waitlist" value={waitlist} href="/waitlist" />}
-        {can(user, "audit_logs") && <Metric label="Audit events" value={audits} href="/audit-logs" />}
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Badge className="rounded-full">{ROLE_LABELS[user.role]}</Badge>
+              <span className="text-xs text-muted-foreground">{user.email}</span>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">{ROLE_DESCRIPTIONS[user.role]}</p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {can(user, "users") && <Metric label="Users" value={users} href="/users" />}
+          {can(user, "content") && <Metric label="Pages" value={pages} href="/pages" />}
+          {can(user, "waitlist") && <Metric label="Waitlist" value={waitlist} href="/waitlist" />}
+          {can(user, "audit_logs") && <Metric label="Audit events" value={audits} href="/audit-logs" />}
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

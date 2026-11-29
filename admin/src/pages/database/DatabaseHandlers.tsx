@@ -74,16 +74,16 @@ export function DatabaseHandlers() {
   });
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Handlers & Triggers"
-        description="Manage live webhook event handlers and inspect recent delivery attempts"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5 mr-1" />Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Handlers &amp; Triggers</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage live webhook event handlers and inspect recent delivery attempts</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => refetch()}>
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
+        </Button>
+      </div>
 
       {error && (
         <div className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">

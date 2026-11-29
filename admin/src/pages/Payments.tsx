@@ -63,49 +63,79 @@ export function Payments() {
 
   if (isLoading) return <div className="p-6"><PageHeader title="Payments" description="View all payment transactions" /><LoadingState count={4} /></div>;
 
+  const succeededCount = payments?.filter((p) => p.status === "succeeded").length ?? 0;
+
   return (
-    <div className="p-6">
-      <PageHeader title="Payments" description="View all payment transactions">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Payments</h1>
+          <p className="mt-1 text-sm text-muted-foreground">View and export all payment transactions</p>
+        </div>
         {payments && payments.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => downloadCSV("payments.csv", payments as any)}>
-            <Download className="mr-1 h-3.5 w-3.5" />Export CSV
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-full bg-foreground px-4 text-xs font-medium text-background hover:bg-foreground/90 hover:text-background"
+            onClick={() => downloadCSV("payments.csv", payments as any)}
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         )}
-      </PageHeader>
-
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Total Revenue</CardTitle></CardHeader>
-          <CardContent className="flex items-center gap-2">
-            <DollarSign className="h-4 w-4 text-emerald-500" />
-            <p className="text-2xl font-bold">{formatCurrency(totalRevenue)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Refunded</CardTitle></CardHeader>
-          <CardContent className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-amber-500" />
-            <p className="text-2xl font-bold">{formatCurrency(totalRefunded)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Failed</CardTitle></CardHeader>
-          <CardContent className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-red-500" />
-            <p className="text-2xl font-bold">{failedCount}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Success Rate</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold">{successRate}%</p></CardContent>
-        </Card>
       </div>
 
-      {payments && payments.length > 0 ? (
-        <DataTable columns={columns} data={payments} searchPlaceholder="Search payments..." />
-      ) : (
-        <EmptyState title="No payments" description="Payment transactions will appear here once customers start paying." icon={DollarSign} />
-      )}
+      {/* Portfolio-style top strip */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-sky-50 via-card to-emerald-50/70 p-6 shadow-xs dark:from-sky-950/35 dark:via-card dark:to-emerald-950/20 xl:col-span-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Gross collected revenue</span>
+            <span className="rounded-full bg-background/80 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-foreground border border-border/60">
+              {payments?.length ?? 0} transactions
+            </span>
+          </div>
+          <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+            {formatCurrency(totalRevenue)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+            Success rate {successRate}% across {succeededCount} captured payments
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:col-span-7">
+          <div className="flex flex-col justify-between rounded-3xl bg-violet-50/85 dark:bg-violet-950/25 border border-violet-200/50 dark:border-violet-800/30 p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-muted-foreground">Succeeded</p>
+              <DollarSign className="h-4 w-4 text-emerald-600" />
+            </div>
+            <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{succeededCount}</p>
+            <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">Settled charges</p>
+          </div>
+          <div className="flex flex-col justify-between rounded-3xl bg-emerald-50/85 dark:bg-emerald-950/25 border border-emerald-200/50 dark:border-emerald-800/30 p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-muted-foreground">Refunded</p>
+              <TrendingUp className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{formatCurrency(totalRefunded)}</p>
+            <p className="mt-2 text-xs text-muted-foreground">Returned to customers</p>
+          </div>
+          <div className="flex flex-col justify-between rounded-3xl bg-amber-50/85 dark:bg-amber-950/25 border border-amber-200/50 dark:border-amber-800/30 p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-muted-foreground">Failed</p>
+              <AlertCircle className="h-4 w-4 text-rose-600" />
+            </div>
+            <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{failedCount}</p>
+            <p className="mt-2 text-xs text-rose-600">Declined or errored</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs">
+        {payments && payments.length > 0 ? (
+          <DataTable columns={columns} data={payments} searchPlaceholder="Search payments..." />
+        ) : (
+          <EmptyState title="No payments" description="Payment transactions will appear here once customers start paying." icon={DollarSign} />
+        )}
+      </div>
     </div>
   );
 }

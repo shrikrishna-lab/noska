@@ -30,34 +30,63 @@ export function BillingUsage() {
   if (usage.isLoading) return <LoadingState />;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Usage & AI Credits" description="Consumption by user, workspace, feature and billing period." />
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {totals.slice(0, 8).map(([k, v]) => (
-          <Card key={k}><CardHeader className="pb-1"><CardTitle className="font-mono text-xs text-muted-foreground">{k}</CardTitle></CardHeader>
-            <CardContent><div className="text-xl font-bold">{Math.round(v).toLocaleString("en-IN")}</div></CardContent></Card>
-        ))}
-      </div>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Input className="max-w-xs" placeholder="Search user / workspace…" value={q} onChange={(e) => setQ(e.target.value)} />
-        {features.map((f) => (
-          <Button key={f} size="sm" variant={feature === f ? "default" : "outline"} onClick={() => setFeature(f)}>{f}</Button>
-        ))}
-        <Button size="sm" variant="outline" className="ml-auto" onClick={() => { downloadCSV("usage.csv", rows as unknown as Array<Record<string, unknown>>); toast.success("Exported"); }}>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Usage &amp; AI Credits</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Metered consumption by user, workspace, feature, and billing period</p>
+        </div>
+        <Button
+          size="sm"
+          className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90"
+          onClick={() => { downloadCSV("usage.csv", rows as unknown as Array<Record<string, unknown>>); toast.success("Exported"); }}
+        >
           Export CSV
         </Button>
       </div>
-      <DataTable
-        columns={[
-          { key: "user_id", label: "User", render: (r) => <span className="font-mono text-xs">{r.user_id.slice(0, 14)}…</span> },
-          { key: "feature_key", label: "Feature", render: (r) => <span className="font-mono">{r.feature_key}</span> },
-          { key: "usage_value", label: "Used", sortable: true, className: "text-right", render: (r) => Number(r.usage_value).toLocaleString("en-IN") },
-          { key: "period_start", label: "Period", render: (r) => `${new Date(r.period_start).toLocaleDateString("en-IN")} → ${new Date(r.period_end).toLocaleDateString("en-IN")}`, hideOnMobile: true },
-        ]}
-        data={rows.slice(0, 200)}
-        rowKey={(r) => r.id}
-        emptyMessage="No usage records."
-      />
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {totals.slice(0, 8).map(([k, v], idx) => {
+          const surface =
+            idx % 4 === 0
+              ? "from-stone-100 via-amber-50/50 to-card dark:from-stone-900 dark:via-card dark:to-card"
+              : idx % 4 === 1
+              ? "from-sky-50 via-indigo-50/40 to-card dark:from-sky-950/30 dark:via-card dark:to-card"
+              : idx % 4 === 2
+              ? "from-emerald-50 via-teal-50/40 to-card dark:from-emerald-950/30 dark:via-card dark:to-card"
+              : "from-rose-50 via-orange-50/40 to-card dark:from-rose-950/30 dark:via-card dark:to-card";
+          return (
+            <div key={k} className={`rounded-2xl border border-border/80 bg-gradient-to-br ${surface} p-4 shadow-xs`}>
+              <p className="font-mono text-xs text-muted-foreground truncate">{k}</p>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {Math.round(v).toLocaleString("en-IN")}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input className="h-8 max-w-xs text-xs" placeholder="Search user / workspace…" value={q} onChange={(e) => setQ(e.target.value)} />
+          {features.map((f) => (
+            <Button key={f} size="sm" variant={feature === f ? "default" : "outline"} className="h-7 rounded-full text-xs" onClick={() => setFeature(f)}>
+              {f}
+            </Button>
+          ))}
+        </div>
+        <DataTable
+          columns={[
+            { key: "user_id", label: "User", render: (r) => <span className="font-mono text-xs">{r.user_id.slice(0, 14)}…</span> },
+            { key: "feature_key", label: "Feature", render: (r) => <span className="font-mono">{r.feature_key}</span> },
+            { key: "usage_value", label: "Used", sortable: true, className: "text-right", render: (r) => Number(r.usage_value).toLocaleString("en-IN") },
+            { key: "period_start", label: "Period", render: (r) => `${new Date(r.period_start).toLocaleDateString("en-IN")} → ${new Date(r.period_end).toLocaleDateString("en-IN")}`, hideOnMobile: true },
+          ]}
+          data={rows.slice(0, 200)}
+          rowKey={(r) => r.id}
+          emptyMessage="No usage records."
+        />
+      </div>
     </div>
   );
 }

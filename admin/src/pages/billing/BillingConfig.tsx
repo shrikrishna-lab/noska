@@ -49,31 +49,60 @@ export function BillingConfig() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Billing Configuration" description="Monetization rules editable without changing source code." />
-      <div className="grid max-w-4xl gap-4">
-        <Card>
-          <CardHeader><CardTitle>General</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {FIELDS.map((f) => {
-              const cur = map.get(f.key);
-              const shown = typeof cur === "string" ? cur : JSON.stringify(cur ?? "");
-              return (
-                <div key={f.key} className="flex items-center gap-2">
-                  <div className="w-56"><Label>{f.label}</Label><div className="text-[11px] text-muted-foreground">{f.hint} · key: <span className="font-mono">{f.key}</span></div></div>
-                  <Input className="flex-1 font-mono" value={drafts[f.key] ?? shown} onChange={(e) => setDrafts((d) => ({ ...d, [f.key]: e.target.value }))} />
-                  <Button size="sm" variant="outline" onClick={() => save(f.key)}>Save</Button>
-                </div>
-              );
-            })}
-            <div className="space-y-1">
-              <Label>Reason (audit log)</Label>
-              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this changing?" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Billing Configuration</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Monetization rules, regional pricing, and tax rates editable without a code deploy</p>
+        </div>
+        <span className="inline-flex h-9 items-center rounded-full bg-zinc-900 px-4 text-xs font-medium text-white tabular-nums">
+          {FIELDS.length} config keys
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-8">
+          <Card className="rounded-3xl border-border/80 shadow-xs">
+            <CardHeader><CardTitle className="text-base font-semibold">General Rules</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {FIELDS.map((f) => {
+                const cur = map.get(f.key);
+                const shown = typeof cur === "string" ? cur : JSON.stringify(cur ?? "");
+                return (
+                  <div key={f.key} className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl border border-border/60 bg-background/60 p-3">
+                    <div className="sm:w-56"><Label className="text-xs font-semibold">{f.label}</Label><div className="text-[11px] text-muted-foreground">{f.hint} · <span className="font-mono">{f.key}</span></div></div>
+                    <Input className="flex-1 font-mono text-xs" value={drafts[f.key] ?? shown} onChange={(e) => setDrafts((d) => ({ ...d, [f.key]: e.target.value }))} />
+                    <Button size="sm" variant="outline" className="rounded-full text-xs" onClick={() => save(f.key)}>Save</Button>
+                  </div>
+                );
+              })}
+              <div className="space-y-1 pt-2">
+                <Label className="text-xs">Reason (audit log)</Label>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this changing?" />
+              </div>
+            </CardContent>
+          </Card>
+          <RegionalPricingCard reason={reason} />
+          <TaxRatesCard reason={reason} />
+        </div>
+
+        <div className="lg:col-span-4">
+          <div className="rounded-3xl bg-zinc-900 p-6 text-white shadow-sm space-y-4">
+            <h2 className="text-base font-semibold">Active Keys Summary</h2>
+            <div className="space-y-2">
+              {FIELDS.map((f) => {
+                const cur = map.get(f.key);
+                const shown = typeof cur === "string" ? cur : JSON.stringify(cur ?? "—");
+                return (
+                  <div key={f.key} className="flex items-center justify-between gap-2 rounded-xl bg-white/8 px-3 py-2 text-xs">
+                    <span className="text-white/75 truncate">{f.label}</span>
+                    <span className="font-mono font-semibold text-amber-300 truncate max-w-[120px]">{shown}</span>
+                  </div>
+                );
+              })}
             </div>
-          </CardContent>
-        </Card>
-        <RegionalPricingCard reason={reason} />
-        <TaxRatesCard reason={reason} />
+          </div>
+        </div>
       </div>
     </div>
   );

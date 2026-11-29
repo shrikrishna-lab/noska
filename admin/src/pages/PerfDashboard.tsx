@@ -23,21 +23,37 @@ export default function PerfDashboard() {
   const memoryMb = snap.jsHeapUsed > 0 ? (snap.jsHeapUsed / 1048576).toFixed(0) : "—";
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Performance Insights" description="Real-time Web Vitals, renders, RPCs, and resource analysis" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-emerald-50/85 via-card to-lime-50/70 dark:from-emerald-950/30 dark:via-card dark:to-lime-950/20 p-6 shadow-xs space-y-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="text-xs font-medium text-muted-foreground">Client Runtime Telemetry</span>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">PERFORMANCE INSIGHTS</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Real-time Web Vitals, React renders, RPC latency, and memory heap</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="rounded-2xl border border-border/70 bg-background/85 px-4 py-2">
+              <p className="text-[11px] text-muted-foreground">Frame Rate</p>
+              <p className="text-xl font-semibold tabular-nums text-emerald-600">{snap.fps} FPS</p>
+            </div>
+            <div className="rounded-2xl border border-border/70 bg-background/85 px-4 py-2">
+              <p className="text-[11px] text-muted-foreground">JS Heap</p>
+              <p className="text-xl font-semibold tabular-nums text-foreground">{memoryMb} MB</p>
+            </div>
+          </div>
+        </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard title="FPS" value={`${snap.fps}`} />
-        <KpiCard title="JS Heap" value={`${memoryMb} MB`} />
-        <KpiCard title="Avg Render" value={`${avgRender.toFixed(1)}ms`} />
-        <KpiCard title="Longest Task" value={`${snap.longestTask.toFixed(0)}ms`} />
-        <KpiCard title="Total Blocking" value={`${snap.totalBlockingTime.toFixed(0)}ms`} />
-        <KpiCard title="Slow Renders" value={snap.renders.length} />
-        <KpiCard title="Slow RPCs" value={snap.rpcs.length} />
-        <KpiCard
-          title="Total RPC Time"
-          value={totalRpcMs >= 1000 ? `${(totalRpcMs / 1000).toFixed(1)}s` : `${totalRpcMs.toFixed(0)}ms`}
-        />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <KpiCard title="Avg Render" value={`${avgRender.toFixed(1)}ms`} />
+          <KpiCard title="Longest Task" value={`${snap.longestTask.toFixed(0)}ms`} />
+          <KpiCard title="Total Blocking" value={`${snap.totalBlockingTime.toFixed(0)}ms`} />
+          <KpiCard title="Slow Renders" value={snap.renders.length} />
+          <KpiCard title="Slow RPCs" value={snap.rpcs.length} />
+          <KpiCard
+            title="Total RPC Time"
+            value={totalRpcMs >= 1000 ? `${(totalRpcMs / 1000).toFixed(1)}s` : `${totalRpcMs.toFixed(0)}ms`}
+          />
+        </div>
       </div>
 
       {snap.webVitals.length > 0 && (

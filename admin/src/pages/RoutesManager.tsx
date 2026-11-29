@@ -105,16 +105,20 @@ export function RoutesManager() {
   if (isLoading) return <div className="p-6"><PageHeader title="Routes Manager" description="View and manage every route" /><LoadingState count={3} /></div>;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Routes Manager" description="View and manage every route in the admin panel and the public web app">
-        <Badge variant="outline"><RouteIcon className="mr-1 h-3 w-3" /> {stats.total} routes</Badge>
-      </PageHeader>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Routes Manager</h1>
+          <p className="mt-1 text-sm text-muted-foreground">View and manage every route in the admin panel and public web app</p>
+        </div>
+        <Badge variant="outline" className="h-9 rounded-full px-4 text-xs tabular-nums"><RouteIcon className="mr-1.5 h-3.5 w-3.5" /> {stats.total} routes</Badge>
+      </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold">{stats.total}</p><p className="text-xs text-muted-foreground">Total routes</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold">{stats.admin}</p><p className="text-xs text-muted-foreground">Admin routes</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold">{stats.web}</p><p className="text-xs text-muted-foreground">Web routes</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-2xl font-bold text-amber-500">{stats.disabled}</p><p className="text-xs text-muted-foreground">Disabled</p></CardContent></Card>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><p className="text-xs text-muted-foreground">Total routes</p><p className="mt-1.5 text-2xl font-semibold tabular-nums">{stats.total}</p></div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><p className="text-xs text-muted-foreground">Admin routes</p><p className="mt-1.5 text-2xl font-semibold tabular-nums">{stats.admin}</p></div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><p className="text-xs text-muted-foreground">Web routes</p><p className="mt-1.5 text-2xl font-semibold tabular-nums">{stats.web}</p></div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs"><p className="text-xs text-muted-foreground">Disabled</p><p className="mt-1.5 text-2xl font-semibold tabular-nums text-amber-600">{stats.disabled}</p></div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

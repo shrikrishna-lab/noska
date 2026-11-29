@@ -98,19 +98,19 @@ export function MonitoringErrors() {
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Errors"
-        description="Track and triage errors across environments"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Error Logs</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Track and triage application errors across environments</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => refetch()} disabled={isRefetching}>
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
+      </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {levels.map((lv) => {
           const total = lv === "all" ? errors.length : errors.filter((e) => e.level === lv).length;
           const count = lv === "all" ? errors.reduce((s, e) => s + e.count, 0) : (countsByLevel[lv] || 0);
@@ -119,27 +119,25 @@ export function MonitoringErrors() {
               key={lv}
               type="button"
               onClick={() => setLevelFilter(lv)}
-              className={`rounded-xl border p-4 text-left transition-colors hover:bg-accent ${levelFilter === lv ? "ring-2 ring-primary" : ""}`}
+              className={`rounded-2xl border bg-card p-4 text-left shadow-xs transition-colors hover:bg-muted/40 ${levelFilter === lv ? "ring-2 ring-primary" : "border-border/80"}`}
             >
-              <p className="text-xs font-medium uppercase text-muted-foreground">{lv === "all" ? "All" : lv}</p>
-              <p className="mt-1 text-2xl font-bold">{total}</p>
-              <p className="text-xs text-muted-foreground">{formatNumber(count)} occurrences</p>
+              <p className="text-xs font-medium capitalize text-muted-foreground">{lv === "all" ? "All levels" : lv}</p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{total}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">{formatNumber(count)} occurrences</p>
             </button>
           );
         })}
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <DataTable
-            columns={columns}
-            data={filtered ?? []}
-            onRowClick={(row) => {
-              if (row.permalink) window.open(row.permalink, "_blank");
-            }}
-          />
-        </CardContent>
-      </Card>
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+        <DataTable
+          columns={columns}
+          data={filtered ?? []}
+          onRowClick={(row) => {
+            if (row.permalink) window.open(row.permalink, "_blank");
+          }}
+        />
+      </div>
     </div>
   );
 }

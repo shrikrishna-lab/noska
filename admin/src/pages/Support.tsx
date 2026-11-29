@@ -347,8 +347,10 @@ function ChatBubble({ message, isAdmin }: { message: SupportMessage; isAdmin: bo
 }
 
 export function Support() {
+  const { user: admin } = useAuth();
   const { data: tickets, isLoading, refetch, isFetching } = useSupportTickets();
   const { data: admins } = useAdminUsers();
+  const updateStatus = useUpdateTicketStatus();
   const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
   const [tab, setTab] = useState<StatusTab>("all");
   const [query, setQuery] = useState("");
@@ -356,6 +358,7 @@ export function Support() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [urgentFirst, setUrgentFirst] = useState(true);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
   useRealtimeInvalidate(["admin", "support-tickets"], "support_tickets", "*");
 
   const adminNameById = useMemo(() => {
@@ -364,15 +367,15 @@ export function Support() {
     return map;
   }, [admins]);
 
-  const stats = useMemo(() => {
+  const tabCounts = useMemo(() => {
     const list = tickets || [];
     return {
+      all: list.length,
       open: list.filter((t) => t.status === "open").length,
-      inProgress: list.filter((t) => t.status === "in_progress").length,
-      unassigned: list.filter((t) => !t.assigned_to && t.status !== "closed" && t.status !== "resolved").length,
-      urgent: list.filter((t) => t.priority === "urgent" && t.status !== "closed" && t.status !== "resolved").length,
-      featureRequests: list.filter((t) => String(t.category) === "feature" || String(t.category) === "feature_request").length,
-      resolved: list.filter((t) => t.status === "resolved" || t.status === "closed").length,
+      in_progress: list.filter((t) => t.status === "in_progress").length,
+      pending: list.filter((t) => t.status === "pending").length,
+      resolved: list.filter((t) => t.status === "resolved").length,
+      closed: list.filter((t) => t.status === "closed").length,
     };
   }, [tickets]);
 
@@ -404,177 +407,283 @@ export function Support() {
         || +new Date(b.last_update) - +new Date(a.last_update));
     }
     return list;
-  }, [tickets, tab, query, priorityFilter, categoryFilter, urgentFirst]);
+  }, [tickets, tab, query, priorityFilter, categoryFilter, unassignedOnly, urgentFirst]);
+
+  async function handleQuickResolve(ticket: SupportTicket) {
+    setResolvingId(ticket.id);
+    try {
+      await updateStatus.mutateAsync({
+        id: ticket.id,
+        status: "resolved",
+        assignedTo: ticket.assigned_to ?? admin?.id,
+      });
+      toast.success(`Resolved "${ticket.subject}"`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update ticket");
+    } finally {
+      setResolvingId(null);
+    }
+  }
 
   if (isLoading) return <div className="p-6"><PageHeader title="Support Tickets" description="Manage customer support with live chat" /><LoadingState count={5} /></div>;
 
+  const activeTabLabel = tab === "all" ? "All tickets" : `${tab.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())} queue`;
+
   return (
-    <div className="p-6">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6">
       <PageHeader
-        title="Support Tickets & Requests"
-        description="Monitor & manage bug reports, feature requests, billing, and live support chat"
+        title="Support Tickets"
+        description="Triage customer requests, inspect details, and respond in live chat"
         actions={
-          <Button variant="outline" size="sm" onClick={() => { void refetch(); toast.success("Refreshed"); }} disabled={isFetching}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} /> Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => {
+                const rows = visible.map((t) => [
+                  t.ticket_number || t.id,
+                  t.subject.replace(/"/g, '""'),
+                  t.category,
+                  t.priority,
+                  t.status,
+                  t.email || "",
+                  t.created_at,
+                ].map((v) => `"${String(v)}"`).join(","));
+                const csv = ["Ticket,Subject,Category,Priority,Status,Email,Created", ...rows].join("\n");
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `noska-support-tickets-${new Date().toISOString().slice(0, 10)}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+                toast.success(`Exported ${visible.length} tickets`);
+              }}
+              title="Export visible tickets to CSV"
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => { void refetch(); toast.success("Refreshed"); }} disabled={isFetching}>
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+            </Button>
+          </div>
         }
       />
 
-      {/* Stats */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
-        {[
-          { label: "Open", value: stats.open, icon: <Inbox className="h-4 w-4 text-destructive" /> },
-          { label: "In progress", value: stats.inProgress, icon: <Clock className="h-4 w-4 text-amber-500" /> },
-          { label: "Feature requests", value: stats.featureRequests, icon: <Sparkles className="h-4 w-4 text-purple-500" /> },
-          { label: "Unassigned", value: stats.unassigned, icon: <UserX className="h-4 w-4 text-muted-foreground" /> },
-          { label: "Urgent", value: stats.urgent, icon: <ArrowUpNarrowWide className="h-4 w-4 text-destructive" /> },
-          { label: "Resolved", value: stats.resolved, icon: <CheckCircle2 className="h-4 w-4 text-emerald-500" /> },
-        ].map((s) => (
-          <div key={s.label} className="rounded-lg border bg-card p-4">
-            <div className="flex items-center gap-2">{s.icon}<p className="text-2xl font-bold">{s.value}</p></div>
-            <p className="mt-1 text-xs text-muted-foreground">{s.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1 rounded-lg border bg-muted/40 p-1">
-          {STATUS_TABS.map((s) => (
-            <Button
-              key={s}
-              variant={tab === s ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 text-xs capitalize"
-              onClick={() => setTab(s)}
-            >
-              {s === "all" ? "All" : s.replace("_", " ")}
-            </Button>
-          ))}
-        </div>
-        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="h-8 w-[140px] text-xs capitalize">
-            <SelectValue placeholder="Category" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
-            {categories.map((c) => (
-              <SelectItem key={c} value={c} className="capitalize">{c.replace(/_/g, " ")}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-          <SelectTrigger className="h-8 w-[120px] text-xs">
-            <SelectValue placeholder="Priority" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All priorities</SelectItem>
-            <SelectItem value="urgent">Urgent</SelectItem>
-            <SelectItem value="high">High</SelectItem>
-            <SelectItem value="medium">Medium</SelectItem>
-            <SelectItem value="low">Low</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button
-          variant={urgentFirst ? "secondary" : "outline"}
-          size="sm"
-          className="h-8 text-xs"
-          onClick={() => setUrgentFirst((v) => !v)}
-          title="Sort urgent tickets first"
-        >
-          <ArrowUpNarrowWide className="mr-1 h-3.5 w-3.5" /> Urgent first
-        </Button>
-        <Button
-          variant={unassignedOnly ? "secondary" : "outline"}
-          size="sm"
-          className="h-8 text-xs"
-          onClick={() => setUnassignedOnly((v) => !v)}
-          title="Show unassigned tickets only"
-        >
-          <UserX className="mr-1 h-3.5 w-3.5" /> Unassigned
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 text-xs"
-          onClick={() => {
-            const rows = visible.map((t) => [
-              t.ticket_number || t.id,
-              t.subject.replace(/"/g, '""'),
-              t.category,
-              t.priority,
-              t.status,
-              t.email || "",
-              t.created_at,
-            ].map((v) => `"${String(v)}"`).join(","));
-            const csv = ["Ticket,Subject,Category,Priority,Status,Email,Created", ...rows].join("\n");
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `noska-support-tickets-${new Date().toISOString().slice(0, 10)}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-            toast.success(`Exported ${visible.length} tickets`);
-          }}
-          title="Export visible tickets to CSV"
-        >
-          <Download className="mr-1 h-3.5 w-3.5" /> Export
-        </Button>
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search subject, email, name, NSK-…"
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-      </div>
-
-      {visible.length > 0 ? (
-        <div className="rounded-lg border">
-          {visible.map((ticket) => {
-            const assignee = ticket.assigned_to ? adminNameById.get(ticket.assigned_to) || "Unknown admin" : null;
+      {/* Folder-tabbed triage workspace */}
+      <div className="rounded-3xl border border-border/70 bg-muted/30 p-3 sm:p-5">
+        <div className="flex flex-wrap items-end gap-1.5 px-1">
+          {STATUS_TABS.map((s) => {
+            const isActive = tab === s;
+            const count = tabCounts[s];
+            const label = s === "all" ? "All tickets" : s === "in_progress" ? "In progress" : s.charAt(0).toUpperCase() + s.slice(1);
             return (
-              <div
-                key={ticket.id}
-                className="flex cursor-pointer items-center gap-4 border-b p-4 transition-colors hover:bg-muted/50 last:border-b-0"
-                onClick={() => setActiveTicket(ticket)}
+              <button
+                key={s}
+                type="button"
+                onClick={() => setTab(s)}
+                className={`group inline-flex items-center gap-2 rounded-t-2xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-card text-foreground shadow-xs border border-b-0 border-border/80 relative z-10 -mb-px pb-3"
+                    : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
+                }`}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate font-medium">{ticket.subject}</p>
-                    <Badge variant={statusColors[ticket.status] ?? "secondary"} className="shrink-0 text-[10px]">{ticket.status}</Badge>
-                    <Badge variant={priorityColors[ticket.priority] ?? "default"} className="shrink-0 text-[10px]">{ticket.priority}</Badge>
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {ticket.ticket_number && <span className="mr-1 font-mono">{ticket.ticket_number}</span>}
-                    {ticket.user_name} {ticket.email ? `<${ticket.email}>` : ""} · {ticket.category} · {ticket.replies} replies · {formatRelativeTime(ticket.last_update)}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                  {assignee ? (
-                    <span className="flex items-center gap-1"><UserCheck className="h-3 w-3" />{assignee}</span>
-                  ) : (
-                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" />Unassigned</span>
-                  )}
-                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setActiveTicket(ticket)}>
-                    <MessageSquare className="mr-1 h-3.5 w-3.5" /> Open Chat
-                  </Button>
-                </div>
-              </div>
+                <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
+                  isActive ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground"
+                }`}>
+                  {s === "resolved" ? <CheckCircle2 className="h-3.5 w-3.5" /> : s === "in_progress" ? <Clock className="h-3.5 w-3.5" /> : <Inbox className="h-3.5 w-3.5" />}
+                </span>
+                <span>{label}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  isActive ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                }`}>
+                  {count}
+                </span>
+              </button>
             );
           })}
         </div>
-      ) : (
-        <EmptyState
-          title={(tickets || []).length === 0 ? "No support tickets" : "No tickets match"}
-          description={(tickets || []).length === 0
-            ? "Support tickets will appear here once customers submit them."
-            : "Try a different search or filter."}
-        />
-      )}
+
+        {/* Active folder sheet */}
+        <div className="rounded-2xl rounded-tl-none border border-border/80 bg-card p-4 sm:p-6 shadow-xs">
+          <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-foreground">{activeTabLabel}</h2>
+              <p className="text-xs text-muted-foreground">
+                Showing <span className="font-medium tabular-nums text-foreground">{visible.length}</span> matching requests
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-56">
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search subject, email, NSK-…"
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="h-8 w-[140px] text-xs capitalize">
+                  <SelectValue placeholder="Category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All categories</SelectItem>
+                  {categories.map((c) => (
+                    <SelectItem key={c} value={c} className="capitalize">{c.replace(/_/g, " ")}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                <SelectTrigger className="h-8 w-[128px] text-xs">
+                  <SelectValue placeholder="Priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All priorities</SelectItem>
+                  <SelectItem value="urgent">Urgent</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant={urgentFirst ? "secondary" : "outline"}
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() => setUrgentFirst((v) => !v)}
+                title="Sort urgent tickets first"
+              >
+                <ArrowUpNarrowWide className="mr-1 h-3.5 w-3.5" /> Urgent first
+              </Button>
+              <Button
+                variant={unassignedOnly ? "secondary" : "outline"}
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() => setUnassignedOnly((v) => !v)}
+                title="Show unassigned tickets only"
+              >
+                <UserX className="mr-1 h-3.5 w-3.5" /> Unassigned
+              </Button>
+            </div>
+          </div>
+
+          {visible.length > 0 ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {visible.map((ticket) => {
+                const assignee = ticket.assigned_to ? adminNameById.get(ticket.assigned_to) || "Unknown admin" : null;
+                const isDone = ticket.status === "resolved" || ticket.status === "closed";
+                const createdLabel = new Date(ticket.created_at).toLocaleDateString("en-US", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                });
+                const priorityTone =
+                  ticket.priority === "urgent"
+                    ? "bg-destructive/12 text-destructive border-destructive/20"
+                    : ticket.priority === "high"
+                    ? "bg-amber-500/12 text-amber-700 border-amber-500/20"
+                    : ticket.priority === "medium"
+                    ? "bg-indigo-500/10 text-indigo-700 border-indigo-500/20"
+                    : "bg-emerald-500/10 text-emerald-700 border-emerald-500/20";
+
+                return (
+                  <div
+                    key={ticket.id}
+                    className="flex flex-col justify-between rounded-2xl border border-border/80 bg-background/60 p-4 transition-[box-shadow,border-color] hover:border-border hover:shadow-sm"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Avatar className="h-8 w-8 shrink-0 border border-border/60">
+                            <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                              {initialsFromName(ticket.user_name || ticket.email || "U")}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-foreground">
+                              {ticket.user_name || ticket.email || "Anonymous"}
+                            </p>
+                            <p className="truncate font-mono text-[11px] text-muted-foreground">
+                              {ticket.ticket_number || ticket.id.slice(0, 8)}
+                            </p>
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${priorityTone}`}>
+                          {ticket.priority}
+                        </span>
+                      </div>
+
+                      <div className="mt-3.5 grid grid-cols-2 gap-2">
+                        <div className="rounded-xl bg-muted/55 px-3 py-2">
+                          <p className="text-[11px] text-muted-foreground">Category</p>
+                          <p className="mt-0.5 truncate text-xs font-semibold capitalize text-foreground">
+                            {(ticket.category || "general").replace(/_/g, " ")}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-muted/55 px-3 py-2">
+                          <p className="text-[11px] text-muted-foreground">Created</p>
+                          <p className="mt-0.5 truncate text-xs font-semibold tabular-nums text-foreground">
+                            {createdLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="truncate text-sm font-semibold text-foreground">{ticket.subject}</h3>
+                          <Badge variant={statusColors[ticket.status] ?? "secondary"} className="shrink-0 text-[10px] capitalize">
+                            {ticket.status.replace("_", " ")}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                          {ticket.email ? `${ticket.email} — ` : ""}
+                          {ticket.replies} {ticket.replies === 1 ? "reply" : "replies"}, updated {formatRelativeTime(ticket.last_update)}
+                          {assignee ? `, assigned to ${assignee}` : ", unassigned"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="h-9 flex-1 rounded-xl text-xs font-medium"
+                        onClick={() => setActiveTicket(ticket)}
+                      >
+                        <MessageSquare className="mr-1.5 h-3.5 w-3.5" /> View details
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isDone || resolvingId === ticket.id}
+                        className="h-9 flex-1 rounded-xl bg-foreground text-xs font-medium text-background hover:bg-foreground/90 disabled:opacity-55"
+                        onClick={() => { void handleQuickResolve(ticket); }}
+                      >
+                        {resolvingId === ticket.id ? (
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                        )}
+                        {isDone ? "Resolved" : "Mark resolved"}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              title={(tickets || []).length === 0 ? "No support tickets" : "No tickets match"}
+              description={(tickets || []).length === 0
+                ? "Support tickets will appear here once customers submit them."
+                : "Try a different search or filter."}
+            />
+          )}
+        </div>
+      </div>
+
       {activeTicket && (
         <ChatPanel
           ticket={activeTicket}

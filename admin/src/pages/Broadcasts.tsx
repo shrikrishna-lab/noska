@@ -235,14 +235,44 @@ export function Broadcasts() {
 
   if (isLoading) return <div className="p-6"><PageHeader title="Broadcasts" description="Send notifications to users with scheduling and targeting" /><LoadingState count={3} /></div>;
 
+  const list = broadcasts ?? [];
+  const sentCount = list.filter((b) => b.status === "sent").length;
+  const scheduledCount = list.filter((b) => b.status === "scheduled").length;
+
   return (
-    <div className="p-6">
-      <PageHeader title="Broadcasts" description="Send notifications to users with scheduling and targeting" actions={<Button size="sm" onClick={() => { setEditing(null); setShowForm(true); }}><Plus className="mr-1 h-3.5 w-3.5" /> New Broadcast</Button>} />
-      {broadcasts && broadcasts.length > 0 ? (
-        <DataTable columns={columns} data={broadcasts} searchPlaceholder="Search broadcasts..." />
-      ) : (
-        <EmptyState title="No broadcasts" description="Create your first notification broadcast." />
-      )}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Broadcasts</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Send targeted notifications to users with scheduling</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => { setEditing(null); setShowForm(true); }}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> New Broadcast
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Total Broadcasts</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums">{list.length}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Sent</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-emerald-600">{sentCount}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Scheduled</p>
+          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-amber-600">{scheduledCount}</p>
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+        {list.length > 0 ? (
+          <DataTable columns={columns} data={list} searchPlaceholder="Search broadcasts..." />
+        ) : (
+          <EmptyState title="No broadcasts" description="Create your first notification broadcast." />
+        )}
+      </div>
       {showForm && <BroadcastForm broadcast={editing ?? undefined} onClose={() => { setShowForm(false); setEditing(null); }} />}
     </div>
   );

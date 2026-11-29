@@ -31,21 +31,50 @@ export function BillingFeatures() {
 
   if (catalog.isLoading) return <LoadingState />;
 
+  const featureList = catalog.data ?? [];
+  const betaCount = featureList.filter((f) => f.is_beta).length;
+  const deprecatedCount = featureList.filter((f) => f.is_deprecated).length;
+
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Feature Catalog" description="Central registry. Rename, recategorize, mark beta/deprecated without deploying code." />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle>New feature</CardTitle></CardHeader>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Feature Catalog</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Central entitlement registry — rename, recategorize, or mark beta/deprecated</p>
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Total Features</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums">{featureList.length}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Stable</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-emerald-600">{featureList.length - betaCount - deprecatedCount}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Beta</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-amber-600">{betaCount}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Deprecated</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-rose-600">{deprecatedCount}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="rounded-3xl border-border/80 shadow-xs">
+          <CardHeader><CardTitle className="text-base font-semibold">New Feature</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <div className="space-y-1"><Label>Key</Label><Input value={form.feature_key} onChange={(e) => set("feature_key", e.target.value)} placeholder="smart_links" /></div>
-            <div className="space-y-1"><Label>Display name</Label><Input value={form.display_name} onChange={(e) => set("display_name", e.target.value)} placeholder="Smart Links" /></div>
-            <div className="space-y-1"><Label>Description</Label><Input value={form.description} onChange={(e) => set("description", e.target.value)} /></div>
-            <div className="space-y-1"><Label>Category</Label><Input value={form.category} onChange={(e) => set("category", e.target.value)} placeholder="ai" /></div>
-            <Button onClick={onCreate} disabled={create.isPending}>Register</Button>
+            <div className="space-y-1"><Label className="text-xs">Key</Label><Input value={form.feature_key} onChange={(e) => set("feature_key", e.target.value)} placeholder="smart_links" /></div>
+            <div className="space-y-1"><Label className="text-xs">Display name</Label><Input value={form.display_name} onChange={(e) => set("display_name", e.target.value)} placeholder="Smart Links" /></div>
+            <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={form.description} onChange={(e) => set("description", e.target.value)} /></div>
+            <div className="space-y-1"><Label className="text-xs">Category</Label><Input value={form.category} onChange={(e) => set("category", e.target.value)} placeholder="ai" /></div>
+            <Button onClick={onCreate} disabled={create.isPending} className="w-full rounded-full text-xs">Register Feature</Button>
           </CardContent>
         </Card>
-        <div className="lg:col-span-2">
+        <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs lg:col-span-2">
           <DataTable
             columns={[
               { key: "feature_key", label: "Key", render: (r) => <span className="font-mono">{r.feature_key}</span> },

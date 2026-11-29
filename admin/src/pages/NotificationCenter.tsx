@@ -118,34 +118,35 @@ export function NotificationCenter() {
   const unreadCount = notifications.filter((n) => n.status === "unread").length;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Notifications"
-        description="View and manage all system notifications"
-        actions={
-          <div className="flex items-center gap-2">
-            {unreadCount > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => markAllRead()}
-                disabled={markingAll}
-              >
-                {markingAll ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
-                )}
-                Mark all read
-              </Button>
-            )}
-            <Button variant="outline" size="sm">
-              <Filter className="mr-1.5 h-3.5 w-3.5" />
-              Filters
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Notification Center</h1>
+          <p className="mt-1 text-sm text-muted-foreground">View and manage all system notifications</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {unreadCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-full px-4 text-xs"
+              onClick={() => markAllRead()}
+              disabled={markingAll}
+            >
+              {markingAll ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Mark all read
             </Button>
-          </div>
-        }
-      />
+          )}
+          <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs">
+            <Filter className="mr-1.5 h-3.5 w-3.5" />
+            Filters
+          </Button>
+        </div>
+      </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 max-w-md">

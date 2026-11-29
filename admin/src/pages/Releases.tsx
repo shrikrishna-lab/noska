@@ -563,15 +563,159 @@ function formatDuration(startIso: string, endIso: string): string {
   return `${hrs}h ${remMins}m`;
 }
 
+interface BrainIssueInput {
+  id: string;
+  title: string;
+  source: string;
+  detail: string;
+  url?: string;
+  runId?: number;
+}
+
+type PromptMode = "root_cause" | "cicd_devops" | "quick_triage" | "pre_release";
+type VerifyLevel = "strict" | "standard" | "minimal";
+
+interface DevOpsPlaybook {
+  id: string;
+  label: string;
+  match: RegExp;
+  suspectFiles: string[];
+  diagnosis: string;
+  steps: string[];
+}
+
+const DEVOPS_KNOWLEDGE_BASE: DevOpsPlaybook[] = [
+  {
+    id: "macos-tauri-build",
+    label: "macOS Universal Tauri / Rust Build",
+    match: /macos|apple-darwin|spaces\.rs|transparent|E0599|notariz|codesign/i,
+    suspectFiles: [
+      "src-tauri/src/spaces.rs",
+      "src-tauri/Cargo.toml",
+      "src-tauri/tauri.conf.json",
+      ".github/workflows/release-desktop.yml",
+    ],
+    diagnosis:
+      "macOS universal builds compile both aarch64-apple-darwin and x86_64-apple-darwin. Tauri 2 APIs like WebviewWindowBuilder::transparent() require either #[cfg(not(target_os = \"macos\"))] gating or the macos-private-api feature.",
+    steps: [
+      "Check Rust compiler E0599/target_os errors in src-tauri/src/ and gate macOS-only or non-macOS window APIs cleanly.",
+      "Verify src-tauri/Cargo.toml features and tauri.conf.json macOS bundle/minimumSystemVersion settings.",
+      "Ensure APPLE_CERTIFICATE / APPLE_ID env vars are not injected as empty strings if signing secrets are unset.",
+    ],
+  },
+  {
+    id: "platform-matrix-filter",
+    label: "GitHub Actions Platform Matrix Filtering",
+    match: /platform|matrix|windows|ubuntu|prepare|set-matrix|all others/i,
+    suspectFiles: [
+      ".github/workflows/release-desktop.yml",
+      "supabase/functions/admin-trigger-release/index.ts",
+      "admin/src/pages/Releases.tsx",
+    ],
+    diagnosis:
+      "Tag-triggered workflows read [platforms:...] from the annotated git tag message in the prepare job. If local git tag metadata is missing or regex matching fails, the matrix falls back to all 3 OSes.",
+    steps: [
+      "Verify admin-trigger-release passes [platforms:...] on its own clean line in the tag annotation.",
+      "In .github/workflows/release-desktop.yml prepare/set-matrix, parse git for-each-ref / git tag -l AND fall back to gh api repos/{repo}/git/ref/tags/{tag}.",
+      "Confirm publish-public preserves existing latest.json platform URLs on partial-OS releases.",
+    ],
+  },
+  {
+    id: "tauri-updater-nsis",
+    label: "Tauri Updater, Signatures & NSIS Config",
+    match: /latest\.json|\.sig|updater|pubkey|nsis|tauri-action|publish-public|draft/i,
+    suspectFiles: [
+      "src-tauri/tauri.conf.json",
+      ".github/workflows/release-desktop.yml",
+      "supabase/functions/admin-trigger-release/index.ts",
+    ],
+    diagnosis:
+      "Auto-updates require matching version across package.json, tauri.conf.json, and Cargo.toml, a valid plugins.updater.pubkey, TAURI_SIGNING_PRIVATE_KEY, and .sig assets mirrored to noska-desktop-releases.",
+    steps: [
+      "Check NSIS keys (sidebarImage/headerImage, not legacy sidebar/header) and icon paths in src-tauri/tauri.conf.json.",
+      "Verify RELEASES_REPO_TOKEN permissions and latest.json platform URL rewriting in publish-public.",
+    ],
+  },
+  {
+    id: "node-lockfile-ci",
+    label: "Node.js / npm Lockfile & Actions Runtime",
+    match: /npm ci|package-lock|node\.js 20|checkout@v4|setup-node|lockfile|vite|tsc/i,
+    suspectFiles: [
+      "package.json",
+      "package-lock.json",
+      "admin/package.json",
+      ".github/workflows/release-desktop.yml",
+    ],
+    diagnosis:
+      "CI uses `npm ci` which fails immediately on package.json / package-lock.json drift, missing peer dependencies, or TypeScript/Vite build errors.",
+    steps: [
+      "Compare package.json ranges against package-lock.json and regenerate lockfile if out of sync.",
+      "Run `npx tsc --noEmit` and `npm run build` in both root and admin/ before re-tagging.",
+    ],
+  },
+  {
+    id: "rust-linux-deps",
+    label: "Rust Cargo.lock & Linux WebKitGTK / ALSA",
+    match: /cargo|webkit|alsa|cpal|ubuntu|linux|rust-cache/i,
+    suspectFiles: [
+      "src-tauri/Cargo.toml",
+      "src-tauri/Cargo.lock",
+      ".github/workflows/release-desktop.yml",
+    ],
+    diagnosis:
+      "Linux Tauri builds require libwebkit2gtk-4.1-dev, libasound2-dev (for cpal), and synchronized src-tauri/Cargo.lock.",
+    steps: [
+      "Ensure every crate in src-tauri/Cargo.toml is locked in src-tauri/Cargo.lock.",
+      "Verify apt-get system packages in .github/workflows/release-desktop.yml match native crate requirements.",
+    ],
+  },
+  {
+    id: "supabase-edge-functions",
+    label: "Supabase Edge Functions & Release API",
+    match: /supabase|edge function|admin-trigger-release|401|403|502|github_token|vercel_token/i,
+    suspectFiles: [
+      "supabase/functions/admin-trigger-release/index.ts",
+      "supabase/functions/monitoring-utils/auth.ts",
+      "admin/src/lib/monitoring/api.ts",
+    ],
+    diagnosis:
+      "Release orchestration runs through admin-trigger-release (verify_jwt: false, custom admin session validation) and requires GITHUB_TOKEN, RELEASES_REPO_TOKEN, and VERCEL_TOKEN secrets.",
+    steps: [
+      "Inspect edge function action routing, role checks (support vs admin), and GitHub API status codes.",
+      "Redeploy admin-trigger-release after edits and test status/preflight/run_jobs responses.",
+    ],
+  },
+];
+
+const PROMPT_MODE_META: Record<PromptMode, { label: string; summary: string }> = {
+  root_cause: { label: "Root-Cause Fix", summary: "Inspect exact failing code/YAML, apply minimal surgical fix, and verify." },
+  cicd_devops: { label: "CI/CD & DevOps", summary: "Audit workflow matrix, runners, secrets, caching, signing, and release pipeline." },
+  quick_triage: { label: "Quick Triage", summary: "Diagnose blast radius, explain root cause, and propose immediate safe hotfix." },
+  pre_release: { label: "Pre-Release Audit", summary: "Verify version sync, lockfiles, updater manifest, and multi-OS readiness." },
+};
+
+const AGENT_SKILLS_CATALOG: Array<{ id: string; label: string; path: string; note: string }> = [
+  { id: "gravitas", label: "gravitas", path: "C:\\Users\\lenovo\\.gemini\\config\\skills\\gravitas\\SKILL.md", note: "Scoped recon, adaptive planning, and evidence-backed verification" },
+  { id: "karpathy-coding-rules", label: "karpathy-coding-rules", path: "C:\\Users\\lenovo\\.gemini\\config\\skills\\karpathy-coding-rules\\SKILL.md", note: "Minimal diffs, surgical changes, goal-driven execution" },
+  { id: "hallmark", label: "hallmark", path: "C:\\Users\\lenovo\\.gemini\\config\\skills\\hallmark\\SKILL.md", note: "App-screen craft, typography, and floor rules" },
+  { id: "design-taste-frontend", label: "design-taste-frontend", path: "C:\\Users\\lenovo\\.gemini\\config\\skills\\design-taste-frontend\\SKILL.md", note: "Anti-slop UI polish and visual verification" },
+  { id: "deployments-cicd", label: "deployments-cicd", path: "C:\\Users\\lenovo\\.gemini\\config\\plugins\\vercel-plugin\\skills\\deployments-cicd\\SKILL.md", note: "CI/CD pipelines, builds, and release rollbacks" },
+  { id: "supabase", label: "supabase", path: "d:\\company stuff\\Noska V1.1\\.agents\\skills\\supabase\\SKILL.md", note: "Edge Functions, Postgres, RLS, and logs" },
+  { id: "vercel-cli", label: "vercel-cli", path: "C:\\Users\\lenovo\\.gemini\\config\\plugins\\vercel-plugin\\skills\\vercel-cli\\SKILL.md", note: "Vercel logs, env vars, and deployment inspection" },
+];
+
 function RunRow({
   run,
   onCancel,
   cancelling,
+  onAskAi,
 }: {
   run: GitHubRun;
   onCancel?: (runId: number) => void;
   cancelling?: boolean;
+  onAskAi?: (issue: BrainIssueInput) => void;
 }) {
+  const [showFailure, setShowFailure] = useState(false);
   const statusMeta = RUN_STATUS[run.status ?? "queued"];
   const conclusionMeta = run.conclusion ? CONCLUSION[run.conclusion] : null;
   const building = run.status === "in_progress";
@@ -580,63 +724,184 @@ function RunRow({
   const ok = run.conclusion === "success";
   const tag = run.head_branch ?? "";
   const duration = run.status === "completed" && run.updated_at ? formatDuration(run.created_at, run.updated_at) : null;
+
+  const { data: jobsData, isLoading: jobsLoading, isError: jobsError } = useQuery({
+    queryKey: ["admin", "releases", "run-jobs", run.id],
+    queryFn: () => releaseApi.runJobs(run.id),
+    enabled: failed && showFailure,
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const failedJobs = (jobsData?.jobs ?? []).filter(
+    (j) => j.conclusion === "failure" || j.conclusion === "timed_out" || j.conclusion === "cancelled",
+  );
+  const failedSummaryText = failedJobs.length > 0
+    ? failedJobs.map((j) => {
+        const badSteps = (j.steps ?? []).filter((s) => s.conclusion === "failure" || s.conclusion === "timed_out");
+        const stepStr = badSteps.length > 0 ? ` -> Failed steps: ${badSteps.map((s) => `#${s.number} ${s.name}`).join(", ")}` : "";
+        return `Job "${j.name}" (${j.conclusion ?? j.status})${stepStr}`;
+      }).join(" | ")
+    : `Workflow run #${run.id} (${tag || run.event}) ended with "${run.conclusion}".`;
+
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30">
-      <a
-        href={run.html_url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-w-0 flex-1 items-center gap-3"
-      >
-        <div
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
-            building
-              ? "bg-blue-500/10 text-blue-500"
-              : ok
-                ? "bg-emerald-500/10 text-emerald-500"
-                : failed
-                  ? "bg-red-500/10 text-red-500"
-                  : "bg-muted text-muted-foreground"
-          }`}
+    <div className="transition-colors hover:bg-muted/20">
+      <div className="flex items-center gap-3 px-4 py-2.5">
+        <a
+          href={run.html_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-w-0 flex-1 items-center gap-3"
         >
-          {building ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : ok ? (
-            <CheckCircle2 className="h-3.5 w-3.5" />
-          ) : failed ? (
-            <XCircle className="h-3.5 w-3.5" />
+          <div
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
+              building
+                ? "bg-blue-500/10 text-blue-500"
+                : ok
+                  ? "bg-emerald-500/10 text-emerald-500"
+                  : failed
+                    ? "bg-red-500/10 text-red-500"
+                    : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {building ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : ok ? (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            ) : failed ? (
+              <XCircle className="h-3.5 w-3.5" />
+            ) : (
+              <Clock className="h-3.5 w-3.5" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-1 font-mono text-xs font-medium">
+                <Tag className="h-3 w-3 text-muted-foreground" /> {tag || "manual run"}
+              </span>
+              {conclusionMeta && <Badge className={conclusionMeta.badge}>{conclusionMeta.label}</Badge>}
+              {!conclusionMeta && run.status !== "completed" && (
+                <Badge className={statusMeta.badge}>{statusMeta.label}</Badge>
+              )}
+              <span className="text-[11px] text-muted-foreground">{run.event}</span>
+            </div>
+            <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground" title={new Date(run.created_at).toLocaleString()}>
+              {formatRelativeTime(run.created_at)}
+              {duration ? ` · ${duration}` : ""}
+            </p>
+          </div>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </a>
+
+        {failed && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowFailure((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-500/20"
+            >
+              <AlertOctagon className="h-3 w-3" />
+              {showFailure ? "Hide error" : "Why failed"}
+            </button>
+            {onAskAi && (
+              <button
+                type="button"
+                onClick={() => onAskAi({
+                  id: `run-${run.id}`,
+                  title: `Build failed: ${tag || `Run #${run.id}`}`,
+                  source: `GitHub Actions (${run.event})`,
+                  detail: failedSummaryText,
+                  url: run.html_url,
+                  runId: run.id,
+                })}
+                className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                <Sparkles className="h-3 w-3" />
+                AI Prompt
+              </button>
+            )}
+          </div>
+        )}
+
+        {active && onCancel && (
+          <button
+            type="button"
+            title="Cancel this workflow run"
+            disabled={cancelling}
+            onClick={() => onCancel(run.id)}
+            className="rounded-md border border-red-500/20 px-2 py-1 text-[11px] font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-40"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+
+      {failed && showFailure && (
+        <div className="mx-4 mb-3 rounded-xl border border-red-500/25 bg-red-500/[0.04] p-3 text-xs space-y-2">
+          {jobsLoading ? (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Fetching failed job &amp; step details from GitHub Actions…</span>
+            </div>
+          ) : jobsError ? (
+            <p className="text-red-600 dark:text-red-400">
+              Could not load job steps (deploy updated <code className="font-mono">admin-trigger-release</code> edge function or inspect directly on GitHub).
+            </p>
+          ) : failedJobs.length === 0 ? (
+            <p className="text-muted-foreground">
+              Run ended with <strong className="text-foreground">{run.conclusion}</strong>. Open the GitHub Actions link to inspect raw runner logs.
+            </p>
           ) : (
-            <Clock className="h-3.5 w-3.5" />
+            <div className="space-y-2">
+              {failedJobs.map((job) => {
+                const badSteps = (job.steps ?? []).filter((s) => s.conclusion === "failure" || s.conclusion === "timed_out");
+                return (
+                  <div key={job.id} className="rounded-lg border border-red-500/20 bg-background/80 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">{job.name}</span>
+                      <a
+                        href={job.html_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-red-600 hover:underline"
+                      >
+                        Job logs <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    {badSteps.length > 0 ? (
+                      <ul className="space-y-1">
+                        {badSteps.map((st) => (
+                          <li key={st.number} className="flex items-center gap-1.5 text-[11px] text-red-600 dark:text-red-400">
+                            <XCircle className="h-3 w-3 shrink-0" />
+                            <span>Step #{st.number}: <strong>{st.name}</strong> ({st.conclusion})</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground">Job conclusion: {job.conclusion}</p>
+                    )}
+                  </div>
+                );
+              })}
+              {onAskAi && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7 rounded-full text-[11px]"
+                  onClick={() => onAskAi({
+                    id: `run-${run.id}`,
+                    title: `Build failed: ${tag || `Run #${run.id}`}`,
+                    source: `GitHub Actions (${run.event})`,
+                    detail: failedSummaryText,
+                    url: run.html_url,
+                  })}
+                >
+                  <Sparkles className="mr-1 h-3 w-3" /> Send Failure Details to AI Brain
+                </Button>
+              )}
+            </div>
           )}
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1 font-mono text-xs font-medium">
-              <Tag className="h-3 w-3 text-muted-foreground" /> {tag || "manual run"}
-            </span>
-            {conclusionMeta && <Badge className={conclusionMeta.badge}>{conclusionMeta.label}</Badge>}
-            {!conclusionMeta && run.status !== "completed" && (
-              <Badge className={statusMeta.badge}>{statusMeta.label}</Badge>
-            )}
-            <span className="text-[11px] text-muted-foreground">{run.event}</span>
-          </div>
-          <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground" title={new Date(run.created_at).toLocaleString()}>
-            {formatRelativeTime(run.created_at)}
-            {duration ? ` · ${duration}` : ""}
-          </p>
-        </div>
-        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      </a>
-      {active && onCancel && (
-        <button
-          type="button"
-          title="Cancel this workflow run"
-          disabled={cancelling}
-          onClick={() => onCancel(run.id)}
-          className="rounded-md border border-red-500/20 px-2 py-1 text-[11px] font-medium text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-40"
-        >
-          Cancel
-        </button>
       )}
     </div>
   );
@@ -831,6 +1096,24 @@ export function ReleasesPage() {
   const [releaseSearch, setReleaseSearch] = useState("");
   const [runFilter, setRunFilter] = useState<"all" | "active" | "failed">("all");
   const [notesTab, setNotesTab] = useState<"write" | "preview">("write");
+  const [brainIssue, setBrainIssue] = useState<BrainIssueInput | null>(null);
+  const [customIssueText, setCustomIssueText] = useState("");
+  const [additionalInstructions, setAdditionalInstructions] = useState("");
+  const [promptMode, setPromptMode] = useState<PromptMode>("root_cause");
+  const [verifyLevel, setVerifyLevel] = useState<VerifyLevel>("strict");
+  const [includePlaybook, setIncludePlaybook] = useState(true);
+  const [includeJobs, setIncludeJobs] = useState(true);
+  const [includeContext, setIncludeContext] = useState(true);
+  const [promptNonce, setPromptNonce] = useState(1);
+  const [promptDraft, setPromptDraft] = useState("");
+  const [promptEditedManually, setPromptEditedManually] = useState(false);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([
+    "gravitas",
+    "karpathy-coding-rules",
+    "deployments-cicd",
+    "supabase",
+  ]);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const toggleTargetPlatform = (p: DesktopTargetPlatform) => {
     setTargetPlatforms((prev) => {
@@ -865,6 +1148,19 @@ export function ReleasesPage() {
       const hasActive = list.some((r) => r.status === "queued" || r.status === "in_progress");
       return hasActive ? 8000 : 30000;
     },
+    retry: 1,
+  });
+
+  const targetBrainRunId =
+    brainIssue?.runId ??
+    (runsData?.runs ?? status?.runs ?? []).find((r) => r.conclusion === "failure" || r.conclusion === "timed_out")?.id ??
+    0;
+
+  const { data: brainRunJobsData, isLoading: brainJobsLoading } = useQuery({
+    queryKey: ["admin", "releases", "run-jobs", targetBrainRunId],
+    queryFn: () => releaseApi.runJobs(targetBrainRunId),
+    enabled: Boolean(targetBrainRunId && includeJobs),
+    staleTime: 60_000,
     retry: 1,
   });
 
@@ -1604,6 +1900,11 @@ export function ReleasesPage() {
                       key={run.id}
                       run={run}
                       cancelling={cancelRun.isPending}
+                      onAskAi={(issue) => {
+                        setBrainIssue(issue);
+                        setPromptEditedManually(false);
+                        document.getElementById("release-ai-brain")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
                       onCancel={(runId) => {
                         if (window.confirm(`Cancel workflow run for ${run.head_branch ?? "this build"}?`)) {
                           cancelRun.mutate(runId);
@@ -1617,6 +1918,462 @@ export function ReleasesPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* AI Release Brain: DevOps-Trained Failure & Issue-to-Agent Prompt Studio */}
+      {(() => {
+        const detectedIssues: BrainIssueInput[] = [
+          ...runs
+            .filter((r) => r.conclusion === "failure" || r.conclusion === "timed_out")
+            .slice(0, 6)
+            .map((r) => ({
+              id: `run-${r.id}`,
+              title: `Failed workflow: ${r.head_branch || `Run #${r.id}`}`,
+              source: `GitHub Actions (${r.event})`,
+              detail: `Workflow run #${r.id} on branch/tag "${r.head_branch || status.branch}" ended with "${r.conclusion}" (${formatRelativeTime(r.created_at)}).`,
+              url: r.html_url,
+              runId: r.id,
+            })),
+          ...(preflight?.checks ?? [])
+            .filter((c) => c.status === "fail" || c.status === "warn")
+            .map((c) => ({
+              id: `preflight-${c.id}`,
+              title: `Preflight ${c.status}: ${c.label}`,
+              source: "Release Preflight",
+              detail: c.detail,
+            })),
+          ...(whatsnew?.suggestions ?? []).map((s, idx) => ({
+            id: `suggestion-${idx}`,
+            title: s.title,
+            source: "Release AI Suggestion",
+            detail: s.detail,
+            url: s.url,
+          })),
+        ];
+
+        const activeIssue = brainIssue ?? detectedIssues[0] ?? null;
+
+        const failedRunJobs = activeIssue?.runId === targetBrainRunId
+          ? (brainRunJobsData?.jobs ?? []).filter(
+              (j) => j.conclusion === "failure" || j.conclusion === "timed_out" || j.conclusion === "cancelled",
+            )
+          : [];
+        const jobBreakdownLines = failedRunJobs.map((j) => {
+          const badSteps = (j.steps ?? []).filter((s) => s.conclusion === "failure" || s.conclusion === "timed_out");
+          const stepText = badSteps.length > 0
+            ? badSteps.map((s) => `Step #${s.number}: ${s.name} (${s.conclusion})`).join("; ")
+            : `Job status: ${j.conclusion ?? j.status}`;
+          return `- ${j.name}: ${stepText}${j.html_url ? ` (${j.html_url})` : ""}`;
+        });
+
+        const matchCorpus = [
+          activeIssue?.title ?? "",
+          activeIssue?.detail ?? "",
+          customIssueText,
+          additionalInstructions,
+          ...jobBreakdownLines,
+        ].join("\n");
+
+        const matchedPlaybooks = DEVOPS_KNOWLEDGE_BASE.filter((pb) => pb.match.test(matchCorpus));
+        const activePlaybooks = matchedPlaybooks.length > 0
+          ? matchedPlaybooks
+          : [DEVOPS_KNOWLEDGE_BASE[0], DEVOPS_KNOWLEDGE_BASE[1]];
+
+        const skillLines = AGENT_SKILLS_CATALOG
+          .filter((sk) => selectedSkills.includes(sk.id))
+          .map((sk) => `- ${sk.label} (${sk.path}): ${sk.note}`)
+          .join("\n");
+
+        const verifyCommandText =
+          verifyLevel === "strict"
+            ? "Run `Push-Location admin; npx tsc --noEmit; if ($?) { npm run build }; Pop-Location`, root `npx tsc --noEmit`, and `cargo check --manifest-path src-tauri/Cargo.toml` (when Rust files change)."
+            : verifyLevel === "standard"
+              ? "Run `Push-Location admin; npx tsc --noEmit; if ($?) { npm run build }; Pop-Location` and root `npx tsc --noEmit`."
+              : "Run the targeted check for the modified files only and report exact output.";
+
+        const buildPromptText = (nonce: number) => {
+          const modeHeader = PROMPT_MODE_META[promptMode];
+          const suspectFiles = [...new Set(activePlaybooks.flatMap((pb) => pb.suspectFiles))];
+          const preflightFails = (preflight?.checks ?? []).filter((c) => c.status === "fail" || c.status === "warn");
+
+          const sections: string[] = [
+            `[${modeHeader.label.toUpperCase()} · Prompt #${nonce}]`,
+            `Resolve this Noska release / DevOps issue in workspace "d:\\company stuff\\Noska V1.1" (branch: ${status.branch}):`,
+            "",
+            `ISSUE: ${activeIssue ? activeIssue.title : "Custom release / CI-CD issue"}`,
+            `SOURCE: ${activeIssue ? activeIssue.source : "Admin Releases"}`,
+            `DETAILS: ${customIssueText.trim() || activeIssue?.detail || "Describe the error or paste build logs here."}`,
+            activeIssue?.url ? `REFERENCE URL: ${activeIssue.url}` : "",
+          ];
+
+          if (includeJobs && jobBreakdownLines.length > 0) {
+            sections.push("", "FAILED JOBS & STEPS (from GitHub Actions):", ...jobBreakdownLines);
+          }
+
+          if (includePlaybook && activePlaybooks.length > 0) {
+            sections.push(
+              "",
+              "DEVOPS / CI-CD INTELLIGENCE & SUSPECT FILES:",
+              ...activePlaybooks.map((pb) => `- [${pb.label}] ${pb.diagnosis}`),
+              `Suspect files: ${suspectFiles.join(", ")}`,
+              ...activePlaybooks.flatMap((pb) => pb.steps.map((s) => `  * ${s}`)),
+            );
+          }
+
+          if (includeContext) {
+            sections.push(
+              "",
+              "REPO & RELEASE CONTEXT:",
+              `- Branch: ${status.branch} | Repo version: ${status.currentVersion ?? "unknown"} | Target platforms: ${targetPlatforms.join(", ")}`,
+              preflightFails.length > 0
+                ? `- Active preflight alerts (${preflightFails.length}): ${preflightFails.slice(0, 4).map((c) => `${c.label} [${c.status}]`).join("; ")}`
+                : "- Preflight status: no blocking alerts loaded",
+            );
+          }
+
+          if (additionalInstructions.trim()) {
+            sections.push("", "ADDITIONAL INSTRUCTIONS:", additionalInstructions.trim());
+          }
+
+          sections.push(
+            "",
+            "REQUIRED SKILLS TO FOLLOW:",
+            skillLines || "- Follow repository conventions and verify cleanly.",
+            "",
+            "EXECUTION & VERIFICATION:",
+            `1. Mode: ${modeHeader.label} — ${modeHeader.summary}`,
+            "2. Read only targeted line ranges of the failing files/workflows before editing.",
+            "3. Keep existing functionality intact and never bypass security/signing/CI checks.",
+            `4. ${verifyCommandText} Report only directly observed results.`,
+          );
+
+          return sections.filter((line) => line !== undefined && line !== null).join("\n");
+        };
+
+        const computedPrompt = buildPromptText(promptNonce);
+        const displayedPrompt = promptEditedManually ? promptDraft : computedPrompt;
+
+        const handleGeneratePrompt = (bumpNonce = false) => {
+          const nextNonce = bumpNonce ? promptNonce + 1 : promptNonce;
+          if (bumpNonce) setPromptNonce(nextNonce);
+          const fresh = buildPromptText(nextNonce);
+          setPromptDraft(fresh);
+          setPromptEditedManually(false);
+          toast.success(bumpNonce ? `Prompt regenerated (#${nextNonce})` : "Prompt generated from latest DevOps context");
+        };
+
+        const handleCopyPrompt = async () => {
+          await navigator.clipboard.writeText(displayedPrompt);
+          setCopiedPrompt(true);
+          toast.success("Agent prompt copied to clipboard");
+          setTimeout(() => setCopiedPrompt(false), 2000);
+        };
+
+        const handleDownloadPrompt = () => {
+          const blob = new Blob([displayedPrompt], { type: "text/markdown;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `noska-agent-prompt-${promptMode}.md`;
+          a.click();
+          URL.revokeObjectURL(url);
+          toast.success("Downloaded prompt as Markdown");
+        };
+
+        const handleResetBrain = () => {
+          setBrainIssue(null);
+          setCustomIssueText("");
+          setAdditionalInstructions("");
+          setPromptMode("root_cause");
+          setVerifyLevel("strict");
+          setIncludePlaybook(true);
+          setIncludeJobs(true);
+          setIncludeContext(true);
+          setPromptEditedManually(false);
+          setPromptDraft("");
+          setPromptNonce(1);
+          toast.success("AI Brain reset");
+        };
+
+        const toggleSkill = (id: string) => {
+          setSelectedSkills((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+        };
+
+        return (
+          <Card id="release-ai-brain" className="rounded-2xl border-border/80 shadow-2xs">
+            <CardHeader className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-lime-300 dark:bg-zinc-100 dark:text-zinc-900">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle className="text-base font-semibold">Release AI Brain — DevOps &amp; Agent Prompt Studio</CardTitle>
+                    <Badge variant="outline" className="text-[10px]">
+                      {matchedPlaybooks.length > 0 ? `${matchedPlaybooks.length} DevOps Playbook${matchedPlaybooks.length > 1 ? "s" : ""} Matched` : "CI/CD Trained"}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Auto-diagnoses failed jobs, matrix rules &amp; Rust/Tauri/Supabase errors to build copy-ready agent fix prompts
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-full px-3 text-xs"
+                  onClick={() => handleGeneratePrompt(false)}
+                >
+                  <Zap className="mr-1.5 h-3.5 w-3.5" />
+                  Generate Prompt
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-full px-3 text-xs"
+                  onClick={() => handleGeneratePrompt(true)}
+                >
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                  Regenerate
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-full px-3 text-xs"
+                  onClick={handleDownloadPrompt}
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  Export .md
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 rounded-full px-2.5 text-xs text-muted-foreground"
+                  onClick={handleResetBrain}
+                >
+                  <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                  Reset
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90"
+                  onClick={handleCopyPrompt}
+                >
+                  {copiedPrompt ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+                  {copiedPrompt ? "Copied!" : "Copy Prompt"}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-5 pt-5 lg:grid-cols-12">
+              <div className="space-y-4 lg:col-span-5">
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">Detected Issues ({detectedIssues.length})</Label>
+                  {detectedIssues.length === 0 ? (
+                    <div className="rounded-xl border border-dashed bg-muted/20 p-3 text-xs text-muted-foreground">
+                      No failed runs or preflight warnings right now. Describe any DevOps/release issue below.
+                    </div>
+                  ) : (
+                    <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                      {detectedIssues.map((iss) => {
+                        const isSelected = activeIssue?.id === iss.id;
+                        return (
+                          <button
+                            key={iss.id}
+                            type="button"
+                            onClick={() => {
+                              setBrainIssue(iss);
+                              setCustomIssueText("");
+                              setPromptEditedManually(false);
+                            }}
+                            className={`w-full rounded-xl border p-2.5 text-left transition-colors ${
+                              isSelected ? "border-foreground bg-muted/60" : "border-border/70 bg-background hover:bg-muted/30"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-xs font-semibold text-foreground">{iss.title}</span>
+                              <Badge variant="outline" className="shrink-0 text-[10px]">{iss.source}</Badge>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{iss.detail}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* DevOps AI Diagnosis preview */}
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+                      <Wrench className="h-3.5 w-3.5 text-amber-500" />
+                      AI DevOps Diagnosis ({activePlaybooks[0]?.label})
+                    </span>
+                    {brainJobsLoading && (
+                      <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Loading jobs...
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    {activePlaybooks[0]?.diagnosis}
+                  </p>
+                  {jobBreakdownLines.length > 0 && (
+                    <div className="pt-1 border-t border-amber-500/20 space-y-0.5">
+                      {jobBreakdownLines.map((line, i) => (
+                        <p key={i} className="text-[10px] font-mono text-red-600 dark:text-red-400 truncate" title={line}>
+                          {line}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Extra Error / Logs (optional)</Label>
+                  <Textarea
+                    rows={2}
+                    value={customIssueText}
+                    onChange={(e) => { setCustomIssueText(e.target.value); setPromptEditedManually(false); }}
+                    placeholder="Paste compiler error, GitHub Actions log line, or edge function error..."
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Additional Instructions (optional)</Label>
+                  <Textarea
+                    rows={2}
+                    value={additionalInstructions}
+                    onChange={(e) => { setAdditionalInstructions(e.target.value); setPromptEditedManually(false); }}
+                    placeholder="e.g. Only touch Windows workflow, deploy edge function after fixing, do not bump version..."
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">Attach Agent Skills</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {AGENT_SKILLS_CATALOG.map((sk) => {
+                      const active = selectedSkills.includes(sk.id);
+                      return (
+                        <button
+                          key={sk.id}
+                          type="button"
+                          onClick={() => { toggleSkill(sk.id); setPromptEditedManually(false); }}
+                          title={sk.note}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border ${
+                            active
+                              ? "border-foreground bg-foreground text-background"
+                              : "border-border bg-background text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {sk.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3 lg:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 p-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground mr-1">Mode:</span>
+                    {(Object.keys(PROMPT_MODE_META) as PromptMode[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => { setPromptMode(mode); setPromptEditedManually(false); }}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition-colors ${
+                          promptMode === mode
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {PROMPT_MODE_META[mode].label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground mr-1">Verify:</span>
+                    {(["strict", "standard", "minimal"] as VerifyLevel[]).map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => { setVerifyLevel(lvl); setPromptEditedManually(false); }}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize border transition-colors ${
+                          verifyLevel === lvl
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {lvl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includePlaybook}
+                      onChange={(e) => { setIncludePlaybook(e.target.checked); setPromptEditedManually(false); }}
+                      className="rounded border-border"
+                    />
+                    Include DevOps Playbook
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeJobs}
+                      onChange={(e) => { setIncludeJobs(e.target.checked); setPromptEditedManually(false); }}
+                      className="rounded border-border"
+                    />
+                    Include Failed Jobs &amp; Steps
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeContext}
+                      onChange={(e) => { setIncludeContext(e.target.checked); setPromptEditedManually(false); }}
+                      className="rounded border-border"
+                    />
+                    Include Repo &amp; Preflight Context
+                  </label>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold">
+                      Generated Agent Prompt (Editable · {displayedPrompt.length} chars)
+                    </Label>
+                    {promptEditedManually && (
+                      <span className="text-[10px] text-amber-600 dark:text-amber-400">
+                        Manual edits active — click Regenerate to sync
+                      </span>
+                    )}
+                  </div>
+                  <Textarea
+                    value={displayedPrompt}
+                    onChange={(e) => {
+                      setPromptDraft(e.target.value);
+                      setPromptEditedManually(true);
+                    }}
+                    rows={16}
+                    className="font-mono text-xs leading-relaxed bg-muted/25"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* New Release Builder Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

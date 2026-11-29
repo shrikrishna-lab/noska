@@ -64,34 +64,36 @@ export function DatabaseInspector() {
   };
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Table Inspector"
-        description="Read-only allowlisted table browser with live pagination and CSV export"
-        actions={
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-r from-lime-100/60 via-amber-50/40 to-card dark:from-lime-950/20 dark:via-card dark:to-card p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Table Inspector</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Read-only allowlisted table browser with live pagination and CSV export</p>
+          </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="h-3.5 w-3.5 mr-1" />Refresh
+            <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 text-xs" onClick={() => refetch()}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
             </Button>
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!data?.rows?.length}>
-              <Download className="h-3.5 w-3.5 mr-1" />Export CSV
+            <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 text-xs" onClick={exportCsv} disabled={!data?.rows?.length}>
+              <Download className="mr-1.5 h-3.5 w-3.5" />Export CSV
             </Button>
           </div>
-        }
-      />
+        </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {TABLES.map((t) => (
-          <Button
-            key={t}
-            size="sm"
-            variant={table === t ? "default" : "outline"}
-            onClick={() => { setTable(t); setOffset(0); }}
-            className="font-mono text-xs"
-          >
-            {t}
-          </Button>
-        ))}
+        <div className="flex flex-wrap gap-1.5">
+          {TABLES.map((t) => (
+            <Button
+              key={t}
+              size="sm"
+              variant={table === t ? "default" : "outline"}
+              onClick={() => { setTable(t); setOffset(0); }}
+              className="h-7 rounded-full font-mono text-xs"
+            >
+              {t}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {error && (

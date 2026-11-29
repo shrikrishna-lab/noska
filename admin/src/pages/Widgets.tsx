@@ -180,17 +180,17 @@ export function Widgets() {
   const errorRate = events.renders > 0 ? ((events.errors / events.renders) * 100).toFixed(2) : "0.00";
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Widgets"
-        description="Availability, inline rollout controls, health, and telemetry for the Noska widget platform"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isFetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Widgets</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Availability, inline rollout controls, health, and telemetry for Noska widgets</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => void refetch()} disabled={isFetching}>
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label="Total widgets" value={data.totals.total} hint={`${data.totals.enabled} enabled · ${data.totals.beta} beta · ${data.totals.disabled} disabled`} />
@@ -200,7 +200,7 @@ export function Widgets() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card>
+        <Card className="rounded-3xl border-border/80 shadow-xs">
           <CardContent className="p-0">
             <div className="flex flex-wrap items-center gap-2 border-b p-4">
               <div className="relative min-w-[180px] flex-1">

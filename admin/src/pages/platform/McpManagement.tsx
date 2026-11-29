@@ -91,76 +91,72 @@ export default function McpManagement() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="MCP Management"
-        description="Manage Noska MCP v5.1 server, connected clients, active OAuth/API sessions, tools, resources, and protocol negotiation."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">MCP Management</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Manage Noska MCP v5.1 server, connected clients, OAuth/API sessions, tools, and resources
+            </p>
+          </div>
+          <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-        }
-      />
+        </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b pb-3">
-        {TABS.map((t) => (
-          <Button
-            key={t.id}
-            variant={activeTab === t.id ? "default" : "ghost"}
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => navigate(t.path)}
-          >
-            <t.icon className="mr-1.5 h-3.5 w-3.5" />
-            {t.label}
-          </Button>
-        ))}
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((t) => (
+            <Button
+              key={t.id}
+              variant={activeTab === t.id ? "default" : "outline"}
+              size="sm"
+              className="h-8 rounded-full text-xs"
+              onClick={() => navigate(t.path)}
+            >
+              <t.icon className="mr-1.5 h-3.5 w-3.5" />
+              {t.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading live MCP telemetry...</p>}
 
       {!isLoading && activeTab === "overview" && (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardContent className="pt-5">
-                <p className="text-xs text-muted-foreground">MCP Server Status</p>
-                <div className="mt-1 flex items-center gap-2">
-                  <Badge variant={server.reachable ? "default" : "destructive"}>
-                    {server.reachable ? "Online" : "Offline"}
-                  </Badge>
-                  <span className="font-mono text-xs text-muted-foreground">{String(server.latencyMs ?? 0)} ms</span>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-5">
-                <p className="text-xs text-muted-foreground">Registered Tools</p>
-                <p className="mt-1 text-2xl font-bold">{counts.tools ?? tools.length}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-5">
-                <p className="text-xs text-muted-foreground">Active OAuth Tokens</p>
-                <p className="mt-1 text-2xl font-bold">{counts.activeTokens ?? 0}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-5">
-                <p className="text-xs text-muted-foreground">MCP API Keys</p>
-                <p className="mt-1 text-2xl font-bold">{counts.apiKeys ?? apiKeys.length}</p>
-              </CardContent>
-            </Card>
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-3xl bg-zinc-900 p-5 text-white shadow-sm">
+              <p className="text-xs text-white/70">MCP Server Status</p>
+              <div className="mt-2 flex items-center gap-2.5">
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${server.reachable ? "bg-amber-300 text-zinc-950" : "bg-rose-500 text-white"}`}>
+                  {server.reachable ? "Online" : "Offline"}
+                </span>
+                <span className="font-mono text-xs text-white/75 tabular-nums">{String(server.latencyMs ?? 0)} ms</span>
+              </div>
+            </div>
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+              <p className="text-xs text-muted-foreground">Registered Tools</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{counts.tools ?? tools.length}</p>
+            </div>
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+              <p className="text-xs text-muted-foreground">Active OAuth Tokens</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{counts.activeTokens ?? 0}</p>
+            </div>
+            <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
+              <p className="text-xs text-muted-foreground">MCP API Keys</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{counts.apiKeys ?? apiKeys.length}</p>
+            </div>
           </div>
 
-          <Card>
-            <CardHeader><CardTitle className="text-sm">Live Endpoint & Runtime Summary</CardTitle></CardHeader>
-            <CardContent className="grid gap-2 text-xs sm:grid-cols-2">
-              <div><span className="text-muted-foreground">Endpoint:</span> <code className="font-mono">{String(server.endpoint ?? "—")}</code></div>
-              <div><span className="text-muted-foreground">Server Version:</span> <span className="font-mono">{String(server.name ?? "noska")} v{String(server.version ?? "5.1.0")}</span></div>
-              <div><span className="text-muted-foreground">Default Protocol:</span> <Badge variant="outline">{String(server.defaultProtocol ?? "2025-06-18")}</Badge></div>
-              <div><span className="text-muted-foreground">Plugin Installations:</span> <span className="font-semibold">{counts.plugins ?? plugins.length}</span></div>
+          <Card className="rounded-3xl border-border/80 shadow-xs">
+            <CardHeader><CardTitle className="text-base font-semibold">Live Endpoint &amp; Runtime Summary</CardTitle></CardHeader>
+            <CardContent className="grid gap-3 text-xs sm:grid-cols-2">
+              <div className="rounded-2xl bg-muted/45 px-4 py-3"><span className="text-muted-foreground">Endpoint:</span> <code className="font-mono text-foreground">{String(server.endpoint ?? "—")}</code></div>
+              <div className="rounded-2xl bg-muted/45 px-4 py-3"><span className="text-muted-foreground">Server Version:</span> <span className="font-mono text-foreground">{String(server.name ?? "noska")} v{String(server.version ?? "5.1.0")}</span></div>
+              <div className="rounded-2xl bg-muted/45 px-4 py-3"><span className="text-muted-foreground">Default Protocol:</span> <Badge variant="outline" className="ml-1">{String(server.defaultProtocol ?? "2025-06-18")}</Badge></div>
+              <div className="rounded-2xl bg-muted/45 px-4 py-3"><span className="text-muted-foreground">Plugin Installations:</span> <span className="font-semibold tabular-nums text-foreground">{counts.plugins ?? plugins.length}</span></div>
             </CardContent>
           </Card>
         </div>

@@ -75,22 +75,28 @@ export function SEOSettingsPage() {
   if (isLoading) return <div className="p-6"><PageHeader title="SEO Settings" description="Manage search engine optimization" /><LoadingState count={1} /></div>;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="SEO Settings"
-        description="Edit meta tags and SEO for each page"
-        actions={<Button size="sm" onClick={handleSave} disabled={updateSEO.isPending}><Save className="mr-1 h-3.5 w-3.5" /> Save</Button>}
-      />
-
-      <div className="flex gap-2 flex-wrap">
-        {PAGES.map((p) => (
-          <Button key={p.path} variant={activePage === p.path ? "default" : "outline"} size="sm" onClick={() => setActivePage(p.path)}>
-            {p.label}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">SEO Settings</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Edit meta tags, descriptions, and search indexing rules per page</p>
+          </div>
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={handleSave} disabled={updateSEO.isPending}>
+            <Save className="mr-1.5 h-3.5 w-3.5" /> Save
           </Button>
-        ))}
+        </div>
+
+        <div className="flex gap-1.5 flex-wrap">
+          {PAGES.map((p) => (
+            <Button key={p.path} variant={activePage === p.path ? "default" : "outline"} size="sm" className="h-8 rounded-full text-xs" onClick={() => setActivePage(p.path)}>
+              {p.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
-      <Card>
+      <Card className="rounded-3xl border-border/80 shadow-xs">
         <CardContent className="p-6 space-y-4">
           <div className="space-y-2">
             <Label>Title Tag</Label>

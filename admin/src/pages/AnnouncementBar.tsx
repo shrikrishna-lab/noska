@@ -292,65 +292,64 @@ export function AnnouncementBarPage() {
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl">
-      {/* Top Header with Comprehensive Actions */}
-      <PageHeader
-        title="Announcement Banner"
-        description="Real-time marketing bar synchronized with the production website"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {dirty && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setDirty(false);
-                  setPreviewDismissed(false);
-                }}
-              >
-                <RotateCcw className="mr-1 h-3.5 w-3.5" /> Discard
-              </Button>
-            )}
-
+    <div className="mx-auto max-w-6xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/75 via-card to-stone-50 dark:from-amber-950/20 dark:via-card dark:to-card p-5 sm:p-6 shadow-xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Announcement Banner</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Real-time marketing bar synchronized with the production website</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {dirty && (
             <Button
               variant="outline"
               size="sm"
-              onClick={handleDelete}
-              className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+              onClick={() => {
+                setDirty(false);
+                setPreviewDismissed(false);
+              }}
             >
-              <Trash2 className="mr-1 h-3.5 w-3.5" /> Clear Banner
+              <RotateCcw className="mr-1 h-3.5 w-3.5" /> Discard
             </Button>
+          )}
 
-            {enabled ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handlePause}
-                disabled={updateBar.isPending}
-              >
-                <PauseCircle className="mr-1 h-3.5 w-3.5" /> Pause Live
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                onClick={handlePushLive}
-                disabled={updateBar.isPending}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20"
-              >
-                <Send className="mr-1 h-3.5 w-3.5" /> Push Live Now
-              </Button>
-            )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleDelete}
+            className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+          >
+            <Trash2 className="mr-1 h-3.5 w-3.5" /> Clear Banner
+          </Button>
 
+          {enabled ? (
             <Button
+              variant="secondary"
               size="sm"
-              onClick={() => handleSave()}
+              onClick={handlePause}
               disabled={updateBar.isPending}
             >
-              <Save className="mr-1 h-3.5 w-3.5" /> Save Changes
+              <PauseCircle className="mr-1 h-3.5 w-3.5" /> Pause Live
             </Button>
-          </div>
-        }
-      />
+          ) : (
+            <Button
+              size="sm"
+              onClick={handlePushLive}
+              disabled={updateBar.isPending}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20"
+            >
+              <Send className="mr-1 h-3.5 w-3.5" /> Push Live Now
+            </Button>
+          )}
+
+          <Button
+            size="sm"
+            onClick={() => handleSave()}
+            disabled={updateBar.isPending}
+          >
+            <Save className="mr-1 h-3.5 w-3.5" /> Save Changes
+          </Button>
+        </div>
+      </div>
 
       {/* Real-time Status Card & Live 1:1 Preview */}
       <Card className="overflow-hidden border-2 border-primary/25 bg-card shadow-sm">
@@ -397,9 +396,9 @@ export function AnnouncementBarPage() {
             action={
               linkText
                 ? {
-                    label: linkText,
-                    onClick: () => toast.success(`Action Destination: ${linkUrl}`),
-                  }
+                  label: linkText,
+                  onClick: () => toast.success(`Action Destination: ${linkUrl}`),
+                }
                 : undefined
             }
             learnMoreUrl={secondaryLinkUrl || undefined}
@@ -739,9 +738,8 @@ export function AnnouncementBarPage() {
                       setTheme(item.id as BannerTheme);
                       setDirty(true);
                     }}
-                    className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                      theme === item.id ? "border-primary ring-2 ring-primary/20 bg-primary/5" : "hover:bg-muted/40"
-                    }`}
+                    className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-all cursor-pointer ${theme === item.id ? "border-primary ring-2 ring-primary/20 bg-primary/5" : "hover:bg-muted/40"
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <span className={`h-3.5 w-3.5 rounded-full ${item.color}`} />

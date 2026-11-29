@@ -272,15 +272,37 @@ export function Segments() {
 
   if (isLoading) return <LoadingState />;
 
-  return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Segments" description="Build audience segments with location & profile filters, then email them">
-        <Button onClick={() => { setEditing(null); setEditorOpen(true); }}><Plus className="mr-1 h-4 w-4" /> New Segment</Button>
-      </PageHeader>
+  const segmentList = segments ?? [];
+  const totalSubscribers = segmentList.reduce((s, seg) => s + (seg.subscriber_count ?? 0), 0);
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Search segments..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+  return (
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Segments</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Build audience segments with location and profile filters, then email them</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => { setEditing(null); setEditorOpen(true); }}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> New Segment
+        </Button>
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-6">
+          <div>
+            <p className="text-xs text-muted-foreground">Total Segments</p>
+            <p className="text-2xl font-semibold tabular-nums">{segmentList.length}</p>
+          </div>
+          <div className="h-8 w-px bg-border" />
+          <div>
+            <p className="text-xs text-muted-foreground">Total Reach</p>
+            <p className="text-2xl font-semibold tabular-nums">{totalSubscribers.toLocaleString()}</p>
+          </div>
+        </div>
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input placeholder="Search segments..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 rounded-full pl-9 text-xs" />
+        </div>
       </div>
 
       {filtered.length === 0 ? (

@@ -75,31 +75,54 @@ export default function AuthSecurity() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Authentication & Security"
-        description="Manage OAuth applications, connected accounts, API keys, RBAC policies, security audit logs, and rate limits."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Authentication &amp; Security</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage OAuth applications, connected accounts, API keys, RBAC policies, and rate limits
+          </p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => refetch()} disabled={isFetching}>
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
+      </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b pb-3">
-        {TABS.map((t) => (
-          <Button
-            key={t.id}
-            variant={activeTab === t.id ? "default" : "ghost"}
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => navigate(t.path)}
-          >
-            <t.icon className="mr-1.5 h-3.5 w-3.5" />
-            {t.label}
-          </Button>
-        ))}
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((t) => (
+            <Button
+              key={t.id}
+              variant={activeTab === t.id ? "default" : "ghost"}
+              size="sm"
+              className="h-8 rounded-xl text-xs"
+              onClick={() => navigate(t.path)}
+            >
+              <t.icon className="mr-1.5 h-3.5 w-3.5" />
+              {t.label}
+            </Button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">OAuth Apps</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{oauthApps.length}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Connected Accounts</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{connected.length}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">API Keys</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{apiKeys.length}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
+            <p className="text-xs text-muted-foreground">Security Events</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{secLogs.length}</p>
+          </div>
+        </div>
       </div>
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading security records...</p>}

@@ -77,98 +77,142 @@ export function EmailDashboard() {
     );
   }
 
+  const maxVol = Math.max(...(deliveryData.series.length ? deliveryData.series : [1]), 1);
+
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Email Dashboard" description="Overview of your email performance" />
-
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatCard icon={Send} label="Emails Sent Today" value={stats?.sentToday ?? 0} color="bg-indigo-500" />
-        <StatCard icon={TrendingUp} label="Delivery Rate" value={stats ? `${stats.deliveryRate}%` : "0%"} color="bg-emerald-500" />
-        <StatCard icon={Mail} label="Open Rate" value={stats ? `${stats.openRate}%` : "0%"} color="bg-blue-500" />
-        <StatCard icon={MousePointerClick} label="Click Rate" value={stats ? `${stats.clickRate}%` : "0%"} color="bg-purple-500" />
-        <StatCard icon={AlertTriangle} label="Bounce Rate" value={stats ? `${stats.bounceRate}%` : "0%"} color="bg-amber-500" />
-        <StatCard icon={AlertTriangle} label="Spam Rate" value={stats ? `${stats.spamRate}%` : "0%"} color="bg-red-500" />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Email Dashboard</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Campaigns, deliverability, and 14-day send volume</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle className="text-sm flex items-center gap-2"><Clock className="h-4 w-4" /> Active Campaigns</CardTitle></CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{activeCampaigns.length}</p>
-            <p className="text-xs text-muted-foreground">{scheduledCount} scheduled</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm flex items-center gap-2"><FileText className="h-4 w-4" /> Draft Templates</CardTitle></CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{draftTemplates}</p>
-            <p className="text-xs text-muted-foreground">Ready to edit</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm flex items-center gap-2"><BarChart3 className="h-4 w-4" /> Total Campaigns</CardTitle></CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{campaigns?.length ?? 0}</p>
-            <p className="text-xs text-muted-foreground">All time</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Email Volume (14 days)</CardTitle></CardHeader>
-          <CardContent>
-            {deliveryData.labels.length > 0 ? (
-              <div className="h-48 flex items-end gap-1">
-                {deliveryData.series.map((v, i) => {
-                  const max = Math.max(...deliveryData.series, 1);
-                  const h = (v / max) * 100;
-                  return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                      <span className="text-[10px] text-muted-foreground">{v}</span>
-                      <div
-                        className="w-full rounded-t bg-indigo-500/70 hover:bg-indigo-500 transition-colors"
-                        style={{ height: `${h}%` }}
-                      />
-                      <span className="text-[8px] text-muted-foreground rotate-45 origin-left whitespace-nowrap">
-                        {deliveryData.labels[i].slice(0, 5)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="h-48 flex items-center justify-center text-muted-foreground text-sm">
-                No email data yet
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Recent Activity</CardTitle></CardHeader>
-          <CardContent>
-            {recentActivity.length > 0 ? (
-              <div className="space-y-2">
-                {recentActivity.map((e) => (
-                  <div key={e.id} className="flex items-center justify-between py-1.5 border-b last:border-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Badge variant="outline" className="text-[10px] px-1 capitalize">{e.status}</Badge>
-                      <span className="text-sm truncate">{e.recipient_email || e.subject || "—"}</span>
-                    </div>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {new Date(e.created_at).toLocaleString()}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        {/* Left 8 cols */}
+        <div className="space-y-5 xl:col-span-8">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {[
+              { title: "Active Campaigns", value: activeCampaigns.length, sub: `${scheduledCount} scheduled`, icon: Clock, tone: "bg-amber-500/12 text-amber-600" },
+              { title: "Draft Templates", value: draftTemplates, sub: "Ready to edit", icon: FileText, tone: "bg-lime-500/15 text-lime-700" },
+              { title: "Total Campaigns", value: campaigns?.length ?? 0, sub: "All time", icon: BarChart3, tone: "bg-indigo-500/12 text-indigo-600" },
+            ].map((c) => {
+              const Icon = c.icon;
+              return (
+                <div key={c.title} className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+                  <div className="flex items-center gap-3">
+                    <span className={`flex h-10 w-10 items-center justify-center rounded-full ${c.tone}`}>
+                      <Icon className="h-4 w-4" />
                     </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">{c.title}</p>
+                      <p className="text-xs text-muted-foreground">{c.sub}</p>
+                    </div>
                   </div>
-                ))}
+                  <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{c.value}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm font-semibold">Email Volume</CardTitle>
+                  <Badge variant="outline" className="rounded-full text-[11px] font-normal">14 days</Badge>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {deliveryData.labels.length > 0 ? (
+                  <div className="h-52 flex items-end gap-1.5 pt-4">
+                    {deliveryData.series.map((v, i) => {
+                      const h = Math.max(8, (v / maxVol) * 100);
+                      const isPeak = v === maxVol && v > 0;
+                      return (
+                        <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
+                          <span className="text-[10px] tabular-nums text-muted-foreground">{v}</span>
+                          <div className="flex h-32 w-full items-end justify-center">
+                            <div
+                              className={`w-2.5 rounded-full transition-colors ${isPeak ? "bg-lime-400" : "bg-zinc-800 dark:bg-zinc-200"}`}
+                              style={{ height: `${h}%` }}
+                            />
+                          </div>
+                          <span className="text-[9px] text-muted-foreground truncate max-w-full">
+                            {deliveryData.labels[i].slice(0, 5)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="h-52 flex items-center justify-center text-muted-foreground text-sm">
+                    No email data yet
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-semibold">Recent Activity</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {recentActivity.length > 0 ? (
+                  <div className="space-y-2">
+                    {recentActivity.slice(0, 5).map((e) => (
+                      <div key={e.id} className="flex items-center justify-between gap-2 rounded-xl bg-muted/45 px-3 py-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Badge variant="outline" className="text-[10px] px-1.5 capitalize shrink-0">{e.status}</Badge>
+                          <span className="text-xs font-medium truncate text-foreground">{e.recipient_email || e.subject || "—"}</span>
+                        </div>
+                        <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums">
+                          {new Date(e.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-52 flex items-center justify-center text-muted-foreground text-sm">
+                    No recent activity
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Right 4 cols */}
+        <div className="space-y-5 xl:col-span-4">
+          <div className="rounded-3xl bg-zinc-900 p-6 text-white shadow-sm">
+            <span className="inline-flex rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-white/80">
+              Deliverability Pulse
+            </span>
+            <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums">
+              {stats ? `${stats.deliveryRate}%` : "0%"}
+            </p>
+            <p className="mt-1 text-xs text-white/70">
+              {stats?.sentToday ?? 0} emails dispatched today
+            </p>
+            <div className="mt-5">
+              <span className="inline-flex rounded-full bg-lime-300 px-3.5 py-1.5 text-xs font-semibold text-zinc-950">
+                Open rate {stats ? `${stats.openRate}%` : "0%"}
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Engagement Breakdown</h2>
+            {[
+              { label: "Click Rate", value: stats ? `${stats.clickRate}%` : "0%", tone: "bg-indigo-500/12 text-indigo-700" },
+              { label: "Bounce Rate", value: stats ? `${stats.bounceRate}%` : "0%", tone: "bg-amber-500/12 text-amber-700" },
+              { label: "Spam Rate", value: stats ? `${stats.spamRate}%` : "0%", tone: "bg-rose-500/12 text-rose-700" },
+            ].map((m) => (
+              <div key={m.label} className="flex items-center justify-between rounded-2xl border border-border/60 bg-background/60 px-3.5 py-2.5">
+                <span className="text-xs font-medium text-foreground">{m.label}</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${m.tone}`}>{m.value}</span>
               </div>
-            ) : (
-              <div className="h-48 flex items-center justify-center text-muted-foreground text-sm">
-                No recent activity
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

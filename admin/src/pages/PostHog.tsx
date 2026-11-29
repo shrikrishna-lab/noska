@@ -88,86 +88,97 @@ export function PostHog() {
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Product Analytics"
-        description="User behavior and engagement metrics"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        }
-      />
-
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        {stats.map(({ title, value, icon: Icon, color }) => (
-          <Card key={title}>
-            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">{title}</CardTitle></CardHeader>
-            <CardContent className="flex items-center gap-2"><Icon className={`h-4 w-4 ${color}`} /><p className="text-2xl font-bold">{value}</p></CardContent>
-          </Card>
-        ))}
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Product Analytics</h1>
+          <p className="mt-1 text-sm text-muted-foreground">User behavior, traffic, and engagement metrics from PostHog</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => refetch()} disabled={isRefetching}>
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
       </div>
 
-      <Card className="mb-6">
-        <CardHeader><CardTitle className="text-sm font-medium">Top Pages</CardTitle></CardHeader>
-        <CardContent>
-          {data && data.topPages.length > 0 ? (
-            <div className="space-y-2">
-              {data.topPages.map(({ path, views }) => {
-                const maxViews = data.topPages[0]?.views ?? 1;
-                return (
-                  <div key={path} className="flex items-center gap-3 rounded-lg border p-3">
-                    <span className="text-sm font-medium min-w-[140px] truncate font-mono">{path}</span>
-                    <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-violet-500 to-blue-500 rounded-full" style={{ width: `${(views / maxViews) * 100}%` }} />
-                    </div>
-                    <span className="text-sm text-muted-foreground font-mono min-w-[60px] text-right">{formatNumber(views)}</span>
-                  </div>
-                );
-              })}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Left 4 cols: Stacked metric cards */}
+        <div className="space-y-4 lg:col-span-4">
+          {stats.map(({ title, value, icon: Icon, color }) => (
+            <div key={title} className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">{title}</p>
+                <p className="mt-1.5 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{value}</p>
+              </div>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+                <Icon className={`h-5 w-5 ${color}`} />
+              </span>
             </div>
-          ) : (
-            <EmptyState title="No pageviews recorded" description="Traffic will appear once PostHog receives events from the app." icon={Activity} />
-          )}
-        </CardContent>
-      </Card>
+          ))}
+        </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle className="text-sm font-medium flex items-center gap-2"><Globe className="h-4 w-4" />Top Countries</CardTitle></CardHeader>
-          <CardContent>
-            {data && data.topCountries.length > 0 ? (
-              <div className="space-y-2">
-                {data.topCountries.slice(0, 8).map(({ country, count }) => (
-                  <div key={country} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
-                    <span>{country}</span>
-                    <span className="font-mono text-muted-foreground">{formatNumber(count)}</span>
+        {/* Right 8 cols: Top Pages + Geography & Browsers */}
+        <div className="space-y-5 lg:col-span-8">
+          <Card className="rounded-3xl border-border/80 shadow-xs">
+            <CardHeader><CardTitle className="text-base font-semibold">Top Pages</CardTitle></CardHeader>
+            <CardContent>
+              {data && data.topPages.length > 0 ? (
+                <div className="space-y-2.5">
+                  {data.topPages.map(({ path, views }) => {
+                    const maxViews = data.topPages[0]?.views ?? 1;
+                    return (
+                      <div key={path} className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background/60 px-3.5 py-2.5">
+                        <span className="text-xs font-medium min-w-[140px] truncate font-mono">{path}</span>
+                        <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden">
+                          <div className="h-full bg-gradient-to-r from-violet-500 to-sky-500 rounded-full" style={{ width: `${(views / maxViews) * 100}%` }} />
+                        </div>
+                        <span className="text-xs font-semibold text-foreground font-mono tabular-nums min-w-[60px] text-right">{formatNumber(views)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState title="No pageviews recorded" description="Traffic will appear once PostHog receives events from the app." icon={Activity} />
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader><CardTitle className="text-sm font-semibold flex items-center gap-2"><Globe className="h-4 w-4" />Top Countries</CardTitle></CardHeader>
+              <CardContent>
+                {data && data.topCountries.length > 0 ? (
+                  <div className="space-y-2">
+                    {data.topCountries.slice(0, 8).map(({ country, count }) => (
+                      <div key={country} className="flex items-center justify-between rounded-xl border border-border/60 px-3 py-2 text-xs">
+                        <span>{country}</span>
+                        <span className="font-mono font-semibold tabular-nums text-muted-foreground">{formatNumber(count)}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">No country data yet.</p>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm font-medium flex items-center gap-2"><Monitor className="h-4 w-4" />Top Browsers</CardTitle></CardHeader>
-          <CardContent>
-            {data && data.topBrowsers.length > 0 ? (
-              <div className="space-y-2">
-                {data.topBrowsers.slice(0, 8).map(({ browser, count }) => (
-                  <div key={browser} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
-                    <span>{browser}</span>
-                    <span className="font-mono text-muted-foreground">{formatNumber(count)}</span>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No country data yet.</p>
+                )}
+              </CardContent>
+            </Card>
+            <Card className="rounded-3xl border-border/80 shadow-xs">
+              <CardHeader><CardTitle className="text-sm font-semibold flex items-center gap-2"><Monitor className="h-4 w-4" />Top Browsers</CardTitle></CardHeader>
+              <CardContent>
+                {data && data.topBrowsers.length > 0 ? (
+                  <div className="space-y-2">
+                    {data.topBrowsers.slice(0, 8).map(({ browser, count }) => (
+                      <div key={browser} className="flex items-center justify-between rounded-xl border border-border/60 px-3 py-2 text-xs">
+                        <span>{browser}</span>
+                        <span className="font-mono font-semibold tabular-nums text-muted-foreground">{formatNumber(count)}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">No browser data yet.</p>
-            )}
-          </CardContent>
-        </Card>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No browser data yet.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     </div>
   );

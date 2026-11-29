@@ -1129,8 +1129,8 @@ export function InfoCardsPage() {
   }, [cards, searchQuery, filterAudience, statusFilter]);
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Page Header */}
+    <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/75 via-card to-stone-50 dark:from-amber-950/20 dark:via-card dark:to-card p-5 sm:p-6 shadow-xs">
       <PageHeader
         title="Promotional & Info Cards"
         description="Manage promotional cards, vouchers, and onboarding widgets for user sidebars."
@@ -1138,20 +1138,20 @@ export function InfoCardsPage() {
           <div className="flex items-center gap-2.5 flex-wrap">
             {/* Realtime Status Indicator */}
             <div
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                 realtimeStatus === "connected"
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 shadow-xs"
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 shadow-xs"
                   : realtimeStatus === "connecting"
-                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30"
                   : "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30"
               }`}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
                   realtimeStatus === "connected"
-                    ? "bg-emerald-500 animate-pulse"
+                    ? "bg-emerald-500"
                     : realtimeStatus === "connecting"
-                    ? "bg-amber-500 animate-ping"
+                    ? "bg-amber-500"
                     : "bg-slate-400"
                 }`}
               />
@@ -1260,6 +1260,7 @@ export function InfoCardsPage() {
           </div>
         }
       />
+      </div>
 
       {/* Slim Executive Realtime Status Strip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-2.5 rounded-xl border border-sky-500/20 bg-gradient-to-r from-sky-500/[0.08] via-blue-500/[0.04] to-transparent text-xs gap-2">

@@ -252,6 +252,24 @@ export interface PreflightReport {
   summary: { pass: number; warn: number; fail: number; unknown: number };
 }
 
+export interface GitHubRunJobStep {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  number: number;
+}
+
+export interface GitHubRunJob {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  html_url: string;
+  started_at?: string;
+  completed_at?: string;
+  steps?: GitHubRunJobStep[];
+}
+
 export const releaseApi = {
   preflight: () =>
     invokeEdgeFunction<PreflightReport>("admin-trigger-release", { action: "preflight" }),
@@ -267,6 +285,8 @@ export const releaseApi = {
     invokeEdgeFunction<{ ok: boolean; runId: number }>("admin-trigger-release", { action: "cancel_run", run_id: runId }),
   runs: () =>
     invokeEdgeFunction<{ runs: GitHubRun[] }>("admin-trigger-release", { action: "runs" }),
+  runJobs: (runId: number) =>
+    invokeEdgeFunction<{ jobs: GitHubRunJob[] }>("admin-trigger-release", { action: "run_jobs", run_id: runId }),
   releases: () =>
     invokeEdgeFunction<{ releases: GitHubRelease[] }>("admin-trigger-release", { action: "releases" }),
   deleteDraft: (tag: string) =>

@@ -49,16 +49,17 @@ export function DatabaseOverview() {
   });
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Database Overview"
-        description="Live PostgreSQL size, table distribution, and core entity counts"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5 mr-1" />Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-emerald-50/85 via-card to-lime-50/70 dark:from-emerald-950/30 dark:via-card dark:to-lime-950/20 p-6 shadow-xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <span className="text-xs font-medium text-muted-foreground">PostgreSQL Telemetry</span>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">DATABASE OVERVIEW</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Live database size, table distribution, and core entity counts</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={() => refetch()}>
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
+        </Button>
+      </div>
 
       {error && (
         <div className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">

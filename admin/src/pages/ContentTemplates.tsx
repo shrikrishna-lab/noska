@@ -228,27 +228,29 @@ export function ContentTemplates() {
   if (isLoading) return <div className="p-6"><PageHeader title="Templates" description="Email templates for campaigns" /><LoadingState count={5} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Templates"
-        description="Email templates for campaigns"
-        actions={
-          <div className="flex gap-2">
-            <input ref={fileInputRef} type="file" accept=".json,.html,.htm" className="hidden" onChange={handleImport} />
-            <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={importing}>
-              {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-              Import
-            </Button>
-            <Button variant="outline" onClick={handleExport} disabled={!templates?.length}>
-              <Download className="mr-2 h-4 w-4" />
-              Export
-            </Button>
-            <Button onClick={() => { setEditing(null); setShowForm(true); }}>
-              <Plus className="mr-2 h-4 w-4" />Create Template
-            </Button>
-          </div>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Content Templates</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Email templates for campaigns and reusable broadcasts</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input ref={fileInputRef} type="file" accept=".json,.html,.htm" className="hidden" onChange={handleImport} />
+          <Button variant="outline" size="sm" className="h-9 rounded-full text-xs" onClick={() => fileInputRef.current?.click()} disabled={importing}>
+            {importing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
+            Import
+          </Button>
+          <Button variant="outline" size="sm" className="h-9 rounded-full text-xs" onClick={handleExport} disabled={!templates?.length}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Export
+          </Button>
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => { setEditing(null); setShowForm(true); }}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" />Create Template
+          </Button>
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs">
 
       {templates && templates.length > 0 ? (
         <DataTable
@@ -275,6 +277,7 @@ export function ContentTemplates() {
       ) : (
         <EmptyState title="No templates yet" description="Email templates will appear here once created." icon={LayoutTemplate} />
       )}
+      </div>
 
       {showForm && <TemplateForm template={editing ?? undefined} onClose={() => { setShowForm(false); setEditing(null); }} />}
     </div>

@@ -62,23 +62,23 @@ export function DatabaseQueryBuilder() {
   };
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Query Explorer"
-        description="Run safe, parameterized queries against live PostgreSQL tables"
-        actions={
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={runQuery} disabled={loading}>
-              <Play className="h-3.5 w-3.5 mr-1" />{loading ? "Running..." : "Run Query"}
-            </Button>
-            <Button size="sm" variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-              <Download className="h-3.5 w-3.5 mr-1" />CSV
-            </Button>
-          </div>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-r from-lime-100/60 via-amber-50/40 to-card dark:from-lime-950/20 dark:via-card dark:to-card p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Query Explorer</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Run safe, parameterized queries against live PostgreSQL tables</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={runQuery} disabled={loading}>
+            <Play className="mr-1.5 h-3.5 w-3.5" />{loading ? "Running..." : "Run Query"}
+          </Button>
+          <Button size="sm" variant="outline" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={exportCsv} disabled={rows.length === 0}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />CSV
+          </Button>
+        </div>
+      </div>
 
-      <Card className="mb-6">
+      <Card className="rounded-3xl border-border/80 shadow-xs">
         <CardContent className="pt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <label className="text-xs font-medium text-muted-foreground">Table</label>

@@ -1,37 +1,32 @@
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Search, Home, Sparkles, Calendar, Bell, Star, ChevronDown,
-  PanelLeft, ArrowLeft, ArrowRight, LayoutGrid, Plus, Lock,
+  Search, Sparkles, Calendar, Bell, Star, ChevronDown,
+  Folder, MessageSquare, LayoutGrid, Plus, Lock,
   Link2, Bookmark, Undo2, Redo2, Sun, Check, GitBranch,
+  BookOpen, CheckSquare, Building2, Inbox, Pin, Users, Ticket, Store,
 } from 'lucide-react';
 import './DashboardShell.css';
 
-/**
- * A faithful recreation of Noska's real workspace chrome — the sidebar and
- * topbar structure mirror the actual app (src/components/Sidebar.jsx and
- * Topbar.jsx): workspace switcher header, search bar, Workspace/Favorites/
- * Recents/Private Documents sections, footer toolbar + "New Creation"
- * button, and a topbar with the real Document/Canvas/Graph mode switcher
- * (including its animated pill) plus Share/Ask AI/undo-redo controls.
- *
- * This is intentionally a hand-built visual recreation rather than an
- * import of the authenticated app's own components — those expect live
- * app state, Supabase data, and dozens of handler props that don't exist
- * on the public marketing bundle. Colors are the app's actual light-theme
- * tokens (see src/index.css `.light`), hardcoded locally under `.dash-shell`
- * so the marketing bundle never depends on the app's theme runtime.
- *
- * `mode` drives which content pane renders (doc / canvas / graph / ai) —
- * callers can hold this in state and change it on a timer, on hover, or
- * (as in ScrollShowcase) driven by scroll position, producing a "scrubbed
- * video" effect entirely with real DOM + CSS, no video asset.
- */
-export function DashboardShell({ mode = 'doc', instanceId = 'a', className = '' }) {
+interface DashboardShellProps {
+  mode?: string;
+  onModeChange?: (mode: string) => void;
+  instanceId?: string;
+  className?: string;
+}
+
+export function DashboardShell({
+  mode = 'doc',
+  onModeChange,
+  instanceId = 'a',
+  className = '',
+}: DashboardShellProps) {
   return (
-    <div className={`dash-shell ${className}`}>
+    <div className={`dash-shell dash-v2 ${className}`}>
       <DashSidebar />
       <div className="dash-main">
-        <DashTopbar mode={mode} instanceId={instanceId} />
+        <DashTabStrip mode={mode} />
+        <DashTopbar mode={mode} onModeChange={onModeChange} instanceId={instanceId} />
         <div className="dash-content">
           <AnimatePresence mode="wait">
             {mode === 'doc' && <DashDoc key="doc" />}
@@ -48,54 +43,78 @@ export function DashboardShell({ mode = 'doc', instanceId = 'a', className = '' 
 const fadeProps = {
   initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -10 },
-  transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] as const },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.32, ease: [0.16, 1, 0.3, 1] as const },
 };
 
-const NAV_ITEMS = [
-  { icon: Home, label: 'Home' },
-  { icon: Sparkles, label: 'AI Workspace' },
+const WORKSPACE_ITEMS = [
+  { icon: BookOpen, label: 'Daily Journal' },
+  { icon: CheckSquare, label: 'My Tasks' },
   { icon: Calendar, label: 'Calendar' },
-  { icon: Bell, label: 'Inbox' },
-];
-
-const RECENTS = [
-  { icon: '📄', title: 'Product principles', meta: '128w · 2m ago' },
-  { icon: '🗂️', title: 'Roadmap database', meta: '64w · 1h ago' },
 ];
 
 const DOC_TREE = [
-  { icon: '📄', title: 'Weekly planning', depth: 0 },
   { icon: '📄', title: 'Product principles', depth: 0, active: true },
+  { icon: '📄', title: 'Weekly planning', depth: 0 },
   { icon: '📄', title: 'Reading notes', depth: 1 },
+];
+
+const WORKSPACE_TABS = [
+  { icon: Pin, label: 'commandCenter', pinned: true },
+  { icon: Users, label: 'Teamspace' },
+  { icon: Inbox, label: 'Inbox' },
+  { emoji: '📝', label: 'Product principles', active: true },
+  { icon: Ticket, label: 'Support Tickets', hideSm: true },
+  { icon: Store, label: 'Marketplace', hideSm: true },
 ];
 
 function DashSidebar() {
   return (
-    <aside className="dash-sidebar">
+    <aside className="dash-sidebar dash-sidebar-floating">
       <div className="dash-sidebar-header">
-        <button className="dash-ws-btn" tabIndex={-1}>
-          <span className="dash-logo-box"><img src="/logo-256.webp" alt="" /></span>
+        <button className="dash-ws-btn" type="button" tabIndex={-1}>
+          <span className="dash-logo-box dark"><img src="/logo-256.webp" alt="" /></span>
           <span className="dash-ws-info">
             <span className="dash-ws-name">My Workspace</span>
+            <span className="dash-ws-sub">Alex&apos;s Workspace</span>
           </span>
           <ChevronDown size={10} />
         </button>
       </div>
 
+      {/* 5-icon quick action bar */}
+      <div className="dash-quick-bar">
+        {[Folder, MessageSquare, Calendar, LayoutGrid, Bell].map((Icon, i) => (
+          <span className={`dash-quick-icon ${i === 0 ? 'active' : ''}`} key={i}>
+            <Icon size={11} strokeWidth={1.8} />
+          </span>
+        ))}
+      </div>
+
       <div className="dash-search">
         <Search size={11} />
-        <span>Search workspace...</span>
-        <kbd>⌘K</kbd>
+        <span>Search work...</span>
+        <kbd>CTRL+K</kbd>
       </div>
 
       <div className="dash-scroll">
         <DashSection title="Workspace">
-          {NAV_ITEMS.map(({ icon: Icon, label }, i) => (
-            <div className={`dash-nav-item ${i === 0 ? 'active' : ''}`} key={label}>
-              <Icon size={12} strokeWidth={1.8} /><span>{label}</span>
+          {WORKSPACE_ITEMS.map(({ icon: Icon, label }) => (
+            <div className="dash-nav-item" key={label}>
+              <Icon size={11} strokeWidth={1.8} /><span>{label}</span>
             </div>
           ))}
+        </DashSection>
+
+        <DashSection title="Company">
+          <div className="dash-company-card">
+            <span className="dash-company-icon"><Building2 size={11} /></span>
+            <span className="dash-company-text">
+              <span className="dash-company-name">Noska HQ</span>
+              <span className="dash-company-role">Organization Owner</span>
+            </span>
+            <ChevronDown size={9} />
+          </div>
         </DashSection>
 
         <DashSection title="Favorites">
@@ -104,57 +123,57 @@ function DashSidebar() {
           </div>
         </DashSection>
 
-        <DashSection title="Recents">
-          {RECENTS.map((r) => (
-            <div className="dash-recent-item" key={r.title}>
-              <span className="dash-recent-icon">{r.icon}</span>
-              <span className="dash-recent-text">
-                <span className="dash-recent-title">{r.title}</span>
-                <span className="dash-recent-meta">{r.meta}</span>
-              </span>
-            </div>
-          ))}
-        </DashSection>
-
         <DashSection title="Private Documents">
           {DOC_TREE.map((d) => (
             <div
               key={d.title}
               className={`dash-tree-item ${d.active ? 'active' : ''}`}
-              style={{ paddingLeft: 10 + d.depth * 12 }}
+              style={{ paddingLeft: 8 + d.depth * 10 }}
             >
-              <span>{d.icon}</span><span>{d.title}</span>
+              <span>{d.icon}</span><span className="truncate">{d.title}</span>
             </div>
           ))}
         </DashSection>
       </div>
 
       <div className="dash-sidebar-footer">
-        <div className="dash-toolbar-row">
-          <PanelLeft size={12} /><ArrowLeft size={12} /><ArrowRight size={12} /><LayoutGrid size={12} /><Plus size={12} />
-        </div>
-        <button className="dash-new-btn" tabIndex={-1}>
-          <Plus size={10} /><span>New Creation</span><kbd>Ctrl+N</kbd>
+        <button className="dash-new-btn" type="button" tabIndex={-1}>
+          <Plus size={11} /><span>New Creation</span><kbd>CTRL+P</kbd>
         </button>
-      </div>
-
-      <div className="dash-user-row">
-        <span className="dash-user-avatar">👤</span>
-        <span className="dash-user-info">
-          <span className="dash-user-name">Alex Rivera</span>
-          <span className="dash-user-email">alex@workspace.com</span>
-        </span>
-        <ChevronDown size={10} />
       </div>
     </aside>
   );
 }
 
-function DashSection({ title, children }) {
+function DashSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="dash-section">
       <div className="dash-section-title">{title}</div>
       <div className="dash-section-body">{children}</div>
+    </div>
+  );
+}
+
+function DashTabStrip({ mode }: { mode: string }) {
+  return (
+    <div className="dash-tab-strip">
+      {WORKSPACE_TABS.map((t) => {
+        const Icon = t.icon;
+        return (
+          <div
+            key={t.label}
+            className={`dash-browser-tab ${t.active ? 'active' : ''} ${t.hideSm ? 'hide-sm' : ''}`}
+          >
+            {t.emoji ? (
+              <span className="dash-tab-emoji">{t.emoji}</span>
+            ) : Icon ? (
+              <Icon size={10} className={t.pinned ? 'dash-tab-pin' : ''} />
+            ) : null}
+            <span className="truncate">{t.label}</span>
+          </div>
+        );
+      })}
+      <span className="dash-tab-mode-tag">{mode.toUpperCase()}</span>
     </div>
   );
 }
@@ -165,12 +184,16 @@ const MODES = [
   { id: 'graph', label: 'Graph' },
 ];
 
-function DashTopbar({ mode, instanceId }) {
+function DashTopbar({
+  mode,
+  onModeChange,
+  instanceId,
+}: {
+  mode: string;
+  onModeChange?: (m: string) => void;
+  instanceId: string;
+}) {
   const pillId = `dash-mode-pill-${instanceId}`;
-  // The AI mode isn't one of the three view-switcher tabs in the real app
-  // (Ask AI opens a side panel over whichever view is active) — while
-  // scrubbing into "ai" mode here, leave the pill on "doc" underneath and
-  // let the Ask AI button itself light up, matching real behavior.
   const activeTab = mode === 'ai' ? 'doc' : mode;
 
   return (
@@ -183,12 +206,19 @@ function DashTopbar({ mode, instanceId }) {
 
       <div className="dash-mode-switch">
         {MODES.map((m) => (
-          <button key={m.id} className={`dash-mode-btn ${activeTab === m.id ? 'active' : ''}`} tabIndex={-1}>
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => onModeChange?.(m.id)}
+            className={`dash-mode-btn ${activeTab === m.id ? 'active' : ''}`}
+            style={{ cursor: onModeChange ? 'pointer' : 'default' }}
+            tabIndex={-1}
+          >
             {activeTab === m.id && (
               <motion.div
                 layoutId={pillId}
                 className="dash-mode-pill"
-                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
               />
             )}
             <span className="dash-mode-label">{m.label}</span>
@@ -197,34 +227,77 @@ function DashTopbar({ mode, instanceId }) {
       </div>
 
       <span className="dash-save-state"><Check size={10} /> Saved</span>
-      <button className="dash-share-btn" tabIndex={-1}><Lock size={10} /> Share <ChevronDown size={9} /></button>
-      <span className="dash-icon-btn"><Link2 size={12} /></span>
-      <span className="dash-icon-btn"><Bookmark size={12} /></span>
-      <button className={`dash-ai-btn ${mode === 'ai' ? 'active' : ''}`} tabIndex={-1}>
-        <Sparkles size={11} /> Ask AI
+      <button className="dash-share-btn" type="button" tabIndex={-1}><Lock size={10} /> Share <ChevronDown size={9} /></button>
+      <span className="dash-icon-btn hide-sm"><Link2 size={11} /></span>
+      <span className="dash-icon-btn hide-sm"><Bookmark size={11} /></span>
+      <button
+        type="button"
+        onClick={() => onModeChange?.(mode === 'ai' ? 'doc' : 'ai')}
+        className={`dash-ai-btn ${mode === 'ai' ? 'active' : ''}`}
+        style={{ cursor: onModeChange ? 'pointer' : 'default' }}
+        tabIndex={-1}
+      >
+        <Sparkles size={11} /> AI
       </button>
-      <span className="dash-icon-btn hide-sm"><Undo2 size={12} /></span>
-      <span className="dash-icon-btn hide-sm"><Redo2 size={12} /></span>
-      <span className="dash-icon-btn"><Sun size={12} /></span>
+      <span className="dash-icon-btn hide-sm"><Undo2 size={11} /></span>
+      <span className="dash-icon-btn hide-sm"><Redo2 size={11} /></span>
+      <span className="dash-icon-btn hide-sm"><Sun size={11} /></span>
     </div>
   );
 }
 
 function DashDoc() {
+  const [checkedSecond, setCheckedSecond] = useState(false);
+
   return (
-    <motion.div className="dash-doc" {...fadeProps}>
+    <motion.div className="dash-doc dash-doc-v2" {...fadeProps}>
+      <motion.div
+        className="dash-doc-emoji"
+        initial={{ scale: 0.85, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ delay: 0.05, type: 'spring', stiffness: 320, damping: 20 }}
+      >
+        📝
+      </motion.div>
       <h4>Product principles</h4>
-      <div className="dash-doc-line" style={{ width: '92%' }} />
-      <div className="dash-doc-line" style={{ width: '76%' }} />
-      <div className="dash-doc-line" style={{ width: '84%' }} />
-      <div className="dash-doc-todo">
+      <p className="dash-doc-copy">
+        Clarity before density. Every document, task, and graph node lives in one calm workspace.
+      </p>
+
+      <motion.div
+        className="dash-doc-todo"
+        initial={{ opacity: 0, x: -6 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: 0.14 }}
+      >
         <span className="dash-check"><Check size={9} /></span>
         <span>Draft the onboarding flow</span>
-      </div>
-      <div className="dash-doc-todo muted">
-        <span className="dash-check empty" />
-        <span>Share with the team</span>
-      </div>
+      </motion.div>
+
+      <motion.button
+        type="button"
+        onClick={() => setCheckedSecond((v) => !v)}
+        className={`dash-doc-todo interactive ${checkedSecond ? '' : 'muted'}`}
+        initial={{ opacity: 0, x: -6 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: 0.22 }}
+      >
+        <span className={`dash-check ${checkedSecond ? '' : 'empty'}`}>
+          {checkedSecond && <Check size={9} />}
+        </span>
+        <span style={{ textDecoration: checkedSecond ? 'line-through' : 'none' }}>
+          Share with the team
+        </span>
+      </motion.button>
+
+      <motion.div
+        className="dash-slash-hint"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: [0.5, 0.9, 0.5] }}
+        transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+      >
+        Press &apos;space&apos; for AI or &apos;/&apos; for commands
+      </motion.div>
     </motion.div>
   );
 }
@@ -234,25 +307,25 @@ const BOARD_COLUMNS = [
     key: 'todo', label: 'Not started', dot: '#9CA3AF', cards: [
       { icon: '📄', title: 'Update onboarding copy', tag: 'Docs' },
       { icon: '🗂️', title: 'Review campaign assets', tag: 'Design' },
-    ]
+    ],
   },
   {
     key: 'progress', label: 'In progress', dot: '#5B7FA6', cards: [
       { icon: '✨', title: 'Ship graph view physics', tag: 'Engineering' },
       { icon: '📊', title: 'Weekly status report', tag: 'Ops' },
-    ]
+    ],
   },
   {
     key: 'done', label: 'Done', dot: '#6E8A6C', cards: [
       { icon: '✅', title: 'Spaced repetition queue', tag: 'Shipped' },
-    ]
+    ],
   },
 ];
 
 function DashBoard() {
   return (
     <motion.div className="dash-board" {...fadeProps}>
-      {BOARD_COLUMNS.map((col) => (
+      {BOARD_COLUMNS.map((col, colIdx) => (
         <div className="dash-board-col" key={col.key}>
           <div className="dash-board-col-header">
             <span className="dash-board-dot" style={{ background: col.dot }} />
@@ -260,11 +333,18 @@ function DashBoard() {
             <span className="dash-board-count">{col.cards.length}</span>
           </div>
           <div className="dash-board-cards">
-            {col.cards.map((c) => (
-              <div className="dash-board-card" key={c.title}>
+            {col.cards.map((c, cardIdx) => (
+              <motion.div
+                className="dash-board-card"
+                key={c.title}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: colIdx * 0.06 + cardIdx * 0.05, duration: 0.28 }}
+                whileHover={{ y: -2 }}
+              >
                 <div className="dash-board-card-top"><span>{c.icon}</span><span>{c.title}</span></div>
                 <span className="dash-board-card-tag">{c.tag}</span>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -273,16 +353,13 @@ function DashBoard() {
   );
 }
 
-// Root node sits top-center with children spreading downward — a bigger,
-// airier layout that reads clearly even at hero size (reference: a single
-// bold dark root with lighter blue leaves branching below it).
 const GRAPH_NODES = [
-  { x: 130, y: 30 },  // 0 root (primary/dark)
-  { x: 62, y: 78 },   // 1
-  { x: 148, y: 92 },  // 2
-  { x: 200, y: 76 },  // 3
-  { x: 96, y: 138 },  // 4
-  { x: 168, y: 148 }, // 5
+  { x: 130, y: 30 },
+  { x: 62, y: 78 },
+  { x: 148, y: 92 },
+  { x: 200, y: 76 },
+  { x: 96, y: 138 },
+  { x: 168, y: 148 },
 ];
 const GRAPH_EDGES = [[0, 1], [0, 2], [0, 3], [1, 4], [2, 5]];
 
@@ -291,11 +368,14 @@ function DashGraph() {
     <motion.div className="dash-graph" {...fadeProps}>
       <svg viewBox="0 0 260 170" className="dash-graph-svg">
         {GRAPH_EDGES.map(([a, b], i) => (
-          <line
+          <motion.line
             key={i}
             x1={GRAPH_NODES[a].x} y1={GRAPH_NODES[a].y}
             x2={GRAPH_NODES[b].x} y2={GRAPH_NODES[b].y}
             className="dash-graph-edge"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 0.55, delay: i * 0.06 }}
           />
         ))}
         {GRAPH_NODES.map((n, i) => (
@@ -319,13 +399,23 @@ function DashAI() {
   return (
     <motion.div className="dash-ai" {...fadeProps}>
       <div className="dash-ai-header"><Sparkles size={12} /> Ask AI about this page</div>
-      <div className="dash-ai-prompt">
+      <motion.div
+        className="dash-ai-prompt"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.08 }}
+      >
         <span className="dash-ai-label">You asked</span>
-        <p>"What's covered on this page?"</p>
-      </div>
-      <div className="dash-ai-response">
-        <p>This page covers the product principles guiding Noska's editor — clarity first, structure that follows understanding, and calm defaults.</p>
-      </div>
+        <p>&quot;What&apos;s covered on this page?&quot;</p>
+      </motion.div>
+      <motion.div
+        className="dash-ai-response"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.18 }}
+      >
+        <p>This page covers the product principles guiding Noska&apos;s editor — clarity first, structure that follows understanding, and calm defaults.</p>
+      </motion.div>
     </motion.div>
   );
 }

@@ -82,14 +82,19 @@ export default function UserFunnel() {
     : 0;
 
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="User Funnel"
-        description="Live user progression from waitlist signup to active workspace creation and retention"
-        actions={<Badge variant="outline">End-to-End Conversion: {overallConversion}%</Badge>}
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">User Funnel</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Live user progression from waitlist signup to workspace creation and retention</p>
+        </div>
+        <Badge variant="outline" className="h-8 rounded-full px-3.5 text-xs font-medium tabular-nums">
+          End-to-End Conversion: {overallConversion}%
+        </Badge>
+      </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {/* Compact Pipeline KPIs */}
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         <StatCard icon={Users} label="Total Waitlist" value={stats?.totalWaitlist ?? 0} sub="All signups" />
         <StatCard
           icon={CheckCircle2}
@@ -106,14 +111,20 @@ export default function UserFunnel() {
         <StatCard icon={Mail} label="Invited" value={stats?.invited ?? 0} sub={`${stats?.accepted ?? 0} accepted`} />
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-sm font-medium">Lifecycle Conversion Funnel</CardTitle>
-          <span className="text-xs text-muted-foreground">Step-by-step drop-off</span>
+      {/* Stepped Pipeline Funnel Card */}
+      <Card className="rounded-3xl border-border/80 shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <div>
+            <CardTitle className="text-base font-semibold">Lifecycle Conversion Funnel</CardTitle>
+            <p className="text-xs text-muted-foreground">Stage-by-stage volume and conversion rate</p>
+          </div>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium tabular-nums text-foreground">
+            {funnel.length} stages
+          </span>
         </CardHeader>
         <CardContent className="space-y-4">
           {funnel.map((step, i) => {
-            const width = Math.max(4, (step.value / maxFunnel) * 100);
+            const width = Math.max(6, (step.value / maxFunnel) * 100);
             const prevVal = i > 0 ? Math.max(1, funnel[i - 1].value) : Math.max(1, step.value);
             const stepConv = i === 0 ? 100 : Math.min(100, Math.round((step.value / prevVal) * 100));
             const dropOff = i === 0 ? 0 : Math.max(0, 100 - stepConv);
@@ -121,26 +132,26 @@ export default function UserFunnel() {
             return (
               <div key={step.key} className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums text-foreground">
                       {i + 1}
                     </span>
                     <step.icon className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">{step.label}</span>
+                    <span className="font-medium text-foreground">{step.label}</span>
                   </div>
                   <div className="flex items-center gap-3">
                     {i > 0 && (
-                      <span className="text-xs text-muted-foreground">
-                        {stepConv}% step conv · {dropOff}% drop
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+                        {stepConv}% conv · {dropOff}% drop
                       </span>
                     )}
-                    <span className="font-bold tabular-nums">{step.value.toLocaleString()}</span>
+                    <span className="text-base font-semibold tabular-nums text-foreground">{step.value.toLocaleString()}</span>
                   </div>
                 </div>
-                <div className="h-2.5 rounded-full bg-muted overflow-hidden">
+                <div className="h-3 rounded-full bg-muted/60 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-foreground transition-all duration-300"
-                    style={{ width: `${width}%`, opacity: Math.max(0.35, 1 - i * 0.14) }}
+                    className="h-full rounded-full bg-zinc-900 dark:bg-zinc-100 transition-[width] duration-300"
+                    style={{ width: `${width}%`, opacity: Math.max(0.38, 1 - i * 0.14) }}
                   />
                 </div>
               </div>
@@ -149,24 +160,25 @@ export default function UserFunnel() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {/* Retention + 14-day Trend */}
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         <StatCard icon={Activity} label="Active Today (DAU)" value={stats?.dau ?? 0} sub="Active in last 24h" />
         <StatCard icon={TrendingUp} label="Active (7 days)" value={stats?.active7d ?? 0} sub={`${stats?.active30d ?? 0} active in 30d`} />
         <StatCard icon={RefreshCcw} label="Returning (30d)" value={stats?.returning30d ?? 0} sub="Active on 2+ days" />
         <StatCard icon={UserX} label="Churned / Dormant" value={stats?.notReturning ?? 0} sub="Inactive 30+ days" />
       </div>
 
-      <Card>
-        <CardHeader><CardTitle className="text-sm font-medium">Waitlist Signups (Last 14 Days)</CardTitle></CardHeader>
+      <Card className="rounded-3xl border-border/80 shadow-xs">
+        <CardHeader><CardTitle className="text-sm font-semibold">Waitlist Signups (Last 14 Days)</CardTitle></CardHeader>
         <CardContent>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={dailyTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} />
-                <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }} />
-                <Area type="monotone" dataKey="signups" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.12)" strokeWidth={2} />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" allowDecimals={false} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "12px" }} />
+                <Area type="monotone" dataKey="signups" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.14)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

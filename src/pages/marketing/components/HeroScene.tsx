@@ -4,32 +4,35 @@ import { MacWindow } from './MacWindow';
 import { DashboardShell } from './DashboardShell';
 
 /**
- * Hero visual: Noska's real workspace chrome (sidebar + topbar + doc pane,
- * see DashboardShell) inside a window frame, auto-cycling through
- * Document → Canvas → Graph so the very first thing a visitor sees is the
- * actual product, not an abstract illustration. Cursor position drives a
- * small parallax tilt on the window; it also drifts on its own slow loop.
+ * Hero visual: Noska's real workspace chrome (tab strip + floating sidebar +
+ * topbar + interactive doc/canvas/graph/AI panes) inside a window frame,
+ * auto-cycling smoothly and allowing direct clicks on any mode tab.
  */
 export function HeroScene() {
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement>(null);
   const px = useSpring(useMotionValue(0.5), { stiffness: 55, damping: 22 });
   const py = useSpring(useMotionValue(0.5), { stiffness: 55, damping: 22 });
-  // Opens on Graph — the most visually distinctive of the three views — so
-  // the first paint reads as a bigger, roomier connected-workspace shot,
-  // then keeps cycling through the other real views for delight.
-  const [mode, setMode] = useState('graph');
+  const [mode, setMode] = useState('doc');
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    const order = ['graph', 'doc', 'canvas'];
-    let i = 0;
+    if (paused) return;
+    const order = ['doc', 'canvas', 'graph', 'ai'];
     const id = setInterval(() => {
-      i = (i + 1) % order.length;
-      setMode(order[i]);
-    }, 3200);
+      setMode((prev) => {
+        const idx = order.indexOf(prev);
+        return order[(idx + 1) % order.length];
+      });
+    }, 3600);
     return () => clearInterval(id);
-  }, []);
+  }, [paused]);
 
-  const handleMove = (e) => {
+  const handleSelectMode = (nextMode: string) => {
+    setMode(nextMode);
+    setPaused(true);
+  };
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -40,17 +43,24 @@ export function HeroScene() {
   const handleLeave = () => {
     px.set(0.5);
     py.set(0.5);
+    setPaused(false);
   };
 
-  const mainX = useTransform(px, [0, 1], [-7, 7]);
-  const mainY = useTransform(py, [0, 1], [-5, 5]);
+  const mainX = useTransform(px, [0, 1], [-6, 6]);
+  const mainY = useTransform(py, [0, 1], [-4, 4]);
 
   return (
     <div ref={ref} className="hero-scene" onMouseMove={handleMove} onMouseLeave={handleLeave}>
-      <motion.div className="hero-scene-main" style={{ x: mainX, y: mainY }}>
+      <motion.div
+        className="hero-scene-main"
+        style={{ x: mainX, y: mainY }}
+        initial={{ opacity: 0, y: 16, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+      >
         <MacWindow title="" className="hero-scene-window">
           <div className="hero-scene-dash-stage">
-            <DashboardShell mode={mode} instanceId="hero" className="dash-compact" />
+            <DashboardShell mode={mode} onModeChange={handleSelectMode} instanceId="hero" />
           </div>
         </MacWindow>
       </motion.div>

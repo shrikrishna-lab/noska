@@ -65,35 +65,35 @@ export function Sentry() {
   const topIssues = [...(issues ?? [])].sort((a, b) => b.count - a.count).slice(0, 5);
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Error Monitoring"
-        description="Track and investigate application errors"
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Error Monitoring</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Track and investigate Sentry application errors</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => refetch()} disabled={isRefetching}>
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
+      </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Open Issues</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold">{issues?.length ?? 0}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Events (24h)</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold">{formatNumber(totalEvents)}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Unresolved</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold">{unresolved}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Error + Fatal Events</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold text-red-500">{formatNumber(fatalCount)}</p></CardContent>
-        </Card>
+      <div className="grid gap-4 sm:grid-cols-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Open Issues</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums">{issues?.length ?? 0}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Events (24h)</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums">{formatNumber(totalEvents)}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Unresolved</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums">{unresolved}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Error + Fatal Events</p>
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-rose-600">{formatNumber(fatalCount)}</p>
+        </div>
       </div>
 
       {topIssues.length > 0 && (

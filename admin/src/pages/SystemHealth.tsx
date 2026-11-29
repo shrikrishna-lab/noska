@@ -103,35 +103,46 @@ export function SystemHealth() {
   const degradedCount = services.filter((s) => normalizeStatus(s.status) === "degraded").length;
   const offlineCount = services.filter((s) => normalizeStatus(s.status) === "offline").length;
 
-  return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="System Health"
-        description="Monitor the status of all production services"
-        actions={
-          <Button variant="outline" size="sm" onClick={fetchHealth} disabled={loading}>
-            <RefreshCw className={`mr-1 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        }
-      />
+  const healthPct = services.length > 0 ? Math.round((healthyCount / services.length) * 100) : 100;
 
-      {!loading && !error && services.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="border-green-200">
-            <CardHeader className="p-4 pb-2"><CardTitle className="text-sm text-green-700">Healthy</CardTitle></CardHeader>
-            <CardContent className="p-4 pt-0"><span className="text-2xl font-bold text-green-600">{healthyCount}</span></CardContent>
-          </Card>
-          <Card className="border-amber-200">
-            <CardHeader className="p-4 pb-2"><CardTitle className="text-sm text-amber-700">Degraded</CardTitle></CardHeader>
-            <CardContent className="p-4 pt-0"><span className="text-2xl font-bold text-amber-600">{degradedCount}</span></CardContent>
-          </Card>
-          <Card className="border-red-200">
-            <CardHeader className="p-4 pb-2"><CardTitle className="text-sm text-red-700">Offline</CardTitle></CardHeader>
-            <CardContent className="p-4 pt-0"><span className="text-2xl font-bold text-red-600">{offlineCount}</span></CardContent>
-          </Card>
+  return (
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-emerald-50/85 via-card to-lime-50/70 dark:from-emerald-950/30 dark:via-card dark:to-lime-950/20 p-6 shadow-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="text-xs font-medium text-muted-foreground">Production Status</span>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">SYSTEM HEALTH</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Monitor the live status of all production services</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="rounded-2xl border border-border/70 bg-background/85 px-4 py-2 text-right">
+              <p className="text-[11px] text-muted-foreground">Availability</p>
+              <p className="text-xl font-semibold tabular-nums text-emerald-600">{healthPct}%</p>
+            </div>
+            <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={fetchHealth} disabled={loading}>
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          </div>
         </div>
-      )}
+
+        {!loading && !error && services.length > 0 && (
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-background/80 px-4 py-3">
+              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Healthy</span>
+              <span className="text-2xl font-semibold tabular-nums text-emerald-600">{healthyCount}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-background/80 px-4 py-3">
+              <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Degraded</span>
+              <span className="text-2xl font-semibold tabular-nums text-amber-600">{degradedCount}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-background/80 px-4 py-3">
+              <span className="text-xs font-medium text-rose-700 dark:text-rose-400">Offline</span>
+              <span className="text-2xl font-semibold tabular-nums text-rose-600">{offlineCount}</span>
+            </div>
+          </div>
+        )}
+      </div>
 
       {loading && (
         <div className="grid gap-4 sm:grid-cols-2">

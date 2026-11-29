@@ -36,24 +36,50 @@ export function BillingOverrides() {
 
   if (overrides.isLoading) return <LoadingState />;
 
+  const overrideList = overrides.data ?? [];
+  const activeOverrides = overrideList.filter((r) => !r.expires_at || new Date(r.expires_at) >= new Date()).length;
+
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader title="Entitlement Overrides" description="Support grants with automatic expiry. Expired overrides stop affecting entitlements." />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle>Grant access</CardTitle></CardHeader>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Entitlement Overrides</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Support grants with automatic expiry; expired overrides stop affecting entitlements</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Total Grants</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums">{overrideList.length}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Active</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-emerald-600">{activeOverrides}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Expired</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-muted-foreground">{overrideList.length - activeOverrides}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs text-muted-foreground">Custom Limits</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums">{overrideList.filter((r) => r.limit_value != null).length}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="rounded-3xl border-border/80 shadow-xs">
+          <CardHeader><CardTitle className="text-base font-semibold">Grant Access</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <div className="space-y-1"><Label>User ID (Clerk sub)</Label><Input value={form.user_id} onChange={(e) => set("user_id", e.target.value)} placeholder="user_…" /></div>
-            <div className="space-y-1"><Label>Feature key</Label><Input value={form.feature_key} onChange={(e) => set("feature_key", e.target.value)} placeholder="custom_agents" /></div>
+            <div className="space-y-1"><Label className="text-xs">User ID (Clerk sub)</Label><Input value={form.user_id} onChange={(e) => set("user_id", e.target.value)} placeholder="user_…" /></div>
+            <div className="space-y-1"><Label className="text-xs">Feature key</Label><Input value={form.feature_key} onChange={(e) => set("feature_key", e.target.value)} placeholder="custom_agents" /></div>
             <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1"><Label>Limit (optional)</Label><Input type="number" value={form.limit_value} onChange={(e) => set("limit_value", e.target.value)} placeholder="50" /></div>
-              <div className="space-y-1"><Label>Expires in (days)</Label><Input type="number" value={form.days} onChange={(e) => set("days", e.target.value)} /></div>
+              <div className="space-y-1"><Label className="text-xs">Limit (optional)</Label><Input type="number" value={form.limit_value} onChange={(e) => set("limit_value", e.target.value)} placeholder="50" /></div>
+              <div className="space-y-1"><Label className="text-xs">Expires in (days)</Label><Input type="number" value={form.days} onChange={(e) => set("days", e.target.value)} /></div>
             </div>
-            <div className="space-y-1"><Label>Reason (required, audited)</Label><Input value={form.reason} onChange={(e) => set("reason", e.target.value)} placeholder="Beta tester" /></div>
-            <Button onClick={onGrant} disabled={create.isPending}>Grant</Button>
+            <div className="space-y-1"><Label className="text-xs">Reason (required, audited)</Label><Input value={form.reason} onChange={(e) => set("reason", e.target.value)} placeholder="Beta tester" /></div>
+            <Button onClick={onGrant} disabled={create.isPending} className="w-full rounded-full text-xs">Grant Override</Button>
           </CardContent>
         </Card>
-        <div className="lg:col-span-2">
+        <div className="rounded-3xl border border-border/80 bg-card p-5 shadow-xs lg:col-span-2">
           <DataTable
             columns={[
               { key: "user_id", label: "User", render: (r) => <span className="font-mono text-xs">{(r.user_id ?? "").slice(0, 14)}…</span> },

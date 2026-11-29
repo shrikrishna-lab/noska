@@ -173,32 +173,32 @@ export function ContentFiles() {
     (filesError instanceof Error ? filesError.message : null);
 
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Storage"
-        description="Storage buckets and file management"
-        actions={
-          !selectedBucket ? (
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => refetchBuckets()}>
-                <RefreshCw className="h-3.5 w-3.5 mr-1" />Refresh
-              </Button>
-              <Button size="sm" onClick={() => setCreatingBucket((v) => !v)}>
-                <Plus className="h-3.5 w-3.5 mr-1" />New Bucket
-              </Button>
-            </div>
-          ) : undefined
-        }
-      />
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Storage Inventory</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Storage buckets and uploaded object management</p>
+        </div>
+        {!selectedBucket && (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={() => refetchBuckets()}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
+            </Button>
+            <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setCreatingBucket((v) => !v)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />New Bucket
+            </Button>
+          </div>
+        )}
+      </div>
 
       {visibleError && (
-        <div className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
           {visibleError}
         </div>
       )}
 
       {creatingBucket && !selectedBucket && (
-        <Card className="mb-6">
+        <Card className="rounded-3xl border-border/80 shadow-xs">
           <CardContent className="pt-4 flex flex-wrap items-center gap-3">
             <Input
               placeholder="bucket-name (lowercase, hyphens)"
@@ -216,40 +216,42 @@ export function ContentFiles() {
             </label>
             <Button
               size="sm"
+              className="rounded-full"
               onClick={() => createBucketMutation.mutate()}
               disabled={!newBucketName.trim() || createBucketMutation.isPending}
             >
               {createBucketMutation.isPending ? "Creating..." : "Create"}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setCreatingBucket(false)}>Cancel</Button>
+            <Button variant="ghost" size="sm" className="rounded-full" onClick={() => setCreatingBucket(false)}>Cancel</Button>
           </CardContent>
         </Card>
       )}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Buckets</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold">{buckets.length}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Current Bucket</CardTitle></CardHeader>
-          <CardContent><p className="text-2xl font-bold">{selectedBucket || "—"}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">
-              {selectedBucket ? "Files in View" : "Total Stored Objects"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">
-              {selectedBucket ? (files?.length ?? 0) : (bucketData?.totalObjects ?? 0)}
-            </p>
-            {!selectedBucket && bucketData?.totalBytes ? (
-              <p className="text-xs text-muted-foreground mt-0.5">{formatBytes(bucketData.totalBytes)} total</p>
-            ) : null}
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Buckets</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{buckets.length}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Configured storage containers.</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Current Bucket</p>
+          <p className="mt-2 truncate text-2xl font-semibold tracking-tight text-foreground">{selectedBucket || "All"}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Active scope.</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">{selectedBucket ? "Files in View" : "Stored Objects"}</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">
+            {selectedBucket ? (files?.length ?? 0) : (bucketData?.totalObjects ?? 0)}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Indexed files.</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Storage Used</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-foreground">
+            {bucketData?.totalBytes ? formatBytes(bucketData.totalBytes) : "0 B"}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Total bucket footprint.</p>
+        </div>
       </div>
 
       {selectedBucket ? (

@@ -270,34 +270,35 @@ export function AiUsage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
       {/* Header with Tabs & Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <PageHeader 
-            title="User AI Dashboard" 
-            description="Real-time platform AI usage, tokens, and model distribution across all users" 
-          />
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">
-            <LiveDot />
-            REAL-TIME
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">User AI Dashboard</h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+              Live telemetry
+            </span>
           </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Platform AI usage, spend, tokens, and model distribution across all users
+          </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Tabs */}
-          <div className="flex items-center bg-muted/60 p-1 rounded-xl border">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center rounded-full border border-border/80 bg-card p-1">
             {([
-              { key: "overview" as TabType, label: "Overview", icon: <Activity className="w-3 h-3" /> },
-              { key: "models" as TabType, label: "Models", icon: <Layers className="w-3 h-3" /> },
-              { key: "users" as TabType, label: "Leaderboard", icon: <Trophy className="w-3 h-3" /> },
-              { key: "activity" as TabType, label: "Live Feed", icon: <Radio className="w-3 h-3" /> },
+              { key: "overview" as TabType, label: "Overview", icon: <Activity className="w-3.5 h-3.5" /> },
+              { key: "models" as TabType, label: "Models", icon: <Layers className="w-3.5 h-3.5" /> },
+              { key: "users" as TabType, label: "Leaderboard", icon: <Trophy className="w-3.5 h-3.5" /> },
+              { key: "activity" as TabType, label: "Live Feed", icon: <Radio className="w-3.5 h-3.5" /> },
             ]).map((t) => (
               <button
                 key={t.key}
+                type="button"
                 onClick={() => setTab(t.key)}
-                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                  tab === t.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  tab === t.key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {t.icon}
@@ -306,14 +307,14 @@ export function AiUsage() {
             ))}
           </div>
 
-          {/* Time range pills */}
-          <div className="flex items-center bg-muted/60 p-1 rounded-lg border text-xs font-medium">
+          <div className="flex items-center rounded-full border border-border/80 bg-card p-1 text-xs font-medium">
             {(["all", "30d", "7d"] as TimeRange[]).map((r) => (
               <button
                 key={r}
+                type="button"
                 onClick={() => setTimeRange(r)}
-                className={`px-2.5 py-0.5 rounded-md transition uppercase text-[11px] cursor-pointer ${
-                  timeRange === r ? "bg-background text-foreground font-bold shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                className={`rounded-full px-2.5 py-1 text-[11px] uppercase transition-colors cursor-pointer ${
+                  timeRange === r ? "bg-muted text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {r}
@@ -323,97 +324,50 @@ export function AiUsage() {
         </div>
       </div>
 
-      {/* 2x5 Metric Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Sessions</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.totalSessions}</p>
-          </CardContent>
-        </Card>
+      {/* Portfolio-style AI Spend & Token Hero + 3 Pastel Cards */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-sky-50 via-card to-indigo-50/70 p-6 shadow-xs dark:from-sky-950/35 dark:via-card dark:to-indigo-950/20 xl:col-span-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">Total AI compute cost</span>
+            <span className="rounded-full border border-border/60 bg-background/80 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+              {stats.avgLatency} avg latency
+            </span>
+          </div>
+          <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+            {stats.totalCost}
+          </p>
+          <p className="mt-1 truncate text-xs text-muted-foreground" title={stats.topModel}>
+            Top model: <span className="font-medium text-foreground">{stats.topModel}</span> · Peak hour {stats.peakHour}
+          </p>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-border/60 bg-background/80 px-3.5 py-2.5">
+              <p className="text-[11px] text-muted-foreground">Current streak</p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{stats.currentStreak}</p>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-background/80 px-3.5 py-2.5">
+              <p className="text-[11px] text-muted-foreground">Longest streak</p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{stats.longestStreak}</p>
+            </div>
+          </div>
+        </div>
 
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Messages</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.totalMessages}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Total tokens</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.totalTokens}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Active users / days</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.activeUsers} <span className="text-xs font-normal text-muted-foreground">({stats.activeDays}d)</span></p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5"><DollarSign className="w-3 h-3" /> Total cost</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight text-emerald-600 dark:text-emerald-400">{stats.totalCost}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Current streak</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.currentStreak}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Longest streak</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.longestStreak}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Peak hour</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.peakHour}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Favorite model</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-base font-bold font-mono tracking-tight truncate" title={stats.topModel}>{stats.topModel}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-1.5 pt-3 px-4">
-            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5"><Gauge className="w-3 h-3" /> Avg latency</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3">
-            <p className="text-2xl font-bold font-mono tracking-tight">{stats.avgLatency}</p>
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:col-span-7">
+          <div className="flex flex-col justify-between rounded-3xl bg-violet-50/85 dark:bg-violet-950/25 border border-violet-200/50 dark:border-violet-800/30 p-5">
+            <p className="text-xs font-medium text-muted-foreground">Total tokens</p>
+            <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{stats.totalTokens}</p>
+            <p className="mt-4 text-xs text-muted-foreground">Processed across models</p>
+          </div>
+          <div className="flex flex-col justify-between rounded-3xl bg-emerald-50/85 dark:bg-emerald-950/25 border border-emerald-200/50 dark:border-emerald-800/30 p-5">
+            <p className="text-xs font-medium text-muted-foreground">Sessions &amp; Messages</p>
+            <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{stats.totalMessages}</p>
+            <p className="mt-4 text-xs text-emerald-700 dark:text-emerald-400 tabular-nums">{stats.totalSessions} sessions</p>
+          </div>
+          <div className="flex flex-col justify-between rounded-3xl bg-amber-50/85 dark:bg-amber-950/25 border border-amber-200/50 dark:border-amber-800/30 p-5">
+            <p className="text-xs font-medium text-muted-foreground">Active users</p>
+            <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{stats.activeUsers}</p>
+            <p className="mt-4 text-xs text-muted-foreground tabular-nums">{stats.activeDays} active days</p>
+          </div>
+        </div>
       </div>
 
       {/* TAB 1: OVERVIEW */}

@@ -582,68 +582,113 @@ export function Waitlist() {
     );
   }
 
+  const waitlistStages = [
+    { key: "all", label: "All signups", value: count ?? 0, tone: "border-t-indigo-500" },
+    { key: "waiting", label: "Waiting", value: statusCounts["waiting"] ?? 0, tone: "border-t-sky-500" },
+    { key: "pending", label: "Pending review", value: statusCounts["pending"] ?? 0, tone: "border-t-amber-500" },
+    { key: "accepted", label: "Accepted", value: statusCounts["accepted"] ?? 0, tone: "border-t-emerald-500" },
+    { key: "rejected", label: "Rejected", value: statusCounts["rejected"] ?? 0, tone: "border-t-rose-500" },
+  ] as const;
+
   return (
-    <div className="p-6">
-      <PageHeader
-        title="Waitlist"
-        description={`${count ?? 0} total · ${(statusCounts["waiting"] ?? 0) + (statusCounts["pending"] ?? 0)} pending · ${statusCounts["accepted"] ?? 0} accepted`}
-        actions={
-          <div className="flex gap-2">
-            {canOperate && selectedIds.size > 0 && (
-              <>
-                <Button variant="default" size="sm" className="text-green-600" onClick={handleBulkApprove} disabled={bulkAction === "approve"}>
-                  {bulkAction === "approve" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1 h-3.5 w-3.5" />}
-                  Approve ({selectedIds.size})
-                </Button>
-                <Button variant="outline" size="sm" className="text-destructive" onClick={handleBulkReject} disabled={bulkAction === "reject"}>
-                  {bulkAction === "reject" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <X className="mr-1 h-3.5 w-3.5" />}
-                  Reject ({selectedIds.size})
-                </Button>
-                {canDelete && <Button variant="outline" size="sm" className="text-destructive" onClick={handleBulkDelete} disabled={bulkAction === "delete"}>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Waitlist</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {count ?? 0} total signups, {(statusCounts["waiting"] ?? 0) + (statusCounts["pending"] ?? 0)} waiting or pending, {statusCounts["accepted"] ?? 0} accepted
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canOperate && selectedIds.size > 0 && (
+            <>
+              <Button variant="default" size="sm" className="h-8 rounded-full text-xs" onClick={handleBulkApprove} disabled={bulkAction === "approve"}>
+                {bulkAction === "approve" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1 h-3.5 w-3.5" />}
+                Approve ({selectedIds.size})
+              </Button>
+              <Button variant="outline" size="sm" className="h-8 rounded-full text-xs text-destructive" onClick={handleBulkReject} disabled={bulkAction === "reject"}>
+                {bulkAction === "reject" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <X className="mr-1 h-3.5 w-3.5" />}
+                Reject ({selectedIds.size})
+              </Button>
+              {canDelete && (
+                <Button variant="outline" size="sm" className="h-8 rounded-full text-xs text-destructive" onClick={handleBulkDelete} disabled={bulkAction === "delete"}>
                   {bulkAction === "delete" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1 h-3.5 w-3.5" />}
                   Delete ({selectedIds.size})
-                </Button>}
-              </>
-            )}
-            <Button variant="outline" size="sm" onClick={() => navigate("/admin/waitlist-analytics")}><BarChart3 className="mr-1 h-3.5 w-3.5" /> Analytics</Button>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}><RefreshCw className={`mr-1 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} /> Refresh</Button>
-            <Button variant="outline" size="sm" onClick={downloadCSV}><Download className="mr-1 h-3.5 w-3.5" /> Export CSV</Button>
-          </div>
-        }
-      />
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search by name or email..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 h-8 text-sm" />
-        </div>
-        <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="All Status" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-              <SelectItem key={key} value={key}>{cfg.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={filterCountry} onValueChange={setFilterCountry}>
-          <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="All Countries" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Countries</SelectItem>
-            {countries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <div className="flex items-center gap-1.5 ml-auto text-xs text-muted-foreground">
-          <input type="checkbox" checked={selectedIds.size === (filtered?.length ?? 0)} onChange={toggleSelectAll} className="h-3.5 w-3.5 rounded border-gray-300" />
-          Select all {filtered?.length ?? 0}
+                </Button>
+              )}
+            </>
+          )}
+          <Button variant="outline" size="sm" className="h-8 rounded-full text-xs" onClick={() => navigate("/admin/waitlist-analytics")}>
+            <BarChart3 className="mr-1 h-3.5 w-3.5" /> Analytics
+          </Button>
+          <Button variant="outline" size="sm" className="h-8 rounded-full text-xs" onClick={() => refetch()} disabled={isRefetching}>
+            <RefreshCw className={`mr-1 h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+          <Button size="sm" className="h-8 rounded-full bg-foreground text-xs text-background hover:bg-foreground/90" onClick={downloadCSV}>
+            <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
+          </Button>
         </div>
       </div>
 
-      {filtered && filtered.length > 0 ? (
-        <DataTable columns={columns} data={filtered} searchPlaceholder="" />
-      ) : (
-        <EmptyState title={searchTerm || filterStatus !== "all" || filterCountry !== "all" ? "No matches" : "Waitlist is empty"} description="Try different filters or wait for new signups." />
-      )}
+      {/* 5-stage horizontal stepper cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {waitlistStages.map((st, idx) => {
+          const isActive = filterStatus === st.key;
+          return (
+            <button
+              key={st.key}
+              type="button"
+              onClick={() => setFilterStatus(st.key)}
+              className={`rounded-2xl border border-t-4 ${st.tone} bg-card p-4 text-left shadow-xs transition-[box-shadow,border-color] hover:shadow-sm ${
+                isActive ? "ring-2 ring-primary/25" : "border-border/80"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">{st.label}</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold tabular-nums text-muted-foreground">
+                  {idx + 1}
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{st.value}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-3xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-52 max-w-xs">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="Search by name or email..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-8 pl-8 text-xs" />
+          </div>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="All Status" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                <SelectItem key={key} value={key}>{cfg.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterCountry} onValueChange={setFilterCountry}>
+            <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="All Countries" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Countries</SelectItem>
+              {countries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <div className="flex items-center gap-1.5 ml-auto text-xs text-muted-foreground">
+            <input type="checkbox" checked={selectedIds.size === (filtered?.length ?? 0)} onChange={toggleSelectAll} className="h-3.5 w-3.5 rounded border-gray-300" />
+            Select all {filtered?.length ?? 0}
+          </div>
+        </div>
+
+        {filtered && filtered.length > 0 ? (
+          <DataTable columns={columns} data={filtered} searchPlaceholder="" />
+        ) : (
+          <EmptyState title={searchTerm || filterStatus !== "all" || filterCountry !== "all" ? "No matches" : "Waitlist is empty"} description="Try different filters or wait for new signups." />
+        )}
+      </div>
 
       {notesEntry && <NotesModal entry={notesEntry} onClose={() => setNotesEntry(null)} />}
       {previewEntry && <InvitePreviewModal entry={previewEntry} onClose={() => setPreviewEntry(null)} />}

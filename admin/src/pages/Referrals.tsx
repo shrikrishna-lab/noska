@@ -214,32 +214,94 @@ export function Referrals() {
     }
   };
 
-  return (
-    <div className="p-6">
-      <PageHeader title="Referrals & Rewards" description="Manage the referral system, reward tiers, and referral codes" />
+  const claimedCount = (userRefs ?? []).filter((r) => r.reward_claimed).length;
+  const maxRefStage = Math.max(totalRefs, uniqueReferrers, 1);
 
-      <Tabs value={tab} onValueChange={setTab} className="mt-6">
-        <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="rewards">Rewards</TabsTrigger>
-          <TabsTrigger value="referrals">Referrals ({userRefs?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="codes">Referral Codes ({codes?.length ?? 0})</TabsTrigger>
+  return (
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Referrals &amp; Rewards</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage the referral funnel, reward tiers, and referral codes</p>
+        </div>
+        <Button size="sm" className="h-9 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90" onClick={() => setShowCreate(true)}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Reward
+        </Button>
+      </div>
+
+      <Tabs value={tab} onValueChange={setTab} className="space-y-6">
+        <TabsList className="rounded-full">
+          <TabsTrigger value="overview" className="rounded-full">Overview</TabsTrigger>
+          <TabsTrigger value="rewards" className="rounded-full">Rewards</TabsTrigger>
+          <TabsTrigger value="referrals" className="rounded-full">Referrals ({userRefs?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="codes" className="rounded-full">Referral Codes ({codes?.length ?? 0})</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="mt-6 space-y-6">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            <KpiCard icon={Users} label="Referrers" value={uniqueReferrers} color="#7CC8FF" />
-            <KpiCard icon={Users} label="Total Referrals" value={totalRefs} sub={`${activeRefs} active`} color="#8B5CF6" />
-            <KpiCard icon={Gift} label="Rewards Earned" value={totalRewards} color="#F59E0B" />
-            <KpiCard icon={Star} label="Total XP" value={totalXP.toLocaleString()} color="#10B981" />
-            <KpiCard icon={Brain} label="AI Credits" value={totalCredits.toLocaleString()} color="#8B5CF6" />
-            <KpiCard icon={Trophy} label="Rewards" value={rewards?.filter(r => r.active).length ?? 0} sub="active" color="#6366F1" />
+        <TabsContent value="overview" className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              { label: "Referrers", value: uniqueReferrers, highlight: false },
+              { label: "Total Referrals", value: totalRefs, highlight: false },
+              { label: "Active Refs", value: activeRefs, highlight: false },
+              { label: "Total XP", value: totalXP.toLocaleString(), highlight: false },
+              { label: "AI Credits", value: totalCredits.toLocaleString(), highlight: false },
+              { label: "Rewards Earned", value: totalRewards, highlight: true },
+            ].map((k) => (
+              <div
+                key={k.label}
+                className={`rounded-2xl border p-4 shadow-xs ${
+                  k.highlight
+                    ? "border-lime-400/70 bg-lime-300/90 text-zinc-950"
+                    : "border-border/80 bg-card text-foreground"
+                }`}
+              >
+                <p className={`text-xs ${k.highlight ? "text-zinc-800 font-medium" : "text-muted-foreground"}`}>{k.label}</p>
+                <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{k.value}</p>
+              </div>
+            ))}
           </div>
 
-          <Card>
+          <div className="rounded-3xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Referral Conversion Pipeline</h2>
+                <p className="text-xs text-muted-foreground">Referrer invites through claimed rewards</p>
+              </div>
+              <Badge variant="outline" className="rounded-full text-xs tabular-nums">
+                {rewards?.filter((r) => r.active).length ?? 0} active tiers
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: "Referrers", value: uniqueReferrers, pill: "bg-lime-300 text-zinc-950" },
+                { label: "Total Invites", value: totalRefs, pill: "bg-muted text-foreground" },
+                { label: "Active Users", value: activeRefs, pill: "bg-muted text-foreground" },
+                { label: "Claimed Rewards", value: claimedCount, pill: "bg-zinc-900 text-white" },
+              ].map((st, idx) => {
+                const pct = Math.max(14, Math.round((st.value / maxRefStage) * 100));
+                return (
+                  <div key={st.label} className="rounded-2xl border border-border/70 bg-muted/25 p-3.5 flex flex-col justify-between">
+                    <span className={`self-start rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${st.pill}`}>{st.label}</span>
+                    <div className="my-4 h-14 flex items-end">
+                      <div
+                        className={`w-full rounded-xl ${idx === 3 ? "bg-lime-300" : "bg-zinc-900/12"}`}
+                        style={{
+                          height: `${pct}%`,
+                          backgroundImage: idx < 3 ? "repeating-linear-gradient(135deg, transparent, transparent 4px, rgba(0,0,0,0.06) 4px, rgba(0,0,0,0.06) 8px)" : undefined,
+                        }}
+                      />
+                    </div>
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{st.value}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <Card className="rounded-3xl border-border/80 shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base font-semibold">Active Reward Tiers</CardTitle>
-              <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="mr-1 h-4 w-4" /> Add Reward</Button>
+              <Button size="sm" variant="outline" className="rounded-full text-xs" onClick={() => setShowCreate(true)}><Plus className="mr-1 h-3.5 w-3.5" /> Add Reward</Button>
             </CardHeader>
             <CardContent>
               {rewardsLoading ? <LoadingState count={3} /> : (

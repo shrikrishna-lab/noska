@@ -38,7 +38,7 @@ async function getNotification(id: string): Promise<AppNotification> {
   if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
   const { data, error } = await supabase.rpc("admin_select", {
     p_session_token: token(),
-    p_table: "notifications",
+    p_table: "admin_notifications",
     p_select: "*",
     p_eq_col: "id",
     p_eq_val: id,
@@ -63,7 +63,7 @@ async function markNotificationRead(id: string): Promise<void> {
   if (!SUPABASE_ENABLED || !supabase) return;
   const { error } = await supabase.rpc("admin_update", {
     p_session_token: token(),
-    p_table: "notifications",
+    p_table: "admin_notifications",
     p_id: id,
     p_data: { status: "read", read_at: new Date().toISOString() },
     p_min_role: "support",
@@ -75,7 +75,7 @@ async function markNotificationUnread(id: string): Promise<void> {
   if (!SUPABASE_ENABLED || !supabase) return;
   const { error } = await supabase.rpc("admin_update", {
     p_session_token: token(),
-    p_table: "notifications",
+    p_table: "admin_notifications",
     p_id: id,
     p_data: { status: "unread", read_at: null },
     p_min_role: "support",
@@ -97,7 +97,7 @@ async function archiveNotification(id: string): Promise<void> {
   if (!SUPABASE_ENABLED || !supabase) return;
   const { error } = await supabase.rpc("admin_update", {
     p_session_token: token(),
-    p_table: "notifications",
+    p_table: "admin_notifications",
     p_id: id,
     p_data: { status: "archived", archived_at: new Date().toISOString() },
     p_min_role: "support",
@@ -109,7 +109,7 @@ async function deleteNotification(id: string): Promise<void> {
   if (!SUPABASE_ENABLED || !supabase) return;
   const { error } = await supabase.rpc("admin_delete", {
     p_session_token: token(),
-    p_table: "notifications",
+    p_table: "admin_notifications",
     p_id: id,
     p_min_role: "support",
   });
@@ -159,7 +159,7 @@ export function useTopNotifications(limit = 5) {
       if (!SUPABASE_ENABLED || !supabase) return [];
       const { data, error } = await supabase.rpc("admin_select", {
         p_session_token: token(),
-        p_table: "notifications",
+        p_table: "admin_notifications",
         p_select: "*",
         p_order_col: "created_at",
         p_order_dir: "desc",

@@ -72,32 +72,36 @@ export function SystemStatus() {
   if (isLoading) return <div className="p-6"><PageHeader title="System Status" description="Platform health and performance metrics" /><LoadingState count={6} /></div>;
 
   return (
-    <div className="p-6">
-      <PageHeader title="System Status" description="Platform health and performance metrics">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Last updated: {lastRefresh.toLocaleTimeString()}</span>
-          <Button variant="outline" size="sm" onClick={handleRefresh}><RefreshCw className="h-3.5 w-3.5 mr-1" />Refresh</Button>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-emerald-50/85 via-card to-lime-50/70 dark:from-emerald-950/30 dark:via-card dark:to-lime-950/20 p-6 shadow-xs space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="text-xs font-medium text-muted-foreground">Updated {lastRefresh.toLocaleTimeString()}</span>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">SYSTEM STATUS</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Platform health score and live service checks</p>
+          </div>
+          <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={handleRefresh}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Refresh
+          </Button>
         </div>
-      </PageHeader>
 
-      <Card className="mb-6">
-        <CardContent className="flex items-center gap-4 p-6">
-          <div className={cn("flex h-16 w-16 items-center justify-center rounded-full",
+        <div className="flex items-center gap-4 rounded-2xl border border-border/70 bg-background/85 p-5">
+          <div className={cn("flex h-14 w-14 items-center justify-center rounded-full",
             healthScore === null ? "bg-muted" : healthScore >= 90 ? "bg-success/10" : healthScore >= 70 ? "bg-warning/10" : "bg-destructive/10")}>
-            <Activity className={cn("h-8 w-8", healthScore === null ? "text-muted-foreground" : healthScore >= 90 ? "text-success" : healthScore >= 70 ? "text-warning" : "text-destructive")} />
+            <Activity className={cn("h-7 w-7", healthScore === null ? "text-muted-foreground" : healthScore >= 90 ? "text-success" : healthScore >= 70 ? "text-warning" : "text-destructive")} />
           </div>
           <div>
-            <p className="text-3xl font-bold">{healthScore === null ? "—" : `${healthScore}%`}</p>
-            <p className="text-sm text-muted-foreground">Overall Health Score</p>
+            <p className="text-3xl font-semibold tabular-nums">{healthScore === null ? "—" : `${healthScore}%`}</p>
+            <p className="text-xs text-muted-foreground">Overall Health Score</p>
           </div>
           <Badge
             variant={healthScore === null ? "secondary" : healthScore >= 90 && !anyDegraded && !anyOutage ? "success" : healthScore >= 70 && !anyOutage ? "warning" : "destructive"}
-            className="ml-auto"
+            className="ml-auto rounded-full"
           >
             {healthLabel}
           </Badge>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Card>

@@ -2640,55 +2640,62 @@ export function UserDetail() {
   const activeLegacySub = subscriptions?.find((s) => s.status === "active");
   const activePlanLabel = activeBillingPlanName || activeLegacySub?.plan || null;
 
-  return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <Button variant="ghost" size="sm" onClick={handleBack}>
-          <ArrowLeft className="mr-1.5 h-4 w-4" /> Back to Users
-        </Button>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void navigator.clipboard?.writeText(profile.user_id || profile.id);
-              toast.success("Copied User ID");
-            }}
-          >
-            <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy ID
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleExportUserJson}>
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export JSON
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!profile.user_id || refreshingChats || refreshingAudit}
-            onClick={() => Promise.all([refreshChats(), refreshAudit()])}
-          >
-            <RefreshCcw className={`mr-1.5 h-4 w-4 ${refreshingChats || refreshingAudit ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-        </div>
-        {canManage && (
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" className="text-destructive" onClick={handleDelete}>
-              <Trash2 className="mr-1.5 h-4 w-4" /> Delete
-            </Button>
-            <Button variant="outline" size="sm" className="text-destructive" onClick={handleBan}>
-              <Ban className="mr-1.5 h-4 w-4" /> Ban
-            </Button>
-          </div>
-        )}
-      </div>
+  const isSubscribed = Boolean(activePlanLabel);
+  const isAdminAccount = Boolean(adminMatch?.[0]);
+  const hasActivity = summary.pages > 0 || summary.chats > 0;
+  const engagementScore = Math.min(100, Math.round(25 + (hasActivity ? 25 : 0) + (isSubscribed ? 25 : 0) + Math.min(25, summary.audit)));
 
-      {/* Profile header */}
-      <Card>
-        <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center gap-5">
+  return (
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      {/* Sales-Hub style top command bar + spotlight header */}
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-r from-lime-100/75 via-amber-50/45 to-card dark:from-lime-950/30 dark:via-card dark:to-card p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="outline" size="sm" className="h-8 rounded-full bg-background/90 text-xs" onClick={handleBack}>
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Users
+          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-full bg-background/90 text-xs"
+              onClick={() => {
+                void navigator.clipboard?.writeText(profile.user_id || profile.id);
+                toast.success("Copied User ID");
+              }}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy ID
+            </Button>
+            <Button variant="outline" size="sm" className="h-8 rounded-full bg-background/90 text-xs" onClick={handleExportUserJson}>
+              <Download className="mr-1.5 h-3.5 w-3.5" /> Export JSON
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-full bg-background/90 text-xs"
+              disabled={!profile.user_id || refreshingChats || refreshingAudit}
+              onClick={() => Promise.all([refreshChats(), refreshAudit()])}
+            >
+              <RefreshCcw className={`mr-1.5 h-3.5 w-3.5 ${refreshingChats || refreshingAudit ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+            {canManage && (
+              <>
+                <Button variant="outline" size="sm" className="h-8 rounded-full bg-background/90 text-xs text-destructive" onClick={handleDelete}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
+                </Button>
+                <Button variant="outline" size="sm" className="h-8 rounded-full bg-background/90 text-xs text-destructive" onClick={handleBan}>
+                  <Ban className="mr-1.5 h-3.5 w-3.5" /> Ban
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col lg:flex-row lg:items-center gap-5">
           <AvatarManager profile={profile} canManage={canEditProfile} />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold">{profile.user_name || "Unnamed"}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">{profile.user_name || "Unnamed"}</h1>
               <RoleBadge profile={profile} adminMatch={adminMatch} />
               {activePlanLabel ? (
                 <Badge variant="secondary" className="text-[10px]">Plan · {activePlanLabel}</Badge>
@@ -2697,45 +2704,59 @@ export function UserDetail() {
               )}
             </div>
             <p className="text-sm text-muted-foreground">{profile.email || "No email"}</p>
-            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-              <div className="flex items-center gap-2">
-                <AtSign className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground">{profile.username || "—"}</span>
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <AtSign className="h-3.5 w-3.5" />
+                <span className="truncate">{profile.username || "—"}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground">{profile.created_at ? formatRelativeTime(profile.created_at) : "—"}</span>
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <Calendar className="h-3.5 w-3.5" />
+                <span>{profile.created_at ? formatRelativeTime(profile.created_at) : "—"}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground">{profile.updated_at ? formatRelativeTime(profile.updated_at) : "—"}</span>
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <Activity className="h-3.5 w-3.5" />
+                <span>{profile.updated_at ? formatRelativeTime(profile.updated_at) : "—"}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <UserIcon className="h-4 w-4 text-muted-foreground" />
-                <span className="text-muted-foreground font-mono text-xs truncate">{profile.user_id}</span>
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <UserIcon className="h-3.5 w-3.5" />
+                <span className="font-mono truncate">{profile.user_id}</span>
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-4 shrink-0 text-center">
-            <div>
-              <p className="text-2xl font-bold">{summary.pages}</p>
-              <p className="text-[10px] text-muted-foreground">Pages</p>
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{summary.chats}</p>
-              <p className="text-[10px] text-muted-foreground">Chats</p>
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{summary.audit}</p>
-              <p className="text-[10px] text-muted-foreground">Events</p>
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{summary.subscriptions}</p>
-              <p className="text-[10px] text-muted-foreground">Subs</p>
+
+          <div className="rounded-2xl border border-border/70 bg-background/85 px-5 py-3.5 text-center shrink-0">
+            <p className="text-[11px] font-medium text-muted-foreground">Engagement Score</p>
+            <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{engagementScore}</p>
+            <div className="mt-1.5 grid grid-cols-4 gap-3 text-[11px] text-muted-foreground tabular-nums">
+              <span>{summary.pages} pg</span>
+              <span>{summary.chats} ai</span>
+              <span>{summary.audit} ev</span>
+              <span>{summary.subscriptions} sub</span>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+
+        {/* Stepped lifecycle stage bar */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { label: "Account Created", done: true },
+            { label: "Active Workspace", done: hasActivity },
+            { label: "Paid Plan", done: isSubscribed },
+            { label: "Admin Privileges", done: isAdminAccount },
+          ].map((stage) => (
+            <div
+              key={stage.label}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-medium text-center ${
+                stage.done
+                  ? "bg-teal-600 text-white"
+                  : "bg-background/75 text-muted-foreground border border-border/60"
+              }`}
+            >
+              {stage.label}
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Location */}
       <LocationCard profile={profile} />

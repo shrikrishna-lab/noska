@@ -359,53 +359,152 @@ export function Users() {
     );
   }
 
+  const recentUsers = (users ?? []).slice(0, 4);
+
   return (
-    <div className="p-6 space-y-5">
-      <PageHeader title="Users" description="Manage all platform users — roles, bans, exports, and full user inspector">
-        <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={filteredUsers.length === 0}>
-          <Download className="h-3.5 w-3.5 mr-1.5" /> Export CSV
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Users</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage platform accounts, roles, bans, and user profiles</p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleExportCsv}
+          disabled={filteredUsers.length === 0}
+          className="h-9 rounded-full bg-foreground px-4 text-xs font-medium text-background hover:bg-foreground/90 hover:text-background"
+        >
+          <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
         </Button>
-      </PageHeader>
-
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><UsersIcon className="h-3.5 w-3.5" />Total Users</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.total}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><UserCheck className="h-3.5 w-3.5 text-emerald-500" />Active</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.active}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Ban className="h-3.5 w-3.5 text-rose-500" />Banned</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.banned}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5 text-blue-500" />Last 7 Days</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.recent}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-amber-500" />Special Roles</div><p className="mt-1 text-2xl font-bold tabular-nums">{stats.elevated}</p></CardContent></Card>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {([
-          { id: "all", label: "All" },
-          { id: "active", label: "Active" },
-          { id: "banned", label: "Banned" },
-          { id: "with_email", label: "With Email" },
-          { id: "no_email", label: "No Email" },
-          { id: "special_role", label: "Special Roles" },
-        ] as const).map((item) => (
-          <Button
-            key={item.id}
-            size="sm"
-            variant={filter === item.id ? "default" : "outline"}
-            className="h-7 text-xs"
-            onClick={() => setFilter(item.id)}
-          >
-            {item.label}
-          </Button>
-        ))}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: "Total Users", value: stats.total, sub: `${stats.recent} joined in 7 days`, icon: UsersIcon, tone: "bg-indigo-500/12 text-indigo-600" },
+          { label: "Active Accounts", value: stats.active, sub: "In good standing", icon: UserCheck, tone: "bg-emerald-500/12 text-emerald-600" },
+          { label: "Banned Accounts", value: stats.banned, sub: "Restricted access", icon: Ban, tone: "bg-rose-500/12 text-rose-600" },
+          { label: "Special Roles", value: stats.elevated, sub: "Elevated permissions", icon: ShieldCheck, tone: "bg-amber-500/12 text-amber-600" },
+        ].map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${k.tone}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
+              </div>
+              <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-foreground">{k.value}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{k.sub}</p>
+            </div>
+          );
+        })}
       </div>
 
-      {filteredUsers.length > 0 ? (
-        <DataTable
-          columns={[...columns, actionColumn]}
-          data={filteredUsers}
-          searchPlaceholder="Search users by name, email, username..."
-          onRowClick={(row) => navigate(`/users/${row.id}`)}
-        />
-      ) : (
-        <EmptyState title="No matching users" description="Try another filter or wait for users to sign up." />
-      )}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs xl:col-span-8">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Recent Signups</h2>
+              <p className="text-xs text-muted-foreground">Latest accounts registered on the platform</p>
+            </div>
+            <Badge variant="outline" className="rounded-full text-[11px] font-normal tabular-nums">{stats.recent} this week</Badge>
+          </div>
+          {recentUsers.length > 0 ? (
+            <div className="space-y-2.5">
+              {recentUsers.map((u) => {
+                const isBanned = bannedMap.has(u.id);
+                const label = u.user_name || u.username || u.email || "Unknown user";
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => navigate(`/users/${u.id}`)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
+                        {label.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">{label}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{u.email || "No email"}</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge variant={isBanned ? "destructive" : "secondary"} className="text-[10px] capitalize">
+                        {isBanned ? "Banned" : u.role || "user"}
+                      </Badge>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-xs text-muted-foreground">No users registered yet.</p>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-3 xl:col-span-4">
+          <h2 className="text-sm font-semibold text-foreground">Directory Highlights</h2>
+          <div className="rounded-2xl bg-indigo-50/75 dark:bg-indigo-950/25 p-3.5">
+            <p className="text-xs font-semibold text-foreground">New Signups (7d)</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">{stats.recent}</span> accounts created in the last 7 days.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-emerald-50/75 dark:bg-emerald-950/25 p-3.5">
+            <p className="text-xs font-semibold text-foreground">Elevated Access</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">{stats.elevated}</span> users hold non-standard platform roles.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-rose-50/75 dark:bg-rose-950/25 p-3.5">
+            <p className="text-xs font-semibold text-foreground">Moderation Status</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">{stats.banned}</span> banned {stats.banned === 1 ? "account" : "accounts"} currently enforced.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-foreground">User Directory</h2>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              { id: "all", label: "All" },
+              { id: "active", label: "Active" },
+              { id: "banned", label: "Banned" },
+              { id: "with_email", label: "With Email" },
+              { id: "no_email", label: "No Email" },
+              { id: "special_role", label: "Special Roles" },
+            ] as const).map((item) => (
+              <Button
+                key={item.id}
+                size="sm"
+                variant={filter === item.id ? "default" : "outline"}
+                className="h-7 rounded-full text-xs"
+                onClick={() => setFilter(item.id)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {filteredUsers.length > 0 ? (
+          <DataTable
+            columns={[...columns, actionColumn]}
+            data={filteredUsers}
+            searchPlaceholder="Search users by name, email, username..."
+            onRowClick={(row) => navigate(`/users/${row.id}`)}
+          />
+        ) : (
+          <EmptyState title="No matching users" description="Try another filter or wait for users to sign up." />
+        )}
+      </div>
 
       {roleTarget && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setRoleTarget(null)}>

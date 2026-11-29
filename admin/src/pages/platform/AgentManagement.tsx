@@ -55,32 +55,57 @@ export default function AgentManagement() {
     }
   };
 
+  const activeAutomations = automations.filter((a) => Boolean(a.enabled)).length;
+
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Agent Management"
-        description="Monitor registered agents & automations, execution permissions, live runs, approval queue, and event logs."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
+      <div className="rounded-3xl border border-border/80 bg-gradient-to-br from-amber-50/80 via-card to-stone-50 dark:from-amber-950/25 dark:via-card dark:to-card p-6 shadow-xs space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Agent Management</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Registered agents, execution permissions, live runs, approval queue, and event logs
+            </p>
+          </div>
+          <Button variant="outline" size="sm" className="h-9 rounded-full bg-background/90 px-4 text-xs" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-        }
-      />
+        </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b pb-3">
-        {TABS.map((t) => (
-          <Button
-            key={t.id}
-            variant={activeTab === t.id ? "default" : "ghost"}
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => navigate(t.path)}
-          >
-            <t.icon className="mr-1.5 h-3.5 w-3.5" />
-            {t.label}
-          </Button>
-        ))}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl bg-zinc-900 px-4 py-3 text-white">
+            <p className="text-[11px] text-white/70">Registered Agents</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{automations.length}</p>
+          </div>
+          <div className="rounded-2xl bg-amber-300 px-4 py-3 text-zinc-950">
+            <p className="text-[11px] text-zinc-800">Active Automations</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{activeAutomations}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/85 px-4 py-3">
+            <p className="text-[11px] text-muted-foreground">Recent Runs</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{agentRuns.length}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/85 px-4 py-3">
+            <p className="text-[11px] text-muted-foreground">Execution Queue</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{queue.length}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((t) => (
+            <Button
+              key={t.id}
+              variant={activeTab === t.id ? "default" : "outline"}
+              size="sm"
+              className="h-8 rounded-full text-xs"
+              onClick={() => navigate(t.path)}
+            >
+              <t.icon className="mr-1.5 h-3.5 w-3.5" />
+              {t.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading agent telemetry...</p>}
