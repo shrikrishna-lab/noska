@@ -17,7 +17,7 @@ import {
   FileCode2, Tag, PackageOpen, AlertTriangle, ShieldCheck, Sparkles,
   Zap, Wrench, AlertOctagon, Lightbulb, Trash2, RotateCcw, Globe, Eye, X, CheckCircle2 as PassIcon, AlertTriangle as WarnIcon, XCircle as FailIcon, HelpCircle as UnknownIcon, ShieldCheck as PreIcon,
   GitBranch as GitBranchIcon,
-  Smartphone, Copy, Link2, Search, ChevronDown, ChevronUp, Download, Monitor, Laptop, Terminal, Check, Plus,
+  Smartphone, Copy, Link2, Search, ChevronDown, ChevronUp, Download, Monitor, Laptop, Terminal, Check, Plus, ArrowUp,
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, CartesianGrid,
@@ -1995,58 +1995,82 @@ export function ReleasesPage() {
           const suspectFiles = [...new Set(activePlaybooks.flatMap((pb) => pb.suspectFiles))];
           const preflightFails = (preflight?.checks ?? []).filter((c) => c.status === "fail" || c.status === "warn");
 
-          const sections: string[] = [
-            `[${modeHeader.label.toUpperCase()} · Prompt #${nonce}]`,
-            `Resolve this Noska release / DevOps issue in workspace "d:\\company stuff\\Noska V1.1" (branch: ${status.branch}):`,
+          const taskVerb =
+            promptMode === "root_cause"
+              ? "Diagnose and fix the root cause of this Noska release issue"
+              : promptMode === "cicd_devops"
+                ? "Audit and harden the CI/CD pipeline, workflow matrix, and release automation for this issue"
+                : promptMode === "quick_triage"
+                  ? "Triage this release issue, identify the exact failing file and line range, and propose the minimal fix"
+                  : "Run a thorough pre-release readiness audit across version sync, signing, workflows, and edge functions";
+
+          const blocks: string[] = [
+            `You are a senior release and DevOps engineer working in workspace "d:\\company stuff\\Noska V1.1" on branch "${status.branch}" (Revision #${nonce}).`,
             "",
-            `ISSUE: ${activeIssue ? activeIssue.title : "Custom release / CI-CD issue"}`,
-            `SOURCE: ${activeIssue ? activeIssue.source : "Admin Releases"}`,
-            `DETAILS: ${customIssueText.trim() || activeIssue?.detail || "Describe the error or paste build logs here."}`,
-            activeIssue?.url ? `REFERENCE URL: ${activeIssue.url}` : "",
+            `${taskVerb}. Inspect the exact failing code or configuration before editing so the fix addresses the underlying cause rather than a symptom. Preserve all existing release, signing, and CI checks because production desktop updates and multi-platform builds depend on them.`,
+            "",
+            "<issue>",
+            `Title: ${activeIssue ? activeIssue.title : "Custom release / CI-CD issue"}`,
+            `Source: ${activeIssue ? activeIssue.source : "Admin Releases"}`,
+            `Details: ${customIssueText.trim() || activeIssue?.detail || "Describe the error or paste build logs here."}`,
+            ...(activeIssue?.url ? [`Reference URL: ${activeIssue.url}`] : []),
+            "</issue>",
           ];
 
           if (includeJobs && jobBreakdownLines.length > 0) {
-            sections.push("", "FAILED JOBS & STEPS (from GitHub Actions):", ...jobBreakdownLines);
+            blocks.push("", "<failed_jobs>", ...jobBreakdownLines, "</failed_jobs>");
           }
 
           if (includePlaybook && activePlaybooks.length > 0) {
-            sections.push(
+            blocks.push(
               "",
-              "DEVOPS / CI-CD INTELLIGENCE & SUSPECT FILES:",
-              ...activePlaybooks.map((pb) => `- [${pb.label}] ${pb.diagnosis}`),
+              "<devops_playbook>",
+              ...activePlaybooks.map((pb) => `- ${pb.label}: ${pb.diagnosis}`),
               `Suspect files: ${suspectFiles.join(", ")}`,
-              ...activePlaybooks.flatMap((pb) => pb.steps.map((s) => `  * ${s}`)),
+              "Suggested checks:",
+              ...activePlaybooks.flatMap((pb) => pb.steps.map((s) => `  - ${s}`)),
+              "</devops_playbook>",
             );
           }
 
           if (includeContext) {
-            sections.push(
+            blocks.push(
               "",
-              "REPO & RELEASE CONTEXT:",
-              `- Branch: ${status.branch} | Repo version: ${status.currentVersion ?? "unknown"} | Target platforms: ${targetPlatforms.join(", ")}`,
+              "<repo_context>",
+              `Branch: ${status.branch} | Repo version: ${status.currentVersion ?? "unknown"} | Target platforms: ${targetPlatforms.join(", ")}`,
               preflightFails.length > 0
-                ? `- Active preflight alerts (${preflightFails.length}): ${preflightFails.slice(0, 4).map((c) => `${c.label} [${c.status}]`).join("; ")}`
-                : "- Preflight status: no blocking alerts loaded",
+                ? `Active preflight alerts (${preflightFails.length}): ${preflightFails.slice(0, 4).map((c) => `${c.label} [${c.status}]`).join("; ")}`
+                : "Preflight status: no blocking alerts loaded",
+              "</repo_context>",
             );
           }
 
           if (additionalInstructions.trim()) {
-            sections.push("", "ADDITIONAL INSTRUCTIONS:", additionalInstructions.trim());
+            blocks.push("", "<additional_instructions>", additionalInstructions.trim(), "</additional_instructions>");
           }
 
-          sections.push(
+          if (skillLines) {
+            blocks.push(
+              "",
+              "<skills>",
+              "Read and follow these workspace skill instructions before making changes:",
+              skillLines,
+              "</skills>",
+            );
+          }
+
+          blocks.push(
             "",
-            "REQUIRED SKILLS TO FOLLOW:",
-            skillLines || "- Follow repository conventions and verify cleanly.",
-            "",
-            "EXECUTION & VERIFICATION:",
-            `1. Mode: ${modeHeader.label} — ${modeHeader.summary}`,
-            "2. Read only targeted line ranges of the failing files/workflows before editing.",
-            "3. Keep existing functionality intact and never bypass security/signing/CI checks.",
-            `4. ${verifyCommandText} Report only directly observed results.`,
+            "<success_criteria>",
+            `1. Scope: ${modeHeader.summary}`,
+            "2. Read targeted line ranges in the suspect files before editing, and keep changes surgical so unrelated behavior stays intact.",
+            `3. Verification (${verifyLevel}): ${verifyCommandText}`,
+            "4. Confirm before running irreversible remote actions (such as pushing release tags or deleting published releases) unless explicitly requested.",
+            "5. Output: Summarize the root cause, the exact files changed, and only the verification results directly observed after your final edit.",
+            "</success_criteria>",
           );
 
-          return sections.filter((line) => line !== undefined && line !== null).join("\n");
+          return blocks.join("\n");
         };
 
         const computedPrompt = buildPromptText(promptNonce);
@@ -2098,70 +2122,249 @@ export function ReleasesPage() {
           setSelectedSkills((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
         };
 
+        const koiMakingRoom = customIssueText.trim().length > 0;
+        const koiSprites: Array<{
+          id: string;
+          pos: string;
+          driftX: number;
+          driftY: number;
+          palette: string;
+          rows: string[];
+        }> = [
+          {
+            id: "koi-tl",
+            pos: "left-4 top-3 sm:left-8 sm:top-4",
+            driftX: -22,
+            driftY: -12,
+            palette: "text-zinc-600 dark:text-zinc-400",
+            rows: [
+              "  ░▒▓█▓▒░  ",
+              "░▒▓█▒▒▓█▓▒░",
+              "  ▒▓▓█▓▓▒  ",
+              "   ░▒▓▒░   ",
+            ],
+          },
+          {
+            id: "koi-tr",
+            pos: "right-6 top-2 sm:right-14 sm:top-3",
+            driftX: 24,
+            driftY: -14,
+            palette: "text-orange-600/80 dark:text-orange-400/80",
+            rows: [
+              "    ░▒▓▓█▓▒░     ",
+              "░▒▓██▓▓██▓█▓▒▒░  ",
+              "  ░▒▓████▓▒░  ░▒ ",
+              "    ░▒▓▓▒░       ",
+            ],
+          },
+          {
+            id: "koi-bl",
+            pos: "left-8 bottom-2 sm:left-20 sm:bottom-3",
+            driftX: -26,
+            driftY: 14,
+            palette: "text-red-500/75 dark:text-red-400/75",
+            rows: [
+              "     ░▒▓█▓▒░  ░  ",
+              " ░▒▓███▓▓█▓▒░▒▓  ",
+              "  ░▒▓▓█▓▓▒░      ",
+            ],
+          },
+          {
+            id: "koi-br",
+            pos: "right-8 bottom-2 sm:right-20 sm:bottom-3",
+            driftX: 22,
+            driftY: 16,
+            palette: "text-amber-600/80 dark:text-amber-400/80",
+            rows: [
+              "  ░▒▓█▓▒░  ",
+              " ▒▓█████▓▒ ",
+              " ░▒▓███▓▒░ ",
+              "   ░▒▓▒░   ",
+            ],
+          },
+        ];
+
+        const pondQuickPrompts: Array<{ label: string; apply: () => void }> = [
+          {
+            label: "Diagnose latest failure",
+            apply: () => {
+              if (detectedIssues[0]) setBrainIssue(detectedIssues[0]);
+              setPromptMode("root_cause");
+              setPromptEditedManually(false);
+              handleGeneratePrompt(true);
+            },
+          },
+          {
+            label: "Audit platform matrix",
+            apply: () => {
+              setCustomIssueText("Verify Windows-only release trigger does not spawn macOS or Linux jobs in release-desktop.yml");
+              setPromptMode("cicd_devops");
+              setPromptEditedManually(false);
+              handleGeneratePrompt(true);
+            },
+          },
+          {
+            label: "Pre-release audit",
+            apply: () => {
+              setCustomIssueText("Run full pre-release audit across version sync, updater pubkey, cargo lock, and edge functions");
+              setPromptMode("pre_release");
+              setPromptEditedManually(false);
+              handleGeneratePrompt(true);
+            },
+          },
+        ];
+
         return (
-          <Card id="release-ai-brain" className="rounded-2xl border-border/80 shadow-2xs">
-            <CardHeader className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-lime-300 dark:bg-zinc-100 dark:text-zinc-900">
-                  <Sparkles className="h-4 w-4" />
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="text-base font-semibold">Release AI Brain — DevOps &amp; Agent Prompt Studio</CardTitle>
-                    <Badge variant="outline" className="text-[10px]">
-                      {matchedPlaybooks.length > 0 ? `${matchedPlaybooks.length} DevOps Playbook${matchedPlaybooks.length > 1 ? "s" : ""} Matched` : "CI/CD Trained"}
-                    </Badge>
+          <Card id="release-ai-brain" className="rounded-2xl border-border/80 shadow-2xs overflow-hidden">
+            {/* Ask-the-pond hero composer */}
+            <div
+              className="relative overflow-hidden border-b px-4 py-8 sm:px-8 sm:py-10"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, rgba(120,120,120,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,120,120,0.07) 1px, transparent 1px)",
+                backgroundSize: "18px 18px",
+              }}
+            >
+              {/* Floating ASCII-matrix koi fish that part when typing */}
+              <div className="pointer-events-none absolute inset-0 select-none overflow-hidden" aria-hidden="true">
+                {koiSprites.map((koi, idx) => (
+                  <motion.pre
+                    key={koi.id}
+                    animate={{
+                      x: koiMakingRoom ? koi.driftX : [0, idx % 2 === 0 ? 6 : -6, 0],
+                      y: koiMakingRoom ? koi.driftY : [0, idx % 2 === 0 ? -4 : 4, 0],
+                      opacity: koiMakingRoom ? 0.35 : 0.78,
+                    }}
+                    transition={
+                      koiMakingRoom
+                        ? { duration: 0.35, ease: "easeOut" }
+                        : { duration: 5 + idx * 1.1, repeat: Infinity, ease: "easeInOut" }
+                    }
+                    className={`absolute font-mono text-[9px] leading-[1.05] tracking-[0.12em] ${koi.pos} ${koi.palette}`}
+                  >
+                    {koi.rows.join("\n")}
+                  </motion.pre>
+                ))}
+              </div>
+
+              <div className="relative z-10 mx-auto max-w-2xl text-center">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border bg-background/85 px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground backdrop-blur-xs">
+                  <Sparkles className="h-3 w-3 text-amber-500" />
+                  {matchedPlaybooks.length > 0
+                    ? `${matchedPlaybooks.length} DevOps Playbook${matchedPlaybooks.length > 1 ? "s" : ""} Matched`
+                    : "CI/CD Trained · DevOps Prompt Studio"}
+                </div>
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                  Ask the Release Brain.
+                </h2>
+
+                {/* Elevated composer box */}
+                <div className="mt-5 rounded-2xl border border-border/90 bg-background/95 p-3 text-left shadow-sm backdrop-blur-xs transition-shadow focus-within:border-foreground/40 focus-within:shadow-md">
+                  <textarea
+                    rows={2}
+                    value={customIssueText}
+                    onChange={(e) => {
+                      setCustomIssueText(e.target.value);
+                      setPromptEditedManually(false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setCustomIssueText("");
+                        setPromptEditedManually(false);
+                      } else if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleGeneratePrompt(true);
+                      }
+                    }}
+                    placeholder="Start typing — they'll make room... (paste compiler error, CI log, or describe an issue)"
+                    className="w-full resize-none border-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+                  />
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-muted-foreground/80">
+                      esc clear · ↵ generate
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleGeneratePrompt(true)}
+                      title="Generate & refresh agent prompt"
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105 active:scale-95"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Auto-diagnoses failed jobs, matrix rules &amp; Rust/Tauri/Supabase errors to build copy-ready agent fix prompts
-                  </p>
+                </div>
+
+                {/* Quick-prompt pills */}
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                  {pondQuickPrompts.map((qp) => (
+                    <button
+                      key={qp.label}
+                      type="button"
+                      onClick={qp.apply}
+                      className="rounded-full border border-border/80 bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-2xs transition-colors hover:border-foreground/40 hover:text-foreground"
+                    >
+                      {qp.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+            </div>
+
+            {/* Action toolbar */}
+            <CardHeader className="flex flex-col gap-3 border-b bg-muted/15 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Wrench className="h-3.5 w-3.5 text-amber-500" />
+                <span>
+                  Active issue: <strong className="text-foreground">{activeIssue?.title ?? "Custom / Manual"}</strong>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <div className="inline-flex items-center rounded-full border bg-background p-0.5 shadow-2xs">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 rounded-full px-2.5 text-xs"
+                    onClick={() => handleGeneratePrompt(false)}
+                  >
+                    <Zap className="mr-1 h-3.5 w-3.5" />
+                    Generate
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 rounded-full px-2.5 text-xs"
+                    onClick={() => handleGeneratePrompt(true)}
+                  >
+                    <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                    Regenerate
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 rounded-full px-2.5 text-xs"
+                    onClick={handleDownloadPrompt}
+                  >
+                    <Download className="mr-1 h-3.5 w-3.5" />
+                    .md
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 rounded-full px-2 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={handleResetBrain}
+                    title="Reset AI Brain options"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
-                  className="h-8 rounded-full px-3 text-xs"
-                  onClick={() => handleGeneratePrompt(false)}
-                >
-                  <Zap className="mr-1.5 h-3.5 w-3.5" />
-                  Generate Prompt
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-8 rounded-full px-3 text-xs"
-                  onClick={() => handleGeneratePrompt(true)}
-                >
-                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                  Regenerate
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-8 rounded-full px-3 text-xs"
-                  onClick={handleDownloadPrompt}
-                >
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
-                  Export .md
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 rounded-full px-2.5 text-xs text-muted-foreground"
-                  onClick={handleResetBrain}
-                >
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                  Reset
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 rounded-full bg-foreground px-4 text-xs text-background hover:bg-foreground/90"
+                  className="h-8 rounded-full bg-foreground px-4 text-xs font-medium text-background hover:bg-foreground/90"
                   onClick={handleCopyPrompt}
                 >
                   {copiedPrompt ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
@@ -2169,18 +2372,28 @@ export function ReleasesPage() {
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="grid gap-5 pt-5 lg:grid-cols-12">
+            <CardContent className="grid gap-5 bg-muted/20 p-4 sm:p-5 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-5">
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold">Detected Issues ({detectedIssues.length})</Label>
+                {/* Detected Issues Card */}
+                <div className="rounded-2xl border border-border/70 bg-background p-3.5 shadow-2xs">
+                  <div className="mb-2.5 flex items-center justify-between px-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold tracking-tight text-foreground">Detected Issues</span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                        {detectedIssues.length}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-muted-foreground">Click to load</span>
+                  </div>
                   {detectedIssues.length === 0 ? (
-                    <div className="rounded-xl border border-dashed bg-muted/20 p-3 text-xs text-muted-foreground">
-                      No failed runs or preflight warnings right now. Describe any DevOps/release issue below.
+                    <div className="rounded-xl border border-dashed bg-muted/15 p-3.5 text-xs text-muted-foreground">
+                      No failed runs or preflight warnings right now. Type any DevOps/release issue above.
                     </div>
                   ) : (
-                    <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                    <div className="max-h-56 divide-y divide-border/50 overflow-y-auto rounded-xl border border-border/60">
                       {detectedIssues.map((iss) => {
                         const isSelected = activeIssue?.id === iss.id;
+                        const isFailure = iss.title.toLowerCase().includes("failed");
                         return (
                           <button
                             key={iss.id}
@@ -2190,15 +2403,26 @@ export function ReleasesPage() {
                               setCustomIssueText("");
                               setPromptEditedManually(false);
                             }}
-                            className={`w-full rounded-xl border p-2.5 text-left transition-colors ${
-                              isSelected ? "border-foreground bg-muted/60" : "border-border/70 bg-background hover:bg-muted/30"
+                            className={`flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors ${
+                              isSelected ? "bg-muted/60" : "bg-background hover:bg-muted/25"
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate text-xs font-semibold text-foreground">{iss.title}</span>
-                              <Badge variant="outline" className="shrink-0 text-[10px]">{iss.source}</Badge>
+                            <span
+                              className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                                isFailure ? "bg-red-500" : "bg-amber-500"
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-xs font-medium text-foreground">{iss.title}</span>
+                                <span className="shrink-0 rounded-full border border-border/70 bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground">
+                                  {iss.source}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                                {iss.detail}
+                              </p>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{iss.detail}</p>
                           </button>
                         );
                       })}
@@ -2206,168 +2430,217 @@ export function ReleasesPage() {
                   )}
                 </div>
 
-                {/* DevOps AI Diagnosis preview */}
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
+                {/* DevOps Diagnosis Card */}
+                <div className="rounded-2xl border border-border/70 bg-background p-4 shadow-2xs space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
-                      <Wrench className="h-3.5 w-3.5 text-amber-500" />
-                      AI DevOps Diagnosis ({activePlaybooks[0]?.label})
-                    </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                        <Wrench className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                          Playbook Diagnosis
+                        </p>
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          {activePlaybooks[0]?.label}
+                        </p>
+                      </div>
+                    </div>
                     {brainJobsLoading && (
-                      <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" /> Loading jobs...
+                      <span className="shrink-0 text-[10px] text-muted-foreground flex items-center gap-1">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Loading jobs
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
                     {activePlaybooks[0]?.diagnosis}
                   </p>
-                  {jobBreakdownLines.length > 0 && (
-                    <div className="pt-1 border-t border-amber-500/20 space-y-0.5">
-                      {jobBreakdownLines.map((line, i) => (
-                        <p key={i} className="text-[10px] font-mono text-red-600 dark:text-red-400 truncate" title={line}>
-                          {line}
-                        </p>
+                  {activePlaybooks[0]?.suspectFiles && activePlaybooks[0].suspectFiles.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {activePlaybooks[0].suspectFiles.map((f) => (
+                        <span
+                          key={f}
+                          className="rounded-md border border-border/70 bg-muted/35 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                        >
+                          {f}
+                        </span>
                       ))}
+                    </div>
+                  )}
+                  {failedRunJobs.length > 0 && (
+                    <div className="space-y-1.5 border-t border-border/60 pt-2.5">
+                      {failedRunJobs.map((job) => {
+                        const badSteps = (job.steps ?? []).filter(
+                          (s) => s.conclusion === "failure" || s.conclusion === "timed_out",
+                        );
+                        return (
+                          <div
+                            key={job.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-red-500/20 bg-red-500/[0.04] px-2.5 py-1.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-mono text-[11px] font-medium text-red-600 dark:text-red-400">
+                                {job.name}
+                              </p>
+                              <p className="truncate text-[10px] text-muted-foreground">
+                                {badSteps.length > 0
+                                  ? badSteps.map((s) => `Step #${s.number}: ${s.name}`).join(" · ")
+                                  : `Status: ${job.conclusion ?? job.status}`}
+                              </p>
+                            </div>
+                            {job.html_url && (
+                              <a
+                                href={job.html_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-background px-2 py-0.5 text-[10px] font-medium text-foreground hover:bg-muted"
+                              >
+                                Logs <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Extra Error / Logs (optional)</Label>
-                  <Textarea
-                    rows={2}
-                    value={customIssueText}
-                    onChange={(e) => { setCustomIssueText(e.target.value); setPromptEditedManually(false); }}
-                    placeholder="Paste compiler error, GitHub Actions log line, or edge function error..."
-                    className="text-xs"
-                  />
-                </div>
+                {/* Instructions & Skills Card */}
+                <div className="rounded-2xl border border-border/70 bg-background p-4 shadow-2xs space-y-3.5">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-foreground">Additional Instructions</Label>
+                    <Textarea
+                      rows={2}
+                      value={additionalInstructions}
+                      onChange={(e) => { setAdditionalInstructions(e.target.value); setPromptEditedManually(false); }}
+                      placeholder="e.g. Only touch Windows workflow, deploy edge function after fixing, do not bump version..."
+                      className="rounded-xl border-border/70 bg-muted/20 text-xs focus-visible:bg-background"
+                    />
+                  </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Additional Instructions (optional)</Label>
-                  <Textarea
-                    rows={2}
-                    value={additionalInstructions}
-                    onChange={(e) => { setAdditionalInstructions(e.target.value); setPromptEditedManually(false); }}
-                    placeholder="e.g. Only touch Windows workflow, deploy edge function after fixing, do not bump version..."
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold">Attach Agent Skills</Label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {AGENT_SKILLS_CATALOG.map((sk) => {
-                      const active = selectedSkills.includes(sk.id);
-                      return (
-                        <button
-                          key={sk.id}
-                          type="button"
-                          onClick={() => { toggleSkill(sk.id); setPromptEditedManually(false); }}
-                          title={sk.note}
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border ${
-                            active
-                              ? "border-foreground bg-foreground text-background"
-                              : "border-border bg-background text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {sk.label}
-                        </button>
-                      );
-                    })}
+                  <div className="space-y-2 border-t border-border/60 pt-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold text-foreground">Agent Skills</Label>
+                      <span className="text-[11px] text-muted-foreground">{selectedSkills.length} active</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {AGENT_SKILLS_CATALOG.map((sk) => {
+                        const active = selectedSkills.includes(sk.id);
+                        return (
+                          <button
+                            key={sk.id}
+                            type="button"
+                            onClick={() => { toggleSkill(sk.id); setPromptEditedManually(false); }}
+                            title={sk.note}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors border ${
+                              active
+                                ? "border-foreground/25 bg-muted text-foreground shadow-2xs"
+                                : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground"
+                            }`}
+                          >
+                            {active && <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />}
+                            {sk.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-3 lg:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 p-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-muted-foreground mr-1">Mode:</span>
-                    {(Object.keys(PROMPT_MODE_META) as PromptMode[]).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => { setPromptMode(mode); setPromptEditedManually(false); }}
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition-colors ${
-                          promptMode === mode
-                            ? "border-foreground bg-foreground text-background"
-                            : "border-border bg-background text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {PROMPT_MODE_META[mode].label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-muted-foreground mr-1">Verify:</span>
-                    {(["strict", "standard", "minimal"] as VerifyLevel[]).map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => { setVerifyLevel(lvl); setPromptEditedManually(false); }}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize border transition-colors ${
-                          verifyLevel === lvl
-                            ? "border-foreground bg-foreground text-background"
-                            : "border-border bg-background text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {lvl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <div className="flex flex-col lg:col-span-7">
+                <div className="flex flex-1 flex-col rounded-2xl border border-border/70 bg-background shadow-2xs overflow-hidden">
+                  {/* Segmented controls bar */}
+                  <div className="border-b border-border/60 bg-muted/15 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-border/70 bg-background p-0.5">
+                        {(Object.keys(PROMPT_MODE_META) as PromptMode[]).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => { setPromptMode(mode); setPromptEditedManually(false); }}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                              promptMode === mode
+                                ? "bg-foreground text-background shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {PROMPT_MODE_META[mode].label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="inline-flex items-center gap-0.5 rounded-full border border-border/70 bg-background p-0.5">
+                        {(["strict", "standard", "minimal"] as VerifyLevel[]).map((lvl) => (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => { setVerifyLevel(lvl); setPromptEditedManually(false); }}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-medium capitalize transition-colors ${
+                              verifyLevel === lvl
+                                ? "bg-muted text-foreground shadow-2xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {lvl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includePlaybook}
-                      onChange={(e) => { setIncludePlaybook(e.target.checked); setPromptEditedManually(false); }}
-                      className="rounded border-border"
-                    />
-                    Include DevOps Playbook
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeJobs}
-                      onChange={(e) => { setIncludeJobs(e.target.checked); setPromptEditedManually(false); }}
-                      className="rounded border-border"
-                    />
-                    Include Failed Jobs &amp; Steps
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeContext}
-                      onChange={(e) => { setIncludeContext(e.target.checked); setPromptEditedManually(false); }}
-                      className="rounded border-border"
-                    />
-                    Include Repo &amp; Preflight Context
-                  </label>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold">
-                      Generated Agent Prompt (Editable · {displayedPrompt.length} chars)
-                    </Label>
-                    {promptEditedManually && (
-                      <span className="text-[10px] text-amber-600 dark:text-amber-400">
-                        Manual edits active — click Regenerate to sync
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-medium text-muted-foreground mr-1">Context:</span>
+                      {([
+                        ["DevOps Playbook", includePlaybook, setIncludePlaybook],
+                        ["Failed Jobs & Steps", includeJobs, setIncludeJobs],
+                        ["Repo & Preflight", includeContext, setIncludeContext],
+                      ] as const).map(([label, checked, setter]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => {
+                            setter(!checked);
+                            setPromptEditedManually(false);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                            checked
+                              ? "border-border bg-background text-foreground font-medium shadow-2xs"
+                              : "border-transparent bg-transparent text-muted-foreground hover:bg-background/60"
+                          }`}
+                        >
+                          <Check className={`h-3 w-3 ${checked ? "text-emerald-600 dark:text-emerald-400" : "opacity-30"}`} />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <Textarea
-                    value={displayedPrompt}
-                    onChange={(e) => {
-                      setPromptDraft(e.target.value);
-                      setPromptEditedManually(true);
-                    }}
-                    rows={16}
-                    className="font-mono text-xs leading-relaxed bg-muted/25"
-                  />
+
+                  {/* Prompt editor paper */}
+                  <div className="flex flex-1 flex-col p-3.5">
+                    <Textarea
+                      value={displayedPrompt}
+                      onChange={(e) => {
+                        setPromptDraft(e.target.value);
+                        setPromptEditedManually(true);
+                      }}
+                      rows={20}
+                      className="min-h-[420px] flex-1 resize-none border-0 bg-transparent p-1 font-mono text-xs leading-relaxed text-foreground focus-visible:ring-0"
+                    />
+                  </div>
+
+                  {/* Quiet footer metadata */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/10 px-4 py-2 text-[11px] text-muted-foreground">
+                    <span>
+                      Prompt Architect · {PROMPT_MODE_META[promptMode].label} · Verify: <span className="capitalize">{verifyLevel}</span>
+                      {promptEditedManually && (
+                        <span className="ml-2 font-medium text-amber-600 dark:text-amber-400">
+                          · Manual edits active
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-mono text-[10px]">
+                      {displayedPrompt.length.toLocaleString()} chars
+                    </span>
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -2819,6 +3092,7 @@ function MobileReleasesPanel() {
   const activeRun = mobile.runs.find((r) => r.status === "in_progress" || r.status === "queued");
   const pipelineReady = mobile.workflowOnBranch && mobile.androidProject === "committed";
   const canTrigger = Boolean(mobile.currentVersion) && pipelineReady;
+  const draftCount = mobile.releases.filter((r) => r.draft).length;
 
   return (
     <div className="space-y-6">
@@ -2826,59 +3100,98 @@ function MobileReleasesPanel() {
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-3 rounded-xl border border-blue-500/30 bg-blue-500/5 px-4 py-3"
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/[0.06] px-4 py-3.5"
         >
-          <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
-          <div className="flex-1">
-            <p className="text-sm font-medium">Mobile build in progress — {activeRun.head_branch ?? "manual"}</p>
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-blue-500" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Mobile build in progress — {activeRun.head_branch ?? "manual"}</p>
             <p className="text-xs text-muted-foreground">
               Started {new Date(activeRun.created_at).toLocaleString()} · Android (APK/AAB) + iOS build in one workflow
             </p>
           </div>
           <a href={activeRun.html_url} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm">Watch run <ExternalLink className="ml-2 h-3 w-3" /></Button>
+            <Button variant="outline" size="sm" className="rounded-full">
+              Watch run <ExternalLink className="ml-1.5 h-3 w-3" />
+            </Button>
           </a>
         </motion.div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      {/* Mobile Overview Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-muted-foreground">Target App Version</p>
+          <p className="mt-1 font-mono text-lg font-semibold">v{mobile.currentVersion ?? "—"}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Branch: {mobile.branch}</p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-muted-foreground">Pipeline Status</p>
+          <div className="mt-1 flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${pipelineReady ? "bg-emerald-500" : "bg-amber-500"}`} />
+            <p className="text-lg font-semibold">{pipelineReady ? "Ready" : "Setup Needed"}</p>
+          </div>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Android {mobile.androidProject === "committed" ? "✓" : "✗"} · iOS {mobile.iosProject === "committed" ? "✓" : "init on CI"}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-muted-foreground">Recent Mobile Runs</p>
+          <p className="mt-1 text-lg font-semibold">{mobile.runs.length}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {mobile.runs[0] ? `Latest: ${mobile.runs[0].conclusion ?? mobile.runs[0].status ?? "unknown"}` : "No runs yet"}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-2xs">
+          <p className="text-[11px] font-medium text-muted-foreground">Staged Releases</p>
+          <p className="mt-1 text-lg font-semibold">{mobile.releases.length}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {draftCount > 0 ? `${draftCount} draft${draftCount > 1 ? "s" : ""} awaiting publish` : "All published"}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
         {/* Trigger + pipeline status */}
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm font-medium">
-                <Smartphone className="h-4 w-4" /> Trigger a mobile build
+        <div className="space-y-6 lg:col-span-5">
+          <Card className="rounded-2xl border-border/80 shadow-2xs">
+            <CardHeader className="border-b bg-muted/15 pb-3.5">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-lime-300 dark:bg-zinc-100 dark:text-zinc-900">
+                  <Smartphone className="h-3.5 w-3.5" />
+                </span>
+                Trigger a mobile build
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 pt-4">
               <div className="space-y-1.5">
-                <Label htmlFor="mobile-version">Version</Label>
+                <Label htmlFor="mobile-version" className="text-xs font-semibold">Version</Label>
                 <div className="flex gap-2">
                   <Input
                     id="mobile-version"
                     placeholder={mobile.currentVersion ?? "x.y.z"}
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
+                    className="rounded-xl font-mono text-sm"
                   />
                   {mobile.currentVersion && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="shrink-0"
+                      className="shrink-0 rounded-xl font-mono text-xs"
                       onClick={() => setVersion(mobile.currentVersion!)}
                     >
-                      {mobile.currentVersion}
+                      Use {mobile.currentVersion}
                     </Button>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Mobile builds ship the repo <span className="font-medium">as-is</span> — the version must equal the
-                  current repo version ({mobile.currentVersion ?? "?"}). Bump versions with a Desktop release first.
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Mobile builds ship the repo <span className="font-medium text-foreground">as-is</span> — version must match{" "}
+                  <span className="font-mono">{mobile.currentVersion ?? "?"}</span>. Bump versions with a Desktop release first.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2.5 rounded-xl border bg-muted/20 px-3 py-2.5 text-xs">
                 <input
                   type="checkbox"
                   id="force-mobile-re-release"
@@ -2892,18 +3205,19 @@ function MobileReleasesPanel() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="mobile-notes">Tag message (optional)</Label>
+                <Label htmlFor="mobile-notes" className="text-xs font-semibold">Tag message (optional)</Label>
                 <Textarea
                   id="mobile-notes"
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="What this mobile build is for…"
+                  className="rounded-xl text-xs"
                 />
               </div>
 
               <Button
-                className="w-full"
+                className="w-full rounded-full"
                 disabled={!canTrigger || trigger.isPending}
                 onClick={() => setConfirmOpen(true)}
               >
@@ -2911,35 +3225,35 @@ function MobileReleasesPanel() {
                 {trigger.isPending ? "Triggering…" : `Build mobile-v${version.trim() || mobile.currentVersion || "…"}`}
               </Button>
               {!pipelineReady && (
-                <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                <p className="flex items-start gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-2.5 text-xs text-amber-700 dark:text-amber-400">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   {mobile.workflowOnBranch
                     ? "The native projects (src-tauri/gen) aren't committed to the branch yet — commit gen/android (and gen/apple once initialized) first."
                     : "build-mobile.yml isn't on the default branch yet."}
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
                 Tagging <span className="font-mono">mobile-v…</span> starts one workflow that builds Android
-                (APK + AAB) and iOS, then stages a <span className="font-medium">draft pre-release</span> with the
+                (APK + AAB) and iOS, then stages a <span className="font-medium text-foreground">draft pre-release</span> with the
                 artifacts — publish it after review.
               </p>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+          <Card className="rounded-2xl border-border/80 shadow-2xs">
+            <CardHeader className="border-b bg-muted/15 pb-3.5">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                 <ShieldCheck className="h-4 w-4" /> Mobile pipeline
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-2 pt-4">
               {([
                 ["Workflow on branch", mobile.workflowOnBranch ? "build-mobile.yml found" : "build-mobile.yml missing", mobile.workflowOnBranch],
                 ["Android project", mobile.androidProject === "committed" ? "gen/android committed" : "gen/android not committed", mobile.androidProject === "committed"],
                 ["iOS project", mobile.iosProject === "committed" ? "gen/apple committed" : "gen/apple not committed (builds generate it; commit after first macOS init)", mobile.iosProject === "committed"],
                 ["noska:// scheme", mobile.schemeRegistered === null ? "manifest not found" : mobile.schemeRegistered ? "registered in AndroidManifest" : "missing — run mobile:patch", mobile.schemeRegistered === true],
               ] as const).map(([label, detail, ok]) => (
-                <div key={label} className="flex items-start gap-2.5 rounded-lg border bg-muted/20 px-3 py-2">
+                <div key={label} className="flex items-start gap-2.5 rounded-xl border bg-muted/20 px-3 py-2.5">
                   {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />}
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold">{label}</p>
@@ -2951,12 +3265,16 @@ function MobileReleasesPanel() {
                 <div className="flex flex-wrap gap-2 pt-1">
                   {mobile.storeLinks.appStore && (
                     <a href={mobile.storeLinks.appStore} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm"><Smartphone className="h-3.5 w-3.5" /> App Store <ExternalLink className="ml-1.5 h-3 w-3" /></Button>
+                      <Button variant="outline" size="sm" className="rounded-full">
+                        <Smartphone className="mr-1.5 h-3.5 w-3.5" /> App Store <ExternalLink className="ml-1.5 h-3 w-3" />
+                      </Button>
                     </a>
                   )}
                   {mobile.storeLinks.googlePlay && (
                     <a href={mobile.storeLinks.googlePlay} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm">Google Play <ExternalLink className="ml-1.5 h-3 w-3" /></Button>
+                      <Button variant="outline" size="sm" className="rounded-full">
+                        Google Play <ExternalLink className="ml-1.5 h-3 w-3" />
+                      </Button>
                     </a>
                   )}
                 </div>
@@ -2969,16 +3287,16 @@ function MobileReleasesPanel() {
 
         {/* Runs + releases */}
         <div className="space-y-6 lg:col-span-7">
-          <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-sm font-medium">Mobile Workflow Runs (live)</CardTitle>
-              <Button variant="ghost" size="sm" onClick={() => refetch()} disabled={isRefetching}>
+          <Card className="rounded-2xl border-border/80 shadow-2xs overflow-hidden">
+            <CardHeader className="flex-row items-center justify-between space-y-0 border-b bg-muted/15 py-3.5">
+              <CardTitle className="text-sm font-semibold">Mobile Workflow Runs (live)</CardTitle>
+              <Button variant="ghost" size="sm" className="h-8 rounded-full" onClick={() => refetch()} disabled={isRefetching}>
                 <RefreshCw className={`h-3.5 w-3.5 ${isRefetching ? "animate-spin" : ""}`} />
               </Button>
             </CardHeader>
             <CardContent className="p-0">
               {mobile.runs.length === 0 ? (
-                <div className="px-4 pb-4">
+                <div className="p-4">
                   <EmptyState
                     title={mobile.runsError ? "Runs unavailable" : "No mobile builds yet"}
                     description={mobile.runsError ?? "Trigger a mobile build to see runs here."}
@@ -2992,13 +3310,13 @@ function MobileReleasesPanel() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium">Mobile Releases</CardTitle>
+          <Card className="rounded-2xl border-border/80 shadow-2xs overflow-hidden">
+            <CardHeader className="border-b bg-muted/15 py-3.5">
+              <CardTitle className="text-sm font-semibold">Mobile Releases</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {mobile.releases.length === 0 ? (
-                <div className="px-4 pb-4">
+                <div className="p-4">
                   <EmptyState
                     title="No mobile releases"
                     description="Draft mobile pre-releases (APK/AAB/IPA) appear here after a tagged build completes."
@@ -3007,7 +3325,7 @@ function MobileReleasesPanel() {
               ) : (
                 <div className="divide-y">
                   {mobile.releases.slice(0, 8).map((release) => (
-                    <div key={release.id} className="px-4 py-3 transition-colors hover:bg-muted/30">
+                    <div key={release.id} className="px-4 py-3.5 transition-colors hover:bg-muted/25">
                       <div className="flex items-center gap-3">
                         <a
                           href={release.html_url}
@@ -3017,10 +3335,10 @@ function MobileReleasesPanel() {
                         >
                           <PackageOpen className="h-5 w-5 shrink-0 text-muted-foreground" />
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium">{release.name ?? release.tag_name}</span>
-                              {release.draft && <Badge variant="secondary">Draft</Badge>}
-                              {release.prerelease && <Badge variant="secondary">Pre-release</Badge>}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold">{release.name ?? release.tag_name}</span>
+                              {release.draft && <Badge variant="secondary" className="rounded-full text-[10px]">Draft</Badge>}
+                              {release.prerelease && <Badge variant="outline" className="rounded-full text-[10px]">Pre-release</Badge>}
                             </div>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                               {new Date(release.published_at ?? release.created_at).toLocaleString()}
@@ -3043,7 +3361,7 @@ function MobileReleasesPanel() {
                         </button>
                       </div>
                       {release.assets.length > 0 && (
-                        <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                        <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
                           {release.assets.map((a) => <MobileAssetRow key={a.name} asset={a} />)}
                         </div>
                       )}
