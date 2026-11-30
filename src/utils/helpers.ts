@@ -7,6 +7,7 @@ import {
 } from './blockModel';
 import type { TreeBlock } from './blockModel';
 import { PLAIN_LANGUAGE } from './codeLanguage';
+import { markdownToRichText, richTextToPlainText, type RichTextSpan } from './richText';
 import type {
   Block, DatabaseBlock, TableBlock, CodeBlockData, ColumnsBlock,
   TabsBlock, FormBlock, TemplateButtonBlock, PageListBlock, GenericBlock,
@@ -199,10 +200,28 @@ export function blockFor(type: string, text: string = ''): Block {
     const block = createBlock(type);
     return { ...block, text } as GenericBlock;
   }
+  const normalizedText =
+    text && type !== 'code' && type !== 'inline-equation'
+      ? text.replace(/§\s*(\d+(?:\.\d+)?)/g, 'Section $1')
+      : text;
+
+  const parsedRichText: RichTextSpan[] =
+    normalizedText && type !== 'code' && type !== 'inline-equation'
+      ? (() => {
+          const spans = markdownToRichText(normalizedText);
+          return spans.length > 0 ? spans : [{ text: normalizedText }];
+        })()
+      : normalizedText
+        ? [{ text: normalizedText }]
+        : [];
+  const plainText = parsedRichText.length > 0 && type !== 'code' && type !== 'inline-equation'
+    ? richTextToPlainText(parsedRichText)
+    : normalizedText;
+
   const props: Record<string, any> = { ...typeDef.props };
-  if (type === 'page') props.title = text;
-  else if (type === 'todo') { props.richText = [{ text }]; props.checked = false; }
-  else if (type === 'callout') { props.richText = [{ text }]; props.icon = '💡'; props.tone = 'info'; }
+  if (type === 'page') props.title = plainText;
+  else if (type === 'todo') { props.richText = parsedRichText; props.checked = false; }
+  else if (type === 'callout') { props.richText = parsedRichText; props.icon = '💡'; props.tone = 'info'; }
   else if (type === 'table') { props.table = [['','',''],['','','']]; }
   else if (type === '2-columns' || type === '3-columns' || type === '4-columns' || type === '5-columns') {
     const n = parseInt(type, 10) || 2;
@@ -222,8 +241,8 @@ export function blockFor(type: string, text: string = ''): Block {
   else if (type === 'image') props.url = text;
   else if (type === 'code') { props.richText = [{ text }]; props.language = PLAIN_LANGUAGE; }
   else if (type === 'divider') { /* no extra props */ }
-  else if (type === 'synced-block') { props.richText = [{ text }]; }
-  else if (type === 'button') { props.richText = [{ text }]; props.templateBlocks = []; }
+  else if (type === 'synced-block') { props.richText = parsedRichText; }
+  else if (type === 'button') { props.richText = parsedRichText; props.templateBlocks = []; }
   else if (type === 'video' || type === 'audio') { props.url = text; }
   else if (type === 'file') { props.url = text; props.name = text.split('/').pop() || 'file'; }
   else if (type === 'bookmark') { props.url = text; props.title = text; }
@@ -231,8 +250,9 @@ export function blockFor(type: string, text: string = ''): Block {
   else if (type === 'table-of-contents') { props.pageIds = []; }
   else if (type === 'tabs') { props.tabs = [{ title: 'Tab 1', content: [] }, { title: 'Tab 2', content: [] }]; }
   else if (type === 'form') { props.formConfig = { fields: [{ id: uid(), type: 'text', label: 'Name', required: true, options: [], visibleWhen: null }], submitButtonText: 'Submit', anonymous: false, showResults: false }; props.submissions = []; }
-  else if (type.startsWith('toggle-h') || type === 'ai-block' || type === 'mermaid' || type === 'ai-meeting' || type === 'inline-equation') { props.richText = [{ text }]; }
-  else { props.richText = [{ text }]; }
+  else if (type === 'inline-equation') { props.richText = [{ text }]; }
+  else if (type.startsWith('toggle-h') || type === 'ai-block' || type === 'mermaid' || type === 'ai-meeting') { props.richText = parsedRichText; }
+  else { props.richText = parsedRichText; }
   const block = createBlock(type, { properties: props });
 
   if (type === '2-columns' || type === '3-columns' || type === '4-columns' || type === '5-columns') {

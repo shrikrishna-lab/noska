@@ -233,15 +233,12 @@ export function WidgetFrame({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.94, y: 4 }}
       transition={{ type: "spring", stiffness: 450, damping: 32 }}
-      className={`group relative flex flex-col overflow-hidden rounded-[22px] border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#151820]/80 backdrop-blur-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_28px_-4px_rgba(0,0,0,0.35)] transition-all duration-300 hover:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.1)] dark:hover:shadow-[0_12px_36px_-6px_rgba(0,0,0,0.5)] hover:border-black/[0.12] dark:hover:border-white/[0.16] ${
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#e3dfd5] dark:border-white/[0.09] bg-[#faf8f4]/95 dark:bg-[#16171a]/95 backdrop-blur-xl shadow-[0_6px_24px_-6px_rgba(28,27,24,0.08)] dark:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.42)] transition-shadow duration-200 hover:shadow-[0_12px_30px_-8px_rgba(28,27,24,0.14)] dark:hover:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.55)] hover:border-[#d5d0c4] dark:hover:border-white/[0.16] [contain:content] transform-gpu ${
         SIZE_CLASS[instance.size]
-      } ${dragging ? "opacity-60 ring-2 ring-indigo-500/50 scale-[0.98]" : ""}`}
+      } ${dragging ? "opacity-60 ring-2 ring-[#1c1b18]/25 dark:ring-white/30 scale-[0.98]" : ""}`}
       aria-label={definition.name}
     >
-      {/* Specular glass top reflection line */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 dark:via-white/20 to-transparent" />
-
-      <header className="flex items-center gap-2.5 px-4 pb-1 pt-3.5 select-none">
+      <header className="flex items-center gap-2 px-3.5 pb-1 pt-3 select-none">
         <button
           {...dragHandleProps}
           title="Drag to reorder"

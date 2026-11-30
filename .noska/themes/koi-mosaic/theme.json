@@ -1,0 +1,76 @@
+{
+  "name": "Koi Mosaic",
+  "slug": "koi-mosaic",
+  "mode": "light",
+  "palette": {
+    "bg0": "#cfeee8",
+    "bg1": "#88cbc9",
+    "surface": "#ffffff",
+    "text": "#12302f",
+    "muted": "#4a6b6a",
+    "accent": "#e8743b",
+    "link": "#165e76",
+    "add": "#1e7e45",
+    "remove": "#c93b33"
+  },
+  "background": {
+    "type": "linear-gradient",
+    "angle": 160,
+    "stops": [["bg0", 0], ["bg1", 100]],
+    "grain": 0.04
+  },
+  "chrome": {
+    "bubble": {
+      "bg": "surface",
+      "radius": 14,
+      "border": "rgba(18, 48, 47, 0.09)",
+      "shadow": "0 1px 3px rgba(18, 48, 47, 0.08)"
+    },
+    "input": {
+      "bg": "surface",
+      "radius": 14,
+      "border": "rgba(18, 48, 47, 0.14)"
+    },
+    "window": {
+      "radius": 18,
+      "titlebar": "translucent"
+    },
+    "font": {
+      "ui": "system-ui",
+      "mono": "ui-monospace"
+    }
+  },
+  "art": [
+    {
+      "id": "koi-large",
+      "file": "art/koi-large.svg",
+      "anchor": "bottom-right",
+      "size": "34%",
+      "opacity": 0.95,
+      "fade": 24,
+      "blend": "normal"
+    },
+    {
+      "id": "pad-small",
+      "file": "art/pad-small.svg",
+      "anchor": "bottom-left",
+      "size": "15%",
+      "opacity": 0.9,
+      "fade": 16
+    }
+  ],
+  "ansi": {
+    "black": "#12302f",
+    "red": "#c93b33",
+    "green": "#1e7e45",
+    "yellow": "#e0a526",
+    "blue": "#165e76",
+    "magenta": "#c9548a",
+    "cyan": "#3aa6a6",
+    "white": "#f4fbfa"
+  },
+  "ascii_banner": [
+    "  ><(((º>  KOI MOSAIC",
+    "  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~"
+  ]
+}

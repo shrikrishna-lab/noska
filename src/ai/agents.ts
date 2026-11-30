@@ -1,5 +1,11 @@
 import { getToolInstructions } from './tools.js';
 import { SPECIALIST_AGENTS } from './specialistAgents';
+import {
+  buildDesignSkillSystemSection,
+  getDesignSkillFrontmatterSummary,
+  loadDesignSettings,
+} from '../lib/designSkill';
+import { getStudioProtocol } from '../lib/noskaStudio';
 
 const AGENTS = {
   assistant: {
@@ -292,9 +298,31 @@ export function getAgentList() {
   }));
 }
 
-export function buildAgentPrompt(agentId: string, contextString = "", options: { tools?: boolean; imageGeneration?: boolean } = {}) {
+export function buildAgentPrompt(
+  agentId: string,
+  contextString = "",
+  options: { tools?: boolean; imageGeneration?: boolean; userMessage?: string; targetFiles?: string[]; studioContext?: string } = {},
+) {
   const agent = getAgent(agentId);
-  let prompt = agent.system;
+  let prompt = `${agent.system}\n\n---\n\n${getStudioProtocol()}`;
+  if (options.studioContext) {
+    prompt += `\n\n---\n\n${options.studioContext}`;
+  }
+  const designSettings = loadDesignSettings();
+  if (designSettings.enabled) {
+    const skillResult = options.userMessage
+      ? buildDesignSkillSystemSection({
+          input: options.userMessage,
+          targetFiles: options.targetFiles,
+          settings: designSettings,
+        })
+      : null;
+    if (skillResult?.triggered) {
+      prompt += `\n\n---\n\n${skillResult.promptSection}`;
+    } else {
+      prompt += `\n\n---\n\n## Available Skill (on-demand)\n${getDesignSkillFrontmatterSummary()}`;
+    }
+  }
   if (contextString) {
     prompt += `\n\n---\n\n## Workspace Context\n\n${contextString}`;
   }

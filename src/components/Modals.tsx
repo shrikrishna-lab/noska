@@ -5,6 +5,26 @@ import { HelpCenterModal } from "./HelpCenterModal";
 import { FloatingPortal } from "./ui/FloatingPortal";
 import RolePicker, { roleHint, type AccessLevel } from "./share/RolePicker";
 import { MotionInput, SPRING_PRESETS } from "../features/motion/MotionSystem";
+import { isDesktop } from "../lib/desktop/platform";
+import { checkForUpdate, type AppUpdate } from "../lib/desktop/updater";
+import { APP_CURRENT_VERSION } from "../lib/versionService";
+import { useTheme } from "../contexts/ThemeContext";
+import {
+  buildStudioThemeFromBrief,
+  checkModeCompatibility,
+  removeStoredTheme,
+  resolveThemeList,
+  saveStoredTheme,
+} from "../lib/themeStudio";
+import { ThemeStudioLayers } from "./ThemeStudioLayers";
+import { loadDesignSettings, saveDesignSettings, type DesignSettings } from "../lib/designSkill";
+import {
+  HOME_GREETING_STORAGE_KEYS,
+  loadHomeGreetingSetting,
+  saveHomeGreetingSetting,
+  type HomeGreetingSetting,
+} from "../lib/homeGreeting";
+import { MINI_AGENTS_STORAGE_KEY } from "./ai/ThemesModal";
 import {
   Bot,
   Settings,
@@ -132,6 +152,37 @@ interface ThemeFx {
   gifUrl: string;
 }
 
+function HomeGreetingSelector() {
+  const [val, setVal] = useState<HomeGreetingSetting>(() => loadHomeGreetingSetting());
+  const options: Array<{ id: HomeGreetingSetting; label: string }> = [
+    { id: "personalized", label: "Personalized" },
+    { id: "simple", label: "Simple" },
+    { id: "off", label: "Off" },
+  ];
+  return (
+    <div className="flex items-center gap-1 p-1 rounded-xl bg-[#ede8df]">
+      {options.map((opt) => {
+        const isSelected = val === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => {
+              setVal(opt.id);
+              saveHomeGreetingSetting(opt.id);
+            }}
+            className={`relative px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer select-none ${
+              isSelected ? "text-[#1c1b18] bg-white shadow-xs" : "text-[#706c64] hover:text-[#1c1b18]"
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface SettingsModalProps {
   initialTab?: string;
   workspaceName: string;
@@ -193,7 +244,11 @@ export function SettingsModal({
   onUsernameChanged
 }: SettingsModalProps) {
   const getUserName = () => (window.realtimeCollab as RealtimeCollabLike | undefined)?.getUser?.()?.userName || 'Workspace User';
+  const [{ aiTheme }, { resetAiTheme }] = useTheme();
   const [tab, setTab] = useState(initialTab);
+  const [updateState, setUpdateState] = useState<"idle" | "checking" | "available" | "up-to-date" | "installing" | "error">("idle");
+  const [availableUpdate, setAvailableUpdate] = useState<AppUpdate | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const displayName = getUserName();
   const displayEmail = currentUserEmail || (window.realtimeCollab as RealtimeCollabLike | undefined)?.getUser?.()?.userId || 'user@workspace';
 
@@ -517,6 +572,7 @@ export function SettingsModal({
               <div className="space-y-0.5">
                 {[
                   { id: "General", label: "General", icon: Settings },
+                  { id: "Design", label: "Design", icon: Sparkles },
                   { id: "Workspaces", label: "Workspaces", icon: Layers },
                   { id: "Notifications", label: "Notifications", icon: Mail },
                   { id: "Widgets", label: "Widgets & Home Screen", icon: LayoutGrid },
@@ -1152,6 +1208,8 @@ export function SettingsModal({
                       "aiChats",
                       "activeChatId",
                       "stackedPageIds",
+                      ...HOME_GREETING_STORAGE_KEYS,
+                      MINI_AGENTS_STORAGE_KEY,
                     ];
                     keysToClear.forEach((k) => {
                       try {
@@ -1246,6 +1304,19 @@ export function SettingsModal({
                   </div>
                 </div>
 
+                {/* 3. Home Greeting */}
+                <div className="py-4 border-t border-[#e8e4db]">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold text-[#1c1b18]">Home greeting</div>
+                      <div className="text-xs text-[#706c64] mt-0.5">
+                        Controls the AI Space welcome headline
+                      </div>
+                    </div>
+                    <HomeGreetingSelector />
+                  </div>
+                </div>
+
                 {/* 3. Theme Transition Effects */}
                 <div className="py-4">
                   <div className="flex items-center justify-between mb-3">
@@ -1318,25 +1389,130 @@ export function SettingsModal({
                   </div>
                 </div>
 
-                {/* 4. Onboarding Replay */}
-                <div className="py-4 last:pb-0">
-                  <div className="flex items-center justify-between">
+                {/* 4. AI Theme Reset */}
+                <div className="py-4">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-semibold text-[#1c1b18]">Replay Onboarding</div>
-                      <div className="text-xs text-[#706c64] mt-0.5">Go through the initial workspace setup wizard again.</div>
+                      <div className="text-sm font-semibold text-[#1c1b18]">
+                        AI Theme{aiTheme ? `: ${aiTheme.name}` : ""}
+                      </div>
+                      <div className="text-xs text-[#706c64] mt-0.5">
+                        {aiTheme
+                          ? `Active scene: ${aiTheme.ascii.scene} (${aiTheme.font}). Restore the default Noska theme anytime.`
+                          : "Ask Noska AI in chat to generate an animated theme, or restore defaults here."}
+                      </div>
                     </div>
                     <button
-                      onClick={onReplayOnboarding}
-                      className="px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                      type="button"
+                      onClick={() => {
+                        void resetAiTheme();
+                        setSaveStatus("Theme restored to default");
+                        setTimeout(() => setSaveStatus(""), 3000);
+                      }}
+                      className="px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer shrink-0"
                     >
-                      Replay
+                      Reset Theme
                     </button>
                   </div>
                 </div>
+
+                {/* 5. Desktop App Updates (Desktop only — hidden on Web) */}
+                {isDesktop() && (
+                  <div className="py-4 last:pb-0">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-[#1c1b18]">App Updates</span>
+                          {APP_CURRENT_VERSION && (
+                            <span className="rounded-full bg-[#ede8df] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4a4742]">
+                              {APP_CURRENT_VERSION}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-[#706c64] mt-0.5">
+                          {updateState === "checking" && "Checking for updates in real time..."}
+                          {updateState === "up-to-date" && (
+                            <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                              <CheckCircle2 size={13} /> You're on the latest Noska version.
+                            </span>
+                          )}
+                          {updateState === "available" && availableUpdate && (
+                            <span className="font-medium text-[#1c1b18]">
+                              Noska v{availableUpdate.version} is available to install.
+                            </span>
+                          )}
+                          {updateState === "installing" && "Downloading and installing update..."}
+                          {updateState === "error" && (
+                            <span className="text-red-600">{updateError || "Could not check for updates."}</span>
+                          )}
+                          {updateState === "idle" && "Check for signed desktop releases and install updates."}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {updateState === "available" && availableUpdate && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setUpdateState("installing");
+                              setUpdateError(null);
+                              try {
+                                await availableUpdate.install();
+                              } catch (err) {
+                                setUpdateState("error");
+                                setUpdateError(err instanceof Error ? err.message : "Failed to install update.");
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#1c1b18] hover:bg-[#312f2a] text-white text-xs font-semibold transition cursor-pointer"
+                          >
+                            Update to v{availableUpdate.version}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={updateState === "checking" || updateState === "installing"}
+                          onClick={async () => {
+                            setUpdateState("checking");
+                            setUpdateError(null);
+                            try {
+                              const found = await checkForUpdate();
+                              if (found) {
+                                setAvailableUpdate(found);
+                                setUpdateState("available");
+                              } else {
+                                setAvailableUpdate(null);
+                                setUpdateState("up-to-date");
+                              }
+                            } catch (err) {
+                              setUpdateState("error");
+                              setUpdateError(err instanceof Error ? err.message : "Update check failed.");
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] disabled:opacity-50 text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                        >
+                          {updateState === "checking" ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : (
+                            <RotateCw size={13} />
+                          )}
+                          {updateState === "checking" ? "Checking..." : "Check for Updates"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
 
+
+          {tab === "Design" && (
+            <DesignSettingsSection
+              onToast={(msg) => {
+                setSaveStatus(msg);
+                setTimeout(() => setSaveStatus(""), 3000);
+              }}
+            />
+          )}
 
           {(tab === "Customization" || tab === "Sidebar") && (
             <ProfileCardCustomization
@@ -3096,6 +3272,280 @@ function ProfileCardCustomization({ onToast }: { onToast?: (message: string) => 
       </div>
       </div>
       )}
+    </div>
+  );
+}
+
+
+function ThemesSettingsSection({ onToast }: { onToast: (msg: string) => void }) {
+  const [{ theme: appTheme, studioTheme }, { applyStudioTheme, resetStudioTheme }] = useTheme();
+  const [brief, setBrief] = useState("");
+  const [refreshTick, setRefreshTick] = useState(0);
+  const windowMode: "light" | "dark" = appTheme === "dark" ? "dark" : "light";
+
+  const themes = useMemo(() => resolveThemeList(), [refreshTick]);
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = brief.trim();
+    if (!trimmed) return;
+    const created = buildStudioThemeFromBrief(trimmed, windowMode);
+    saveStoredTheme(created, "project");
+    applyStudioTheme({ ...created, scope: "ai_space" });
+    setBrief("");
+    setRefreshTick((t) => t + 1);
+    onToast(`Created and applied ${created.name}`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="text-lg font-semibold text-[#1c1b18] dark:text-foreground">Theme Studio</h3>
+          <p className="text-xs text-[#6f6b63] dark:text-muted-foreground mt-0.5">
+            Calm AI Space &amp; workspace themes with margin art. Use <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">/custom-theme</code> in AI Space.
+          </p>
+        </div>
+        {studioTheme && (
+          <button
+            type="button"
+            onClick={() => {
+              resetStudioTheme();
+              onToast("Restored default Noska theme");
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[#e2ddd2] dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+          >
+            Reset to Default
+          </button>
+        )}
+      </div>
+
+      <form onSubmit={handleCreate} className="rounded-xl border border-[#e6e1d7] dark:border-white/10 bg-[#faf8f4] dark:bg-white/5 p-3.5 space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#1c1b18] dark:text-foreground">
+          <Sparkles size={14} className="text-purple-500" />
+          <span>Create with AI</span>
+        </div>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={brief}
+            onChange={(e) => setBrief(e.target.value)}
+            placeholder='Describe a theme, e.g. "matcha paper garden" or "midnight lagoon"...'
+            className="flex-1 px-3 py-2 rounded-lg text-xs bg-white dark:bg-black/30 border border-[#e2ddd2] dark:border-white/15 focus:outline-none focus:ring-2 focus:ring-purple-500/30"
+          />
+          <button
+            type="submit"
+            disabled={!brief.trim()}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1c1b18] text-white dark:bg-white dark:text-black disabled:opacity-40 hover:opacity-90 transition cursor-pointer"
+          >
+            Create &amp; Apply
+          </button>
+        </div>
+      </form>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {themes.map(({ theme: item, source }) => {
+          const isActive = studioTheme?.slug === item.slug;
+          const compat = checkModeCompatibility(item, windowMode);
+          return (
+            <div
+              key={item.slug}
+              className={`rounded-xl border overflow-hidden transition ${
+                isActive
+                  ? "border-purple-500 ring-2 ring-purple-500/25"
+                  : "border-[#e6e1d7] dark:border-white/10"
+              }`}
+            >
+              <div className="relative h-28 w-full overflow-hidden">
+                <ThemeStudioLayers theme={item} contained />
+                <div className="relative z-10 h-full p-3 flex flex-col justify-between pointer-events-none">
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                      style={{
+                        backgroundColor: item.palette.surface,
+                        color: item.palette.text,
+                      }}
+                    >
+                      {item.mode} · {source}
+                    </span>
+                    {isActive && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-600 text-white">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className="self-end px-2.5 py-1 text-[11px] font-medium shadow-xs"
+                    style={{
+                      backgroundColor: item.palette.surface,
+                      color: item.palette.text,
+                      borderRadius: `${item.chrome.bubble.radius}px`,
+                      border: `1px solid ${item.chrome.bubble.border}`,
+                    }}
+                  >
+                    {item.name}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 bg-white dark:bg-[#1c1c20] flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#1c1b18] dark:text-foreground truncate">{item.name}</div>
+                  <div className="text-[11px] text-[#6f6b63] dark:text-muted-foreground truncate">
+                    {compat.matches ? item.slug : compat.message}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!compat.matches) {
+                        onToast(compat.message || "Mode mismatch");
+                        return;
+                      }
+                      applyStudioTheme({ ...item, scope: "ai_space" }, { preview: true });
+                      onToast(`Previewing ${item.name} (Esc to revert)`);
+                    }}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium border border-[#e2ddd2] dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!compat.matches) {
+                        onToast(compat.message || "Mode mismatch");
+                        return;
+                      }
+                      applyStudioTheme({ ...item, scope: "ai_space" });
+                      onToast(`Applied ${item.name}`);
+                    }}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#1c1b18] text-white dark:bg-white dark:text-black hover:opacity-90 transition cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                  {source !== "builtin" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeStoredTheme(item.slug, source);
+                        if (isActive) resetStudioTheme();
+                        setRefreshTick((t) => t + 1);
+                        onToast(`Removed ${item.name}`);
+                      }}
+                      className="p-1 rounded-lg text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                      title="Remove theme"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+
+function DesignSettingsSection({ onToast }: { onToast: (msg: string) => void }) {
+  const [settings, setSettings] = useState<DesignSettings>(() => loadDesignSettings());
+
+  const update = (next: DesignSettings) => {
+    setSettings(next);
+    saveDesignSettings(next);
+  };
+
+  const dialMeta: Array<{
+    key: keyof DesignSettings["dials"];
+    label: string;
+    low: string;
+    high: string;
+  }> = [
+    { key: "variance", label: "Design Variance", low: "1 · Symmetric", high: "10 · Editorial" },
+    { key: "motion", label: "Motion Intensity", low: "1 · Static", high: "10 · Choreographed" },
+    { key: "density", label: "Visual Density", low: "1 · Airy", high: "10 · Cockpit" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="text-lg font-semibold text-[#1c1b18] dark:text-foreground">Design-Skill</h3>
+          <p className="text-xs text-[#6f6b63] dark:text-muted-foreground mt-0.5">
+            Controls Noska AI&apos;s UI design workflow, dials, and accessibility/anti-slop checks.
+          </p>
+        </div>
+        <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+          <input
+            type="checkbox"
+            checked={settings.enabled}
+            onChange={(e) => {
+              update({ ...settings, enabled: e.target.checked });
+              onToast(e.target.checked ? "Design-Skill enabled" : "Design-Skill disabled");
+            }}
+            className="rounded border-black/20"
+          />
+          <span>Enabled</span>
+        </label>
+      </div>
+
+      <div className="space-y-4 rounded-xl border border-[#e6e1d7] dark:border-white/10 bg-[#faf8f4] dark:bg-white/5 p-4">
+        {dialMeta.map((dial) => (
+          <div key={dial.key} className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-[#1c1b18] dark:text-foreground">{dial.label}</span>
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-black/5 dark:bg-white/10">
+                {settings.dials[dial.key]} / 10
+              </span>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={10}
+              value={settings.dials[dial.key]}
+              onChange={(e) =>
+                update({
+                  ...settings,
+                  dials: { ...settings.dials, [dial.key]: Number(e.target.value) },
+                })
+              }
+              className="w-full accent-[#1c1b18] dark:accent-white cursor-pointer"
+            />
+            <div className="flex justify-between text-[10px] text-[#6f6b63] dark:text-muted-foreground">
+              <span>{dial.low}</span>
+              <span>{dial.high}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e1d7] dark:border-white/10 p-4">
+        <div className="text-xs space-y-0.5">
+          <div className="font-semibold text-[#1c1b18] dark:text-foreground">Skill Definition</div>
+          <code className="text-[11px] text-[#6f6b63] dark:text-muted-foreground">
+            .noska/skills/design-skill/SKILL.md
+          </code>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              navigator.clipboard?.writeText("/design system");
+            } catch {
+              // ignore clipboard errors
+            }
+            window.dispatchEvent(new CustomEvent("noska:design-command", { detail: "/design system" }));
+            onToast("Copied '/design system' — paste in AI Space to generate DESIGN.md");
+          }}
+          className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1c1b18] text-white dark:bg-white dark:text-black hover:opacity-90 transition cursor-pointer"
+        >
+          Generate DESIGN.md
+        </button>
+      </div>
     </div>
   );
 }

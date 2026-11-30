@@ -5,7 +5,8 @@ import {
   X, Loader2, PanelLeftClose, PanelLeft, PanelRightOpen, PanelRightClose,
   Key, Zap, MessageSquarePlus, Check, ExternalLink, Settings2,
   Sparkles, BookOpen, Compass, Sliders, Layers, FileText,
-  ChevronDown, Search, Plus, Puzzle, Unplug, Trash2
+  ChevronDown, Search, Plus, Puzzle, Unplug, Trash2, Scale,
+  Code2, Palette, Database, ShieldCheck, Bot
 } from "lucide-react";
 import { aiManager } from "../ai/AIManager";
 import { ecosystemManager } from "../lib/connections/ecosystemManager";
@@ -26,6 +27,63 @@ import { getAllProviders, testProviderConnection } from "../ai/providers";
 import type { Page, AIChat } from "../lib/supabaseService";
 import { recordUserAIUsage } from "../lib/supabaseService";
 import { requireFeature } from "../lib/billing/guards";
+import { useTheme } from "../contexts/ThemeContext";
+import { detectThemeIntent, generateThemeFromModel, getScopedThemeStyle } from "../lib/aiTheme";
+import { parseDesignCommand } from "../lib/designSkill";
+import {
+  buildProgressiveContext,
+  getCachedSessionRoute,
+  getStudioRegistryVersion,
+  invalidateStudioRegistryCache,
+  loadStudioRegistry,
+  parseSlashSkillMentions,
+  parseStudioCommand,
+  resetCachedSessionRoute,
+  routeRequest,
+  subscribeStudioRegistry,
+} from "../lib/noskaStudio";
+import NoskaStudioDashboard from "./ai/NoskaStudioDashboard";
+import KoiPondBackground from "./ai/KoiPondBackground";
+import { loadMiniAgentsEnabled } from "./ai/ThemesModal";
+import {
+  getTimeBucket,
+  loadHomeGreetingSetting,
+  loadResumePageOptIn,
+  loadSeasonalOptIn,
+  recordVisitGreeting,
+  resolveHomeGreeting,
+  type ChipId,
+  type GreetingResult,
+} from "../lib/homeGreeting";
+import { useReducedMotion } from "@/features/motion/MotionSystem";
+import {
+  loadOrchestratorSettings,
+  orchestrateRequest,
+  saveOrchestratorSettings,
+  type FlowTrace,
+  type PendingWriteBatch,
+  type QualityMode,
+} from "../lib/noskaOrchestrator";
+import { isWorkspaceAiEnabled } from "../lib/modelChokepoint";
+import { stripThinkAndToolTags } from "../lib/noskaHarness";
+import { renderAIMarkdown } from "../utils/aiMarkdownRenderer";
+import { recordHarnessFeedback } from "../lib/harnessFeedbackMemory";
+import { getSkillPriorScores, recordWrongSkillFeedback, recordSkillOutcome } from "../lib/skillLifecycleV2";
+import { commitStagedBatchWithCheckpoint } from "../lib/blockOps";
+import { hydrateStudioStateFromDb } from "../lib/studioDbSync";
+import {
+  buildStudioThemeFromBrief,
+  checkModeCompatibility,
+  findThemeBySlug,
+  generateStudioThemeWithAI,
+  mapThemeToNkTokens,
+  parseCustomThemeCommand,
+  removeStoredTheme,
+  resolveThemeList,
+  saveStoredTheme,
+} from "../lib/themeStudio";
+import { AiThemeCanvas } from "./AiThemeCanvas";
+import { ThemeStudioLayers } from "./ThemeStudioLayers";
 import type { Block } from "../../types/blocks";
 
 import ChatSidebar from "./ai/ChatSidebar";
@@ -35,6 +93,9 @@ import ContextPanel from "./ai/ContextPanel";
 import CollabAura from "./ai/CollabAura";
 import ChatMessage from "./ai/ChatMessage";
 import NoskaThinkingIndicator from "./ai/NoskaThinkingIndicator";
+import ChatOutlineRail from "./ai/ChatOutlineRail";
+import InteractiveQuestionsCard from "./ai/InteractiveQuestionsCard";
+import PreferenceCompareCard, { extractOptionAB } from "./ai/PreferenceCompareCard";
 import ImageGeneratingAnimation from "./ai/ImageGeneratingAnimation";
 import ScrollToLatestButton from "./ai/ScrollToLatestButton";
 import { useActivityState } from "./ai/useActivityState";
@@ -70,6 +131,8 @@ interface ChatPanelMessage {
   provider?: string;
   latencyMs?: number;
   status?: 'streaming' | 'completed' | 'cancelled' | 'error';
+  flowTrace?: FlowTrace;
+  pendingWriteBatch?: PendingWriteBatch;
 }
 
 type ToolCallResult = Awaited<ReturnType<typeof agentRuntime.executeToolCalls>>[number];
@@ -138,11 +201,17 @@ export default function AIPanel({
   const [toolResults, setToolResults] = useState<ToolCallResult[]>([]);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [generatingImagePrompt, setGeneratingImagePrompt] = useState<string | undefined>(undefined);
+  const [skillCorrectionIndex, setSkillCorrectionIndex] = useState<number | null>(null);
+  const [skillCorrectionQuery, setSkillCorrectionQuery] = useState("");
+  const [studioVersion, setStudioVersion] = useState(() => getStudioRegistryVersion());
+  useEffect(() => subscribeStudioRegistry(() => setStudioVersion(getStudioRegistryVersion())), []);
   // AbortController for real cancellation of AI requests
   const abortControllerRef = useRef<AbortController | null>(null);
+  const batchRevertRef = useRef<Map<number, () => void>>(new Map());
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
   const [{ activeWorkspaceId }] = useWorkspace();
+  const [{ theme: appTheme, aiTheme, studioTheme }, { applyAiTheme, resetAiTheme, applyStudioTheme, resetStudioTheme }] = useTheme();
   // New interaction systems
   const activity = useActivityState();
   const chatScroll = useChatScroll();
@@ -157,6 +226,17 @@ export default function AIPanel({
   const loading = activity.isActive;
   const [activeAgent, setActiveAgent] = useState("assistant");
   const [showSkillsModal, setShowSkillsModal] = useState(false);
+  const [showStudioDashboard, setShowStudioDashboard] = useState(false);
+  const [qualityMode, setQualityMode] = useState<QualityMode>(() => loadOrchestratorSettings().mode);
+  const [activeEffort, setActiveEffort] = useState<"low" | "medium" | "high">("medium");
+  useEffect(() => {
+    void hydrateStudioStateFromDb().then((applied) => {
+      if (applied) {
+        invalidateStudioRegistryCache();
+        setQualityMode(loadOrchestratorSettings().mode);
+      }
+    });
+  }, []);
   const [showConnectorsModal, setShowConnectorsModal] = useState(false);
   const [skillSearch, setSkillSearch] = useState("");
   const [connectorSearch, setConnectorSearch] = useState("");
@@ -197,6 +277,99 @@ export default function AIPanel({
   const modelName = aiManager.getActiveModelName();
   const isConfigured = aiManager.isConfigured();
   const providers = getAllProviders();
+  const reduceMotion = useReducedMotion();
+
+  const [miniAgentsEnabled, setMiniAgentsEnabled] = useState<boolean>(() => loadMiniAgentsEnabled());
+  const [inputFocused, setInputFocused] = useState(false);
+  const inputFocusedRef = useRef(false);
+  inputFocusedRef.current = inputFocused;
+  const promptRef = useRef(prompt);
+  promptRef.current = prompt;
+
+  const [greeting, setGreeting] = useState<GreetingResult | null>(null);
+
+  useEffect(() => {
+    const onMiniChange = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      setMiniAgentsEnabled(typeof detail === "boolean" ? detail : loadMiniAgentsEnabled());
+    };
+    window.addEventListener("noska:mini-agents-change", onMiniChange);
+    return () => window.removeEventListener("noska:mini-agents-change", onMiniChange);
+  }, []);
+
+  useEffect(() => {
+    const compute = () => {
+      const res = resolveHomeGreeting({
+        rawName: currentUsername,
+        setting: loadHomeGreetingSetting(),
+        locale: typeof navigator !== "undefined" ? navigator.language : "en",
+        resumePageTitle: page?.title,
+        resumeOptIn: loadResumePageOptIn(),
+        seasonalOptIn: loadSeasonalOptIn(),
+      });
+      setGreeting(res);
+      recordVisitGreeting(res.id);
+    };
+    compute();
+
+    const onSettingChange = () => compute();
+    window.addEventListener("noska:home-greeting-setting", onSettingChange);
+
+    const interval = window.setInterval(() => {
+      if (promptRef.current.trim().length > 0 || inputFocusedRef.current) return;
+      const nextBucket = getTimeBucket(new Date());
+      setGreeting((prev) => {
+        if (prev && prev.bucket === nextBucket) return prev;
+        const res = resolveHomeGreeting({
+          rawName: currentUsername,
+          setting: loadHomeGreetingSetting(),
+          locale: typeof navigator !== "undefined" ? navigator.language : "en",
+          resumePageTitle: page?.title,
+          resumeOptIn: loadResumePageOptIn(),
+          seasonalOptIn: loadSeasonalOptIn(),
+        });
+        recordVisitGreeting(res.id);
+        return res;
+      });
+    }, 60_000);
+
+    return () => {
+      window.removeEventListener("noska:home-greeting-setting", onSettingChange);
+      window.clearInterval(interval);
+    };
+  }, [currentUsername, page?.title]);
+
+  const normalizeChatMessages = useCallback((rawMsgs: unknown): ChatPanelMessage[] => {
+    if (!Array.isArray(rawMsgs)) return [];
+    const normalized = rawMsgs.map((item) => {
+      const m = (item || {}) as Record<string, unknown>;
+      const role = m.role === "assistant" ? "ai" : String(m.role || "ai");
+      const rawText =
+        typeof m.text === "string" && m.text.length > 0
+          ? m.text
+          : typeof m.content === "string" && m.content.length > 0
+            ? m.content
+            : typeof m.rawContent === "string" && m.rawContent.length > 0
+              ? m.rawContent
+              : Array.isArray(m.content)
+                ? m.content.map((p: unknown) => (typeof p === "string" ? p : ((p as { text?: string })?.text || ""))).join("")
+                : String(m.text || "");
+      return { ...(m as unknown as ChatPanelMessage), role, text: rawText };
+    });
+
+    // Drop dead intermediate reasoning-only/tool-only AI messages when followed by another AI message
+    return normalized.filter((msg, idx) => {
+      if (msg.role !== "ai") return true;
+      const next = normalized[idx + 1];
+      if (!next || next.role !== "ai") return true;
+      const stripped = msg.text
+        .replace(/<think(?:ing)?\b[^>]*>[\s\S]*?<\/think(?:ing)?>/gi, "")
+        .replace(/<reasoning\b[^>]*>[\s\S]*?<\/reasoning>/gi, "")
+        .replace(/<<TOOL:[\s\S]*?<\/TOOL>>/gi, "")
+        .trim();
+      return stripped.length > 0;
+    });
+  }, []);
 
   // Sync active chat messages (skip while a stream is in flight so the
   // first-send activeChatId flip cannot overwrite the optimistic state)
@@ -205,14 +378,14 @@ export default function AIPanel({
     if (activeChatId) {
       const chat = aiChats.find((c) => c.id === activeChatId);
       if (chat?.messages?.length) {
-        setMessages(chat.messages as ChatPanelMessage[]);
+        setMessages(normalizeChatMessages(chat.messages));
       } else {
         setMessages([]);
       }
     } else {
       setMessages([]);
     }
-  }, [activeChatId, open]);
+  }, [activeChatId, open, normalizeChatMessages]);
 
   // Intelligent scroll: follow latest during streaming
   useEffect(() => {
@@ -418,6 +591,218 @@ export default function AIPanel({
         ];
       onChatsChange?.(nextChats);
 
+      if (!isWorkspaceAiEnabled()) {
+        const blockedMsg = "AI is turned off for this workspace.";
+        const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: blockedMsg }];
+        setMessages(finalMsgs);
+        onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+        activity.setActivity('idle');
+        generatingRef.current = false;
+        return;
+      }
+
+      const windowMode: "light" | "dark" = appTheme === "dark" ? "dark" : "light";
+      const customCmd = parseCustomThemeCommand(text);
+      if (customCmd) {
+        let reply = "";
+        if (customCmd.action === "list") {
+          const items = resolveThemeList();
+          const lines = items.map(
+            (item) => `- **${item.theme.name}** (\`${item.theme.slug}\`, ${item.theme.mode}, ${item.source})`
+          );
+          reply = `Available themes:\n${lines.join("\n")}`;
+        } else if (customCmd.action === "reset") {
+          resetStudioTheme();
+          await resetAiTheme();
+          reply = "Restored the default Noska theme.";
+        } else if (customCmd.action === "preview") {
+          const found = findThemeBySlug(customCmd.slug);
+          if (!found) {
+            reply = `Theme \`${customCmd.slug}\` not found. Use \`/custom-theme list\` to see available themes.`;
+          } else {
+            const compat = checkModeCompatibility(found.theme, windowMode);
+            if (!compat.matches) {
+              reply = `**${found.theme.name}** cannot be previewed here. ${compat.message}`;
+            } else {
+              applyStudioTheme({ ...found.theme, scope: "ai_space" }, { preview: true });
+              reply = `Previewing **${found.theme.name}** for 12s (press \`Esc\` to revert). ${found.theme.mode === "light" ? "Made for light windows." : "Made for dark windows."}`;
+            }
+          }
+        } else if (customCmd.action === "remove") {
+          const found = findThemeBySlug(customCmd.slug);
+          if (!found) {
+            reply = `Theme \`${customCmd.slug}\` was not found.`;
+          } else if (found.source === "builtin") {
+            reply = `Built-in theme \`${customCmd.slug}\` cannot be removed.`;
+          } else if (!customCmd.confirmed) {
+            reply = `Confirm removal by running \`/custom-theme remove ${customCmd.slug} --confirm\`.`;
+          } else {
+            removeStoredTheme(customCmd.slug, found.source);
+            if (studioTheme?.slug === customCmd.slug) resetStudioTheme();
+            reply = `Removed custom theme **${found.theme.name}** (\`${customCmd.slug}\`).`;
+          }
+        } else if (customCmd.action === "new") {
+          const { theme: created } = await generateStudioThemeWithAI(
+            customCmd.brief,
+            windowMode,
+            (sys, usr) => aiManager.sendRaw({ system: sys, messages: [{ role: "user", content: usr }], maxTokens: 4096 }),
+          );
+          saveStoredTheme(created, "project");
+          applyStudioTheme({ ...created, scope: "ai_space" });
+          reply = `${created.name} applied to AI Space. Made for ${created.mode} windows.`;
+        } else if (customCmd.action === "apply") {
+          const found = findThemeBySlug(customCmd.slug);
+          if (found) {
+            const compat = checkModeCompatibility(found.theme, windowMode);
+            if (!compat.matches) {
+              reply = `**${found.theme.name}** was not applied. ${compat.message}`;
+            } else {
+              applyStudioTheme({ ...found.theme, scope: "ai_space" });
+              reply = `${found.theme.name} applied to this project. Other open sessions take it at their next turn. Made for ${found.theme.mode} windows.`;
+            }
+          } else {
+            const created = buildStudioThemeFromBrief(customCmd.slug.replace(/-/g, " "), windowMode);
+            saveStoredTheme(created, "project");
+            applyStudioTheme({ ...created, scope: "ai_space" });
+            reply = `${created.name} created and applied to AI Space. Made for ${created.mode} windows.`;
+          }
+        }
+
+        const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+        setMessages(finalMsgs);
+        onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+        activity.setActivity('idle');
+        generatingRef.current = false;
+        return;
+      }
+
+      const studioCmd = parseStudioCommand(text);
+      let forcedStudio: string | undefined;
+      let forcedSkill: string | undefined;
+      let forcedStudios: string[] | undefined;
+      let forcedSkills: string[] | undefined;
+      let effectiveRequestText = text;
+
+      if (studioCmd) {
+        if (studioCmd.action === "list_studios") {
+          const reg = loadStudioRegistry();
+          const lines = Array.from(reg.studios.values()).map(
+            (st) => `- **${st.id}** — ${st.fullCount} full, ${st.stubCount} stub(s)`,
+          );
+          const reply = `**Noska Studios (${reg.studios.size} studios, ${reg.skills.size} skills):**\n${lines.join("\n")}`;
+          const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+          setMessages(finalMsgs);
+          onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+          activity.setActivity('idle');
+          generatingRef.current = false;
+          return;
+        }
+        if (studioCmd.action === "reset_studio") {
+          resetCachedSessionRoute();
+          const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: "Cleared cached Noska Studio routing for this session." }];
+          setMessages(finalMsgs);
+          onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+          activity.setActivity('idle');
+          generatingRef.current = false;
+          return;
+        }
+        if (studioCmd.action === "dry_route") {
+          const dry = await routeRequest(studioCmd.request, { bypassCache: true });
+          const reply = `\`\`\`json\n${JSON.stringify(dry, null, 2)}\n\`\`\``;
+          const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+          setMessages(finalMsgs);
+          onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+          activity.setActivity('idle');
+          generatingRef.current = false;
+          return;
+        }
+        if (studioCmd.action === "force_studio") {
+          forcedStudio = studioCmd.studioId;
+          effectiveRequestText = studioCmd.rest || text;
+        }
+        if (studioCmd.action === "force_skill") {
+          forcedSkill = studioCmd.skillId;
+          effectiveRequestText = studioCmd.rest || text;
+        }
+      }
+
+      const designCmd = parseDesignCommand(text);
+      const slashMentions = parseSlashSkillMentions(effectiveRequestText);
+      if (!studioCmd && slashMentions.matchedTokens.length > 0 && !designCmd?.handoffTheme) {
+        if (slashMentions.studios.length > 0) forcedStudios = slashMentions.studios;
+        if (slashMentions.skills.length > 0) forcedSkills = slashMentions.skills;
+        if (slashMentions.cleanedText) effectiveRequestText = slashMentions.cleanedText;
+      }
+      if (designCmd?.handoffTheme) {
+        const created = buildStudioThemeFromBrief(designCmd.brief || "calm studio theme", windowMode);
+        saveStoredTheme(created, "project");
+        applyStudioTheme({ ...created, scope: "ai_space" });
+        const reply = `Handed off to \`theme-studio\`: **${created.name}** applied to AI Space. Made for ${created.mode} windows.`;
+        const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+        setMessages(finalMsgs);
+        onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+        activity.setActivity('idle');
+        generatingRef.current = false;
+        return;
+      }
+
+      const themeIntent = detectThemeIntent(text, Boolean(aiTheme || studioTheme));
+      if (themeIntent?.action === "reset") {
+        resetStudioTheme();
+        await resetAiTheme();
+        const reply = "Restored the default Noska theme.";
+        const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+        setMessages(finalMsgs);
+        onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+        activity.setActivity('idle');
+        generatingRef.current = false;
+        return;
+      }
+      if (themeIntent?.action === "promote_workspace" && studioTheme) {
+        const reply = `**${studioTheme.name}** applies to **AI Space only** (workspace remains unchanged).`;
+        const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+        setMessages(finalMsgs);
+        onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+        activity.setActivity('idle');
+        generatingRef.current = false;
+        return;
+      }
+      if (themeIntent?.action === "promote_workspace" && aiTheme) {
+        await applyAiTheme({ ...aiTheme, scope: "workspace" });
+        const reply = `Applied **${aiTheme.name}** across your entire **Noska workspace**. Say **"reset theme"** anytime to undo.`;
+        const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+        setMessages(finalMsgs);
+        onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+        activity.setActivity('idle');
+        generatingRef.current = false;
+        return;
+      }
+      if (themeIntent?.action === "create") {
+        try {
+          const { theme: created } = await generateStudioThemeWithAI(
+            text,
+            windowMode,
+            (sys, usr) => aiManager.sendRaw({ system: sys, messages: [{ role: "user", content: usr }], maxTokens: 4096 }),
+          );
+          const scoped: typeof created = { ...created, scope: "ai_space" };
+          saveStoredTheme(scoped, "project");
+          applyStudioTheme(scoped);
+          if (aiTheme) await resetAiTheme();
+          const reply = `Created and applied **${scoped.name}** (\`${scoped.slug}\`, \`${scoped.mode}\`) to **AI Space**. Say **\`/custom-theme reset\`** anytime to undo.`;
+          const finalMsgs: ChatPanelMessage[] = [...baseMsgs, userMsg, { role: "ai", text: reply }];
+          setMessages(finalMsgs);
+          onChatsChange?.(nextChats.map((c) => (c.id === chatId ? { ...c, messages: finalMsgs, updatedAt: now() } : c)));
+          activity.setActivity('idle');
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Failed to generate theme";
+          setMessages([...baseMsgs, userMsg, { role: "ai", text: `Could not apply theme: ${msg}` }]);
+          activity.setActivity('error');
+        } finally {
+          generatingRef.current = false;
+        }
+        return;
+      }
+
       try {
         await initializeMemory().catch(() => {});
         const contextString = buildContext({
@@ -426,7 +811,11 @@ export default function AIPanel({
           options: { ...currentAgent.context, includeMemory: true, tokenBudget: 1500 },
           memory: getMemory()
         });
-        const systemPrompt = buildAgentPrompt(activeAgent, contextString, { tools: true, imageGeneration: aiManager.supportsImageGeneration() });
+        const baseSystem = buildAgentPrompt(activeAgent, contextString, {
+          tools: true,
+          imageGeneration: aiManager.supportsImageGeneration(),
+          userMessage: effectiveRequestText,
+        });
 
         activity.setActivity('thinking');
 
@@ -452,9 +841,13 @@ export default function AIPanel({
         const startedAt = Date.now();
         let firstChunkReceived = false;
         const priorHistory = baseMsgs
-          .filter(m => m.text && m.text !== "...")
-          .map(m => ({ role: m.role, content: m.text }))
-          .slice(-12);
+          .filter(m => m.text && m.text !== "..." && m.status !== "error" && m.status !== "cancelled")
+          .map(m => ({
+            role: m.role === "ai" ? "assistant" : m.role,
+            content: m.text.replace(/<thought>[\s\S]*?<\/thought>/gi, "").trim(),
+          }))
+          .filter(m => m.content.length > 0)
+          .slice(-30);
 
         const pendingAttachments = attachments;
         if (pendingAttachments.length > 0) setAttachments([]);
@@ -512,32 +905,95 @@ export default function AIPanel({
           }
         }
 
-        const result = await aiManager.stream({
-          system: systemPrompt,
-          prompt: text,
-          attachments: pendingAttachments,
-          messages: priorHistory,
-          page: page || undefined,
-          pages: pages || undefined,
-          agent: activeAgent,
-          effort: selection?.effort || "medium",
-          thinking: selection?.thinking,
+        const scopedPageList = [
+          ...(page
+            ? [{ id: page.id, title: page.title || "Untitled", content: (page.blocks || []).map((b: any) => b?.content || "").filter(Boolean).join("\n") }]
+            : []),
+          ...(pages || [])
+            .filter((p) => p.id !== page?.id)
+            .map((p) => ({
+              id: p.id,
+              title: p.title || "Untitled",
+              content: (p.blocks || []).map((b: any) => b?.content || "").filter(Boolean).join("\n"),
+            })),
+        ];
+
+        const wantsQuestionsPrompt = /\b(ask me|interview me|question(?:s)?\s+(?:for|to)\s+me|quiz me)\b/i.test(effectiveRequestText);
+        const questionMemoryGuide = wantsQuestionsPrompt
+          ? `\n\n[INTERVIEW & CHAT MEMORY RULE]: Review the full conversation history above carefully. NEVER re-ask anything the user has already told you or answered in this chat. For any new questions you ask, you may also include a <<QUESTIONS>>[{"question":"...","options":["..."],"placeholder":"..."}]<<\/QUESTIONS>> JSON block (only include "options" when discrete choices make sense; omit "options" for open-ended questions).`
+          : "";
+        const runConfigEffort = selection?.thinking
+          ? ("deep" as const)
+          : (selection?.effort || activeEffort);
+        const orchestrated = await orchestrateRequest({
+          input: effectiveRequestText,
+          surface: page ? "page" : "workspace-chat",
+          workspaceAiEnabled: isWorkspaceAiEnabled(),
+          allowedPageId: page?.id,
+          allowedBlockIds: (page?.blocks || []).map((b: any) => b?.id).filter(Boolean),
+          pages: scopedPageList.length > 0 ? scopedPageList : undefined,
+          history: priorHistory,
+          baseSystemPrompt: `${baseSystem}${questionMemoryGuide}`,
+          runConfig: {
+            tier: qualityMode,
+            reasoningEffort: runConfigEffort,
+          },
+          forcedStudio,
+          forcedSkill,
+          forcedStudios,
+          forcedSkills,
           signal: controller.signal,
-          onChunk: (chunk: string) => {
+          onStatus: (line) => {
+            if (!firstChunkReceived) {
+              activity.setActivity('thinking');
+            }
+            console.debug("[Noska Studio]", line);
+          },
+          onChunk: (chunk) => {
             if (!firstChunkReceived) {
               firstChunkReceived = true;
               activity.setActivity('generating');
             }
             streamBuffer.appendChunk(chunk);
             chatScroll.followLatest();
-          }
+          },
+          runWorkerStream: async ({ system, messages: workerMsgs, maxTokens, reasoningEffort, onChunk, onUsage }) => {
+            return await aiManager.stream({
+              system,
+              prompt: effectiveRequestText,
+              attachments: pendingAttachments,
+              messages: workerMsgs,
+              maxTokens,
+              page: page || undefined,
+              pages: pages || undefined,
+              agent: activeAgent,
+              effort: reasoningEffort || runConfigEffort,
+              thinking: selection?.thinking || reasoningEffort === "deep",
+              signal: controller.signal,
+              onUsage,
+              onChunk,
+            });
+          },
         });
         // Flush any remaining buffered content
         streamBuffer.flush();
         const latencyMs = Date.now() - startedAt;
-        const responseText = result || "";
-        const activeSelectedModel = selection?.id || modelName;
+        if (orchestrated.guard.secretsMaskedCount > 0) {
+          onToast?.(`Masked ${orchestrated.guard.secretsMaskedCount} secret(s) before sending.`);
+        }
+        const p0Note =
+          orchestrated.p0Remaining.length > 0
+            ? `\n\n> **Verification Warning (P0 unresolved after ${orchestrated.repairsUsed} repair(s)):** ${orchestrated.p0Remaining.join("; ")}`
+            : "";
+        const responseText = `${orchestrated.text || ""}${p0Note}`;
+        const cleanedPreviewAfter = orchestrated.pendingWriteBatch
+          ? {
+              ...orchestrated.pendingWriteBatch,
+              afterPreview: stripThinkAndToolTags(orchestrated.pendingWriteBatch.afterPreview) || orchestrated.pendingWriteBatch.afterPreview,
+            }
+          : undefined;
 
+        const activeSelectedModel = selection?.id || modelName;
         if (!responseText && !hasToolCalls(responseText)) {
           throw new AIError({
             type: "unknown",
@@ -557,6 +1013,8 @@ export default function AIPanel({
               model: activeSelectedModel,
               provider: providerName,
               latencyMs,
+              flowTrace: orchestrated.flowTrace,
+              pendingWriteBatch: cleanedPreviewAfter,
             };
           } else {
             next.push({
@@ -565,6 +1023,8 @@ export default function AIPanel({
               model: activeSelectedModel,
               provider: providerName,
               latencyMs,
+              flowTrace: orchestrated.flowTrace,
+              pendingWriteBatch: cleanedPreviewAfter,
             });
           }
           return next;
@@ -572,10 +1032,14 @@ export default function AIPanel({
 
         chatScroll.stopFollowing();
 
+        if (orchestrated.pendingWriteBatch?.status === "pending") {
+          agentRuntime.registerPendingWriteBatch(`batch_${Date.now()}`);
+        }
+
         // Execute tool calls
         let cleanedFinalText = stripToolCalls(responseText).trim();
 
-        if (hasToolCalls(responseText) && toolContext) {
+        if (hasToolCalls(responseText) && toolContext && !orchestrated.pendingWriteBatch) {
           const imgMatch = /<<TOOL:image_generate>>([\s\S]*?)<<\/TOOL>>/i.exec(responseText);
           if (imgMatch) {
             setIsGeneratingImage(true);
@@ -640,7 +1104,14 @@ export default function AIPanel({
                 pages: pages || undefined,
               });
               if (followUp) {
-                cleanedFinalText = stripToolCalls(followUp).trim() || followUp;
+                const withoutThinking = followUp
+                  .replace(/<think(?:ing)?\b[^>]*>[\s\S]*?<\/think(?:ing)?>/gi, "")
+                  .replace(/<reasoning\b[^>]*>[\s\S]*?<\/reasoning>/gi, "")
+                  .trim();
+                const stripped = stripToolCalls(withoutThinking).trim();
+                if (stripped) {
+                  cleanedFinalText = stripToolCalls(followUp).trim();
+                }
               }
             } catch (followErr) {
               console.warn("AIPanel tool follow-up generation:", followErr);
@@ -799,7 +1270,7 @@ export default function AIPanel({
   const handleSelectChat = (id: string) => {
     const chat = aiChats.find((c) => c.id === id);
     if (chat) {
-      setMessages((chat.messages as ChatPanelMessage[]) || []);
+      setMessages(normalizeChatMessages(chat.messages));
       onActiveChat?.(id);
       onSelectChat?.(id);
     }
@@ -908,6 +1379,20 @@ export default function AIPanel({
   };
 
   const handleReaction = (index: number, reaction: string) => {
+    const targetMsg = messages[index];
+    const wasActive = Boolean(targetMsg?.reactions?.includes(reaction));
+    if (!wasActive && targetMsg?.flowTrace?.usedSkill) {
+      const skillId = targetMsg.flowTrace.usedSkill.id;
+      const intent = targetMsg.flowTrace.originalInput;
+      if (reaction === "👍" || reaction === "⭐") {
+        recordHarnessFeedback({ intent, skillId, outcome: "accepted" });
+        recordSkillOutcome(skillId, { outcome: "accept" });
+      } else if (reaction === "👎") {
+        recordHarnessFeedback({ intent, skillId, outcome: "rejected" });
+        recordSkillOutcome(skillId, { outcome: "fail" });
+      }
+    }
+
     setMessages((prev) => {
       const nextMessages = prev.map((m, i) => {
         if (i !== index) return m;
@@ -966,6 +1451,8 @@ export default function AIPanel({
               onNewPage={onNewPage}
               onOpenKeyModal={() => setShowKeyModal(true)}
               onOpenAgentMenu={() => setAgentMenuOpen(true)}
+              onOpenStudio={() => setShowStudioDashboard(true)}
+              studioOpen={showStudioDashboard}
               onRename={handleRename}
               onArchive={handleArchive}
               onDelete={handleDelete}
@@ -1008,49 +1495,61 @@ export default function AIPanel({
                 onClick={() => setAgentMenuOpen(!agentMenuOpen)}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/[0.035] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-black/[0.07] dark:border-white/[0.08] text-xs font-semibold text-foreground transition-all shadow-2xs cursor-pointer select-none"
+                className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-xl bg-[#faf8f4] hover:bg-[#f1ede4] dark:bg-white/[0.05] dark:hover:bg-white/[0.09] border border-[#e3dfd5] dark:border-white/[0.10] text-xs font-semibold text-foreground transition-colors cursor-pointer select-none"
               >
-                <span
-                  className="w-4 h-4 rounded-full flex items-center justify-center text-[10.5px] shrink-0"
-                  style={{ backgroundColor: `${currentAgent.color}25`, color: currentAgent.color }}
-                >
-                  <PageIcon icon={currentAgent.icon} size={14} fallback="✦" />
-                </span>
-                <span className="text-[12px] font-semibold tracking-tight">{currentAgent.name}</span>
-                <ChevronDown size={11} className={`text-muted-foreground opacity-60 transition-transform duration-200 ${agentMenuOpen ? "rotate-180" : ""}`} />
+                <Sparkles size={12.5} className="shrink-0 opacity-75" />
+                <span className="text-[11.5px] font-semibold tracking-tight">{currentAgent.name}</span>
+                <ChevronDown size={11} className={`text-muted-foreground opacity-55 transition-transform duration-200 ${agentMenuOpen ? "rotate-180" : ""}`} />
               </motion.button>
 
               <AnimatePresence>
                 {agentMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.9, y: 6, filter: "blur(8px)" }}
-                    animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, scale: 0.9, y: 6, filter: "blur(6px)" }}
+                    initial={{ opacity: 0, scale: 0.94, y: 4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.94, y: 4 }}
                     transition={SPRING_APPLE}
-                    className="absolute left-0 top-full mt-2 w-56 origin-top-left rounded-2xl border border-black/[0.08] dark:border-white/[0.09] bg-[#fdfcfb]/95 dark:bg-[#16171a]/95 p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.18),0_0_1px_1px_rgba(0,0,0,0.04)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.7),0_0_1px_1px_rgba(255,255,255,0.06)] backdrop-blur-2xl z-50 space-y-0.5"
+                    className="absolute left-0 top-full mt-1.5 w-56 max-h-72 overflow-y-auto scrollbar-thin origin-top-left rounded-2xl border border-[#e3dfd5] dark:border-white/[0.10] bg-[#faf8f4]/98 dark:bg-[#16171a]/98 p-1.5 shadow-[0_18px_40px_-12px_rgba(28,27,24,0.16)] backdrop-blur-xl z-50 space-y-0.5"
                   >
-                    {agents.map((a) => (
-                      <button
-                        key={a.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveAgent(a.id);
-                          setAgentMenuOpen(false);
-                        }}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-left rounded-xl transition-all cursor-pointer ${activeAgent === a.id
-                            ? "bg-black/[0.06] dark:bg-white/[0.10] text-foreground font-semibold shadow-2xs"
-                            : "text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-foreground"
+                    {agents.map((a) => {
+                      const isSel = activeAgent === a.id;
+                      const lower = a.name.toLowerCase();
+                      const AgentGlyph = lower.includes("code") || lower.includes("front") || lower.includes("back") || lower.includes("dev")
+                        ? Code2
+                        : lower.includes("research") || lower.includes("review")
+                        ? Compass
+                        : lower.includes("design") || lower.includes("creative")
+                        ? Palette
+                        : lower.includes("data") || lower.includes("analyst")
+                        ? Database
+                        : lower.includes("sec") || lower.includes("red")
+                        ? ShieldCheck
+                        : lower.includes("writ") || lower.includes("edit")
+                        ? FileText
+                        : lower.includes("arch") || lower.includes("sys")
+                        ? Layers
+                        : Bot;
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveAgent(a.id);
+                            setAgentMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-left rounded-xl transition-colors cursor-pointer ${
+                            isSel
+                              ? "bg-[#ede8df] dark:bg-white/[0.10] text-[#1c1b18] dark:text-white font-semibold"
+                              : "text-[#5f5b53] dark:text-[#a09c94] hover:bg-[#ede8df]/60 dark:hover:bg-white/[0.06] hover:text-[#1c1b18] dark:hover:text-white"
                           }`}
-                      >
-                        <span
-                          className="w-5 h-5 rounded-lg flex items-center justify-center text-xs shrink-0"
-                          style={{ backgroundColor: `${a.color}20`, color: a.color }}
                         >
-                          {a.icon}
-                        </span>
-                        <div className="text-xs font-medium">{a.name}</div>
-                      </button>
-                    ))}
+                          <span className="w-5 h-5 rounded-lg bg-[#ede8df]/80 dark:bg-white/[0.07] text-[#4a4740] dark:text-[#c7c3ba] flex items-center justify-center shrink-0">
+                            <AgentGlyph size={12} />
+                          </span>
+                          <div className="text-xs font-medium truncate">{a.name}</div>
+                        </button>
+                      );
+                    })}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -1065,6 +1564,7 @@ export default function AIPanel({
                 onToast={onToast}
               />
             )}
+
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -1096,12 +1596,13 @@ export default function AIPanel({
             >
               {isConfigured ? (
                 <>
-                  <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)] shrink-0" />
+                  <Sliders size={11.5} className="opacity-65 shrink-0" />
                   <span className="truncate max-w-[140px] sm:max-w-[200px] text-[11.5px] tracking-tight">{modelName || providerName}</span>
+                  <ChevronDown size={11} className="opacity-50 shrink-0" />
                 </>
               ) : (
                 <>
-                  <Key size={12} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                  <Key size={12} className="opacity-75 shrink-0" />
                   <span className="text-[11.5px] tracking-tight">Setup API Key</span>
                 </>
               )}
@@ -1115,10 +1616,10 @@ export default function AIPanel({
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.94 }}
               className={cn(
-                "p-1.5 rounded-xl transition-all cursor-pointer",
+                "p-1.5 rounded-xl transition-colors cursor-pointer border",
                 showContext
-                  ? "text-purple-600 dark:text-purple-400 bg-purple-500/15 border border-purple-500/20"
-                  : "text-muted-foreground hover:text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                  ? "bg-[#1c1b18] text-[#faf8f4] border-[#1c1b18] dark:bg-white dark:text-[#141414] dark:border-white"
+                  : "border-transparent text-muted-foreground hover:text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
               )}
               title="Page Context"
             >
@@ -1140,21 +1641,47 @@ export default function AIPanel({
 
         {/* Clean Center Stage */}
         <div
-          ref={chatScroll.containerRef}
-          onScroll={chatScroll.handleScroll}
-          className="flex-1 flex flex-col justify-between overflow-y-auto relative scrollbar-thin select-text bg-[#faf9f6] dark:bg-[#121214] bg-[radial-gradient(#e4e1d8_1px,transparent_1px)] dark:bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:24px_24px]"
+          style={
+            studioTheme && (studioTheme.scope ?? "ai_space") === "ai_space"
+              ? (mapThemeToNkTokens(studioTheme) as React.CSSProperties)
+              : aiTheme?.scope === "ai_space"
+              ? getScopedThemeStyle(aiTheme)
+              : undefined
+          }
+          className={`flex-1 flex flex-col relative overflow-hidden z-10 ${
+            studioTheme || aiTheme
+              ? (studioTheme?.scope ?? aiTheme?.scope) === "workspace"
+                ? "bg-transparent"
+                : ""
+              : "bg-[#faf9f6] dark:bg-[#121214] bg-[radial-gradient(#e4e1d8_1px,transparent_1px)] dark:bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:24px_24px]"
+          }`}
         >
+          {studioTheme && (studioTheme.scope ?? "ai_space") === "ai_space" && (
+            <ThemeStudioLayers theme={studioTheme} contained />
+          )}
+          {!studioTheme && aiTheme?.scope === "ai_space" && <AiThemeCanvas theme={aiTheme} contained />}
+          {miniAgentsEnabled && (
+            <KoiPondBackground
+              key="noska-nori-v6"
+              makeRoom={prompt.trim().length > 0}
+              isWorking={loading}
+              hasAttachments={attachments.length > 0}
+              effort={activeEffort}
+              hasMessages={hasMessages}
+              messageCount={messages.length}
+              mascotMood={greeting?.mascotMood}
+              mascotBubble={greeting?.mascotBubble}
+            />
+          )}
+          <div
+            ref={chatScroll.containerRef}
+            onScroll={chatScroll.handleScroll}
+            className="flex-1 flex flex-col justify-between overflow-y-auto relative z-10 scrollbar-thin select-text bg-transparent"
+          >
           {/* Top Left Floating Quick Navigation Icon Dock */}
           {!hasMessages && (
             <div className="absolute top-4 left-4 hidden sm:block z-30">
-              <div className="rounded-2xl bg-white/95 dark:bg-[#1c1c20]/95 backdrop-blur-md p-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.06)] border border-[#e8e4db] dark:border-white/10 flex flex-col items-center gap-1">
-                {/* Brand Icon Header */}
-                <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center text-purple-600 dark:text-purple-400 mb-0.5" title="Noska AI">
-                  <Sparkles size={15} />
-                </div>
-
-                <div className="w-6 h-[1px] bg-[#e8e4db] dark:bg-white/10 my-0.5" />
-
+              <div className="rounded-2xl bg-[#faf8f4]/95 dark:bg-[#141416]/95 backdrop-blur-md p-1.5 shadow-[0_8px_28px_-6px_rgba(28,27,24,0.10)] border border-[#e3dfd5] dark:border-white/10 flex flex-col items-center gap-1">
                 {/* 1. Workspace Brief */}
                 <div className="relative group">
                   <button
@@ -1164,12 +1691,12 @@ export default function AIPanel({
                       setPrompt(p);
                       handleSend(p);
                     }}
-                    className="p-2 rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors"
+                    className="w-8 h-8 flex items-center justify-center rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-[#faf8f4] hover:bg-[#ede8df]/85 dark:hover:bg-white/10 hover:-translate-y-0.5 active:scale-95 transition-all duration-150 cursor-pointer"
                     title="Workspace Brief"
                   >
-                    <BookOpen size={16} />
+                    <BookOpen size={15} strokeWidth={1.75} />
                   </button>
-                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] text-white text-[11px] font-medium whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-md">
+                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1c1b18] text-[11px] font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 pointer-events-none transition-all duration-150 z-50 shadow-sm">
                     Workspace Brief
                   </div>
                 </div>
@@ -1183,12 +1710,12 @@ export default function AIPanel({
                       setPrompt(p);
                       handleSend(p);
                     }}
-                    className="p-2 rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors"
+                    className="w-8 h-8 flex items-center justify-center rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-[#faf8f4] hover:bg-[#ede8df]/85 dark:hover:bg-white/10 hover:-translate-y-0.5 active:scale-95 transition-all duration-150 cursor-pointer"
                     title="Technical Specs"
                   >
-                    <FileText size={16} />
+                    <FileText size={15} strokeWidth={1.75} />
                   </button>
-                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] text-white text-[11px] font-medium whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-md">
+                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1c1b18] text-[11px] font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 pointer-events-none transition-all duration-150 z-50 shadow-sm">
                     Technical Specs
                   </div>
                 </div>
@@ -1202,12 +1729,12 @@ export default function AIPanel({
                       setPrompt(p);
                       handleSend(p);
                     }}
-                    className="p-2 rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors"
+                    className="w-8 h-8 flex items-center justify-center rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-[#faf8f4] hover:bg-[#ede8df]/85 dark:hover:bg-white/10 hover:-translate-y-0.5 active:scale-95 transition-all duration-150 cursor-pointer"
                     title="Deep Research"
                   >
-                    <Compass size={16} />
+                    <Compass size={15} strokeWidth={1.75} />
                   </button>
-                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] text-white text-[11px] font-medium whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-md">
+                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1c1b18] text-[11px] font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 pointer-events-none transition-all duration-150 z-50 shadow-sm">
                     Deep Research
                   </div>
                 </div>
@@ -1221,12 +1748,12 @@ export default function AIPanel({
                       setPrompt(p);
                       handleSend(p);
                     }}
-                    className="p-2 rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors"
+                    className="w-8 h-8 flex items-center justify-center rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-[#faf8f4] hover:bg-[#ede8df]/85 dark:hover:bg-white/10 hover:-translate-y-0.5 active:scale-95 transition-all duration-150 cursor-pointer"
                     title="Agent Workflows"
                   >
-                    <Layers size={16} />
+                    <Layers size={15} strokeWidth={1.75} />
                   </button>
-                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] text-white text-[11px] font-medium whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-md">
+                  <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#1c1b18] dark:bg-[#faf8f4] text-[#faf8f4] dark:text-[#1c1b18] text-[11px] font-medium whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 pointer-events-none transition-all duration-150 z-50 shadow-sm">
                     Agent Workflows
                   </div>
                 </div>
@@ -1236,136 +1763,34 @@ export default function AIPanel({
 
           {/* Messages or Onboarding Screen */}
           {!hasMessages ? (
-            <div className="max-w-4xl mx-auto w-full px-4 sm:px-8 py-8 sm:py-12 flex flex-col items-center justify-center min-h-[80vh] text-center my-auto">
-              {/* Clean hero header */}
-              <div className="w-full flex flex-col items-center max-w-3xl mx-auto space-y-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, ease: "easeOut" }}
-                  className="space-y-2"
+            <div className="relative w-full min-h-[calc(100vh-76px)] flex flex-col items-center justify-between px-4 sm:px-8 pt-16 sm:pt-24 pb-5 sm:pb-7 overflow-hidden">
+              <div className="relative z-10 w-full max-w-2xl mx-auto flex flex-col items-center text-center pt-4">
+                <motion.h1
+                  key={greeting?.id ?? "neutral"}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                  animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                  transition={reduceMotion ? { duration: 0.15 } : { type: "spring", stiffness: 320, damping: 26 }}
+                  className="text-4xl sm:text-5xl font-medium tracking-[-0.03em] text-[#1c1b18] dark:text-[#faf8f4] leading-[1.06]"
+                  style={{ fontFamily: "var(--hm-font-display, ui-serif, Georgia, serif)" }}
                 >
-                  <h1 className="text-2xl sm:text-3xl md:text-[34px] font-bold tracking-tight text-[#1c1b18] dark:text-white leading-tight font-sans">
-                    Tell us what you're thinking.
-                    <br />
-                    <span className="inline-flex items-center gap-2">
-                      We'll craft the output <span className="text-3xl sm:text-4xl text-purple-600 dark:text-purple-400">✦</span>
-                    </span>
-                  </h1>
-                  <p className="text-xs sm:text-sm text-[#706c64] dark:text-white/70 font-medium">
-                    Instant synthesis, technical specs, deep research, and creative workflows
+                  {greeting?.headline ?? "What are we building?"}
+                </motion.h1>
+                {greeting?.subtitle && (
+                  <p className="mt-2 text-xs text-[#706c64] dark:text-[#a09c94]">
+                    {greeting.subtitle}
                   </p>
-                </motion.div>
+                )}
+              </div>
 
-                {/* ── Fan-Spread Interactive Noska AI Superpower Cards ── */}
-                <div className="w-full flex items-center justify-center gap-3 sm:gap-4 py-4 px-3 overflow-x-auto scrollbar-none">
-                  {[
-                    {
-                      title: "Smart Summary",
-                      tag: "SYNTHESIS",
-                      icon: "📝",
-                      desc: "Key takeaways, priorities, and structured outline.",
-                      colors: ["#ea580c", "#f97316", "#fb923c", "#fed7aa"],
-                      rotate: "-rotate-4",
-                      hoverRotate: "hover:rotate-0",
-                      promptText: "Summarize the key takeaways, decisions, and action items from this workspace.",
-                      bgGradient: "from-amber-100/90 via-orange-100/80 to-amber-200/90 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-900/40",
-                      tagBg: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-                    },
-                    {
-                      title: "Specs & PRDs",
-                      tag: "SPEC WRITER",
-                      icon: "📐",
-                      desc: "Architecture blueprints, user flows, and data schemas.",
-                      colors: ["#db2777", "#f472b6", "#fbcfe8", "#fdf2f8"],
-                      rotate: "-rotate-1",
-                      hoverRotate: "hover:rotate-0",
-                      promptText: "Draft a detailed Product Requirements Document (PRD) with architecture specs and API design.",
-                      bgGradient: "from-pink-100/90 via-rose-100/80 to-purple-100/90 dark:from-pink-950/40 dark:via-rose-950/30 dark:to-purple-950/40",
-                      tagBg: "bg-pink-500/15 text-pink-700 dark:text-pink-300",
-                    },
-                    {
-                      title: "Deep Research",
-                      tag: "RESEARCH",
-                      icon: "🔬",
-                      desc: "Cross-reference multi-page notes, citations, and web facts.",
-                      colors: ["#15803d", "#22c55e", "#86efac", "#dcfce7"],
-                      rotate: "rotate-1",
-                      hoverRotate: "hover:rotate-0",
-                      promptText: "Perform deep research across all workspace notes and synthesize comprehensive findings.",
-                      bgGradient: "from-emerald-100/90 via-teal-100/80 to-amber-100/90 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-teal-900/40",
-                      tagBg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-                    },
-                    {
-                      title: "Creative Ideation",
-                      tag: "BRAINSTORM",
-                      icon: "💡",
-                      desc: "Break through creative blocks with fresh angles & drafts.",
-                      colors: ["#4338ca", "#6366f1", "#a5b4fc", "#e0e7ff"],
-                      rotate: "rotate-4",
-                      hoverRotate: "hover:rotate-0",
-                      promptText: "Brainstorm 8 innovative approaches and creative solutions for our current project.",
-                      bgGradient: "from-indigo-100/90 via-sky-100/80 to-violet-100/90 dark:from-indigo-950/40 dark:via-sky-950/30 dark:to-violet-950/40",
-                      tagBg: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
-                    },
-                  ].map((card, idx) => (
-                    <motion.div
-                      key={card.title}
-                      initial={{ opacity: 0, y: 16, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{
-                        delay: idx * 0.05 + 0.05,
-                        type: "spring",
-                        stiffness: 340,
-                        damping: 24,
-                        mass: 0.7
-                      }}
-                      whileHover={{ scale: 1.04, y: -6, zIndex: 30 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => {
-                        setPrompt(card.promptText);
-                        handleSend(card.promptText);
-                      }}
-                      className={`noska-super-card w-40 sm:w-44 shrink-0 rounded-2xl bg-white/95 dark:bg-[#1c1c20]/95 backdrop-blur-md p-3.5 border border-[#e8e4db] dark:border-white/10 hover:border-purple-300 dark:hover:border-purple-600/60 cursor-pointer text-left ${card.rotate} ${card.hoverRotate}`}
-                    >
-                      {/* Image Preview Collage Thumbnail */}
-                      <div className={`h-24 sm:h-26 w-full rounded-xl bg-gradient-to-br ${card.bgGradient} p-2.5 flex flex-col justify-between overflow-hidden mb-3 border border-black/5 dark:border-white/5`}>
-                        <div className="flex items-center justify-between">
-                          <span className={`text-[9px] font-bold uppercase tracking-wider ${card.tagBg} backdrop-blur-xs px-1.5 py-0.5 rounded-md font-mono`}>
-                            {card.tag}
-                          </span>
-                          <span className="text-sm select-none">{card.icon}</span>
-                        </div>
-                        <div className="space-y-1 opacity-70">
-                          <div className="h-2 w-3/4 rounded-full bg-black/10 dark:bg-white/20" />
-                          <div className="h-1.5 w-1/2 rounded-full bg-black/10 dark:bg-white/15" />
-                        </div>
-                      </div>
-
-                      {/* Color Palette Dots */}
-                      <div className="flex items-center gap-1 mb-2">
-                        {card.colors.map((c, i) => (
-                          <span
-                            key={i}
-                            className="w-2.5 h-2.5 rounded-full border border-black/10 dark:border-white/10"
-                            style={{ backgroundColor: c }}
-                          />
-                        ))}
-                      </div>
-
-                      {/* Title & Description */}
-                      <h4 className="text-[13px] font-bold text-[#1c1b18] dark:text-white tracking-tight">
-                        {card.title}
-                      </h4>
-                      <p className="text-[10.5px] text-[#706c64] dark:text-white/60 line-clamp-2 mt-0.5 leading-relaxed">
-                        {card.desc}
-                      </p>
-                    </motion.div>
-                  ))}
-                </div>
-
-                {/* Centered Floating Prompt Input Composer */}
-                <div className="w-full max-w-2xl mx-auto pt-4">
+              {/* Bottom-Centered Floating Prompt Input Composer (metallic send/voice buttons preserved) */}
+              <div className="relative z-10 w-full max-w-2xl mx-auto mt-auto flex flex-col items-center space-y-3">
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 28, delay: 0.05 }}
+                  className="w-full"
+                  data-ai-chat-input="true"
+                >
                   <PromptComposer
                     prompt={prompt}
                     setPrompt={setPrompt}
@@ -1386,13 +1811,80 @@ export default function AIPanel({
                     onSkills={() => setShowSkillsModal(true)}
                     onConnectors={() => setShowConnectorsModal(true)}
                     onToast={onToast}
+                    qualityMode={qualityMode}
+                    onEffortChange={setActiveEffort}
+                    onQualityModeChange={(m) => {
+                      setQualityMode(m);
+                      const cur = loadOrchestratorSettings();
+                      saveOrchestratorSettings({ ...cur, mode: m });
+                    }}
+                    dynamicPlaceholder={greeting?.placeholder}
+                    onInputFocusChange={setInputFocused}
+                    promptHistory={
+                      messages.some((m) => m.role === "user" && m.text?.trim())
+                        ? messages.filter((m) => m.role === "user" && m.text?.trim()).map((m) => m.text)
+                        : aiChats
+                            .flatMap((c) => (c.messages as ChatPanelMessage[]) || [])
+                            .filter((m) => m.role === "user" && m.text?.trim())
+                            .map((m) => m.text)
+                    }
                   />
-                </div>
-              </div>
+                </motion.div>
 
-              {/* Bottom Subtle Footer Credit */}
-              <div className="text-[11px] font-medium text-[#a09c94] dark:text-white/40 pt-6">
-                Built with Intelligence · Noska AI
+                {/* Compact Single-Row Gen-Z Prompt Chips */}
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.08, ease: "easeOut" }}
+                  className="flex items-center justify-center gap-1.5 flex-wrap sm:flex-nowrap pt-0.5"
+                >
+                  {(() => {
+                    const chipMap: Record<ChipId, { label: string; icon: typeof FileText; promptText: string }> = {
+                      summarize: {
+                        label: "Summarize",
+                        icon: FileText,
+                        promptText: "Summarize the key takeaways, decisions, and action items from this workspace.",
+                      },
+                      spec: {
+                        label: "Spec / PRD",
+                        icon: Layers,
+                        promptText: "Draft a concise Product Requirements Document (PRD) with architecture and data schemas.",
+                      },
+                      priorities: {
+                        label: "Priorities",
+                        icon: Compass,
+                        promptText: "Review my current workspace context and plan a focused priority list for today.",
+                      },
+                      debug: {
+                        label: "Debug",
+                        icon: Zap,
+                        promptText: "Inspect the current page/code and find potential bugs or improvements.",
+                      },
+                    };
+                    const order: ChipId[] = greeting?.chipOrder ?? ["summarize", "spec", "priorities", "debug"];
+                    return order.map((chipId) => {
+                      const chip = chipMap[chipId];
+                      const Icon = chip.icon;
+                      return (
+                        <motion.button
+                          key={chip.label}
+                          type="button"
+                          whileHover={reduceMotion ? undefined : { scale: 1.03, y: -1.5 }}
+                          whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+                          transition={{ type: "spring", stiffness: 450, damping: 24 }}
+                          onClick={() => {
+                            setPrompt(chip.promptText);
+                            handleSend(chip.promptText);
+                          }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#faf8f4]/90 dark:bg-[#1b1b1e]/90 hover:bg-[#ecfccb]/70 dark:hover:bg-[#a3e635]/15 text-[#383631] dark:text-white/80 hover:text-[#1c1b18] dark:hover:text-[#ecfccb] border border-[#e3dfd5] dark:border-white/10 hover:border-[#84cc16]/60 backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Icon size={11} className="opacity-70 shrink-0" />
+                        <span>{chip.label}</span>
+                      </motion.button>
+                    );
+                  });
+                  })()}
+                </motion.div>
               </div>
             </div>
           ) : (
@@ -1401,7 +1893,7 @@ export default function AIPanel({
               {messages.map((m, i) => {
                 const isAnchorTarget = (i === messages.length - 2 && m.role === 'user') || (i === messages.length - 1 && m.role === 'user');
                 return (
-                  <div key={i} ref={isAnchorTarget ? lastUserMsgRef : undefined}>
+                  <div key={i} data-chat-msg-index={i} ref={isAnchorTarget ? lastUserMsgRef : undefined}>
                     <ChatMessage
                       message={m}
                       index={i}
@@ -1432,6 +1924,276 @@ export default function AIPanel({
                         handleSend(newText.replace(/^(?:📎 [^\n]+\n)+/, "").trim(), undefined, prior);
                       }}
                     />
+                    {m.role === "ai" && m.pendingWriteBatch?.status === "pending" && (
+                      <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs space-y-2">
+                        <div className="font-semibold text-foreground">
+                          Write-Approval Preview ({m.pendingWriteBatch.ops.length} operation(s))
+                          {m.pendingWriteBatch.hasDeletes ? " · Contains DELETE" : ""}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11.5px]">
+                          <div className="rounded-lg bg-black/[0.04] dark:bg-white/[0.04] p-2.5 overflow-hidden">
+                            <div className="font-semibold text-muted-foreground mb-1 text-[10.5px] uppercase tracking-wider">Before</div>
+                            <div
+                              className="ai-md-container line-clamp-5 text-[11.5px]"
+                              dangerouslySetInnerHTML={{
+                                __html: renderAIMarkdown(
+                                  (m.pendingWriteBatch.beforePreview || "").replace(/§\s*(\d+(?:\.\d+)?)/g, "Section $1"),
+                                ),
+                              }}
+                            />
+                          </div>
+                          <div className="rounded-lg bg-emerald-500/10 p-2.5 overflow-hidden">
+                            <div className="font-semibold text-emerald-700 dark:text-emerald-300 mb-1 text-[10.5px] uppercase tracking-wider">After</div>
+                            <div
+                              className="ai-md-container line-clamp-5 text-[11.5px]"
+                              dangerouslySetInnerHTML={{
+                                __html: renderAIMarkdown(
+                                  (m.pendingWriteBatch.afterPreview || "").replace(/§\s*(\d+(?:\.\d+)?)/g, "Section $1"),
+                                ),
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              agentRuntime.clearPendingWriteBatch(`batch_${i}`);
+                              if (m.flowTrace?.usedSkill?.id) {
+                                recordHarnessFeedback({
+                                  intent: m.flowTrace.originalInput || "",
+                                  skillId: m.flowTrace.usedSkill.id,
+                                  outcome: "rejected",
+                                });
+                              }
+                              setMessages((prev) =>
+                                prev.map((msg, idx) =>
+                                  idx === i && msg.pendingWriteBatch
+                                    ? { ...msg, pendingWriteBatch: { ...msg.pendingWriteBatch, status: "rejected" } }
+                                    : msg,
+                                ),
+                              );
+                              onToast?.("Rejected changes; nothing modified.");
+                            }}
+                            className="px-3 py-1 rounded-full border border-black/15 dark:border-white/15 hover:bg-black/5 cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const batch = m.pendingWriteBatch!;
+                              if (batch.hasDeletes && !window.confirm("This batch includes destructive delete operations. Apply anyway?")) {
+                                return;
+                              }
+                              const prevPageContent = Array.isArray(page?.content) ? page.content.join("\n") : (page?.content || "");
+                              const commit = commitStagedBatchWithCheckpoint({
+                                ops: batch.ops,
+                                allowedPageId: page?.id,
+                                allowedBlockIds: (page?.blocks || []).map((b: any) => b?.id).filter(Boolean),
+                                targetPages: page ? [{ id: page.id, title: page.title || "Untitled", content: prevPageContent, blocks: page.blocks as unknown[] }] : [],
+                                applyOps: (validOps) => {
+                                  const combined = validOps.map((o) => o.content).filter(Boolean).join("\n\n");
+                                  if (validOps.some((o) => o.op === "replace_selection") && onReplaceText) {
+                                    onReplaceText(combined);
+                                  } else {
+                                    handleInsertBelow(combined || batch.afterPreview);
+                                  }
+                                },
+                                restoreSnapshot: () => {
+                                  if (onReplaceText) onReplaceText(prevPageContent);
+                                },
+                              });
+                              if (!commit.ok) {
+                                onToast?.(`Commit blocked: ${commit.errors.join("; ")}`);
+                                return;
+                              }
+                              if (commit.revert) {
+                                batchRevertRef.current.set(i, commit.revert);
+                              }
+                              agentRuntime.clearPendingWriteBatch(`batch_${i}`);
+                              if (m.flowTrace?.usedSkill?.id) {
+                                recordHarnessFeedback({
+                                  intent: m.flowTrace.originalInput || "",
+                                  skillId: m.flowTrace.usedSkill.id,
+                                  outcome: "accepted",
+                                });
+                              }
+                              setMessages((prev) =>
+                                prev.map((msg, idx) =>
+                                  idx === i && msg.pendingWriteBatch
+                                    ? { ...msg, pendingWriteBatch: { ...msg.pendingWriteBatch, status: "accepted" } }
+                                    : msg,
+                                ),
+                              );
+                              onToast?.("Applied accepted changes (1-click Undo available).");
+                            }}
+                            className="px-3.5 py-1 rounded-full bg-foreground text-background font-semibold cursor-pointer"
+                          >
+                            Accept &amp; Apply
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {m.role === "ai" && m.pendingWriteBatch?.status === "accepted" && batchRevertRef.current.has(i) && (
+                      <div className="mt-1.5 flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-emerald-500/[0.08] border border-emerald-500/20 text-[11px] text-emerald-800 dark:text-emerald-200">
+                        <span>Committed {m.pendingWriteBatch.ops.length} staged operation(s).</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const revert = batchRevertRef.current.get(i);
+                            if (revert) {
+                              revert();
+                              batchRevertRef.current.delete(i);
+                              onToast?.("Reverted changes back to pre-commit snapshot.");
+                            }
+                          }}
+                          className="underline font-medium hover:opacity-75 cursor-pointer"
+                        >
+                          Undo / Revert
+                        </button>
+                      </div>
+                    )}
+                    {m.role === "ai" && !(i === messages.length - 1 && activity.isGenerating) && m.text !== "..." && (
+                      <>
+                        <InteractiveQuestionsCard
+                          messageText={m.text}
+                          userPrompt={[...messages.slice(0, i)].reverse().find((msg) => msg.role === "user")?.text}
+                          priorUserMessages={messages.slice(0, i).filter((msg) => msg.role === "user").map((msg) => msg.text)}
+                          disabled={loading}
+                          onSubmitAnswers={(formattedAnswers) => handleSend(formattedAnswers)}
+                        />
+                        {qualityMode !== "fast" && (() => {
+                          const pair = extractOptionAB(m.text);
+                          if (!pair) return null;
+                          return (
+                            <PreferenceCompareCard
+                              optionAText={pair.optionA}
+                              optionBText={pair.optionB}
+                              onChoose={(choice, chosenText) => {
+                                if (m.flowTrace?.usedSkill) {
+                                  recordHarnessFeedback({
+                                    intent: m.flowTrace.originalInput,
+                                    skillId: m.flowTrace.usedSkill.id,
+                                    outcome: "accepted",
+                                  });
+                                }
+                                onToast?.(`Selected Option ${choice} — preference recorded.`);
+                                void navigator.clipboard?.writeText(chosenText).catch(() => {});
+                              }}
+                            />
+                          );
+                        })()}
+                      </>
+                    )}
+                    {m.role === "ai" && m.flowTrace?.usedSkill && (
+                      <div className="mt-1.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] text-[11px] text-muted-foreground">
+                          <span className="truncate">
+                            Used <strong className="font-mono text-foreground">{m.flowTrace.usedSkill.id}</strong> (v{m.flowTrace.usedSkill.version}) because {m.flowTrace.usedSkill.reason}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const skillId = m.flowTrace!.usedSkill!.id;
+                              const intent = m.flowTrace!.originalInput;
+                              recordWrongSkillFeedback(skillId, intent);
+                              recordHarnessFeedback({ intent, skillId, outcome: "rejected" });
+                              setSkillCorrectionQuery("");
+                              setSkillCorrectionIndex((prev) => (prev === i ? null : i));
+                            }}
+                            className="shrink-0 underline hover:text-foreground cursor-pointer"
+                          >
+                            {skillCorrectionIndex === i ? "Close" : "Wrong skill?"}
+                          </button>
+                        </div>
+                        {skillCorrectionIndex === i && (() => {
+                          void studioVersion;
+                          const registry = loadStudioRegistry();
+                          const q = skillCorrectionQuery.trim().toLowerCase();
+                          const categories = Array.from(registry.studios.values())
+                            .map((studio) => ({
+                              id: studio.id,
+                              hasCustom: studio.skills.some((s) => s.custom),
+                              skills: studio.skills
+                                .filter((s) => s.name !== m.flowTrace?.usedSkill?.id)
+                                .filter(
+                                  (s) =>
+                                    !q ||
+                                    s.name.toLowerCase().includes(q) ||
+                                    studio.id.toLowerCase().includes(q) ||
+                                    s.description.toLowerCase().includes(q),
+                                ),
+                            }))
+                            .filter((cat) => cat.skills.length > 0)
+                            .sort((a, b) => (a.hasCustom === b.hasCustom ? 0 : a.hasCustom ? -1 : 1));
+                          const totalShown = categories.reduce((acc, c) => acc + c.skills.length, 0);
+                          return (
+                            <div className="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] space-y-2.5 max-h-[280px] overflow-y-auto">
+                              <div className="flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
+                                <span className="font-medium shrink-0">Choose the right skill:</span>
+                                <input
+                                  type="text"
+                                  value={skillCorrectionQuery}
+                                  onChange={(e) => setSkillCorrectionQuery(e.target.value)}
+                                  placeholder="Filter skills or studios..."
+                                  className="flex-1 min-w-0 px-2 py-0.5 rounded-md border border-[var(--border)] bg-background text-foreground text-[11px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
+                                />
+                                <span className="font-mono tabular-nums shrink-0">
+                                  {totalShown} skills
+                                </span>
+                              </div>
+                              {categories.length === 0 ? (
+                                <div className="text-[11px] text-muted-foreground py-2 text-center">
+                                  No matching skills found.
+                                </div>
+                              ) : (
+                                <div className="space-y-2">
+                                  {categories.map((cat) => (
+                                    <div key={cat.id} className="space-y-1">
+                                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                                        {cat.id.replace(/-/g, " ")} ({cat.skills.length})
+                                      </div>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {cat.skills.map((skill) => (
+                                          <button
+                                            key={`${cat.id}-${skill.name}`}
+                                            type="button"
+                                            title={skill.description || skill.name}
+                                            onClick={() => {
+                                              const usedId = m.flowTrace!.usedSkill!.id;
+                                              const intent = m.flowTrace!.originalInput;
+                                              recordHarnessFeedback({
+                                                intent,
+                                                skillId: usedId,
+                                                outcome: "rejected",
+                                                correctedToSkillId: skill.name,
+                                              });
+                                              recordSkillOutcome(skill.name, { outcome: "accept" });
+                                              setSkillCorrectionQuery("");
+                                              setSkillCorrectionIndex(null);
+                                              onToast?.(`Feedback saved — Harness will auto-promote ${skill.name} once consensus is reached.`);
+                                            }}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/[0.04] dark:bg-white/[0.06] hover:bg-foreground hover:text-background font-mono text-[10.5px] transition-colors cursor-pointer"
+                                          >
+                                            <span>{skill.name}</span>
+                                            {skill.custom && (
+                                              <span className="text-[9px] px-1 py-px rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-sans">
+                                                Yours
+                                              </span>
+                                            )}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -1471,7 +2233,13 @@ export default function AIPanel({
 
           {/* Bottom Prompt Composer when in active chat */}
           {hasMessages && (
-            <div className="max-w-3xl mx-auto w-full sticky bottom-0 z-30 bg-gradient-to-t from-[#faf9f6] via-[#faf9f6]/95 to-transparent dark:from-[#121214] dark:via-[#121214]/95 pt-2 pb-2">
+            <div
+              className={`max-w-3xl mx-auto w-full sticky bottom-0 z-30 pt-2 pb-2 ${
+                studioTheme || aiTheme
+                  ? "bg-transparent"
+                  : "bg-gradient-to-t from-[#faf9f6] via-[#faf9f6]/95 to-transparent dark:from-[#121214] dark:via-[#121214]/95"
+              }`}
+            >
               <ScrollToLatestButton
                 visible={chatScroll.isDetached}
                 onClick={chatScroll.scrollToLatest}
@@ -1496,9 +2264,25 @@ export default function AIPanel({
                 onSkills={() => setShowSkillsModal(true)}
                 onConnectors={() => setShowConnectorsModal(true)}
                 onToast={onToast}
+                qualityMode={qualityMode}
+                onQualityModeChange={(m) => {
+                  setQualityMode(m);
+                  const cur = loadOrchestratorSettings();
+                  saveOrchestratorSettings({ ...cur, mode: m });
+                }}
+                promptHistory={
+                  messages.some((m) => m.role === "user" && m.text?.trim())
+                    ? messages.filter((m) => m.role === "user" && m.text?.trim()).map((m) => m.text)
+                    : aiChats
+                        .flatMap((c) => (c.messages as ChatPanelMessage[]) || [])
+                        .filter((m) => m.role === "user" && m.text?.trim())
+                        .map((m) => m.text)
+                }
               />
             </div>
           )}
+          </div>
+          {hasMessages && <ChatOutlineRail messages={messages} />}
         </div>
       </div>
 
@@ -1506,8 +2290,22 @@ export default function AIPanel({
       <ContextPanel
         page={page}
         auditEvents={auditEvents}
+        messages={messages}
+        attachmentsCount={attachments.length}
         open={showContext}
         onToggle={() => setShowContext(!showContext)}
+        onQuickPrompt={(q) => {
+          setPrompt(q);
+          handleSend(q);
+        }}
+        onToast={onToast}
+      />
+
+      <NoskaStudioDashboard
+        open={showStudioDashboard}
+        onClose={() => setShowStudioDashboard(false)}
+        onInsertCommand={(cmd) => setPrompt(cmd)}
+        onToast={onToast}
       />
 
       {/* Built-in AI Provider & Model Setup Dialog */}
@@ -1521,48 +2319,42 @@ export default function AIPanel({
             onClick={() => setShowKeyModal(false)}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl rounded-3xl bg-[#fcfbf9] dark:bg-[#18181a] border border-[#e8e4db] dark:border-[#2e2e33] p-6 shadow-2xl space-y-5 text-left"
+              className="w-full max-w-[680px] rounded-3xl bg-white dark:bg-[#18181b] border border-[#e8e4db] dark:border-white/10 p-6 shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] space-y-5 text-left"
             >
               {/* Header */}
-              <div className="flex items-start justify-between">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <div className="size-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
-                      <Sparkles size={16} />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-[#1c1b18] dark:text-[#ececec]">AI Provider & Model Setup</h3>
-                      <p className="text-xs text-[#706c64] dark:text-[#a09c94]">
-                        Connect cloud AI engines or local offline models (Ollama / LM Studio).
-                      </p>
-                    </div>
+              <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#e8e4db] dark:border-white/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#f8f6f0] dark:bg-white/10 border border-[#e8e4db] dark:border-white/10 text-[#1c1b18] dark:text-[#f4f3ef] flex items-center justify-center shrink-0">
+                    <Key size={15} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-[#1c1b18] dark:text-[#f4f3ef] truncate">
+                      AI Provider &amp; Model Setup
+                    </h3>
+                    <p className="text-[11px] text-[#706c64] dark:text-[#a09c94] truncate">
+                      Connect cloud AI engines or local offline models
+                    </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowKeyModal(false)}
-                  className="p-1.5 rounded-xl text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  aria-label="Close setup"
+                  className="w-8 h-8 flex items-center justify-center rounded-full text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              {/* Provider Grid */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[#706c64] dark:text-[#a09c94]">
-                    Select Provider
-                  </label>
-                  <span className="text-[11px] text-[#706c64] dark:text-[#a09c94] font-medium">
-                    {providers.find((p) => p.id === keyProvider)?.type === "local" ? "💻 Local Offline Engine" : "☁️ Cloud Provider"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-1.5 border border-[#e8e4db] dark:border-[#2e2e33] rounded-2xl bg-[#ede8df]/30 dark:bg-[#232328]/30 scrollbar-thin">
+              {/* Clean Two-Column Split (no nested cards-inside-cards) */}
+              <div className="grid grid-cols-1 sm:grid-cols-[215px_1fr] gap-5">
+                {/* Left: Provider List */}
+                <div className="max-h-[260px] overflow-y-auto pr-1 space-y-0.5 scrollbar-thin border-b sm:border-b-0 sm:border-r border-[#e8e4db] dark:border-white/10 pb-3 sm:pb-0 sm:pr-3">
                   {providers.map((p) => {
                     const isSelected = keyProvider === p.id;
                     const isLocal = p.type === "local";
@@ -1580,40 +2372,34 @@ export default function AIPanel({
                             setKeyInput(aiManager.config?.providers?.[p.id]?.apiKey || "");
                           }
                         }}
-                        className={`p-2.5 rounded-2xl text-xs transition-all text-left flex items-center justify-between gap-2.5 border cursor-pointer ${
+                        className={`w-full px-2.5 py-2 rounded-xl text-xs transition-colors text-left flex items-center justify-between gap-2 cursor-pointer ${
                           isSelected
-                            ? "bg-[#ede8df] dark:bg-white/15 text-[#1c1b18] dark:text-white border-[#ded8cb] dark:border-white/20 font-semibold shadow-xs"
-                            : "bg-white/70 dark:bg-[#232328]/80 text-[#1c1b18] dark:text-[#ececec] hover:bg-[#ede8df]/60 dark:hover:bg-white/5 border-[#e8e4db] dark:border-[#2e2e33]"
+                            ? "bg-[#ede8df]/85 dark:bg-white/12 text-[#1c1b18] dark:text-white font-semibold"
+                            : "text-[#5f5b53] dark:text-[#a09c94] hover:bg-[#f8f6f0] dark:hover:bg-white/5 hover:text-[#1c1b18] dark:hover:text-white"
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <ProviderIcon providerId={p.id} className="size-7 shrink-0" />
+                          <ProviderIcon providerId={p.id} className="size-6 shrink-0" />
                           <div className="flex flex-col min-w-0">
-                            <span className="truncate font-semibold text-[11px]">{p.name}</span>
-                            <span className="text-[9px] text-[#706c64] dark:text-[#a09c94] truncate">
-                              {isLocal ? "Local Engine" : `${p.models?.length || 0} models`}
+                            <span className="truncate text-[11.5px] font-medium">{p.name}</span>
+                            <span className="text-[10px] text-[#706c64] dark:text-[#a09c94] truncate tabular-nums">
+                              {isLocal ? "Local engine" : `${p.models?.length || 0} models`}
                             </span>
                           </div>
                         </div>
-
-                        <div className="shrink-0 flex items-center">
-                          {isConfigured ? (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">
-                              Ready
-                            </span>
-                          ) : (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-700 dark:text-sky-400 font-medium">
-                              Setup
-                            </span>
-                          )}
-                        </div>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            isConfigured ? "bg-emerald-500" : "bg-[#d5d0c4] dark:bg-white/20"
+                          }`}
+                          title={isConfigured ? "Connected" : "Not configured"}
+                        />
                       </button>
                     );
                   })}
                 </div>
-              </div>
 
-              {/* Active Provider Configurator Form */}
+                {/* Right: Active Provider Configurator Form */}
+                <div className="flex flex-col justify-between min-w-0">
               {(() => {
                 const currentProvider = providers.find((p) => p.id === keyProvider);
                 const isLocal = currentProvider?.type === "local";
@@ -1633,25 +2419,30 @@ export default function AIPanel({
 
                 if (isLocal) {
                   return (
-                    <div className="space-y-2 p-3.5 rounded-2xl bg-[#ede8df]/40 dark:bg-[#232328]/50 border border-[#e8e4db] dark:border-[#2e2e33]">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-[#1c1b18] dark:text-[#ececec]">
-                          {currentProvider?.name} Server URL
-                        </label>
-                        <div className="flex items-center gap-1.5 text-[10px]">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-semibold text-[#1c1b18] dark:text-[#ececec]">
+                            {currentProvider?.name} Server URL
+                          </div>
+                          <div className="text-[11px] text-[#706c64] dark:text-[#a09c94]">
+                            Local offline engine
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 text-[10.5px]">
                           <button
                             type="button"
                             onClick={() => setKeyInput("http://localhost:11434")}
-                            className="px-2 py-0.5 rounded-md bg-[#ede8df] dark:bg-white/10 text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition font-mono cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-[#f8f6f0] dark:bg-white/10 border border-[#e8e4db] dark:border-white/10 text-[#5f5b53] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition font-mono cursor-pointer"
                           >
-                            Ollama (:11434)
+                            :11434
                           </button>
                           <button
                             type="button"
                             onClick={() => setKeyInput("http://localhost:1234/v1")}
-                            className="px-2 py-0.5 rounded-md bg-[#ede8df] dark:bg-white/10 text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition font-mono cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-[#f8f6f0] dark:bg-white/10 border border-[#e8e4db] dark:border-white/10 text-[#5f5b53] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white transition font-mono cursor-pointer"
                           >
-                            LM Studio (:1234)
+                            :1234
                           </button>
                         </div>
                       </div>
@@ -1664,29 +2455,34 @@ export default function AIPanel({
                         onKeyDown={(e) => {
                           if (e.key === "Enter") handleSaveApiKey();
                         }}
-                        className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#1c1b18] border border-[#e8e4db] dark:border-[#2e2e33] text-xs text-[#1c1b18] dark:text-[#ececec] placeholder:text-[#a09c94] outline-none focus:border-[#1c1b18]/40 dark:focus:border-white/40 transition-colors font-mono"
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#faf8f4] dark:bg-black/30 border border-[#e8e4db] dark:border-white/12 text-xs text-[#1c1b18] dark:text-[#ececec] placeholder:text-[#a09c94] outline-none focus:border-[#1c1b18]/40 dark:focus:border-white/40 transition-colors font-mono"
                       />
-                      <p className="text-[11px] text-[#706c64] dark:text-[#a09c94]">
-                        Zero cloud keys required. Ensure your local daemon is running locally on your device.
+                      <p className="text-[11px] text-[#706c64] dark:text-[#a09c94] leading-relaxed">
+                        Zero cloud keys required. Ensure your local daemon is running on your device.
                       </p>
                     </div>
                   );
                 }
 
                 return (
-                  <div className="space-y-2 p-3.5 rounded-2xl bg-[#ede8df]/40 dark:bg-[#232328]/50 border border-[#e8e4db] dark:border-[#2e2e33]">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-[#1c1b18] dark:text-[#ececec]">
-                        {currentProvider?.name} API Key
-                      </label>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-[#1c1b18] dark:text-[#ececec]">
+                          {currentProvider?.name} API Key
+                        </div>
+                        <div className="text-[11px] text-[#706c64] dark:text-[#a09c94]">
+                          Cloud provider · {currentProvider?.models?.length || 0} models
+                        </div>
+                      </div>
                       {keyUrl && (
                         <a
                           href={keyUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center gap-1 text-[11px] text-purple-600 dark:text-purple-400 hover:underline font-medium cursor-pointer"
+                          className="flex items-center gap-1 text-[11px] text-[#1c1b18] dark:text-[#f4f3ef] underline underline-offset-2 hover:opacity-75 font-medium cursor-pointer"
                         >
-                          <span>Get {currentProvider?.name} Key</span>
+                          <span>Get API key</span>
                           <ExternalLink size={10} />
                         </a>
                       )}
@@ -1701,37 +2497,39 @@ export default function AIPanel({
                         onKeyDown={(e) => {
                           if (e.key === "Enter") handleSaveApiKey();
                         }}
-                        className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#1c1b18] border border-[#e8e4db] dark:border-[#2e2e33] text-xs text-[#1c1b18] dark:text-[#ececec] placeholder:text-[#a09c94] outline-none focus:border-[#1c1b18]/40 dark:focus:border-white/40 transition-colors font-mono pr-8"
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#faf8f4] dark:bg-black/30 border border-[#e8e4db] dark:border-white/12 text-xs text-[#1c1b18] dark:text-[#ececec] placeholder:text-[#a09c94] outline-none focus:border-[#1c1b18]/40 dark:focus:border-white/40 transition-colors font-mono pr-8"
                       />
                     </div>
-                    <p className="text-[11px] text-[#706c64] dark:text-[#a09c94]">
-                      Stored locally in your browser and used securely for workspace reasoning & completions.
+                    <p className="text-[11px] text-[#706c64] dark:text-[#a09c94] leading-relaxed">
+                      Stored locally in your browser and used securely for workspace reasoning &amp; completions.
                     </p>
                   </div>
                 );
               })()}
 
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#e8e4db] dark:border-[#2e2e33]">
-                <button
-                  type="button"
-                  onClick={() => setShowKeyModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-[#706c64] dark:text-[#a09c94] hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    providers.find((p) => p.id === keyProvider)?.type !== "local" &&
-                    (!keyInput.trim() || testingKey)
-                  }
-                  onClick={handleSaveApiKey}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#1c1b18] hover:bg-black dark:bg-white dark:text-[#18181a] text-white transition-all disabled:opacity-40 cursor-pointer shadow-xs"
-                >
-                  {testingKey ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-                  <span>Save & Connect</span>
-                </button>
+                  {/* Actions */}
+                  <div className="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-[#e8e4db] dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setShowKeyModal(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-medium text-[#706c64] dark:text-[#a09c94] hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        providers.find((p) => p.id === keyProvider)?.type !== "local" &&
+                        (!keyInput.trim() || testingKey)
+                      }
+                      onClick={handleSaveApiKey}
+                      className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#1c1b18] hover:bg-black dark:bg-white dark:text-[#18181a] text-white transition-all disabled:opacity-40 cursor-pointer"
+                    >
+                      {testingKey ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                      <span>Save &amp; Connect</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </motion.div>
           </div>

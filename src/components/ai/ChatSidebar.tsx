@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import PageIcon from "../PageIcon";
 import { SPRING_PRESETS, useReducedMotion, motionSafe } from "@/features/motion/MotionSystem";
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,10 +8,11 @@ import {
   MoreHorizontal, Trash2, Copy, Edit3, Sparkles, ChevronDown,
   ChevronRight, FileText, Bot, Sliders, Layers, Terminal,
   Code2, Check, X, Settings2, Share2, Folder, FolderPlus,
-  HardDrive, BarChart3, Key
+  HardDrive, BarChart3, Key, Palette
 } from 'lucide-react';
 import type { AIChat, Page } from '../../lib/supabaseService';
 import AIAnalyticsDashboard from './AIAnalyticsDashboard';
+import ThemesModal from './ThemesModal';
 
 interface ChatSidebarProps {
   chats: AIChat[];
@@ -24,6 +26,8 @@ interface ChatSidebarProps {
   onNewPage?: () => void;
   onOpenKeyModal?: () => void;
   onOpenAgentMenu?: () => void;
+  onOpenStudio?: () => void;
+  studioOpen?: boolean;
   onRename?: (id: string, name: string) => void;
   onArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
@@ -82,6 +86,7 @@ function ChatItem({
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuView, setMenuView] = useState<'main' | 'project'>('main');
   const [openUpward, setOpenUpward] = useState(false);
+  const [menuCoords, setMenuCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [name, setName] = useState(chat.name || 'Conversation');
   const [pressed, setPressed] = useState(false);
   // Apple-level polish includes honouring the OS motion preference; the sidebar
@@ -104,7 +109,12 @@ function ChatItem({
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
-    setOpenUpward(spaceBelow < 260);
+    const upward = spaceBelow < 240;
+    setOpenUpward(upward);
+    const menuWidth = 192;
+    const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+    const top = upward ? Math.max(8, rect.top - 224) : Math.min(window.innerHeight - 230, rect.bottom + 4);
+    setMenuCoords({ top, left });
     setMenuOpen(!menuOpen);
     setMenuView('main');
   };
@@ -178,27 +188,29 @@ function ChatItem({
         </button>
       </div>
 
-      {/* Side-by-Side Floating Context Menu */}
-      <AnimatePresence>
-        {menuOpen && (
-          <>
-            {/* Transparent backdrop to catch clicks outside */}
-            <div
-              className="fixed inset-0 z-40"
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen(false);
-                setMenuView('main');
-              }}
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: openUpward ? 4 : -2 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: openUpward ? 4 : -2 }}
-              transition={{ duration: 0.12 }}
-              onClick={(e) => e.stopPropagation()}
-              className={`absolute right-2 ${openUpward ? 'bottom-0' : 'top-0'} w-48 rounded-2xl border border-[#e8e4db] dark:border-white/10 bg-[#ffffff] dark:bg-[#1e1e22] p-1.5 shadow-2xl backdrop-blur-2xl z-50 text-left space-y-0.5 font-sans`}
-            >
+      {/* Floating Context Menu via Portal (never clipped by sidebar overflow) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {menuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-[120]"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    setMenuView('main');
+                  }}
+                />
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: openUpward ? 4 : -2 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: openUpward ? 4 : -2 }}
+                  transition={{ duration: 0.12 }}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ top: menuCoords.top, left: menuCoords.left }}
+                  className="fixed w-48 rounded-2xl border border-[#e8e4db] dark:border-white/10 bg-[#ffffff] dark:bg-[#1e1e22] p-1.5 shadow-2xl backdrop-blur-2xl z-[130] text-left space-y-0.5 font-sans"
+                >
               {menuView === 'main' ? (
                 <>
                   {/* Share */}
@@ -346,10 +358,12 @@ function ChatItem({
                   </div>
                 </div>
               )}
-            </motion.div>
-          </>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -387,6 +401,8 @@ export default function ChatSidebar({
   onNewPage,
   onOpenKeyModal,
   onOpenAgentMenu,
+  onOpenStudio,
+  studioOpen = false,
   onRename,
   onArchive,
   onDelete,
@@ -407,6 +423,7 @@ export default function ChatSidebar({
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(true);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
@@ -465,8 +482,20 @@ export default function ChatSidebar({
       {/* 1. Clean Noska AI Header */}
       <div className="px-3.5 py-3 border-b border-[#e8e4db] dark:border-white/10 shrink-0 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-[#1c1b18] text-white dark:bg-white dark:text-[#1c1b18] flex items-center justify-center text-[11px] font-medium shrink-0">
-            ✦
+          <div className="w-6 h-6 rounded-lg bg-[#141416] dark:bg-[#1c1c20] border border-black/10 dark:border-white/15 flex items-center justify-center shrink-0">
+            {/* Mini Nori Mascot Icon */}
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="5" y="1" width="2" height="2" fill="#bef264" />
+              <rect x="9" y="1" width="2" height="2" fill="#bef264" />
+              <rect x="3" y="3" width="10" height="8" rx="1.5" fill="#1f9d73" />
+              <rect x="4" y="4" width="8" height="4" fill="#141416" />
+              <rect x="5" y="5" width="2" height="2" fill="#bef264" />
+              <rect x="9" y="5" width="2" height="2" fill="#bef264" />
+              <rect x="3" y="11" width="2" height="3" fill="#11664a" />
+              <rect x="6" y="11" width="2" height="3" fill="#11664a" />
+              <rect x="8" y="11" width="2" height="3" fill="#11664a" />
+              <rect x="11" y="11" width="2" height="3" fill="#11664a" />
+            </svg>
           </div>
           <span className="font-serif text-base font-normal text-[#1c1b18] dark:text-white tracking-tight">
             Noska AI
@@ -503,10 +532,50 @@ export default function ChatSidebar({
             </div>
             <span>AI Agents</span>
           </div>
-          <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-[#E3CFB3]/55 dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#dcd0bc] dark:border-white/15 max-w-[110px] truncate">
+          <span className="min-w-[68px] text-center text-[10.5px] font-medium px-2.5 py-0.5 rounded-full bg-[#E3CFB3]/55 dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#dcd0bc] dark:border-white/15 max-w-[110px] truncate">
             {currentAgentName || "Noska AI"}
           </span>
         </button>
+
+        {/* Noska Studio Full-Screen Launcher */}
+        {onOpenStudio && (
+          <button
+            type="button"
+            onClick={onOpenStudio}
+            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1b18]/40 motion-reduce:transition-none cursor-pointer group ${
+              studioOpen
+                ? "bg-[#1c1b18] text-[#faf8f4] dark:bg-white dark:text-[#141414]"
+                : "text-[#1c1b18] dark:text-white hover:bg-[#ede8df] dark:hover:bg-white/10"
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                  studioOpen
+                    ? "bg-white/15 border-white/25 text-white dark:bg-black/10 dark:border-black/20 dark:text-[#141414]"
+                    : "bg-[#ede5d4] dark:bg-white/10 text-[#1c1b18] dark:text-white border-[#d8ceb8] dark:border-white/15 group-hover:bg-[#e3d7be]"
+                }`}
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="5" height="5" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
+                  <rect x="9" y="2" width="5" height="5" rx="1.4" fill="currentColor" fillOpacity="0.28" stroke="currentColor" strokeWidth="1.4" />
+                  <rect x="2" y="9" width="5" height="5" rx="1.4" fill="currentColor" fillOpacity="0.28" stroke="currentColor" strokeWidth="1.4" />
+                  <path d="M11.5 9.2V13.8M9.2 11.5H13.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                </svg>
+              </div>
+              <span>Noska Studio</span>
+            </div>
+            <span
+              className={`min-w-[68px] text-center text-[10.5px] font-medium px-2.5 py-0.5 rounded-full border ${
+                studioOpen
+                  ? "bg-white/15 border-white/25 text-white dark:bg-black/10 dark:border-black/20 dark:text-[#141414]"
+                  : "bg-[#E3CFB3]/55 dark:bg-white/10 text-[#1c1b18] dark:text-white border-[#dcd0bc] dark:border-white/15"
+              }`}
+            >
+              Studio
+            </span>
+          </button>
+        )}
       </div>
 
       <div className="mx-3 my-1.5 h-[1px] bg-[#e8e4db] dark:bg-white/10 shrink-0" />
@@ -916,6 +985,17 @@ export default function ChatSidebar({
                       <Key size={14} className="text-[#706c64] dark:text-[#a09c94]" />
                       <span>Providers</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsMenuOpen(false);
+                        setThemesOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[#1c1b18] dark:text-white hover:bg-[#f8f6f0] dark:hover:bg-white/10 transition-colors cursor-pointer text-left"
+                    >
+                      <Palette size={14} className="text-[#706c64] dark:text-[#a09c94]" />
+                      <span>Themes</span>
+                    </button>
                   </motion.div>
                 </>
               )}
@@ -933,6 +1013,12 @@ export default function ChatSidebar({
         userAvatar={realImageUrl}
         userEmail={realEmail}
         userId={userId}
+      />
+
+      {/* AI Space Themes Modal */}
+      <ThemesModal
+        open={themesOpen}
+        onClose={() => setThemesOpen(false)}
       />
     </motion.div>
   );

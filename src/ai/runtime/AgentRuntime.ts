@@ -23,7 +23,7 @@ import { getMemory } from "../memory";
 import { uid, now } from "../../utils/blockModel";
 import { classifyIntent, classifyIntentSmart, isAgenticIntent } from "./intent";
 import { buildPlan } from "./planner";
-import { evaluatePermission } from "./permissions";
+import { categoryForTool, evaluatePermission } from "./permissions";
 import { requestApproval, requestClarification } from "./approvals";
 import { verifyToolCall, collectAffectedResources } from "./verifier";
 import { selectModel, classifyModelNeed } from "./modelRouter";
@@ -198,7 +198,22 @@ export async function callWithTokenFallback<T>(
 
 export class AgentRuntime {
   private activeRuns = new Map<string, ExecutionContext>();
+  private pendingWriteBatches = new Set<string>();
   private delegationDepth = 0;
+
+  /** Register an unapproved write batch so mutating tools are locked until user approval/rejection. */
+  registerPendingWriteBatch(batchId: string): void {
+    this.pendingWriteBatches.add(batchId);
+  }
+
+  /** Clear a staged write batch after user accepts or rejects it. */
+  clearPendingWriteBatch(batchId: string): void {
+    this.pendingWriteBatches.delete(batchId);
+  }
+
+  hasPendingWriteBatch(): boolean {
+    return this.pendingWriteBatches.size > 0;
+  }
 
   /** Is a given source currently executing? */
   isActive(sourceId: string): boolean {
@@ -822,6 +837,27 @@ export class AgentRuntime {
     if (!decision.allowed) {
       return { name: toolName, ok: false, error: decision.reason || "Not permitted" };
     }
+
+    // Kernel Transactional Staging Gate: never mutate workspace while pendingWriteBatch is unapproved
+    const toolCat = categoryForTool(toolName);
+    const isMutating = toolCat === "create" || toolCat === "update" || toolCat === "delete";
+    if (isMutating && this.hasPendingWriteBatch()) {
+      return {
+        name: toolName,
+        ok: false,
+        error: `Blocked by Harness Staging Gate: '${toolName}' cannot mutate live state while a write batch awaits approval.`,
+      };
+    }
+
+    const toolCtx = options.getContext?.() || { pages: [], actions: {} };
+    const activePg = toolCtx.currentPage as { canUseAi?: boolean; can_use_ai?: boolean; title?: string } | undefined;
+    if (isMutating && (activePg?.canUseAi === false || activePg?.can_use_ai === false)) {
+      return {
+        name: toolName,
+        ok: false,
+        error: `AI mutation denied on protected page "${activePg?.title || "Untitled"}".`,
+      };
+    }
     if (decision.requiresApproval) {
       const approvalDecision = await requestApproval({
         executionId: context.run.id,
@@ -837,7 +873,6 @@ export class AgentRuntime {
       }
     }
 
-    const toolCtx = options.getContext?.() || { pages: [], actions: {} };
     const safeCtx = {
       currentPage: toolCtx.currentPage as never,
       pages: (toolCtx.pages || []) as never,

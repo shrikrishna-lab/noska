@@ -297,42 +297,19 @@ export const AdaptiveReasoningSlider: FC<AdaptiveReasoningSliderProps> = ({
 
   return (
     <div
-      className={cn(
-        "flex flex-col gap-2 p-2.5 rounded-xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/[0.06] dark:border-white/[0.07] select-none",
-        className
-      )}
+      className={cn("flex flex-col gap-2.5 select-none", className)}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between text-[11px] font-medium px-0.5">
-        <div className="flex items-center gap-1.5">
-          <span
-            className="size-2 rounded-full transition-colors duration-300 shadow-xs"
-            style={{ backgroundColor: colorSettings.text }}
-          />
-          <span className="font-semibold capitalize text-foreground">
-            {currentEffort}
-          </span>
-        </div>
-        <span className="text-[10px] text-muted-foreground font-medium">
-          {label}
-        </span>
+        <span className="font-semibold capitalize text-foreground">{currentEffort}</span>
+        <span className="text-[10px] text-muted-foreground font-medium">{label}</span>
       </div>
 
-      <div className="group relative flex h-7 w-full items-center overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08] shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)] transition-colors">
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-between px-3">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="z-20 size-1 rounded-full bg-black/15 dark:bg-white/20 transition-colors"
-            />
-          ))}
-        </div>
-
+      <div className="relative flex h-6 w-full items-center overflow-hidden rounded-full bg-black/[0.07] dark:bg-white/[0.10]">
         <motion.div
-          className="pointer-events-none absolute top-0 left-0 h-full rounded-full shadow-xs"
+          className="pointer-events-none absolute top-0 left-0 h-full rounded-full bg-[#1c1b18] dark:bg-[#faf8f4]"
           animate={{
-            width: `calc((${percentage} / 100) * (100% - 28px) + 28px)`,
-            background: colorSettings.gradient,
+            width: `calc((${percentage} / 100) * (100% - 24px) + 24px)`,
           }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
         />
@@ -345,47 +322,19 @@ export const AdaptiveReasoningSlider: FC<AdaptiveReasoningSliderProps> = ({
           step={5}
           value={val}
           onChange={handleSliderChange}
-          className="absolute inset-0 z-40 h-7 w-full cursor-pointer opacity-0"
+          className="absolute inset-0 z-40 h-6 w-full cursor-pointer opacity-0"
         />
 
         <motion.div
-          className="pointer-events-none absolute top-0 z-30 flex size-7 items-center justify-center rounded-full border-none"
+          className="pointer-events-none absolute top-0 z-30 flex size-6 items-center justify-center rounded-full"
           animate={{
-            left: `calc((${percentage} / 100) * (100% - 28px))`,
+            left: `calc((${percentage} / 100) * (100% - 24px))`,
           }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
         >
-          <div className="size-5 rounded-full bg-white dark:bg-white shadow-[0_1px_4px_rgba(0,0,0,0.25)] flex items-center justify-center">
-            <div
-              className="size-2 rounded-full transition-colors duration-200 shadow-2xs"
-              style={{ backgroundColor: colorSettings.text }}
-            />
-          </div>
+          <div className="size-4 rounded-full bg-white dark:bg-[#18181a] shadow-xs" />
         </motion.div>
       </div>
-
-      {showPresets && (
-        <div className="grid grid-cols-3 gap-1 pt-0.5 bg-black/[0.03] dark:bg-white/[0.04] p-0.5 rounded-lg border border-black/[0.04] dark:border-white/[0.05]">
-          {(['low', 'medium', 'high'] as const).map((eff) => {
-            const isEffortActive = currentEffort === eff;
-            return (
-              <button
-                key={eff}
-                type="button"
-                onClick={(e) => handlePresetClick(eff, e)}
-                className={cn(
-                  "py-1 text-[10px] rounded-md transition-all font-medium text-center cursor-pointer select-none",
-                  isEffortActive
-                    ? "bg-white dark:bg-[#27272a] text-foreground font-semibold shadow-xs border border-black/5 dark:border-white/10"
-                    : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5"
-                )}
-              >
-                {eff === 'low' ? 'Low' : eff === 'medium' ? 'Medium' : 'High'}
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, FileText, Search } from "lucide-react";
 import { getSafePageIcon, getSafePageTitle } from "../../utils/pageLabels";
 
 /**
@@ -194,16 +194,18 @@ export function PageContextPicker({
                     setSearch("");
                     onToast?.(`Switched active context to “${displayTitle}”`);
                   }}
-                  className={`w-full flex items-start gap-2.5 p-2 rounded-xl text-left transition-colors cursor-pointer ${
+                  className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
                     p.id === page.id
-                      ? "bg-black/[0.06] dark:bg-white/[0.10] border border-black/[0.08] dark:border-white/[0.12] shadow-2xs"
+                      ? "bg-[#ede8df]/90 dark:bg-white/[0.10] border border-[#e3dfd5] dark:border-white/[0.12]"
                       : isHovered
-                      ? "bg-black/[0.04] dark:bg-white/[0.06] text-foreground border border-black/[0.05] dark:border-white/[0.07]"
+                      ? "bg-[#ede8df]/50 dark:bg-white/[0.06] text-foreground border border-transparent"
                       : "text-muted-foreground hover:text-foreground border border-transparent"
                   }`}
                 >
-                  <div className="w-5 h-5 rounded-md bg-black/[0.04] dark:bg-white/[0.08] flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">
-                    {getSafePageIcon(p.icon)}
+                  <div className="w-5 h-5 rounded-md bg-[#ede8df]/80 dark:bg-white/[0.08] flex items-center justify-center shrink-0 mt-0.5 overflow-hidden text-[#5f5b53] dark:text-[#c7c3ba]">
+                    {typeof p.icon === "string" && p.icon.trim() && !/[\u{1F300}-\u{1FAFF}]/u.test(p.icon)
+                      ? getSafePageIcon(p.icon)
+                      : <FileText size={12} />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
@@ -337,16 +339,16 @@ export function PageContextPicker({
         whileTap={{ scale: 0.97 }}
         aria-expanded={open}
         aria-label={`Active document context: ${getSafePageTitle(page.title)}. Change page.`}
-        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/[0.035] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-black/[0.07] dark:border-white/[0.08] text-xs font-medium text-foreground transition-colors shadow-2xs cursor-pointer select-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50"
+        className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-xl bg-[#faf8f4] hover:bg-[#f1ede4] dark:bg-white/[0.05] dark:hover:bg-white/[0.09] border border-[#e3dfd5] dark:border-white/[0.10] text-xs font-medium text-foreground transition-colors cursor-pointer select-none group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/50"
         title="Click to switch active document context"
       >
-        <span className="flex items-center shrink-0">{getSafePageIcon(page.icon)}</span>
-        <span className="truncate max-w-[150px] font-medium text-[12px]">
+        <FileText size={12.5} className="shrink-0 text-muted-foreground opacity-75" />
+        <span className="truncate max-w-[150px] font-medium text-[11.5px] tracking-tight">
           {getSafePageTitle(page.title)}
         </span>
         <ChevronDown
           size={11}
-          className={`text-muted-foreground opacity-60 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          className={`text-muted-foreground opacity-55 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
         />
       </motion.button>
 

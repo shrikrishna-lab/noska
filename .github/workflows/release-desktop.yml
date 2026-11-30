@@ -176,7 +176,7 @@ jobs:
           # endpoint 404s for DRAFT releases, and `gh release download <tag>`
           # uses it (current gh). The staging release is a draft by design.
           RELEASE_ID=$(gh api "repos/shrikrishna-lab/noska/releases?per_page=100" \
-            --jq '.[] | select(.tag_name=="'"$TAG"'") | .id' | head -1)
+            --jq '[.[] | select(.tag_name=="'"$TAG"'")] | sort_by(.assets | length) | reverse | .[0].id // empty')
           if [ -z "$RELEASE_ID" ]; then
             echo "staging release $TAG not found" >&2
             exit 1
@@ -228,16 +228,16 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
-          # The notes file is consumed via --notes-file below — keep it out of
-          # the uploaded assets.
-          mv dist/release-notes.md dist/RELEASE-NOTES.md.keep
+          # The notes file is consumed via --notes-file below — move it outside
+          # dist/ so it is not uploaded as a release asset.
+          mv dist/release-notes.md /tmp/RELEASE-NOTES.md
           if gh release view "$TAG" --repo shrikrishna-lab/noska-desktop-releases > /dev/null 2>&1; then
             gh release upload "$TAG" --repo shrikrishna-lab/noska-desktop-releases --clobber dist/*
             gh release edit "$TAG" --repo shrikrishna-lab/noska-desktop-releases \
-              --notes-file dist/RELEASE-NOTES.md.keep
+              --notes-file /tmp/RELEASE-NOTES.md
           else
             gh release create "$TAG" dist/* \
               --repo shrikrishna-lab/noska-desktop-releases \
               --title "Noska Desktop v${{ steps.ver.outputs.version }}" \
-              --notes-file dist/RELEASE-NOTES.md.keep
+              --notes-file /tmp/RELEASE-NOTES.md
           fi

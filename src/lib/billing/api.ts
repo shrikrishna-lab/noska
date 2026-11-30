@@ -317,12 +317,15 @@ export async function checkFeature(feature_key: string, amount = 1): Promise<{ o
   try {
     return await callFn("billing-usage", { method: "POST", body: JSON.stringify({ action: "check", feature_key, amount }) });
   } catch (e) {
-    const code = typeof e === "object" && e !== null && "code" in e ? (e as Record<string, unknown>).code : undefined;
-    // Transport failure (offline/unreachable) is flagged so callers can fail OPEN for
-    // UX pre-checks. Server denials always carry a code and fail CLOSED. Either way
-    // the authoritative check still runs server-side on the real operation.
-    if (!code) return { ok: false, transport: true };
-    return { ok: false, ...(e as Record<string, unknown>) };
+    const errObj = typeof e === "object" && e !== null ? (e as Record<string, unknown>) : {};
+    const code = errObj.code;
+    const status = typeof errObj.status === "number" ? errObj.status : undefined;
+    // Transport failure (offline/unreachable/5xx) is flagged so callers can fail OPEN for
+    // UX pre-checks. Server denials (4xx with a billing code) fail CLOSED.
+    if (!code || code === "NETWORK_ERROR" || status === 0 || (status !== undefined && status >= 500)) {
+      return { ok: false, transport: true };
+    }
+    return { ok: false, ...errObj };
   }
 }
 
@@ -330,9 +333,13 @@ export async function consumeUsage(feature_key: string, amount = 1, workspace_id
   try {
     return await callFn("billing-usage", { method: "POST", body: JSON.stringify({ action: "consume", feature_key, amount, workspace_id }) });
   } catch (e) {
-    const code = typeof e === "object" && e !== null && "code" in e ? (e as Record<string, unknown>).code : undefined;
-    if (!code) return { ok: false, transport: true };
-    return { ok: false, ...(e as Record<string, unknown>) };
+    const errObj = typeof e === "object" && e !== null ? (e as Record<string, unknown>) : {};
+    const code = errObj.code;
+    const status = typeof errObj.status === "number" ? errObj.status : undefined;
+    if (!code || code === "NETWORK_ERROR" || status === 0 || (status !== undefined && status >= 500)) {
+      return { ok: false, transport: true };
+    }
+    return { ok: false, ...errObj };
   }
 }
 

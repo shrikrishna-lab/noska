@@ -28,6 +28,7 @@ import { AIError, configError, isRetryable, isCancelled } from './core/AIError.j
 import { createDiagnosticTracker } from './core/AIDiagnostics.js';
 import { analyzeRequest, type IntelligenceMode, type IntelligenceResult } from './core/IntelligenceEngine.js';
 import { buildOptimizedContext } from './core/ContextEngine.js';
+import { enforceModelChokepoint } from '../lib/modelChokepoint';
 import { ConversationState } from './core/ConversationState.js';
 import { modelRegistry } from './models/ModelRegistry.js';
 import type { ProviderId } from './models/types.js';
@@ -80,7 +81,7 @@ interface AISendOpts {
   pages?: any[];
   agent?: string;
   maxTokens?: number;
-  effort?: "low" | "medium" | "high";
+  effort?: "low" | "medium" | "high" | "deep";
   thinking?: boolean;
   signal?: AbortSignal;
   temperature?: number;
@@ -100,7 +101,7 @@ interface AISendConversationOpts {
   pages?: any[];
   agent?: string;
   maxTokens?: number;
-  effort?: "low" | "medium" | "high";
+  effort?: "low" | "medium" | "high" | "deep";
   thinking?: boolean;
   temperature?: number;
   signal?: AbortSignal;
@@ -137,7 +138,7 @@ const DEFAULT_CONFIG: AIManagerConfig = {
     includeMemory: true,
     tokenBudget: 4096
   },
-  maxTokens: 2048,
+  maxTokens: 8192,
   streaming: true,
   intelligenceMode: "auto",
 };
@@ -171,16 +172,16 @@ function isNativeToolsRejection(err: unknown): boolean {
  * Exported so the agent runtime can apply the same reasoning protocol to
  * agentic steps, which bypass aiManager's prompt assembly.
  */
-export function buildReasoningDirective(effort?: "low" | "medium" | "high", thinking?: boolean): string {
+export function buildReasoningDirective(effort?: "low" | "medium" | "high" | "deep", thinking?: boolean): string {
   if (!effort && !thinking) return "";
   let directive = "\n\n[REASONING ENGINE DIRECTIVE]";
   if (effort === "low") {
     directive += "\n- Reasoning Effort: LOW. Prioritize direct, concise, high-speed execution. Answer immediately — no preamble, no restating the question, no filler.";
   } else if (effort === "medium") {
     directive += "\n- Reasoning Effort: MEDIUM. Think before answering: identify what is actually being asked, decompose it into sub-problems, then answer with structured, comprehensive analysis. Show logical rationale for non-obvious claims.";
-  } else if (effort === "high") {
+  } else if (effort === "high" || effort === "deep") {
     directive += [
-      "\n- Reasoning Effort: HIGH. Apply the full reasoning protocol BEFORE answering:",
+      `\n- Reasoning Effort: ${effort.toUpperCase()}. Apply the full reasoning protocol BEFORE answering:`,
       "  1. DECOMPOSE — break the request into its atomic sub-problems and constraints.",
       "  2. EXPLORE — consider at least two viable approaches or interpretations, including non-obvious ones.",
       "  3. VERIFY — check each intermediate claim and edge case; if a step would fail, reason out why and adjust.",
@@ -253,7 +254,7 @@ class AIManager {
     this._conversationState = new ConversationState();
   }
 
-  _buildReasoningDirective(effort?: "low" | "medium" | "high", thinking?: boolean): string {
+  _buildReasoningDirective(effort?: "low" | "medium" | "high" | "deep", thinking?: boolean): string {
     return buildReasoningDirective(effort, thinking);
   }
 
@@ -267,6 +268,9 @@ class AIManager {
       if (saved) {
         const parsed = JSON.parse(saved);
         this.config = { ...DEFAULT_CONFIG, ...parsed, context: { ...DEFAULT_CONFIG.context, ...parsed.context } };
+        if (!parsed.maxTokens || parsed.maxTokens <= 2048) {
+          this.config.maxTokens = DEFAULT_CONFIG.maxTokens;
+        }
         this._hasExplicitSelection = Boolean(parsed.activeProvider);
       }
     } catch {
@@ -625,7 +629,7 @@ class AIManager {
     system?: string;
     messages: any[];
     maxTokens?: number;
-    effort?: "low" | "medium" | "high";
+    effort?: "low" | "medium" | "high" | "deep";
     thinking?: boolean;
     temperature?: number;
     signal?: AbortSignal;
@@ -637,12 +641,13 @@ class AIManager {
 
     const model = this._resolveValidModel(provider, providerId === this.config.activeProvider ? this.config.activeModel : null);
 
+    const guarded = enforceModelChokepoint({ system: opts.system, messages: opts.messages });
     return await provider.send({
       apiKey: config.apiKey,
       baseUrl: config.baseUrl || provider.baseUrl,
       model,
       system: opts.system,
-      messages: opts.messages,
+      messages: guarded.messages ?? opts.messages,
       maxTokens: opts.maxTokens || this.config.maxTokens,
       effort: opts.effort,
       thinking: opts.thinking,
@@ -709,7 +714,7 @@ class AIManager {
     system?: string;
     messages: Array<{ role: string; content: string }>;
     maxTokens?: number;
-    effort?: "low" | "medium" | "high";
+    effort?: "low" | "medium" | "high" | "deep";
     temperature?: number;
     providerId?: string | null;
     modelId?: string | null;
@@ -720,6 +725,8 @@ class AIManager {
     const primaryPid = providerId || this.config.activeProvider;
     if (!primaryPid) throw configError("Noska AI");
 
+    const guarded = enforceModelChokepoint({ system, messages });
+    const safeMessages = guarded.messages ?? messages;
     const candidates = [primaryPid, ...this._getFallbackProviders().filter((p) => p !== primaryPid)];
     let lastError: unknown = null;
     for (const pid of candidates) {
@@ -734,7 +741,7 @@ class AIManager {
           baseUrl: config.baseUrl || provider.baseUrl,
           model,
           system,
-          messages,
+          messages: safeMessages,
           maxTokens: maxTokens || this.config.maxTokens,
           effort,
           temperature,
@@ -807,11 +814,13 @@ class AIManager {
       }
     }
 
+    const guarded = enforceModelChokepoint({ prompt, page, pages });
+    const safePrompt = guarded.prompt ?? prompt ?? "";
     if (!provider || (provider.requiresKey && !providerConfig.apiKey)) {
       throw configError(this.config.activeProvider || "Noska AI");
     }
 
-    const messages = [{ role: "user", content: prompt || "", attachments }];
+    const messages = [{ role: "user", content: safePrompt, attachments }];
 
     return await withRetry(async () => {
       try {
@@ -867,9 +876,14 @@ class AIManager {
       throw configError(this.config.activeProvider || "Noska AI");
     }
 
-    const apiMessages = messages
+    const rawApiMessages = messages
       .filter(m => m.role === "user" || m.role === "assistant")
       .map(m => ({ role: m.role, content: m.text || m.content || "", attachments: m.attachments }));
+    const guarded = enforceModelChokepoint({ messages: rawApiMessages, page, pages });
+    const apiMessages = (guarded.messages ?? rawApiMessages).map((m, idx) => ({
+      ...m,
+      attachments: rawApiMessages[idx]?.attachments,
+    }));
 
     return await withRetry(async () => {
       const model = this._resolveValidModel(provider);
@@ -896,6 +910,8 @@ class AIManager {
    * Stream an AI response with cancellation, retry, and intelligence engine
    */
   async stream({ system, prompt, attachments, messages, page, pages, agent, maxTokens, effort, thinking, temperature, onChunk, signal, tools, onUsage }: AIStreamOpts) {
+    const preGuard = enforceModelChokepoint({ prompt, messages, page, pages });
+    prompt = preGuard.prompt ?? prompt;
     let provider = this.getActiveProvider();
     let providerConfig = provider ? (this.config.providers[provider.id] || {}) : {};
     if (!provider || (provider.requiresKey && !providerConfig.apiKey)) {
@@ -929,6 +945,7 @@ class AIManager {
     const registeredModel = modelRegistry.getModel(resolvedModel) || modelRegistry.getModel(this.config.activeModel);
     const dynamicContextWindow = registeredModel?.contextWindow || provider?.models.find(m => m.id === resolvedModel)?.context || 128000;
     const dynamicMaxOutputTokens = maxTokens || registeredModel?.maxOutputTokens || this.config.maxTokens || 8192;
+    const effectiveMaxTokens = maxTokens || (effort === "high" || thinking ? Math.max(dynamicMaxOutputTokens, 16384) : dynamicMaxOutputTokens);
 
     // ─── Context Building ──────────────────────────────────────────
     const agentId = agent || this.config.activeAgent;
@@ -993,9 +1010,24 @@ class AIManager {
       : rawHistory;
 
     // Ensure the current user prompt is strictly the final user message in the payload
-    const apiMessages: Array<{ role: string; content: string; attachments?: AIAttachment[] }> = [...historyMessages];
+    // and merge consecutive same-role messages so strict providers never break.
+    const apiMessages: Array<{ role: string; content: string; attachments?: AIAttachment[] }> = [];
+    for (const msg of historyMessages) {
+      const prev = apiMessages[apiMessages.length - 1];
+      if (prev && prev.role === msg.role) {
+        prev.content = `${prev.content}\n\n${msg.content}`;
+      } else {
+        apiMessages.push({ ...msg });
+      }
+    }
     if (prompt && (!apiMessages.length || apiMessages[apiMessages.length - 1].content !== prompt || apiMessages[apiMessages.length - 1].role !== "user")) {
-      apiMessages.push({ role: "user", content: prompt, attachments });
+      const prev = apiMessages[apiMessages.length - 1];
+      if (prev && prev.role === "user") {
+        prev.content = `${prev.content}\n\n${prompt}`;
+        if (attachments?.length) prev.attachments = attachments;
+      } else {
+        apiMessages.push({ role: "user", content: prompt, attachments });
+      }
     } else if (attachments?.length && apiMessages.length > 0 && apiMessages[apiMessages.length - 1].role === "user") {
       apiMessages[apiMessages.length - 1] = { ...apiMessages[apiMessages.length - 1], attachments };
     }
@@ -1015,7 +1047,7 @@ class AIManager {
           model: resolvedModel,
           system: fullSystem,
           messages: apiMessages,
-          maxTokens: maxTokens || this.config.maxTokens,
+          maxTokens: effectiveMaxTokens,
           effort,
           thinking,
           temperature,
@@ -1082,7 +1114,7 @@ class AIManager {
                 model: fbModel,
                 system: fullSystem,
                 messages: apiMessages,
-                maxTokens: maxTokens || this.config.maxTokens,
+                maxTokens: effectiveMaxTokens,
                 effort,
                 thinking,
                 temperature,
@@ -1125,7 +1157,7 @@ class AIManager {
         model: resolvedModel,
         system: fullSystem,
         messages: apiMessages,
-        maxTokens: maxTokens || this.config.maxTokens,
+        maxTokens: effectiveMaxTokens,
         effort,
         thinking,
         temperature,

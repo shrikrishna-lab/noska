@@ -1,0 +1,84 @@
+{
+  "name": "Honu Lagoon",
+  "slug": "honu-lagoon",
+  "mode": "light",
+  "palette": {
+    "bg0": "#d9f4fa",
+    "bg1": "#7cc6e3",
+    "surface": "#ffffff",
+    "text": "#0d2a3a",
+    "muted": "#3d5f73",
+    "accent": "#e05a7a",
+    "link": "#0c5a8a",
+    "add": "#1b7c46",
+    "remove": "#c93b33"
+  },
+  "background": {
+    "type": "linear-gradient",
+    "angle": 155,
+    "stops": [["bg0", 0], ["bg1", 100]],
+    "grain": 0.03
+  },
+  "chrome": {
+    "bubble": {
+      "bg": "surface",
+      "radius": 14,
+      "border": "rgba(13, 42, 58, 0.09)",
+      "shadow": "0 1px 3px rgba(13, 42, 58, 0.08)"
+    },
+    "input": {
+      "bg": "surface",
+      "radius": 14,
+      "border": "rgba(13, 42, 58, 0.14)"
+    },
+    "window": {
+      "radius": 18,
+      "titlebar": "translucent"
+    },
+    "font": {
+      "ui": "system-ui",
+      "mono": "ui-monospace"
+    }
+  },
+  "art": [
+    {
+      "id": "honu-big",
+      "file": "art/honu-big.svg",
+      "anchor": "right-middle",
+      "size": "30%",
+      "opacity": 0.92,
+      "fade": 22,
+      "blend": "normal"
+    },
+    {
+      "id": "honu-small",
+      "file": "art/honu-small.svg",
+      "anchor": "left-middle",
+      "size": "13%",
+      "opacity": 0.88,
+      "fade": 14
+    },
+    {
+      "id": "flecks",
+      "file": "art/flecks.svg",
+      "anchor": "top-right",
+      "size": "18%",
+      "opacity": 0.7,
+      "fade": 18
+    }
+  ],
+  "ansi": {
+    "black": "#0d2a3a",
+    "red": "#c93b33",
+    "green": "#1b7c46",
+    "yellow": "#e0b341",
+    "blue": "#0c5a8a",
+    "magenta": "#e05a7a",
+    "cyan": "#2c99b8",
+    "white": "#eefafc"
+  },
+  "ascii_banner": [
+    "  <(o )___   HONU LAGOON",
+    "   ( .__> /  coral & lagoon sea turtles"
+  ]
+}

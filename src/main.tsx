@@ -11,6 +11,9 @@ import { initSentry, Sentry } from "./lib/sentry";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile } from "./platform";
 import DesktopShell from "./components/desktop/DesktopShell";
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
+import "@astryxdesign/theme-neutral/theme.css";
 import "./index.css";
 
 const DesktopBridge = lazy(() => import("./lib/desktop/DesktopBridge"));

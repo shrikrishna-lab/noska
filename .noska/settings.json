@@ -1,0 +1,10 @@
+{
+  "design": {
+    "enabled": true,
+    "dials": {
+      "variance": 6,
+      "motion": 4,
+      "density": 4
+    }
+  }
+}

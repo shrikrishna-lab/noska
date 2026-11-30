@@ -32,6 +32,8 @@ import {
   AlertTriangle,
   Brain,
   Eye,
+  Scale,
+  Zap,
 } from "lucide-react"
 import {
   AnimatePresence,
@@ -766,30 +768,36 @@ function ModelLabelParts({
   }
 
   const mods: string[] = []
-  if (selection.fast && !selection.thinking) mods.push("Fast")
-  if (selection.thinking) mods.push("Thinking")
   if (model.supportsImageGeneration) mods.push("Image")
+
+  // Strip redundant provider prefix (e.g. "Particle AI: Particle-1" -> "Particle-1")
+  const colonIdx = model.label.indexOf(": ")
+  const displayLabel =
+    colonIdx > 0 && model.label.length > 22
+      ? model.label.slice(colonIdx + 2)
+      : model.label
+  const cleanFreeBadge = model.freeBadge ? model.freeBadge.replace(/^\[|\]$/g, "") : null
 
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
-      {model.supportsImageGeneration && <ImageIcon size={11} className="shrink-0 text-fuchsia-500" />}
+      {model.supportsImageGeneration && <ImageIcon size={11} className="shrink-0 text-[#706c64] dark:text-[#a09c94]" />}
       {model.supportsVision && !model.supportsImageGeneration && (
-        <Eye size={11} className="shrink-0 text-sky-500/80" aria-label="Supports image view" />
+        <Eye size={11} className="shrink-0 text-[#706c64] dark:text-[#a09c94]" aria-label="Supports image view" />
       )}
-      <span className="text-foreground truncate font-medium">{model.label}</span>
-      {model.freeBadge && (
+      <span className="text-foreground truncate font-medium" title={model.label}>{displayLabel}</span>
+      {cleanFreeBadge && (
         <span
           className={cn(
-            "text-[9px] px-1 py-0.2 rounded font-medium shrink-0",
-            model.freeBadge === "[Local]"
-              ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20"
-              : model.freeBadge === "[Unavailable]"
-                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20"
-                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+            "text-[9.5px] px-1.5 py-0.5 rounded-md font-medium shrink-0",
+            cleanFreeBadge === "Local"
+              ? "bg-sky-500/10 text-sky-700 dark:text-sky-400"
+              : cleanFreeBadge === "Unavailable"
+                ? "bg-rose-500/10 text-rose-700 dark:text-rose-400"
+                : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
           )}
           title={model.unavailableReason || undefined}
         >
-          {model.freeBadge}
+          {cleanFreeBadge}
         </span>
       )}
       {mods.map((mod) => (
@@ -1262,9 +1270,21 @@ const ModelSelectorContent = React.forwardRef<
   React.useLayoutEffect(() => {
     if (!open) return
 
-    const update = () => {
+    const update = (e?: Event) => {
+      // Never re-measure or re-render while user scrolls inside the model list itself
+      if (e?.type === "scroll" && e.target instanceof Node && contentRef.current?.contains(e.target)) {
+        return
+      }
       const calculated = computeCoords()
-      if (calculated) setCoords(calculated)
+      if (!calculated) return
+      setCoords((prev) =>
+        prev &&
+        prev.bottom === calculated.bottom &&
+        prev.left === calculated.left &&
+        prev.originX === calculated.originX
+          ? prev
+          : calculated
+      )
     }
 
     update()
@@ -1274,7 +1294,7 @@ const ModelSelectorContent = React.forwardRef<
       window.removeEventListener("resize", update)
       window.removeEventListener("scroll", update, true)
     }
-  }, [open, computeCoords])
+  }, [open, computeCoords, contentRef])
 
   if (!mounted) return null
 
@@ -1307,7 +1327,7 @@ const ModelSelectorContent = React.forwardRef<
             zIndex: 50,
             ...style,
           }}
-          className={cn("flex items-end gap-1.5", className)}
+          className={cn("flex items-end gap-1.5 will-change-transform", className)}
           {...props}
         >
           <div
@@ -1411,6 +1431,18 @@ function ModelSelectorDefaultItems() {
   const [modelCategory, setModelCategory] = React.useState<ModelCategory>("all")
   const [selectedProviderId, setSelectedProviderId] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
+  const [visibleLimit, setVisibleLimit] = React.useState(32)
+
+  React.useEffect(() => {
+    setVisibleLimit(32)
+  }, [modelCategory, activeTab, selectedProviderId])
+
+  const handleListScroll = React.useCallback((e: React.UIEvent<HTMLUListElement>, total: number) => {
+    const el = e.currentTarget
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+      setVisibleLimit((prev) => (prev >= total ? prev : Math.min(total, prev + 40)))
+    }
+  }, [])
 
   const handleCategoryClick = (catId: string) => {
     setModelCategory(catId as any)
@@ -1506,9 +1538,12 @@ function ModelSelectorDefaultItems() {
                 }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full bg-[#ede8df]/50 dark:bg-[#232328] text-[#1c1b18] dark:text-[#ececec] text-[11px] pl-7 pr-12 py-1 rounded-lg border border-[#e8e4db] dark:border-[#2e2e33] outline-none focus:border-[#1c1b18]/40 dark:focus:border-white/40 transition-colors placeholder:text-[#a09c94]"
+                className={cn(
+                  "h-7 w-full bg-[#ede8df]/50 dark:bg-[#232328] text-[#1c1b18] dark:text-[#ececec] text-[11px] pl-7 rounded-lg border border-[#e8e4db] dark:border-[#2e2e33] outline-none focus:border-[#1c1b18]/40 dark:focus:border-white/40 transition-colors placeholder:text-[#a09c94]",
+                  search ? "pr-11" : "pr-7"
+                )}
               />
-              <div className="absolute right-1.5 flex items-center gap-1">
+              <div className="absolute right-1.5 inset-y-0 flex items-center gap-0.5">
                 {search && (
                   <button
                     type="button"
@@ -1550,12 +1585,12 @@ function ModelSelectorDefaultItems() {
 
             {/* Noska Mode Pill Switcher */}
             {!selectedProvider && (
-              <div className="flex items-center p-0.5 bg-[#ede8df]/60 dark:bg-[#232328] rounded-lg border border-[#e8e4db] dark:border-[#2e2e33] shrink-0 text-[10px]">
+              <div className="h-7 flex items-center p-0.5 bg-[#ede8df]/60 dark:bg-[#232328] rounded-lg border border-[#e8e4db] dark:border-[#2e2e33] shrink-0 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setActiveTab("models")}
                   className={cn(
-                    "px-2 py-0.5 rounded-md transition-all font-medium cursor-pointer",
+                    "h-full px-2.5 rounded-md transition-all font-medium cursor-pointer flex items-center",
                     activeTab === "models"
                       ? "bg-white dark:bg-[#2f2f36] text-[#1c1b18] dark:text-white shadow-xs font-semibold"
                       : "text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white"
@@ -1567,7 +1602,7 @@ function ModelSelectorDefaultItems() {
                   type="button"
                   onClick={() => setActiveTab("providers")}
                   className={cn(
-                    "px-2 py-0.5 rounded-md transition-all font-medium cursor-pointer",
+                    "h-full px-2.5 rounded-md transition-all font-medium cursor-pointer flex items-center",
                     activeTab === "providers"
                       ? "bg-white dark:bg-[#2f2f36] text-[#1c1b18] dark:text-white shadow-xs font-semibold"
                       : "text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white"
@@ -1583,18 +1618,18 @@ function ModelSelectorDefaultItems() {
               They used to be hidden whenever a provider was selected, so
               picking a provider silently disabled every filter. */}
           {(!selectedProvider || activeTab === "models") && (
-            <div className="flex flex-wrap items-center gap-1 text-[10px] pt-0.5">
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none text-[10.5px] pt-0.5">
               {[
                 { id: "all", label: "All" },
-                { id: "ready", label: "🟢 Ready" },
-                { id: "free", label: "💚 Free" },
-                { id: "flagship", label: "⭐ Best" },
-                { id: "vision", label: "👁️ Vision" },
-                { id: "image_gen", label: "🎨 Image Gen" },
-                { id: "reasoning", label: "🧠 Reasoning" },
-                { id: "local", label: "💻 Local" },
-                { id: "connect", label: "🔌 Connect" },
-                { id: "sunset", label: "⚠️ Sunset" },
+                { id: "ready", label: "Ready" },
+                { id: "free", label: "Free" },
+                { id: "flagship", label: "Best" },
+                { id: "vision", label: "Vision" },
+                { id: "image_gen", label: "Image" },
+                { id: "reasoning", label: "Reasoning" },
+                { id: "local", label: "Local" },
+                { id: "connect", label: "Connect" },
+                { id: "sunset", label: "Sunset" },
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -1602,10 +1637,10 @@ function ModelSelectorDefaultItems() {
                   onClick={() => handleCategoryClick(cat.id)}
                   aria-pressed={modelCategory === cat.id}
                   className={cn(
-                    "px-2 py-0.5 rounded-full whitespace-nowrap transition-all cursor-pointer font-medium",
+                    "px-2 py-0.5 rounded-md whitespace-nowrap transition-colors cursor-pointer font-medium shrink-0",
                     modelCategory === cat.id
-                      ? "bg-[#1c1b18] text-white dark:bg-white dark:text-[#18181a] font-semibold shadow-xs"
-                      : "bg-[#ede8df]/50 dark:bg-[#232328] text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white border border-[#e8e4db] dark:border-[#2e2e33]"
+                      ? "bg-[#1c1b18] text-[#faf8f4] dark:bg-[#f4f3ef] dark:text-[#18181a] font-semibold"
+                      : "bg-[#f3efe6] dark:bg-[#232328] text-[#6d6960] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#eae5da] dark:hover:bg-[#2d2d33]"
                   )}
                 >
                   {cat.label}
@@ -1637,10 +1672,14 @@ function ModelSelectorDefaultItems() {
               </div>
             </div>
 
-            <ul role="presentation" className="flex max-h-56 overflow-y-auto flex-col gap-0.5 p-1 scrollbar-thin">
-              {activeProviderModels.map((model) => (
+            <ul
+              role="presentation"
+              onScroll={(e) => handleListScroll(e, activeProviderModels.length)}
+              className="flex max-h-56 overflow-y-auto flex-col gap-0.5 p-1 scrollbar-thin overscroll-contain [contain:content]"
+            >
+              {(search.trim() ? activeProviderModels : activeProviderModels.slice(0, visibleLimit)).map((model, idx) => (
                 <li key={model.id} role="none">
-                  <ModelSelectorItem model={model} />
+                  <ModelSelectorItem model={model} index={idx} />
                 </li>
               ))}
             </ul>
@@ -1719,19 +1758,23 @@ function ModelSelectorDefaultItems() {
         ) : (
           /* View 3: All Models */
           <div className="flex flex-col">
-            <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold text-[#706c64] dark:text-[#a09c94] uppercase tracking-wider border-b border-[#e8e4db] dark:border-[#2e2e33] mb-0.5 flex items-center justify-between">
+            <div className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-medium text-[#706c64] dark:text-[#a09c94] border-b border-[#e8e4db] dark:border-[#2e2e33] mb-0.5 flex items-center justify-between">
               <span>Model</span>
-              <span className="text-[9px] text-[#a09c94] font-normal normal-case">Context / Speed</span>
+              <span className="text-[10px]">Context</span>
             </div>
-            <ul role="presentation" className="flex max-h-56 overflow-y-auto flex-col gap-0.5 p-1 scrollbar-thin">
+            <ul
+              role="presentation"
+              onScroll={(e) => handleListScroll(e, filteredFlatModels.length)}
+              className="flex max-h-56 overflow-y-auto flex-col gap-0.5 p-1 scrollbar-thin overscroll-contain [contain:content]"
+            >
               {filteredFlatModels.length === 0 ? (
                 <div className="py-5 text-center text-xs text-[#706c64] dark:text-[#a09c94]">
                   No matching models found.
                 </div>
               ) : (
-                filteredFlatModels.map((model) => (
+                (search.trim() ? filteredFlatModels : filteredFlatModels.slice(0, visibleLimit)).map((model, idx) => (
                   <li key={model.id} role="none">
-                    <ModelSelectorItem model={model} />
+                    <ModelSelectorItem model={model} index={idx} />
                   </li>
                 ))
               )}
@@ -1750,7 +1793,7 @@ function ModelSelectorDefaultItems() {
               }}
               className="w-full flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] text-[#1c1b18] dark:text-[#ececec] hover:bg-[#ede8df] dark:hover:bg-white/10 transition-colors text-left font-medium cursor-pointer whitespace-nowrap"
             >
-              <Key size={12} className="text-purple-600 dark:text-purple-400 shrink-0" />
+              <Key size={12} className="text-[#706c64] dark:text-[#a09c94] shrink-0" />
               <span className="truncate">Manage connectors & API keys</span>
             </button>
           </div>
@@ -1759,7 +1802,13 @@ function ModelSelectorDefaultItems() {
   )
 }
 
-function ModelSelectorItem({ model }: { model: AiModel }) {
+const ModelSelectorItem = React.memo(function ModelSelectorItem({
+  model,
+  index,
+}: {
+  model: AiModel
+  index?: number
+}) {
   const {
     selection,
     selectModel,
@@ -1780,7 +1829,7 @@ function ModelSelectorItem({ model }: { model: AiModel }) {
 
   const [showEffortMenu, setShowEffortMenu] = React.useState(false)
   const isActive = model.id === selection.id
-  const optionIndex = optionIds.indexOf(model.id)
+  const optionIndex = typeof index === "number" ? index : optionIds.indexOf(model.id)
   const isHighlighted = optionIndex === activeIndex && optionIndex >= 0
   const isDisabled = !model.disabled
   const config = getConfigFor(model)
@@ -1788,12 +1837,19 @@ function ModelSelectorItem({ model }: { model: AiModel }) {
   const isLocal = model.providerType === "local"
 
   const optionRef = React.useRef<HTMLDivElement | null>(null)
+  const hoverRafRef = React.useRef<number | null>(null)
 
   React.useEffect(() => {
     if (isHighlighted) {
       optionRef.current?.scrollIntoView({ block: "nearest" })
     }
   }, [isHighlighted])
+
+  React.useEffect(() => {
+    return () => {
+      if (hoverRafRef.current !== null) cancelAnimationFrame(hoverRafRef.current)
+    }
+  }, [])
 
   const handleSelectEffort = (eff: "low" | "medium" | "high", e: React.MouseEvent) => {
     e.stopPropagation()
@@ -1816,8 +1872,11 @@ function ModelSelectorItem({ model }: { model: AiModel }) {
       className="relative w-full"
       onMouseEnter={() => {
         if (optionIndex >= 0) {
-          setActiveIndex(optionIndex)
-          if (!editingId) setPreviewId(model.id)
+          if (hoverRafRef.current !== null) cancelAnimationFrame(hoverRafRef.current)
+          hoverRafRef.current = requestAnimationFrame(() => {
+            setActiveIndex(optionIndex)
+            if (!editingId) setPreviewId(model.id)
+          })
         }
       }}
       onMouseLeave={() => setShowEffortMenu(false)}
@@ -1853,38 +1912,30 @@ function ModelSelectorItem({ model }: { model: AiModel }) {
           )}
         </div>
 
-        {/* Right: Ready/Connect/Sunset Badge, Context Window, Fast, Info, Effort Chevron */}
-        <div className="flex items-center gap-1 shrink-0">
-          {/* Discontinued / Sunset / Unavailable Notice Badges */}
+        {/* Right: Quiet editorial status + context + capability glyphs */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {model.status === "unavailable" ? (
             <span
-              className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold shrink-0"
+              className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 font-medium shrink-0"
               title={model.unavailableReason || "This model cannot be called from Noska."}
             >
               Unavailable
             </span>
           ) : model.status === "discontinued" ? (
             <span
-              className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold shrink-0"
+              className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 font-medium shrink-0"
               title={model.sunsetDate ? `Retired on ${model.sunsetDate}. Migration: ${model.suggestedReplacement || "N/A"}` : "Discontinued by provider"}
             >
               Retired
             </span>
           ) : model.status === "deprecating" ? (
             <span
-              className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shrink-0"
+              className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-400 font-medium shrink-0"
               title={`Sunset announced: ${model.sunsetDate || "Soon"}. ${model.suggestedReplacement ? `Migrate to ${model.suggestedReplacement}` : ""}`}
             >
-              Sunset {model.sunsetDate ? `(${model.sunsetDate})` : ""}
+              Sunset
             </span>
-          ) : model.configured || isLocal ? (
-            <span
-              className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold shrink-0"
-              title={`${model.providerName} is configured and ready`}
-            >
-              Ready
-            </span>
-          ) : (
+          ) : !(model.configured || isLocal) ? (
             <button
               type="button"
               onClick={(e) => {
@@ -1894,65 +1945,42 @@ function ModelSelectorItem({ model }: { model: AiModel }) {
                   onOpenKeySetup(model.providerId)
                 }
               }}
-              className="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-400 font-semibold transition-colors cursor-pointer shrink-0"
-              title={`Click to connect ${model.providerName} API key`}
+              className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[#ede8df] hover:bg-[#e3ddd2] dark:bg-white/10 dark:hover:bg-white/15 text-[#1c1b18] dark:text-white font-medium transition-colors cursor-pointer shrink-0"
+              title={`Connect ${model.providerName} API key`}
             >
               Connect
             </button>
+          ) : null}
+
+          {model.supportsImageGeneration && (
+            <span title="Supports image generation" className="text-[#706c64] dark:text-[#a09c94]">
+              <ImageIcon size={11} />
+            </span>
+          )}
+          {model.supportsVision && !model.supportsImageGeneration && (
+            <span title="Supports image view" className="text-[#706c64] dark:text-[#a09c94]">
+              <Eye size={11} />
+            </span>
           )}
 
-          {/* Exact Real Context Window Badge */}
           <span
-            className="text-[9px] px-1.5 py-0.2 rounded bg-[#ede8df]/80 dark:bg-white/5 text-[#706c64] dark:text-[#a09c94] font-mono font-medium"
+            className="text-[10px] text-[#706c64] dark:text-[#a09c94] font-mono tabular-nums"
             title={`${model.label} context limit: ${model.defaultContext || "128K"} tokens`}
           >
             {model.defaultContext || "128K"}
           </span>
 
-          {model.supportsImageGeneration && (
+          {(model.configured || isLocal) && model.status !== "unavailable" && model.status !== "discontinued" && model.status !== "deprecating" && (
             <span
-              className="text-[9px] px-1 py-0.2 rounded bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-400 font-semibold inline-flex items-center gap-0.5 shrink-0"
-              title="Supports image generation"
-            >
-              <ImageIcon size={9} />
-              <span>Image Gen</span>
-            </span>
+              className="w-1.5 h-1.5 rounded-full bg-emerald-500/80 shrink-0"
+              title={`${model.providerName} ready`}
+            />
           )}
-
-          {model.supportsVision && (
-            <span
-              className="text-[9px] px-1 py-0.2 rounded bg-sky-500/15 text-sky-700 dark:text-sky-400 font-semibold inline-flex items-center gap-0.5 shrink-0"
-              title="Supports image view"
-            >
-              <Eye size={9} />
-              <span>Vision</span>
-            </span>
-          )}
-
-          {model.supportsFast && (
-            <span className="text-[9px] px-1 py-0.2 rounded bg-[#ede8df] dark:bg-white/10 text-[#706c64] dark:text-[#a09c94] font-semibold">
-              Fast
-            </span>
-          )}
-
-          {/* Info Icon with Accurate Context Specs */}
-          <div
-            className="text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white p-0.5 rounded cursor-help"
-            title={`${model.label} · ${model.providerName} (${model.configured || isLocal ? "Ready" : "Key required"}) · Context: ${model.defaultContext || "128K"} tokens`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <CircleHelp size={11} />
-          </div>
-
-          {/* Chevron indicator */}
-          <div className="text-[#706c64] dark:text-[#a09c94] p-0.5">
-            <ChevronRightIcon size={12} />
-          </div>
         </div>
       </div>
     </div>
   )
-}
+})
 
 function ModelSidePanel({
   model,
@@ -1989,91 +2017,95 @@ function ModelSidePanelContent({ model }: { model: AiModel }) {
   const isReady = model.configured || isLocal
   const contexts = model.contexts?.map((c) => formatContext(c)).filter(Boolean).join(" · ") || model.defaultContext || "128K"
 
+  const cleanDescription = model.description
+    ? model.description.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim()
+    : ""
+
   return (
     <div className="flex flex-col gap-2.5 text-left">
       {/* Model Name & Status Header */}
-      <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-[#e8e4db] dark:border-[#2e2e33]">
+      <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#e8e4db] dark:border-[#2e2e33]">
         <div className="min-w-0 flex-1">
-          <div className="text-[12px] font-semibold text-[#1c1b18] dark:text-white leading-tight truncate">
+          <div className="text-[12px] font-semibold text-[#1c1b18] dark:text-white leading-snug truncate">
             {model.label}
           </div>
-          <div className="text-[10px] text-[#706c64] dark:text-[#a09c94] flex items-center gap-1 mt-0.5">
-            {isLocal ? <Laptop size={11} /> : <Cloud size={11} />}
-            <span className="truncate font-medium">{model.providerName}</span>
+          <div className="text-[10.5px] text-[#706c64] dark:text-[#a09c94] flex items-center gap-1 mt-0.5">
+            {isLocal ? <Laptop size={10} /> : <Cloud size={10} />}
+            <span className="truncate">{model.providerName}</span>
           </div>
         </div>
         {model.status === "discontinued" ? (
-          <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold shrink-0">
+          <span className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 font-medium shrink-0">
             Retired
           </span>
         ) : model.status === "deprecating" ? (
-          <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shrink-0">
+          <span className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-400 font-medium shrink-0">
             Sunset
           </span>
         ) : isReady ? (
-          <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold shrink-0">
+          <span className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium shrink-0">
             Ready
           </span>
         ) : (
-          <span className="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-700 dark:text-sky-400 font-semibold shrink-0">
+          <span className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[#ede8df] dark:bg-white/10 text-[#1c1b18] dark:text-white font-medium shrink-0">
             Connect
           </span>
         )}
       </div>
 
-      {/* Model Info Description */}
-      {model.description && (
-        <p className="text-[10px] text-[#706c64] dark:text-[#a09c94] leading-relaxed line-clamp-3">
-          {model.description}
+      {/* Clean Description (stripped raw markdown URLs) */}
+      {cleanDescription && (
+        <p className="text-[10.5px] text-[#706c64] dark:text-[#a09c94] leading-relaxed line-clamp-3">
+          {cleanDescription}
         </p>
       )}
 
-      {/* Capabilities & Provider Specs */}
-      <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/[0.05] dark:border-white/[0.06] text-[10px]">
-        <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
+      {/* Flat Editorial Specs (no nested card-inside-card) */}
+      <div className="flex flex-col divide-y divide-[#e8e4db]/70 dark:divide-white/[0.06] border-t border-[#e8e4db]/70 dark:border-white/[0.06] text-[10.5px]">
+        <div className="flex items-center justify-between py-1.5 text-[#706c64] dark:text-[#a09c94]">
           <span>Execution</span>
           <span className="font-medium text-[#1c1b18] dark:text-white">
-            {isLocal ? "Local Device (GGUF)" : "Cloud API"}
+            {isLocal ? "Local (GGUF)" : "Cloud API"}
           </span>
         </div>
-        <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
-          <span>Context Window</span>
-          <span className="font-mono font-medium text-[#1c1b18] dark:text-white">
+        <div className="flex items-center justify-between py-1.5 text-[#706c64] dark:text-[#a09c94]">
+          <span>Context</span>
+          <span className="font-mono font-medium text-[#1c1b18] dark:text-white tabular-nums">
             {contexts}
           </span>
         </div>
         {model.supportsThinking && (
-          <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
+          <div className="flex items-center justify-between py-1.5 text-[#706c64] dark:text-[#a09c94]">
             <span>Reasoning</span>
-            <span className="font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+            <span className="font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
               <Brain size={10} />
               <span>Supported</span>
             </span>
           </div>
         )}
         {model.supportsImageGeneration && (
-          <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
-            <span>Image Generation</span>
-            <span className="font-medium text-fuchsia-600 dark:text-fuchsia-400 flex items-center gap-1">
+          <div className="flex items-center justify-between py-1.5 text-[#706c64] dark:text-[#a09c94]">
+            <span>Image gen</span>
+            <span className="font-medium text-[#1c1b18] dark:text-white flex items-center gap-1">
               <ImageIcon size={10} />
               <span>Supported</span>
             </span>
           </div>
         )}
         {model.supportsVision && (
-          <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
+          <div className="flex items-center justify-between py-1.5 text-[#706c64] dark:text-[#a09c94]">
             <span>Vision</span>
-            <span className="font-medium text-sky-600 dark:text-sky-400 flex items-center gap-1">
+            <span className="font-medium text-[#1c1b18] dark:text-white flex items-center gap-1">
               <Eye size={10} />
               <span>Supported</span>
             </span>
           </div>
         )}
         {model.supportsFast && (
-          <div className="flex items-center justify-between text-[#706c64] dark:text-[#a09c94]">
-            <span>Fast Mode</span>
-            <span className="font-medium text-amber-600 dark:text-amber-400">
-              ⚡ Available
+          <div className="flex items-center justify-between py-1.5 text-[#706c64] dark:text-[#a09c94]">
+            <span>Fast mode</span>
+            <span className="font-medium text-amber-700 dark:text-amber-400">
+              Available
             </span>
           </div>
         )}
@@ -2187,6 +2219,8 @@ export const DEFAULT_PLACEHOLDERS = [
 
 export const DEFAULT_MODELS: AiModel[] = DEFAULT_AI_MODELS
 
+export type AiQualityMode = "fast" | "balanced" | "max"
+
 export interface AiPromptInputProps {
   value?: string
   defaultValue?: string
@@ -2199,6 +2233,8 @@ export interface AiPromptInputProps {
   modelSelection?: AiModelSelection
   defaultModelSelection?: AiModelSelection
   onModelSelectionChange?: (selection: AiModelSelection) => void
+  qualityMode?: AiQualityMode
+  onQualityModeChange?: (mode: AiQualityMode) => void
   disabled?: boolean
   status?: AiPromptSendStatus
   maxLength?: number
@@ -2220,6 +2256,9 @@ export interface AiPromptInputProps {
   getDictationTranscript?: () => string
   onDictationChange?: (listening: boolean) => void
   onVoiceChange?: (active: boolean) => void
+  onTextareaKeyDown?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void
+  highlightedTokens?: string[]
+  extraActiveChips?: React.ReactNode
   className?: string
   textareaClassName?: string
   "aria-label"?: string
@@ -2311,9 +2350,21 @@ function useAnchoredMenu(disabled = false) {
   React.useLayoutEffect(() => {
     if (!open) return
 
-    const update = () => {
+    const update = (e?: Event) => {
+      // Never re-measure or re-render while user scrolls inside the model list itself
+      if (e?.type === "scroll" && e.target instanceof Node && contentRef.current?.contains(e.target)) {
+        return
+      }
       const calculated = computeCoords()
-      if (calculated) setCoords(calculated)
+      if (!calculated) return
+      setCoords((prev) =>
+        prev &&
+        prev.bottom === calculated.bottom &&
+        prev.left === calculated.left &&
+        prev.originX === calculated.originX
+          ? prev
+          : calculated
+      )
     }
 
     update()
@@ -2323,7 +2374,7 @@ function useAnchoredMenu(disabled = false) {
       window.removeEventListener("resize", update)
       window.removeEventListener("scroll", update, true)
     }
-  }, [open, computeCoords])
+  }, [open, computeCoords, contentRef])
 
   React.useEffect(() => {
     if (!open) return
@@ -2678,26 +2729,6 @@ function ReasoningEffortButton({
   const { open, setOpen, mounted, coords, triggerRef, contentRef, menuId } =
     useAnchoredMenu(disabled)
 
-  const effortDotConfig: Record<AiModelEffort, { dot: string; glow: string; text: string }> = {
-    low: {
-      dot: "bg-emerald-500",
-      glow: "shadow-[0_0_8px_rgba(16,185,129,0.5)]",
-      text: "text-emerald-700 dark:text-emerald-300",
-    },
-    medium: {
-      dot: "bg-amber-500",
-      glow: "shadow-[0_0_8px_rgba(245,158,11,0.5)]",
-      text: "text-amber-700 dark:text-amber-300",
-    },
-    high: {
-      dot: "bg-violet-500",
-      glow: "shadow-[0_0_8px_rgba(139,92,246,0.5)]",
-      text: "text-violet-700 dark:text-violet-300",
-    },
-  }
-
-  const currentConfig = effortDotConfig[effort] || effortDotConfig.medium
-
   return (
     <div className="relative inline-flex items-center">
       <motion.button
@@ -2713,7 +2744,7 @@ function ReasoningEffortButton({
         whileTap={disabled ? undefined : { scale: 0.97 }}
         transition={SPRING_PRESS}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 px-2.5 rounded-xl text-xs font-medium cursor-pointer transition-all duration-150 select-none",
+          "inline-flex h-8 items-center gap-1.5 px-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors duration-150 select-none",
           "border border-black/[0.08] dark:border-white/[0.08]",
           "bg-black/[0.025] hover:bg-black/[0.05] dark:bg-white/[0.03] dark:hover:bg-white/[0.07]",
           "text-foreground/90 hover:text-foreground",
@@ -2723,13 +2754,6 @@ function ReasoningEffortButton({
         )}
         title="AI Reasoning Effort (Click to adjust)"
       >
-        <span
-          className={cn(
-            "size-1.5 rounded-full shrink-0 transition-all duration-300",
-            currentConfig.dot,
-            currentConfig.glow
-          )}
-        />
         <Brain size={12.5} className="shrink-0 text-muted-foreground opacity-75" aria-hidden />
         <span className="capitalize font-medium text-[11.5px] tracking-tight">{effort}</span>
         <motion.span
@@ -2784,7 +2808,149 @@ function ReasoningEffortButton({
   )
 }
 
-const WAVE_BARS = [0.35, 0.7, 0.45, 0.9, 0.55, 0.8, 0.4] as const
+function QualityModeButton({
+  mode = "balanced",
+  onModeChange,
+  disabled = false,
+  className,
+}: {
+  mode?: AiQualityMode
+  onModeChange?: (mode: AiQualityMode) => void
+  disabled?: boolean
+  className?: string
+}) {
+  const reduceMotion = usePrefersReducedMotion()
+  const { open, setOpen, mounted, coords, triggerRef, contentRef, menuId } =
+    useAnchoredMenu(disabled)
+
+  const modeConfig: Record<
+    AiQualityMode,
+    { label: string; desc: string; icon: React.ComponentType<{ size?: number; className?: string }> }
+  > = {
+    fast: {
+      label: "Fast",
+      desc: "Lowest latency & fewest tokens",
+      icon: Zap,
+    },
+    balanced: {
+      label: "Balanced",
+      desc: "Smart routing + verification",
+      icon: Scale,
+    },
+    max: {
+      label: "Max",
+      desc: "Deep multi-skill + repair loop",
+      icon: Sparkles,
+    },
+  }
+
+  const current = modeConfig[mode] || modeConfig.balanced
+  const CurrentIcon = current.icon
+
+  return (
+    <div className="relative inline-flex items-center">
+      <motion.button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Quality mode is ${current.label}. Click to change.`}
+        onClick={() => setOpen((v) => !v)}
+        whileHover={disabled ? undefined : { scale: 1.02 }}
+        whileTap={disabled ? undefined : { scale: 0.96 }}
+        transition={SPRING_PRESS}
+        className={cn(
+          "inline-flex h-8 items-center gap-1.5 px-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors duration-150 select-none",
+          "border border-black/[0.08] dark:border-white/[0.08]",
+          "bg-black/[0.025] hover:bg-black/[0.05] dark:bg-white/[0.03] dark:hover:bg-white/[0.07]",
+          "text-foreground/90 hover:text-foreground",
+          open && "bg-black/[0.06] dark:bg-white/[0.10] border-black/[0.14] dark:border-white/[0.16] shadow-xs text-foreground",
+          disabled && "pointer-events-none opacity-40",
+          className
+        )}
+        title={`Quality Mode: ${current.label}`}
+      >
+        <CurrentIcon size={12.5} className="shrink-0 text-muted-foreground opacity-75" />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={mode}
+            initial={reduceMotion ? undefined : { opacity: 0, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -3 }}
+            transition={{ duration: 0.14, ease: EASE }}
+            className="font-medium text-[11.5px] tracking-tight"
+          >
+            {current.label}
+          </motion.span>
+        </AnimatePresence>
+        <motion.span
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: 0.2, ease: EASE }}
+          className="flex shrink-0 opacity-50"
+        >
+          <ChevronDownIcon size={11} aria-hidden />
+        </motion.span>
+      </motion.button>
+
+      <AnchoredMenuPortal
+        mounted={mounted}
+        open={open}
+        coords={coords}
+        contentRef={contentRef}
+        id={menuId}
+        role="menu"
+        aria-label="Orchestrator Quality Mode"
+        reduceMotion={reduceMotion}
+        className="w-60 p-1.5 shadow-[0_20px_45px_-10px_rgba(0,0,0,0.25)] dark:shadow-[0_24px_50px_-10px_rgba(0,0,0,0.65)] rounded-2xl border border-[#e8e4db] dark:border-[#2e2e33] bg-[#fcfbf9]/95 dark:bg-[#18181a]/95 backdrop-blur-2xl"
+      >
+        <div className="flex flex-col gap-0.5">
+          {(["fast", "balanced", "max"] as AiQualityMode[]).map((id) => {
+            const item = modeConfig[id]
+            const Icon = item.icon
+            const active = mode === id
+            return (
+              <motion.button
+                key={id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                onClick={() => {
+                  onModeChange?.(id)
+                  setOpen(false)
+                }}
+                className={cn(
+                  "relative flex items-center justify-between gap-2 w-full px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer",
+                  active ? "text-foreground" : "text-foreground/75 hover:text-foreground hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="quality-mode-menu-active"
+                    transition={SPRING_PRESS}
+                    className="absolute inset-0 rounded-xl bg-black/[0.05] dark:bg-white/[0.08] -z-10"
+                  />
+                )}
+                <div className="flex items-center gap-2 min-w-0">
+                  <Icon size={13} className="shrink-0 opacity-80" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium leading-tight">{item.label}</div>
+                    <div className="text-[10px] text-muted-foreground truncate">{item.desc}</div>
+                  </div>
+                </div>
+                {active && <Check size={13} className="shrink-0 text-foreground/80" />}
+              </motion.button>
+            )
+          })}
+        </div>
+      </AnchoredMenuPortal>
+    </div>
+  )
+}
+
+  const WAVE_BARS = [0.35, 0.7, 0.45, 0.9, 0.55, 0.8, 0.4] as const
 
 function DictationWaveform({
   processing,
@@ -3225,6 +3391,8 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
       modelSelection: modelSelectionProp,
       defaultModelSelection,
       onModelSelectionChange,
+      qualityMode,
+      onQualityModeChange,
       disabled = false,
       status = "idle",
       maxLength = 4000,
@@ -3246,6 +3414,9 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
       getDictationTranscript,
       onDictationChange,
       onVoiceChange,
+      onTextareaKeyDown,
+      highlightedTokens,
+      extraActiveChips,
       className,
       textareaClassName,
       "aria-label": ariaLabel = "AI prompt",
@@ -3291,13 +3462,56 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
     valueRef.current = value
     const dictationBaseValueRef = React.useRef<string>("")
     const textareaRef = React.useRef<HTMLTextAreaElement | null>(null)
+    const backdropRef = React.useRef<HTMLDivElement | null>(null)
     const mirrorRef = React.useRef<HTMLDivElement | null>(null)
     const fieldId = React.useId()
+
+    const highlightSet = React.useMemo(
+      () => new Set((highlightedTokens ?? []).map((t) => t.toLowerCase())),
+      [highlightedTokens]
+    )
+    const hasInlineHighlights = highlightSet.size > 0 && value.length > 0
+
+    const renderHighlightedBackdrop = React.useMemo(() => {
+      if (!hasInlineHighlights) return null
+      const parts: React.ReactNode[] = []
+      const re = /(\/[a-z0-9][a-z0-9-_]*)/gi
+      let lastIndex = 0
+      let match: RegExpExecArray | null
+      let idx = 0
+      while ((match = re.exec(value)) !== null) {
+        const start = match.index
+        const token = match[1]
+        const prevChar = start > 0 ? value[start - 1] : ""
+        const isBoundary = start === 0 || /\s/.test(prevChar)
+        if (isBoundary && highlightSet.has(token.toLowerCase())) {
+          if (start > lastIndex) {
+            parts.push(<React.Fragment key={`t-${idx++}`}>{value.slice(lastIndex, start)}</React.Fragment>)
+          }
+          parts.push(
+            <span
+              key={`h-${idx++}`}
+              className="text-[#2e7d4f] dark:text-emerald-400"
+            >
+              {token}
+            </span>
+          )
+          lastIndex = start + token.length
+        }
+      }
+      if (lastIndex < value.length) {
+        parts.push(<React.Fragment key={`t-${idx++}`}>{value.slice(lastIndex)}</React.Fragment>)
+      }
+      if (value.endsWith("\n")) {
+        parts.push(<React.Fragment key="trail-nl">{"\u200b"}</React.Fragment>)
+      }
+      return parts
+    }, [hasInlineHighlights, value, highlightSet])
 
     const trimmed = value.trim()
     const hasText = trimmed.length > 0 || hasAttachments
     const showPlaceholder = value.length === 0 && !focused
-    const hasActiveTools = deepResearch || webSearch
+    const hasActiveTools = deepResearch || webSearch || Boolean(extraActiveChips)
     const dictating = dictationPhase !== "idle"
     const sessionLocked = dictating || talking
 
@@ -3368,6 +3582,8 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
     }, [disabled, talking, onVoiceChange])
 
     const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      onTextareaKeyDown?.(event)
+      if (event.defaultPrevented) return
       if (
         event.key === "Enter" &&
         !event.shiftKey &&
@@ -3425,6 +3641,7 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
                     onRemove={() => setWebSearch(false)}
                   />
                 ) : null}
+                {extraActiveChips}
               </AnimatePresence>
             </motion.div>
           ) : null}
@@ -3443,6 +3660,23 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
             reduceMotion={reduceMotion}
           />
 
+          {hasInlineHighlights && (
+            <div
+              ref={backdropRef}
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-0 z-0 overflow-hidden whitespace-pre-wrap break-words px-1",
+                "text-[15px] leading-7 sm:text-base text-foreground",
+                textareaClassName
+              )}
+              style={
+                typeof height === "number" ? { height } : undefined
+              }
+            >
+              {renderHighlightedBackdrop}
+            </div>
+          )}
+
           <motion.textarea
             id={fieldId}
             ref={(node) => assignRef(node, ref, textareaRef)}
@@ -3452,7 +3686,13 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
             maxLength={maxLength}
             aria-label={ariaLabel}
             aria-multiline="true"
+            spellCheck={!hasInlineHighlights}
             onChange={(event) => setValue(event.target.value)}
+            onScroll={(event) => {
+              if (backdropRef.current) {
+                backdropRef.current.scrollTop = event.currentTarget.scrollTop
+              }
+            }}
             onKeyDown={onKeyDown}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
@@ -3463,7 +3703,8 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
             }
             transition={SPRING_HEIGHT}
             className={cn(
-              "text-foreground relative z-10 block w-full resize-none bg-transparent px-1",
+              "relative z-10 block w-full resize-none bg-transparent px-1",
+              hasInlineHighlights ? "text-transparent" : "text-foreground",
               "text-[15px] leading-7 sm:text-base",
               "placeholder:text-transparent",
               "border-0 outline-none ring-0 shadow-none",
@@ -3491,7 +3732,7 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
             >
               <div
                 className={cn(
-                  "flex min-w-0 items-center gap-0.5 sm:gap-1",
+                  "flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1 overflow-hidden",
                   sessionLocked && "pointer-events-none opacity-40"
                 )}
               >
@@ -3510,7 +3751,7 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
                 ) : null}
 
                 {showModelSelector && models.length > 0 ? (
-                  <div className="flex items-center gap-1 min-w-0">
+                  <div className="flex items-center gap-1 min-w-0 flex-1">
                     <ModelSelector
                       models={models}
                       value={modelSelection}
@@ -3518,8 +3759,8 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
                       onOpenKeySetup={onOpenKeySetup}
                       disabled={disabled || sessionLocked}
                     >
-                      <ModelSelectorTrigger className="h-8">
-                        <ModelSelectorValue className="max-w-[200px] sm:max-w-[320px]" />
+                      <ModelSelectorTrigger className="h-8 min-w-0 max-w-full">
+                        <ModelSelectorValue className="max-w-[135px] sm:max-w-[190px]" />
                       </ModelSelectorTrigger>
                       <ModelSelectorContent side="top" />
                     </ModelSelector>
@@ -3534,6 +3775,15 @@ const AiPromptInput = React.forwardRef<HTMLTextAreaElement, AiPromptInputProps>(
                       }}
                       disabled={disabled || sessionLocked}
                     />
+
+                    {/* Compact Quality Mode Button (Fast / Balanced / Max) */}
+                    {onQualityModeChange && (
+                      <QualityModeButton
+                        mode={qualityMode}
+                        onModeChange={onQualityModeChange}
+                        disabled={disabled || sessionLocked}
+                      />
+                    )}
                   </div>
                 ) : null}
               </div>

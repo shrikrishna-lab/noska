@@ -1688,6 +1688,7 @@ export default function AIRightPanel({
                     )}
                     <textarea
                       ref={composerRef}
+                      data-ai-chat-input="true"
                       rows={1}
                       value={prompt}
                       onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setPrompt(e.target.value)}

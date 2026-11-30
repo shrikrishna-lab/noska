@@ -371,12 +371,33 @@ export function buildNavigationTree(pages: Page[], activeId: string | null = nul
   return [];
 }
 
+function richSpansToMarkdown(raw: unknown): string | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const out = raw
+    .map((span) => {
+      if (!span || typeof span !== "object") return "";
+      const s = span as { text?: string; bold?: boolean; italic?: boolean; code?: boolean; strikethrough?: boolean };
+      let txt = typeof s.text === "string" ? s.text : "";
+      if (!txt) return "";
+      if (s.code) txt = `\`${txt}\``;
+      if (s.bold && s.italic) txt = `***${txt}***`;
+      else if (s.bold) txt = `**${txt}**`;
+      else if (s.italic) txt = `*${txt}*`;
+      if (s.strikethrough) txt = `~~${txt}~~`;
+      return txt;
+    })
+    .join("")
+    .trim();
+  return out || null;
+}
+
 /**
  * Formats any raw block or text into a rich preview line (e.g. bullets, tasks, quotes, code, commands)
  */
 export function formatBlockToPreviewLine(b: Block, listIndex?: number): string | null {
   const props = (b.properties as Record<string, unknown> | undefined) || {};
-  const text = (b.text || props.text || props.title || props.value || "").toString().trim();
+  const richMd = richSpansToMarkdown(props.richText);
+  const text = (richMd || b.text || props.text || props.title || props.value || "").toString().trim();
   const type = (b.type || "text").toLowerCase();
 
   if (type === "divider" || type === "hr" || type === "spacer") return null;
@@ -494,7 +515,7 @@ export function generatePagePreview(page: Page, allPages: Page[] = [], block?: B
     const text = (block.text || props.text || props.title || "").toString().trim();
     const type = (block.type || "text").toLowerCase();
     const charCount = text.length;
-    const wordCount = text ? text.split(/\s+/).length : 0;
+    let wordCount = text ? text.split(/\s+/).length : 0;
 
     let previewType: PreviewType = "simple";
     let entityType: PageEntityType = "section";
@@ -507,11 +528,12 @@ export function generatePagePreview(page: Page, allPages: Page[] = [], block?: B
       entityType = "heading";
       commandTag = type === "h1" || type === "header" ? "/h1" : type === "h2" ? "/h2" : type === "h3" ? "/h3" : "/h4";
 
-      // Extract subsequent content paragraphs under this heading
+      // Extract subsequent content paragraphs under this heading and compute full section word count
       const blockIndex = page.blocks?.findIndex((b) => b.id === block.id) ?? -1;
       if (blockIndex !== -1 && page.blocks) {
         const subsequentLines: string[] = [];
         let listCount = 0;
+        let sectionWords = wordCount;
         for (let i = blockIndex + 1; i < page.blocks.length; i++) {
           const nextB = page.blocks[i];
           const nextType = (nextB.type || "text").toLowerCase();
@@ -519,13 +541,19 @@ export function generatePagePreview(page: Page, allPages: Page[] = [], block?: B
           if (nextType.startsWith("h") || nextType === "header" || nextType.startsWith("heading")) {
             break;
           }
-          const formatted = formatBlockToPreviewLine(nextB, listCount);
-          if (formatted) {
-            subsequentLines.push(formatted);
-            listCount++;
-            if (subsequentLines.length >= 4) break;
+          const nextText = (nextB.text || ((nextB.properties as Record<string, unknown> | undefined)?.text) || "").toString().trim();
+          if (nextText) {
+            sectionWords += nextText.split(/\s+/).length;
+          }
+          if (subsequentLines.length < 4) {
+            const formatted = formatBlockToPreviewLine(nextB, listCount);
+            if (formatted) {
+              subsequentLines.push(formatted);
+              listCount++;
+            }
           }
         }
+        wordCount = sectionWords;
         if (subsequentLines.length > 0) {
           description = subsequentLines.join("\n");
           snippet = description;
@@ -564,11 +592,16 @@ export function generatePagePreview(page: Page, allPages: Page[] = [], block?: B
       commandTag = "/page";
     }
 
+    const isHeadingBlock = type.startsWith("h") || type === "header" || type.startsWith("heading");
+    const derivedTitle = isHeadingBlock || type === "code" || type === "codeblock" || type === "database" || type === "table" || type === "board" || type === "kanban" || type === "page" || type === "subpage" || type === "link-to-page"
+      ? (props.title as string) || text.replace(/^[#*-]\s+/, "").split("\n")[0] || "Section"
+      : (props.title as string) || (type === "task" || type === "todo" || type === "checklist" ? "Checklist Item" : type === "callout" || type === "alert" || type === "note" ? "Note" : type === "quote" || type === "blockquote" ? "Quote" : "Text Excerpt");
+
     return {
       pageId: page.id,
       blockId: block.id,
       isContentSection: true,
-      title: (props.title as string) || text.replace(/^[#*-]\s+/, "").split("\n")[0] || "Section",
+      title: derivedTitle,
       type: entityType,
       previewType,
       commandTag,
@@ -580,7 +613,7 @@ export function generatePagePreview(page: Page, allPages: Page[] = [], block?: B
       metadata: {
         lang: (props.language as string) || undefined,
         status: props.checked || block.checked ? "Completed" : undefined,
-        lastUpdated: page.title || "Current Page",
+        lastUpdated: page.updatedAt ? timeAgo(page.updatedAt) : `${wordCount} ${wordCount === 1 ? "word" : "words"}`,
       },
       stats: {
         charCount,

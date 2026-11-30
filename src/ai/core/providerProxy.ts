@@ -101,3 +101,20 @@ export function resolveProxiedUrl(
 export function isProxiedUrl(url: string): boolean {
   return url.includes("/functions/v1/ai-proxy") || url.includes("/api/proxy/");
 }
+
+/**
+ * Resolve an upstream provider URL to the same-origin Vite dev proxy
+ * (`/api/proxy/<name><rest>`) when running in `vite dev` in a browser.
+ */
+export function resolveDevProxyUrl(upstreamUrl: string): string | null {
+  const isDev = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+  if (!isDev || typeof window === "undefined") return null;
+  if (isProxiedUrl(upstreamUrl)) return null;
+  for (const [base, name] of Object.entries(PROVIDER_PROXY_TARGETS)) {
+    if (upstreamUrl.startsWith(base)) {
+      const rest = upstreamUrl.slice(base.length);
+      return `/api/proxy/${name}${rest}`;
+    }
+  }
+  return null;
+}

@@ -332,7 +332,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--ai-theme-font, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -346,6 +346,19 @@ body {
   background-color: var(--bg);
   background-repeat: repeat, no-repeat, no-repeat;
   background-size: 180px 180px, auto, auto;
+}
+
+html[data-ai-theme] body,
+html[data-ai-theme] #root {
+  background: var(--bg) !important;
+  background-image: none !important;
+  color: var(--text) !important;
+}
+
+html[data-ai-theme] code {
+  background-color: var(--muted-color) !important;
+  color: var(--text) !important;
+  border-color: var(--border-color) !important;
 }
 
 .light body, .light #root {
@@ -707,14 +720,74 @@ kbd {
 
 /* ─── AI Panel Markdown Styles ─── */
 .ai-md-container {
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: 13.5px;
+  line-height: 1.68;
+  letter-spacing: -0.004em;
+  color: inherit;
+  -webkit-font-smoothing: antialiased;
   word-wrap: break-word;
   overflow-wrap: break-word;
 }
 
 .ai-md-container > * + * {
+  margin-top: 0.65em;
+}
+
+.ai-md-container strong {
+  font-weight: 650;
+  color: #111110;
+}
+
+.dark .ai-md-container strong {
+  color: #faf9f6;
+}
+
+.ai-md-container h1,
+.ai-md-container h2,
+.ai-md-container h3 {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: #111110;
+  margin-top: 1em;
+  margin-bottom: 0.35em;
+}
+
+.dark .ai-md-container h1,
+.dark .ai-md-container h2,
+.dark .ai-md-container h3 {
+  color: #faf9f6;
+}
+
+.ai-md-container ul,
+.ai-md-container ol {
+  padding-left: 1.35em;
+}
+
+.ai-md-container li + li {
   margin-top: 0.35em;
+}
+
+.ai-md-container blockquote {
+  border-left: 2.5px solid rgba(16, 185, 129, 0.55);
+  padding: 0.25em 0 0.25em 0.85em;
+  color: #4b4842;
+}
+
+.dark .ai-md-container blockquote {
+  color: #c2beb6;
+}
+
+.ai-md-container code:not(pre code) {
+  font-size: 0.86em;
+  padding: 0.12em 0.42em;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.045);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.dark .ai-md-container code:not(pre code) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 /* Stable code blocks during streaming */

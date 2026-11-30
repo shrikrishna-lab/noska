@@ -1,0 +1,12 @@
+     OO
+    OOOO
+   OOXXOO
+   OXXXXO
+  OOXXXXOO   GGGG
+  OXXOOXXO  GGOOGG
+  OXXOOXXO  GGGGGG
+   OOXXOO    GGGG
+   OXXXXO
+    OXXO
+   OO  OO
+  O      O

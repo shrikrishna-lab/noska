@@ -2,11 +2,12 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Copy, Upload, Pencil, Check, RotateCcw, ArrowDownToLine,
   Replace, Sparkles, ChevronDown, ThumbsUp,
-  ThumbsDown, Star, GitBranch
+  ThumbsDown, Star, GitBranch, Code2
 } from 'lucide-react';
 import { renderAIMarkdown } from '../../utils/aiMarkdownRenderer';
 import { splitThinking } from '../../utils/thinking';
 import { buildSandboxedArtifactSrcDoc } from '../../ai/artifacts';
+import GeneratedImageShowcase, { type GeneratedImageItem } from './GeneratedImageShowcase';
 
 function LiveArtifactPreview({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
@@ -333,7 +334,9 @@ interface ChatMessageProps {
   message: {
     id?: string;
     role: string;
-    text: string;
+    text?: string;
+    content?: string | Array<{ type?: string; text?: string } | string>;
+    rawContent?: string;
     html?: string;
     reactions?: string[];
     model?: string;
@@ -361,28 +364,42 @@ interface ChatMessageProps {
  * - CSS-driven entry animation
  * - Action buttons: Copy, Insert, Replace, Branch, Retry, Edit, Reactions
  */
+function extractMessageText(message: ChatMessageProps['message']): string {
+  if (typeof message.text === 'string' && message.text.length > 0) return message.text;
+  if (typeof message.content === 'string' && message.content.length > 0) return message.content;
+  if (typeof message.rawContent === 'string' && message.rawContent.length > 0) return message.rawContent;
+  if (Array.isArray(message.content)) {
+    const joined = message.content
+      .map((part) => (typeof part === 'string' ? part : part?.text || ''))
+      .join('');
+    if (joined) return joined;
+  }
+  return message.text || '';
+}
+
 const ChatMessage = React.memo(function ChatMessage({
   message, index, total, isLastAi, isStreaming,
   onInsertBelow, onReplace, onCopy, onBranch, onReaction, onRetry, onEditAndResend,
 }: ChatMessageProps) {
+  const rawMessageText = extractMessageText(message);
   const isUser = message.role === 'user';
-  const isPlaceholder = message.text === '...';
+  const isPlaceholder = rawMessageText === '...';
   const isError = message.status === 'error';
   const isCancelled = message.status === 'cancelled';
 
   const { thought, cleanText } = React.useMemo(() => {
-    if (isUser || isPlaceholder) return { thought: null, cleanText: message.text };
-    return parseThinking(message.text || '');
-  }, [isUser, isPlaceholder, message.text]);
+    if (isUser || isPlaceholder) return { thought: null, cleanText: rawMessageText };
+    return parseThinking(rawMessageText);
+  }, [isUser, isPlaceholder, rawMessageText]);
 
   const [isEditing, setIsEditing] = useState(false);
   const stripAttachmentBadges = (s: string) => (s || '').replace(/^(?:📎 [^\n]+\n)+/, '').trim();
-  const [editText, setEditText] = useState(() => stripAttachmentBadges(cleanText || message.text));
+  const [editText, setEditText] = useState(() => stripAttachmentBadges(cleanText || rawMessageText));
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    setEditText(stripAttachmentBadges(cleanText || message.text));
-  }, [cleanText, message.text]);
+    setEditText(stripAttachmentBadges(cleanText || rawMessageText));
+  }, [cleanText, rawMessageText]);
 
   useEffect(() => {
     if (isEditing && textareaRef.current) {
@@ -394,25 +411,57 @@ const ChatMessage = React.memo(function ChatMessage({
     }
   }, [isEditing]);
 
+  const extractedImages = useMemo<GeneratedImageItem[]>(() => {
+    if (isUser || isPlaceholder || message.html) return [];
+    const rawBody = cleanText || rawMessageText;
+    const found: GeneratedImageItem[] = [];
+    const imgRegex = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+    let m: RegExpExecArray | null;
+    while ((m = imgRegex.exec(rawBody)) !== null) {
+      const url = m[2]?.trim();
+      if (url && (/^https?:\/\//i.test(url) || /^data:image\//i.test(url))) {
+        found.push({ alt: (m[1] || 'Generated image').trim(), url });
+      }
+    }
+    return found;
+  }, [isUser, isPlaceholder, message.html, cleanText, rawMessageText]);
+
   const renderedHtml = useMemo(() => {
     if (isUser || isPlaceholder) return '';
-    return message.html || renderAIMarkdown(cleanText || message.text || '');
-  }, [isUser, isPlaceholder, message.html, cleanText, message.text]);
+    if (message.html) return message.html;
+    let rawBody = cleanText || rawMessageText;
+    if (extractedImages.length > 0) {
+      rawBody = rawBody.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '').trim();
+    }
+    // Normalize cryptic section symbols (§6 -> Section 6) outside fenced/inline code
+    const normalizedBody = rawBody
+      .split(/(```[\s\S]*?```|`[^`\n]+`)/g)
+      .map((part, idx) => (idx % 2 === 1 ? part : part.replace(/§\s*(\d+(?:\.\d+)?)/g, 'Section $1')))
+      .join('');
+    return renderAIMarkdown(normalizedBody);
+  }, [isUser, isPlaceholder, message.html, cleanText, rawMessageText, extractedImages.length]);
 
   // Test the *rendered* html, not the raw text: markdown like a bare image or
   // rule produces tags but no visible characters, and reasoning that has been
   // stripped leaves nothing at all.
   const hasVisibleBody = useMemo(
     () =>
+      extractedImages.length > 0 ||
       /<img\b|<hr\b|<table\b|<svg\b/i.test(renderedHtml) ||
       renderedHtml.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0,
-    [renderedHtml]
+    [renderedHtml, extractedImages.length]
   );
+
+  const estimatedTokens = useMemo(() => {
+    if (isUser || !rawMessageText || isPlaceholder) return 0;
+    const words = rawMessageText.trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words * 1.33));
+  }, [isUser, rawMessageText, isPlaceholder]);
 
   // Don't render the "..." placeholder — the ThinkingIndicator handles that
   if (isPlaceholder) return null;
 
-  const showActions = !isUser && !isPlaceholder && message.text !== '...' && !isStreaming;
+  const showActions = !isUser && !isPlaceholder && rawMessageText !== '...' && !isStreaming;
   const isNew = index >= total - 2;
 
   const handleSendEdit = () => {
@@ -477,22 +526,43 @@ const ChatMessage = React.memo(function ChatMessage({
       ) : (
         /* Normal Message Card View */
         <div
-          className={`relative max-w-[88%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed contain-content ${
+          className={`relative max-w-[88%] rounded-2xl px-4 py-3.5 text-[13.5px] leading-relaxed contain-content ${
             isNew ? 'noska-message-enter' : ''
           } ${
             isUser
-              ? 'bg-[#e8dfcf] dark:bg-[#322e28] text-[#1c1b18] dark:text-[#f4f0eb] font-normal shadow-2xs border border-[#ded4c2] dark:border-[#423d35]'
-              : 'bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] shadow-xs'
+              ? 'bg-[#e8dfcf] dark:bg-[#322e28] text-[#181714] dark:text-[#f6f3ee] font-normal shadow-2xs border border-[#dad0be] dark:border-[#474139]'
+              : 'bg-white/95 dark:bg-[#1b1b20]/95 text-[#181715] dark:text-[#f2f1ed] border border-black/[0.08] dark:border-white/[0.09] shadow-[0_2px_14px_rgba(0,0,0,0.035)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.3)]'
           } ${
             isError ? 'border-red-300 dark:border-red-800/60 bg-red-50/50 dark:bg-red-950/20' : ''
           } ${
             isCancelled ? 'opacity-80' : ''
           }`}
         >
-          {/* AI icon */}
+          {/* Clean editorial <> AI glyph */}
           {!isUser && index > 0 && (
-            <div className="absolute -left-7 top-2 w-5 h-5 rounded-full bg-[var(--surface-3)] border border-[var(--border)] flex items-center justify-center">
-              <span className="text-[8px]">✦</span>
+            <div className="absolute -left-7 top-3 text-[var(--muted)] opacity-75">
+              <Code2 size={14} strokeWidth={2} />
+            </div>
+          )}
+
+          {/* Output Token & Latency Metadata Header */}
+          {!isUser && !isStreaming && hasVisibleBody && (message.model || message.latencyMs || estimatedTokens > 0) && (
+            <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-black/[0.06] dark:border-white/[0.07] text-[10.5px] text-[#5c5851] dark:text-[#a8a49c]">
+              <span className="font-mono font-medium truncate max-w-[200px]">
+                {message.model || 'Noska AI'}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                {estimatedTokens > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-black/[0.045] dark:bg-white/[0.07] font-medium">
+                    ~{estimatedTokens} tokens
+                  </span>
+                )}
+                {typeof message.latencyMs === 'number' && message.latencyMs > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-black/[0.045] dark:bg-white/[0.07] font-medium">
+                    {(message.latencyMs / 1000).toFixed(1)}s
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
@@ -503,23 +573,32 @@ const ChatMessage = React.memo(function ChatMessage({
 
           {/* Content */}
           {isUser ? (
-            <span className="whitespace-pre-wrap">{cleanText || message.text}</span>
+            <span className="whitespace-pre-wrap">{cleanText || rawMessageText}</span>
           ) : hasVisibleBody ? (
             <div className={`ai-md-container ${isStreaming ? 'noska-response-reveal' : ''}`}>
-              <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+              {renderedHtml && <div dangerouslySetInnerHTML={{ __html: renderedHtml }} />}
+              {extractedImages.length > 0 && (
+                <GeneratedImageShowcase
+                  images={extractedImages}
+                  modelLabel={message.model}
+                  onInsertToPage={onInsertBelow}
+                />
+              )}
               {/* Streaming cursor */}
               {isStreaming && (
                 <span className="inline-block w-[2px] h-[14px] bg-[var(--accent)] ml-0.5 align-middle animate-pulse" />
               )}
-              {!isStreaming && <LiveArtifactPreview text={cleanText || message.text || ''} />}
+              {!isStreaming && <LiveArtifactPreview text={cleanText || rawMessageText} />}
             </div>
           ) : (
-            /* Everything this message carried was reasoning, or a tool
-               envelope that was stripped — rendering it produced an empty
-               bubble with no explanation at all. */
+            /* Reasoning-only or tool-only turn after stripping internal tags */
             !isStreaming && (
               <div className="ai-md-container text-[var(--muted)] italic text-[11.5px]">
-                The model returned only internal reasoning — nothing to show.
+                {thought
+                  ? "Reasoning complete — expand Thought Process above."
+                  : /<<TOOL:/i.test(rawMessageText)
+                    ? "Executed workspace action."
+                    : "No response content — click Retry to regenerate."}
               </div>
             )
           )}
@@ -547,7 +626,7 @@ const ChatMessage = React.memo(function ChatMessage({
           {/* Sleek AI Action & Reaction Toolbar */}
           {showActions && (
             <AiMessageActions
-              text={cleanText || message.text}
+              text={cleanText || rawMessageText}
               reactions={message.reactions}
               onCopy={onCopy}
               onInsertBelow={onInsertBelow}
@@ -563,7 +642,7 @@ const ChatMessage = React.memo(function ChatMessage({
       {/* User Message Action Buttons (Copy, Upload/Insert, Edit/Pencil, Retry) */}
       {isUser && !isEditing && (
         <UserActions
-          text={cleanText || message.text}
+          text={cleanText || rawMessageText}
           onCopy={onCopy}
           onInsert={onInsertBelow}
           onStartEdit={() => setIsEditing(true)}
@@ -575,6 +654,8 @@ const ChatMessage = React.memo(function ChatMessage({
 }, (prev, next) => {
   return (
     prev.message.text === next.message.text &&
+    prev.message.content === next.message.content &&
+    prev.message.rawContent === next.message.rawContent &&
     prev.message.html === next.message.html &&
     prev.message.status === next.message.status &&
     prev.isLastAi === next.isLastAi &&

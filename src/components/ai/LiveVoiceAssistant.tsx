@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Square, X, Mic, Volume2, Sparkles, Settings2, Key, Play, Check,
-  ChevronDown, Radio, ExternalLink, AlertCircle, RefreshCw, Cpu
+  Square, X, Mic, MicOff, Volume2, Key, Play, Check,
+  ChevronDown, AudioLines, ExternalLink, AlertCircle
 } from "lucide-react";
 import { aiManager } from "../../ai/AIManager";
+import { getRealAiModels } from "../ui/ai-prompt-input";
+import { useReducedMotion } from "@/features/motion/MotionSystem";
 import {
   ELEVENLABS_VOICES,
   getElevenLabsApiKey,
@@ -16,12 +18,15 @@ import {
   type ElevenLabsVoice
 } from "../../lib/voice/elevenlabs";
 import type { Page } from "../../lib/supabaseService";
+import { buildVoiceOpeningGreeting } from "../../lib/homeGreeting";
+import { isWorkspaceAiEnabled } from "../../lib/modelChokepoint";
 
 interface LiveVoiceAssistantProps {
   open: boolean;
   onClose: () => void;
   page?: Page;
   modelName?: string;
+  userName?: string | null;
   onToast?: (msg: string) => void;
 }
 
@@ -42,18 +47,13 @@ export default function LiveVoiceAssistant({
   modelName = "ChatGPT 4o",
   onToast,
 }: LiveVoiceAssistantProps) {
+  const reduceMotion = useReducedMotion();
   const [voiceState, setVoiceState] = useState<AssistantVoiceState>("listening");
+  const [muted, setMuted] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [userTranscript, setUserTranscript] = useState("");
   const [aiResponseText, setAiResponseText] = useState("");
-  const [audioLevels, setAudioLevels] = useState<number[]>([0.15, 0.3, 0.75, 1.0, 0.65, 0.35, 0.15]);
-
-  // Resizable Card Dimensions (Clamped)
-  const [cardSize, setCardSize] = useState<{ width: number; height: number }>({
-    width: 560,
-    height: 480,
-  });
-  const isResizingRef = useRef<string | null>(null);
-  const startPosRef = useRef<{ x: number; y: number; w: number; h: number }>({ x: 0, y: 0, w: 560, h: 480 });
+  const [turns, setTurns] = useState<Array<{ role: "user" | "ai"; text: string }>>([]);
 
   // Provider & API Key States
   const [isAiConfigured, setIsAiConfigured] = useState(aiManager.isConfigured());
@@ -70,7 +70,12 @@ export default function LiveVoiceAssistant({
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState<string | null>(null);
 
-  // Real-time Web Audio Analyser references
+  // Real-time Web Audio Analyser + 60fps Canvas references
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const voiceStateRef = useRef<AssistantVoiceState>(voiceState);
+  voiceStateRef.current = voiceState;
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -81,8 +86,37 @@ export default function LiveVoiceAssistant({
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const animFrameRef = useRef<number | null>(null);
 
+  const realModels = useMemo(() => {
+    const all = getRealAiModels();
+    const ready = all.filter((m) => m.configured || m.providerType === "local");
+    return (ready.length > 0 ? ready : all).slice(0, 24);
+  }, [open, isAiConfigured]);
+
+  const activeModelObj = useMemo(
+    () => realModels.find((m) => m.id === activeModel || m.label === activeModel),
+    [realModels, activeModel]
+  );
+
   const allVoices = [...getCustomVoices(), ...ELEVENLABS_VOICES];
   const activeVoiceObj = allVoices.find((v) => v.id === selectedVoice) || ELEVENLABS_VOICES[0];
+
+  useEffect(() => {
+    setActiveModel(modelName);
+  }, [modelName]);
+
+  // Live session elapsed timer
+  useEffect(() => {
+    if (!open) {
+      setElapsedSec(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [open]);
+
+  const formattedTime = `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(elapsedSec % 60).padStart(2, "0")}`;
 
   // Check AI config & prefill current AI panel keys on open
   useEffect(() => {
@@ -100,41 +134,6 @@ export default function LiveVoiceAssistant({
     setSelectedProvider(prov);
     const existingKey = (aiManager as any).config?.providers?.[prov]?.apiKey || "";
     setAiApiKeyInput(existingKey);
-  };
-
-  // Interactive Resizing handlers for 4 corner handles
-  const handleResizeStart = (corner: string, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    isResizingRef.current = corner;
-    startPosRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      w: cardSize.width,
-      h: cardSize.height,
-    };
-
-    const handleMouseMove = (ev: MouseEvent) => {
-      if (!isResizingRef.current) return;
-      const dx = ev.clientX - startPosRef.current.x;
-      const dy = ev.clientY - startPosRef.current.y;
-      const factorX = corner.includes("right") ? 1 : -1;
-      const factorY = corner.includes("bottom") ? 1 : -1;
-
-      const newW = Math.min(940, Math.max(460, startPosRef.current.w + dx * factorX * 2));
-      const newH = Math.min(740, Math.max(400, startPosRef.current.h + dy * factorY * 2));
-
-      setCardSize({ width: newW, height: newH });
-    };
-
-    const handleMouseUp = () => {
-      isResizingRef.current = null;
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
   };
 
   // Full teardown of microphone, audio context, speech recognition, and synthesis
@@ -177,7 +176,7 @@ export default function LiveVoiceAssistant({
     }
   }, []);
 
-  // Setup Real-time Microphone Audio Analyser only when modal opens
+  // Setup 60fps Canvas Acoustic Visualizer + Real-time Microphone Analyser
   useEffect(() => {
     if (!open) {
       cleanupAllAudio();
@@ -185,6 +184,83 @@ export default function LiveVoiceAssistant({
     }
 
     let isMounted = true;
+    const smoothedBars = new Float32Array(28).fill(0.12);
+
+    const drawVisualizer = (t: number) => {
+      if (!isMounted || !activeRef.current) return;
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssW = 360;
+        const cssH = 128;
+        if (canvas.width !== cssW * dpr || canvas.height !== cssH * dpr) {
+          canvas.width = cssW * dpr;
+          canvas.height = cssH * dpr;
+        }
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, cssW, cssH);
+
+          const st = voiceStateRef.current;
+          const isMuted = mutedRef.current;
+          const analyser = analyserRef.current;
+          let freqData: Uint8Array<ArrayBuffer> | null = null;
+          if (analyser && !isMuted && st === "listening") {
+            freqData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+            analyser.getByteFrequencyData(freqData);
+          }
+
+          const barCount = 28;
+          const gap = 5;
+          const barW = 4;
+          const totalW = barCount * barW + (barCount - 1) * gap;
+          const startX = (cssW - totalW) / 2;
+          const midY = cssH / 2;
+
+          for (let i = 0; i < barCount; i++) {
+            const centerDist = Math.abs(i - (barCount - 1) / 2) / ((barCount - 1) / 2);
+            const envelope = 1 - centerDist * 0.55;
+            let target = 0.08;
+
+            if (reduceMotion || isMuted) {
+              target = 0.06;
+            } else if (st === "thinking") {
+              target = 0.14 + 0.28 * Math.max(0, Math.sin(t * 0.004 - i * 0.35)) * envelope;
+            } else if (st === "speaking") {
+              target = (0.22 + 0.55 * Math.abs(Math.sin(t * 0.007 + i * 0.48)) * Math.cos(t * 0.003 + i * 0.2)) * envelope;
+            } else if (freqData) {
+              const binIdx = Math.min(freqData.length - 1, Math.floor((i / barCount) * freqData.length * 0.75));
+              const raw = freqData[binIdx] / 210;
+              target = Math.max(0.09, Math.min(0.95, raw * envelope + 0.08));
+            } else {
+              target = (0.1 + 0.08 * Math.sin(t * 0.0025 + i * 0.35)) * envelope;
+            }
+
+            smoothedBars[i] += (target - smoothedBars[i]) * 0.22;
+            const h = Math.max(4, smoothedBars[i] * (cssH - 22));
+            const x = startX + i * (barW + gap);
+            const y = midY - h / 2;
+
+            ctx.fillStyle =
+              st === "thinking"
+                ? `rgba(245, 196, 112, ${0.42 + smoothedBars[i] * 0.55})`
+                : st === "speaking"
+                ? `rgba(134, 239, 172, ${0.42 + smoothedBars[i] * 0.55})`
+                : isMuted
+                ? "rgba(255, 255, 255, 0.22)"
+                : `rgba(250, 248, 244, ${0.38 + smoothedBars[i] * 0.6})`;
+
+            ctx.beginPath();
+            ctx.roundRect(x, y, barW, h, 2);
+            ctx.fill();
+          }
+        }
+      }
+      animFrameRef.current = requestAnimationFrame(drawVisualizer);
+    };
+
+    animFrameRef.current = requestAnimationFrame(drawVisualizer);
 
     const setupMicAnalyser = async () => {
       try {
@@ -193,40 +269,16 @@ export default function LiveVoiceAssistant({
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
-
         mediaStreamRef.current = stream;
-
         const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
         const ctx = new AudioCtx();
         audioContextRef.current = ctx;
-
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 64;
         analyser.smoothingTimeConstant = 0.8;
         analyserRef.current = analyser;
-
         const source = ctx.createMediaStreamSource(stream);
         source.connect(analyser);
-
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-        const renderRealtimeLevels = () => {
-          if (!activeRef.current || !analyserRef.current) return;
-
-          analyserRef.current.getByteFrequencyData(dataArray);
-          
-          // Map frequencies to 7 bars
-          const step = Math.floor(dataArray.length / 7);
-          const levels = [0, 1, 2, 3, 4, 5, 6].map((i) => {
-            const val = dataArray[i * step] || 0;
-            return Math.max(0.12, Math.min(1.0, val / 140));
-          });
-          setAudioLevels(levels);
-
-          animFrameRef.current = requestAnimationFrame(renderRealtimeLevels);
-        };
-
-        animFrameRef.current = requestAnimationFrame(renderRealtimeLevels);
       } catch (err) {
         console.warn("Microphone analyser not accessible:", err);
       }
@@ -238,7 +290,7 @@ export default function LiveVoiceAssistant({
       isMounted = false;
       cleanupAllAudio();
     };
-  }, [open, cleanupAllAudio]);
+  }, [open, cleanupAllAudio, reduceMotion]);
 
   // Voice output generation using ElevenLabs or native fallback
   const speakResponse = useCallback(
@@ -356,6 +408,7 @@ export default function LiveVoiceAssistant({
 
         const fullText = response || "I heard you. How can I assist with your workspace?";
         setAiResponseText(fullText);
+        setTurns((prev) => [...prev.slice(-5), { role: "user", text: query }, { role: "ai", text: fullText }]);
 
         if (activeRef.current && fullText.trim()) {
           await speakResponse(fullText, () => {
@@ -515,10 +568,16 @@ export default function LiveVoiceAssistant({
   // Handle open/close lifecycle
   useEffect(() => {
     if (open) {
+      if (!isWorkspaceAiEnabled()) {
+        onToast?.("AI is turned off for this workspace.");
+        onClose();
+        return;
+      }
       activeRef.current = true;
       synthRef.current = window.speechSynthesis;
       setUserTranscript("");
-      setAiResponseText("");
+      const openingGreeting = buildVoiceOpeningGreeting({ rawName: undefined });
+      setAiResponseText(openingGreeting);
       startListening();
     } else {
       cleanupAllAudio();
@@ -528,7 +587,7 @@ export default function LiveVoiceAssistant({
     return () => {
       cleanupAllAudio();
     };
-  }, [open, startListening, cleanupAllAudio]);
+  }, [open, startListening, cleanupAllAudio, onClose, onToast]);
 
   const handleStop = () => {
     cleanupAllAudio();
@@ -544,113 +603,102 @@ export default function LiveVoiceAssistant({
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-2xl"
         >
-          {/* Resizable Card Wrapper */}
-          <div
-            style={{ width: `${cardSize.width}px`, height: `${cardSize.height}px` }}
-            className="relative flex items-center justify-center transition-[width,height] duration-75"
-          >
-            {/* ── 4 Bold Resizable Curved Corner Brackets (matching Screenshot 2) ── */}
-            {/* Top-Left Corner Handle */}
-            <div
-              onMouseDown={(e) => handleResizeStart("top-left", e)}
-              className="absolute -top-3 -left-3 w-8 h-8 cursor-nwse-resize z-40 group flex items-center justify-center"
-              title="Drag to resize"
-            >
-              <div className="w-6 h-6 border-t-[3.5px] border-l-[3.5px] border-white/60 group-hover:border-white rounded-tl-2xl transition-colors" />
-            </div>
-
-            {/* Top-Right Corner Handle */}
-            <div
-              onMouseDown={(e) => handleResizeStart("top-right", e)}
-              className="absolute -top-3 -right-3 w-8 h-8 cursor-nesw-resize z-40 group flex items-center justify-center"
-              title="Drag to resize"
-            >
-              <div className="w-6 h-6 border-t-[3.5px] border-r-[3.5px] border-white/60 group-hover:border-white rounded-tr-2xl transition-colors" />
-            </div>
-
-            {/* Bottom-Left Corner Handle */}
-            <div
-              onMouseDown={(e) => handleResizeStart("bottom-left", e)}
-              className="absolute -bottom-3 -left-3 w-8 h-8 cursor-nesw-resize z-40 group flex items-center justify-center"
-              title="Drag to resize"
-            >
-              <div className="w-6 h-6 border-b-[3.5px] border-l-[3.5px] border-white/60 group-hover:border-white rounded-bl-2xl transition-colors" />
-            </div>
-
-            {/* Bottom-Right Corner Handle */}
-            <div
-              onMouseDown={(e) => handleResizeStart("bottom-right", e)}
-              className="absolute -bottom-3 -right-3 w-8 h-8 cursor-nwse-resize z-40 group flex items-center justify-center"
-              title="Drag to resize"
-            >
-              <div className="w-6 h-6 border-b-[3.5px] border-r-[3.5px] border-white/60 group-hover:border-white rounded-br-2xl transition-colors" />
-            </div>
-
-            {/* Main Dark Matte Voice Assistant Card */}
+          <div className="relative w-full max-w-[540px]">
+            {/* Tactile Obsidian Acoustic Instrument Card */}
             <motion.div
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.94, opacity: 0 }}
-              className="w-full h-full rounded-[36px] bg-[#0c0c0e] border border-white/10 shadow-[0_30px_90px_rgba(0,0,0,0.95)] p-7 sm:p-9 relative flex flex-col items-center justify-between overflow-hidden select-none"
+              initial={reduceMotion ? { opacity: 0 } : { scale: 0.96, opacity: 0, y: 10 }}
+              animate={reduceMotion ? { opacity: 1 } : { scale: 1, opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { scale: 0.96, opacity: 0, y: 8 }}
+              transition={reduceMotion ? { duration: 0.15 } : { type: "spring", stiffness: 360, damping: 28 }}
+              className="w-full min-h-[450px] rounded-[28px] bg-[#141416] border border-white/[0.10] shadow-[0_28px_80px_rgba(0,0,0,0.68)] p-6 sm:p-7 relative flex flex-col items-center justify-between overflow-hidden select-none"
             >
               {/* Top Bar Header */}
-              <div className="w-full flex items-center justify-between z-20">
-                <div className="flex items-center gap-2">
-                  {/* Real-time Model Selector Dropdown */}
+              <div className="w-full flex items-center justify-between gap-2 z-20">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {/* Live Real Model Selector Dropdown */}
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setModelMenuOpen(!modelMenuOpen)}
-                      className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-semibold text-white/90 transition cursor-pointer"
+                      onClick={() => {
+                        setModelMenuOpen(!modelMenuOpen);
+                        setVoiceMenuOpen(false);
+                      }}
+                      className="h-7 flex items-center gap-1.5 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.10] text-[11px] font-medium text-white/90 transition cursor-pointer"
                     >
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span className="truncate max-w-[130px]">{activeModel}</span>
-                      <ChevronDown size={11} className={`text-white/40 transition-transform ${modelMenuOpen ? "rotate-180" : ""}`} />
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          muted
+                            ? "bg-white/35"
+                            : voiceState === "thinking"
+                            ? "bg-amber-300 animate-pulse"
+                            : voiceState === "speaking"
+                            ? "bg-emerald-400 animate-pulse"
+                            : "bg-emerald-400"
+                        }`}
+                      />
+                      <span className="truncate max-w-[135px]">
+                        {activeModelObj?.label || (activeModel.includes("/") ? activeModel.split("/").pop() : activeModel)}
+                      </span>
+                      <ChevronDown size={11} className={`text-white/45 transition-transform ${modelMenuOpen ? "rotate-180" : ""}`} />
                     </button>
 
                     <AnimatePresence>
                       {modelMenuOpen && (
                         <motion.div
-                          initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                          initial={{ opacity: 0, y: 4, scale: 0.97 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                          className="absolute left-0 top-full mt-2 w-64 rounded-2xl border border-white/15 bg-[#18181c] p-2 shadow-2xl backdrop-blur-2xl z-50 space-y-1"
+                          exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                          className="absolute left-0 top-full mt-2 w-64 max-h-60 overflow-y-auto scrollbar-thin rounded-2xl border border-white/12 bg-[#1c1c20] p-1.5 shadow-2xl z-50 space-y-0.5"
                         >
-                          <div className="px-2 py-1 text-[10px] font-bold tracking-wider uppercase text-white/40 border-b border-white/10 mb-1">
-                            Select AI Brain
+                          <div className="px-2.5 py-1 text-[10.5px] font-medium text-white/45 border-b border-white/10 mb-1">
+                            Active models ({realModels.length})
                           </div>
-                          {POPULAR_MODELS.map((m) => (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => {
-                                setActiveModel(m.name);
-                                setModelMenuOpen(false);
-                                onToast?.(`Switched model to ${m.name}`);
-                              }}
-                              className={`w-full flex flex-col text-left px-2.5 py-1.5 rounded-xl text-xs transition ${
-                                activeModel === m.name ? "bg-white/15 text-white font-semibold" : "text-white/70 hover:bg-white/10 hover:text-white"
-                              }`}
-                            >
-                              <span className="font-medium">{m.name}</span>
-                              <span className="text-[10px] text-white/40">{m.desc}</span>
-                            </button>
-                          ))}
+                          {realModels.map((m) => {
+                            const isSel = activeModel === m.id || activeModel === m.label;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                  setActiveModel(m.id);
+                                  const existingProv = (aiManager as any).config?.providers?.[m.providerId] || {};
+                                  aiManager.configure({
+                                    activeProvider: m.providerId as any,
+                                    providers: { [m.providerId]: { ...existingProv, model: m.id, enabled: true } },
+                                  });
+                                  setModelMenuOpen(false);
+                                  onToast?.(`Switched voice model to ${m.label}`);
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 text-left px-2.5 py-1.5 rounded-xl text-xs transition cursor-pointer ${
+                                  isSel ? "bg-white/12 text-white font-semibold" : "text-white/75 hover:bg-white/[0.07] hover:text-white"
+                                }`}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-[11px] font-medium">{m.label}</div>
+                                  <div className="text-[10px] text-white/40 truncate">{m.providerName}</div>
+                                </div>
+                                {isSel && <Check size={12} className="text-emerald-400 shrink-0" />}
+                              </button>
+                            );
+                          })}
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </div>
 
-                  {/* ElevenLabs Voice Switcher Dropdown */}
+                  {/* Voice Switcher Dropdown */}
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setVoiceMenuOpen(!voiceMenuOpen)}
-                      className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-medium text-white/80 transition cursor-pointer"
+                      onClick={() => {
+                        setVoiceMenuOpen(!voiceMenuOpen);
+                        setModelMenuOpen(false);
+                      }}
+                      className="h-7 flex items-center gap-1.5 px-2.5 rounded-full bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-[11px] font-medium text-white/80 transition cursor-pointer"
                     >
-                      <Radio size={12} className="text-purple-400" />
-                      <span>{activeVoiceObj.name}</span>
-                      <ChevronDown size={11} className={`text-white/40 transition-transform ${voiceMenuOpen ? "rotate-180" : ""}`} />
+                      <Volume2 size={11} className="text-white/55" />
+                      <span className="truncate max-w-[85px]">{activeVoiceObj.name}</span>
+                      <ChevronDown size={11} className={`text-white/45 transition-transform ${voiceMenuOpen ? "rotate-180" : ""}`} />
                     </button>
 
                     <AnimatePresence>
@@ -723,10 +771,8 @@ export default function LiveVoiceAssistant({
                     onClick={() => setShowSettings(!showSettings)}
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer ${
                       !isAiConfigured
-                        ? "bg-amber-500/20 text-amber-300 animate-bounce"
-                        : elevenKey
-                        ? "bg-white/10 hover:bg-white/20 text-white/80"
-                        : "bg-purple-500/20 text-purple-300 hover:bg-purple-500/30"
+                        ? "bg-amber-500/20 text-amber-300"
+                        : "bg-white/10 hover:bg-white/15 text-white/80"
                     }`}
                     title="Configure AI & ElevenLabs Keys"
                   >
@@ -872,46 +918,36 @@ export default function LiveVoiceAssistant({
                 )}
               </AnimatePresence>
 
-              {/* Center Fluid Organic Audio Waveform Bars with Real-Time Decibel Reaction */}
-              <div className="my-auto flex flex-col items-center justify-center space-y-7 z-10 w-full">
-                <div className="flex items-center justify-center gap-2 sm:gap-2.5 h-24">
-                  {audioLevels.map((lvl, idx) => (
-                    <motion.div
-                      key={idx}
-                      animate={{
-                        height: Math.max(12, lvl * 85),
-                        opacity: 0.5 + lvl * 0.5,
-                      }}
-                      transition={{
-                        type: "spring",
-                        stiffness: 440,
-                        damping: 22,
-                      }}
-                      className="w-3.5 sm:w-4 rounded-full bg-gradient-to-t from-white/40 via-white to-white shadow-[0_0_28px_rgba(255,255,255,0.85)]"
-                    />
-                  ))}
+              {/* Center 60fps Canvas Acoustic Visualizer + Live Transcript */}
+              <div className="my-auto flex flex-col items-center justify-center space-y-5 z-10 w-full">
+                <div className="relative flex items-center justify-center">
+                  <canvas
+                    ref={canvasRef}
+                    aria-hidden="true"
+                    className="w-[360px] h-[128px] max-w-full"
+                  />
                 </div>
 
-                {/* Dynamic Spoken Transcript Text (matching Screenshot 2) */}
-                <div className="min-h-[56px] max-w-md text-center px-4">
+                {/* Live Spoken Transcript / AI Response */}
+                <div className="min-h-[64px] max-w-md text-center px-4 space-y-2">
                   <AnimatePresence mode="wait">
                     {voiceState === "speaking" && aiResponseText ? (
                       <motion.p
                         key="ai-text"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        className="text-base sm:text-lg text-white font-medium tracking-tight leading-relaxed line-clamp-3"
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="text-[15px] text-white/95 font-medium tracking-tight leading-relaxed line-clamp-3"
                       >
                         {aiResponseText}
                       </motion.p>
                     ) : userTranscript ? (
                       <motion.p
                         key="user-text"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        className="text-base sm:text-lg text-white font-medium tracking-tight leading-relaxed"
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="text-[15px] text-white/90 font-medium tracking-tight leading-relaxed"
                       >
                         {userTranscript}
                       </motion.p>
@@ -920,37 +956,76 @@ export default function LiveVoiceAssistant({
                         key="prompt-idle"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        className="text-sm sm:text-base text-white/40 font-medium"
+                        className="text-sm text-white/55 font-medium"
                       >
-                        {voiceState === "listening"
-                          ? "Say something..."
+                        {muted
+                          ? "Microphone muted"
                           : voiceState === "thinking"
-                          ? `Thinking with ${activeModel}...`
-                          : "Ready"}
+                          ? "Thinking..."
+                          : aiResponseText || "Say something..."}
                       </motion.p>
                     )}
                   </AnimatePresence>
+
+                  {turns.length > 0 && (
+                    <div className="text-[10.5px] text-white/35 truncate">
+                      {turns.length} {turns.length === 1 ? "turn" : "turns"} in session
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Bottom Footer Actions with Glowing Orange Stop Button (matching Screenshot 2) */}
-              <div className="w-full flex items-center justify-between z-10 pt-2">
-                <div className="text-[11px] font-medium text-white/40 flex items-center gap-1.5">
-                  <Sparkles size={12} className="text-purple-400" />
+              {/* Bottom Tactile Control Dock */}
+              <div className="w-full flex items-center justify-between z-10 pt-2 border-t border-white/[0.06]">
+                <div className="text-[11px] font-medium text-white/45 flex items-center gap-2 tabular-nums">
+                  <AudioLines size={12} className="text-white/45" />
                   <span>
-                    {elevenKey ? `ElevenLabs HD: ${activeVoiceObj.name}` : "Conversational Voice Mode"}
+                    {elevenKey ? `ElevenLabs · ${activeVoiceObj.name}` : "Voice mode"}
                   </span>
+                  <span className="text-white/25">·</span>
+                  <span>{formattedTime}</span>
                 </div>
 
-                {/* Glowing Amber Circular Stop Button matching Screenshot 2 */}
-                <button
-                  type="button"
-                  onClick={handleStop}
-                  className="w-12 h-12 rounded-full bg-black border-2 border-[#ea580c] flex items-center justify-center shadow-[0_0_30px_rgba(234,88,12,0.65)] hover:scale-105 active:scale-95 transition-all cursor-pointer group"
-                  title="Stop voice assistant"
-                >
-                  <Square className="size-4 fill-[#ea580c] text-[#ea580c] group-hover:scale-90 transition-transform" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextMuted = !muted;
+                      setMuted(nextMuted);
+                      if (mediaStreamRef.current) {
+                        mediaStreamRef.current.getAudioTracks().forEach((t) => {
+                          t.enabled = !nextMuted;
+                        });
+                      }
+                      if (nextMuted) {
+                        try {
+                          recognitionRef.current?.stop();
+                        } catch {}
+                      } else {
+                        startListening();
+                      }
+                    }}
+                    className={`h-9 px-3 rounded-full border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                      muted
+                        ? "bg-amber-500/15 border-amber-400/30 text-amber-200"
+                        : "bg-white/[0.07] hover:bg-white/[0.12] border-white/10 text-white/85"
+                    }`}
+                    title={muted ? "Unmute microphone" : "Mute microphone"}
+                  >
+                    {muted ? <MicOff size={13} /> : <Mic size={13} />}
+                    <span>{muted ? "Muted" : "Mute"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleStop}
+                    className="h-9 px-3.5 rounded-full bg-[#faf8f4] hover:bg-white text-[#141416] text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+                    title="End voice session"
+                  >
+                    <Square className="size-3 fill-current" />
+                    <span>End</span>
+                  </button>
+                </div>
               </div>
             </motion.div>
           </div>

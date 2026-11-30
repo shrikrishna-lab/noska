@@ -13,7 +13,7 @@ import type {
   ValidationResult,
 } from "../normalizedSchema";
 import { KNOWN_MODEL_OVERRIDES } from "../ModelMetadataOverrides";
-import { resolveProxiedUrl, isProxiedUrl } from "../../core/providerProxy";
+import { resolveDevProxyUrl, resolveProxiedUrl, isProxiedUrl } from "../../core/providerProxy";
 
 export interface RequestOptions {
   headers?: Record<string, string>;
@@ -116,8 +116,10 @@ export function resolveAdapterRequestUrl(
   headers: Record<string, string> = {},
 ): { url: string; headers: Record<string, string> } {
   if (typeof window === "undefined" || isProxiedUrl(url)) return { url, headers };
+  const devUrl = resolveDevProxyUrl(url);
+  if (devUrl) return { url: devUrl, headers };
   const proxied = resolveProxiedUrl(url, method, headers);
-  if (!proxied?.url) return { url, headers };
+  if (!proxied?.url) return { url: url, headers };
   return { url: proxied.url, headers: proxied.headers };
 }
 

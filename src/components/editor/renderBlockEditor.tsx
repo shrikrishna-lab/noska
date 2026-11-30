@@ -299,7 +299,7 @@ function renderBlockCore(
                 checked: isChecked
               });
             }}
-            className="h-4 w-4 rounded-md border-neutral-400 dark:border-neutral-600 data-[state=checked]:bg-[var(--accent,#3b82f6)] data-[state=checked]:border-[var(--accent,#3b82f6)] transition-all cursor-pointer"
+            className="h-4 w-4 rounded-[5px] border-[1.5px] border-[var(--muted)]/55 bg-transparent hover:border-[var(--foreground)]/65 data-[state=checked]:bg-[var(--foreground)] data-[state=checked]:border-[var(--foreground)] data-[state=checked]:text-[var(--bg)] active:scale-95 transition-[background-color,border-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,#3b82f6)]/40"
           />
         </div>
         <div className="flex-1 min-w-0 relative">
@@ -316,7 +316,7 @@ function renderBlockCore(
             onBlur={onBlur}
             readOnly={isLocked}
             onPasteUrl={onPasteUrl}
-            className={`${cls} transition-all duration-200 ${checked ? "line-through decoration-2 decoration-purple-500/80 dark:decoration-purple-400/80 text-purple-600/80 dark:text-purple-400/80" : "opacity-100"}`}
+            className={`${cls} transition-colors duration-150 ${checked ? "line-through decoration-1 decoration-[var(--muted)]/70 text-[var(--muted)] opacity-75" : ""}`}
             placeholder="To-do"
           />
         </div>

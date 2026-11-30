@@ -1,9 +1,20 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import PageIcon from "@/components/PageIcon";
 import { createPortal } from "react-dom";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { Theme } from "@astryxdesign/core/theme";
+import { neutralTheme } from "@astryxdesign/theme-neutral/built";
+import { Card } from "@astryxdesign/core/Card";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Kbd } from "@astryxdesign/core/Kbd";
+import { Icon } from "@astryxdesign/core/Icon";
+import { markdownToRichText } from "../../../utils/richText";
 import type { PagePreviewModel } from "./types";
-import { getPageTextureOverlayStyle } from "../../customization/pageTexture";
 import {
   FileText,
   FolderKanban,
@@ -11,14 +22,13 @@ import {
   Square,
   Database,
   Folder,
-  Crown,
   Sparkles,
   Clock,
   ArrowRight,
   Code2,
   Lightbulb,
-  Heading1,
-  CornerDownLeft
+  Hash,
+  AlignLeft,
 } from "lucide-react";
 
 interface PagePreviewCardProps {
@@ -33,17 +43,143 @@ interface PagePreviewCardProps {
   onMouseLeave?: () => void;
 }
 
+type BadgeVariant =
+  | "neutral"
+  | "info"
+  | "success"
+  | "warning"
+  | "error"
+  | "blue"
+  | "cyan"
+  | "green"
+  | "orange"
+  | "pink"
+  | "purple"
+  | "red"
+  | "teal"
+  | "yellow";
+
+function getBadgeMeta(
+  type: PagePreviewModel["type"],
+  commandTag?: string,
+  lang?: string,
+): { label: string; variant: BadgeVariant; icon: React.ReactNode } {
+  switch (type) {
+    case "heading": {
+      const normalizedTag = (commandTag || "/h2").replace("/", "").toUpperCase();
+      return {
+        label: normalizedTag,
+        variant: "blue",
+        icon: <Icon icon={Hash} size="xsm" color="inherit" />,
+      };
+    }
+    case "code":
+      return {
+        label: lang ? `Code (${lang})` : "Code",
+        variant: "teal",
+        icon: <Icon icon={Code2} size="xsm" color="inherit" />,
+      };
+    case "callout":
+      return {
+        label: "Note",
+        variant: "yellow",
+        icon: <Icon icon={Lightbulb} size="xsm" color="inherit" />,
+      };
+    case "task":
+      return {
+        label: "Task",
+        variant: "orange",
+        icon: <Icon icon={CheckSquare} size="xsm" color="inherit" />,
+      };
+    case "database":
+      return {
+        label: "Database",
+        variant: "cyan",
+        icon: <Icon icon={Database} size="xsm" color="inherit" />,
+      };
+    case "ai":
+      return {
+        label: "AI Block",
+        variant: "purple",
+        icon: <Icon icon={Sparkles} size="xsm" color="inherit" />,
+      };
+    case "project":
+      return {
+        label: "Project",
+        variant: "info",
+        icon: <Icon icon={FolderKanban} size="xsm" color="inherit" />,
+      };
+    case "folder":
+      return {
+        label: "Collection",
+        variant: "blue",
+        icon: <Icon icon={Folder} size="xsm" color="inherit" />,
+      };
+    case "section":
+      return {
+        label: "Block",
+        variant: "neutral",
+        icon: <Icon icon={AlignLeft} size="xsm" color="inherit" />,
+      };
+    default:
+      return {
+        label: "Document",
+        variant: "neutral",
+        icon: <Icon icon={FileText} size="xsm" color="inherit" />,
+      };
+  }
+}
+
+function renderInlinePreviewMarkdown(text: string): React.ReactNode {
+  if (!text) return null;
+  const lines = text.split("\n");
+  return lines.map((line, lineIdx) => {
+    const spans = markdownToRichText(line);
+    const renderedLine =
+      spans.length === 0
+        ? line
+        : spans.map((span, idx) => {
+            let node: React.ReactNode = span.code ? span.text : span.text.replace(/§\s*(\d+(?:\.\d+)?)/g, "Section $1");
+            if (span.code) {
+              node = (
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                  {node}
+                </code>
+              );
+            }
+            if (span.bold) {
+              node = <strong className="font-semibold text-foreground">{node}</strong>;
+            }
+            if (span.italic) {
+              node = <em className="italic">{node}</em>;
+            }
+            if (span.strikethrough) {
+              node = <span className="line-through opacity-75">{node}</span>;
+            }
+            return <React.Fragment key={idx}>{node}</React.Fragment>;
+          });
+    return (
+      <React.Fragment key={lineIdx}>
+        {lineIdx > 0 && <br />}
+        {renderedLine}
+      </React.Fragment>
+    );
+  });
+}
+
 export const PagePreviewCard = React.memo(function PagePreviewCard({
   preview,
   anchorPosition,
   side = "left",
-  pageTexture,
   pageBg,
   onSelectPage,
   onJumpToBlock,
   onMouseEnter,
-  onMouseLeave
+  onMouseLeave,
 }: PagePreviewCardProps) {
+  const shouldReduceMotion = useReducedMotion();
+  const portalCardRef = useRef<HTMLDivElement>(null);
+
   const {
     title,
     type,
@@ -52,407 +188,267 @@ export const PagePreviewCard = React.memo(function PagePreviewCard({
     snippet,
     commandTag,
     metadata,
-    highlights,
     children,
     stats,
     isContentSection,
-    blockId
+    blockId,
+    parentPageTitle,
   } = preview;
 
-  // Determine if active page or theme is dark
   const isDarkCanvas = Boolean(
     (typeof document !== "undefined" && document.documentElement.classList.contains("dark")) ||
-    (pageBg && (
-      pageBg.includes("#0") ||
-      pageBg.includes("#1") ||
-      pageBg.includes("#2") ||
-      pageBg.includes("rgb(0") ||
-      pageBg.includes("rgb(1") ||
-      pageBg.includes("rgb(2") ||
-      pageBg.includes("black") ||
-      pageBg.includes("#1818") ||
-      pageBg.includes("#1212")
-    ))
+      (pageBg &&
+        (pageBg.includes("#0") ||
+          pageBg.includes("#1") ||
+          pageBg.includes("#2") ||
+          pageBg.includes("rgb(0") ||
+          pageBg.includes("rgb(1") ||
+          pageBg.includes("rgb(2") ||
+          pageBg.includes("black"))),
   );
 
-  // Generate tone-matched texture overlay style from page texture
-  const textureOverlayStyle = getPageTextureOverlayStyle(pageTexture || "tone-grain", isDarkCanvas, pageBg);
+  const badgeMeta = getBadgeMeta(type, commandTag, metadata?.lang);
+  const rawBody = (description || snippet)?.trim();
+  const isPlainParagraphSection = Boolean(isContentSection && type === "section");
+  const isDupBody = rawBody?.toLowerCase() === title?.trim().toLowerCase();
+  const normalizeTitleTokens = (s: string) =>
+    s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const normTitle = normalizeTitleTokens(title || "");
+  const normParent = normalizeTitleTokens(parentPageTitle || "");
+  const isRedundantParentTitle = Boolean(
+    normParent &&
+      normTitle &&
+      (normTitle.startsWith(normParent.slice(0, 12)) || normParent.startsWith(normTitle.slice(0, 12))),
+  );
+  const showParentTitle = Boolean(parentPageTitle && !isRedundantParentTitle);
 
-  // Render type-specific badge & icon
-  const renderHeaderBadge = () => {
-    switch (type) {
-      case "heading":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30"
-          }`}>
-            <Heading1 size={12} />
-            <span>{commandTag || "/h1"} · Heading</span>
-          </span>
-        );
-      case "code":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-          }`}>
-            <Code2 size={12} />
-            <span>{metadata?.lang ? `/code · ${metadata.lang}` : "/code"}</span>
-          </span>
-        );
-      case "callout":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
-          }`}>
-            <Lightbulb size={12} />
-            <span>/callout · Note</span>
-          </span>
-        );
-      case "task":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30"
-          }`}>
-            <CheckSquare size={12} />
-            <span>/todo · Task</span>
-          </span>
-        );
-      case "database":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30"
-          }`}>
-            <Database size={12} />
-            <span>/database · View</span>
-          </span>
-        );
-      case "ai":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400 border-fuchsia-500/30"
-          }`}>
-            <Sparkles size={12} />
-            <span>/ai · Assistant</span>
-          </span>
-        );
-      case "project":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30"
-          }`}>
-            <FolderKanban size={12} />
-            <span>Project</span>
-          </span>
-        );
-      case "folder":
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30"
-          }`}>
-            <Folder size={12} />
-            <span>Folder</span>
-          </span>
-        );
-      default:
-        return (
-          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-mono font-medium border ${
-            isDarkCanvas
-              ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/35"
-              : "bg-black/[0.05] dark:bg-white/10 text-[var(--text)] border-black/[0.08] dark:border-white/15"
-          }`}>
-            <FileText size={12} className={isDarkCanvas ? "text-[#E0AC3F]" : "text-[var(--muted)]"} />
-            <span>Document</span>
-          </span>
-        );
-    }
-  };
+  const scopeSummary = isContentSection
+    ? "In-Page"
+    : stats?.childCount
+      ? `${stats.childCount} sub-pages`
+      : stats?.blockCount
+        ? `${stats.blockCount} blocks`
+        : "Page";
 
-  // Exact vertical alignment beside the hovered line
-  const cardCenterY = anchorPosition.top + anchorPosition.height / 2;
-  const clampedTop = Math.max(120, Math.min(window.innerHeight - 120, cardCenterY));
+  const isWordCountFooter = Boolean(isContentSection && typeof stats?.wordCount === "number" && stats.wordCount > 0);
+  const footerMetaText = isWordCountFooter
+    ? `${stats!.wordCount} ${stats!.wordCount === 1 ? "word" : "words"}`
+    : metadata?.lastUpdated || "Updated";
 
-  const handleClick = () => {
-    if (isContentSection && blockId) {
-      if (onJumpToBlock) onJumpToBlock(blockId);
-      else {
-        const el = document.querySelector(`[data-block-id="${blockId}"]`) || document.getElementById(blockId);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+  // Position synchronously via DOM metrics so no JSX inline style object is needed
+  useLayoutEffect(() => {
+    const el = portalCardRef.current;
+    if (!el || typeof window === "undefined") return;
+    const cardCenterY = anchorPosition.top + anchorPosition.height / 2;
+    const clampedTop = Math.max(88, Math.min(window.innerHeight - 108, cardCenterY));
+    el.style.top = `${Math.round(clampedTop)}px`;
+    if (side === "right") {
+      el.style.left = "";
+      el.style.right = `${Math.round(window.innerWidth - anchorPosition.left + 12)}px`;
     } else {
-      if (onSelectPage && preview.pageId) {
-        onSelectPage(preview.pageId);
+      el.style.right = "";
+      el.style.left = `${Math.round(anchorPosition.right + 12)}px`;
+    }
+  }, [anchorPosition, side]);
+
+  const handleActivate = () => {
+    if (isContentSection && blockId) {
+      if (onJumpToBlock) {
+        onJumpToBlock(blockId);
+      } else {
+        const el =
+          document.querySelector(`[data-block-id="${blockId}"]`) || document.getElementById(blockId);
+        if (el) el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center" });
       }
+      return;
+    }
+    if (onSelectPage && preview.pageId) {
+      onSelectPage(preview.pageId);
     }
   };
 
-  const cardContent = (
+  const cardTree = (
     <motion.div
-      initial={{ opacity: 0, scale: 0.94, x: side === "right" ? 8 : -8 }}
-      animate={{ opacity: 1, scale: 1, x: 0 }}
-      exit={{ opacity: 0, scale: 0.94, x: side === "right" ? 8 : -8 }}
-      transition={{ type: "spring", stiffness: 460, damping: 28, mass: 0.7 }}
-      style={{
-        position: "fixed",
-        top: clampedTop,
-        left: side === "right" ? undefined : Math.round(anchorPosition.right + 10),
-        right: side === "right" ? Math.round(window.innerWidth - anchorPosition.left + 10) : undefined,
-        transform: "translateY(-50%)",
-        transformOrigin: side === "right" ? "right center" : "left center",
-        zIndex: 9999,
-      }}
+      ref={portalCardRef}
+      initial={
+        shouldReduceMotion
+          ? { opacity: 1 }
+          : { opacity: 0, scale: 0.94, x: side === "right" ? 10 : -10, filter: "blur(2px)" }
+      }
+      animate={{ opacity: 1, scale: 1, x: 0, filter: "blur(0px)" }}
+      exit={
+        shouldReduceMotion
+          ? { opacity: 0 }
+          : { opacity: 0, scale: 0.96, x: side === "right" ? 6 : -6, filter: "blur(1px)" }
+      }
+      transition={shouldReduceMotion ? { duration: 0.08 } : { type: "spring", stiffness: 520, damping: 32, mass: 0.55 }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      onClick={handleClick}
-      className="flex items-center pointer-events-auto select-none font-sans"
+      className="fixed -translate-y-1/2 z-[9999] pointer-events-auto select-none"
     >
-      {/* ─── HORIZONTAL CONNECTING BRIDGE (Connecting Ruler to Card) ─── */}
-      {side === "left" && (
-        <div className="flex items-center shrink-0 -mr-[1px] z-20 pointer-events-none">
-          <div className={`w-2.5 h-[2px] ${
-            isDarkCanvas
-              ? "bg-gradient-to-r from-amber-500 to-[#E0AC3F]"
-              : "bg-gradient-to-r from-blue-500 to-indigo-500"
-          }`} />
-          <div className={`w-1.5 h-1.5 rounded-full -ml-0.5 ${
-            isDarkCanvas
-              ? "bg-[#F0CE8A] ring-2 ring-[#E0AC3F]/50"
-              : "bg-indigo-400 ring-2 ring-indigo-500/40"
-          }`} />
-        </div>
-      )}
-
-      {/* ─── MAIN PREVIEW CARD CONTAINER ─── */}
-      <div
-        className={`relative w-76 sm:w-80 p-3.5 rounded-2xl backdrop-blur-3xl cursor-pointer transition-all overflow-hidden ${
-          isDarkCanvas
-            ? "bg-[#131418]/96 border border-[#E0AC3F]/35 text-white shadow-[0_22px_55px_rgba(0,0,0,0.7),0_0_24px_rgba(224,172,63,0.18),inset_0_1px_0_rgba(240,206,138,0.22)] hover:border-[#E0AC3F]/60"
-            : "bg-white/85 dark:bg-[#18191E]/90 border border-black/10 dark:border-white/12 text-[#1C1C1E] dark:text-white shadow-[0_20px_50px_rgba(0,0,0,0.12),0_0_1px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-black/20 dark:hover:border-white/25"
-        }`}
-        style={!isDarkCanvas && pageBg ? { backgroundColor: `${pageBg}e6` } : undefined}
-      >
-        {/* Tone-matched Texture Layer */}
-        {textureOverlayStyle && (
-          <div
-            className={`absolute inset-0 pointer-events-none rounded-2xl ${
-              isDarkCanvas ? "opacity-35 mix-blend-overlay" : "opacity-65 mix-blend-multiply"
-            }`}
-            style={textureOverlayStyle}
-          />
-        )}
-
-        {/* 1. Header: Entity Type Badge + Parent Page Badge + Child / Item Counter */}
-        <div className={`relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b ${
-          isDarkCanvas ? "border-[#E0AC3F]/20" : "border-black/[0.08] dark:border-white/10"
-        }`}>
-          <div className="flex items-center flex-wrap gap-1.5">
-            {renderHeaderBadge()}
-
-            {/* Prominent Parent Page Badge with Crown Icon */}
-            {preview.isParentPage && !isContentSection && (
-              <span 
-                className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-md text-[10px] border shadow-xs ${
-                  isDarkCanvas
-                    ? "bg-[#E0AC3F]/15 text-[#F0CE8A] border-[#E0AC3F]/40"
-                    : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                }`}
-                title="Parent Page"
-              >
-                <Crown size={12} className={isDarkCanvas ? "text-[#E0AC3F] fill-[#E0AC3F]/25 shrink-0" : "text-amber-500 fill-amber-500/25 shrink-0"} />
-              </span>
-            )}
-
-            {/* Parent Page Breadcrumb link for sub-pages or in-page blocks */}
-            {preview.parentPageTitle && (
-              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-sans font-medium border ${
-                isDarkCanvas
-                  ? "bg-[#E0AC3F]/10 text-[#F0CE8A] border-[#E0AC3F]/30"
-                  : "bg-black/[0.05] dark:bg-white/[0.07] text-[var(--muted)] border-black/[0.08] dark:border-white/12"
-              }`}>
-                <Crown size={10} className={isDarkCanvas ? "text-[#E0AC3F] shrink-0" : "text-amber-500 shrink-0"} />
-                <span className={`truncate max-w-[110px] font-medium ${isDarkCanvas ? "text-[#F0CE8A]" : "text-[var(--text)]"}`}>{preview.parentPageTitle}</span>
-              </span>
-            )}
-          </div>
-
-          <span className={`text-[10px] font-mono shrink-0 ${
-            isDarkCanvas ? "text-[#F0CE8A]/80 font-semibold" : "text-[var(--muted)]"
-          }`}>
-            {isContentSection ? "In-Page Block" : stats?.childCount ? `${stats.childCount} sub-pages` : "Workspace Page"}
-          </span>
-        </div>
-
-        {/* 2. Title, Status & Clean Content Brief */}
-        <div className="relative z-10 mt-2">
-          <div className="flex items-start justify-between gap-2">
-            <h4 className={`text-[13px] font-semibold tracking-tight leading-snug ${
-              isDarkCanvas ? "text-white" : "text-[var(--text)]"
-            }`}>
-              {title}
-            </h4>
-            {metadata?.status && (
-              <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-medium font-mono ${
-                metadata.status === "Completed"
-                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                  : metadata.status === "In Progress"
-                  ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
-                  : "bg-blue-500/15 text-blue-400 border border-blue-500/30"
-              }`}>
-                {metadata.status}
-              </span>
-            )}
-          </div>
-
-          {/* Clean paragraph excerpt / brief directly below title */}
-          {(() => {
-            const raw = (description || snippet)?.trim();
-            const isDup = raw?.toLowerCase() === title?.trim().toLowerCase();
-            if (!raw || isDup || previewType === "code" || previewType === "callout" || previewType === "database" || previewType === "ai") {
-              return null;
-            }
-            return (
-              <p className={`mt-1.5 text-[11.5px] font-sans leading-relaxed line-clamp-4 break-words whitespace-pre-line ${
-                isDarkCanvas ? "text-neutral-300" : "text-neutral-600 dark:text-neutral-300"
-              }`}>
-                {raw}
-              </p>
-            );
-          })()}
-
-          {/* Progress Bar (if available) */}
-          {metadata?.progress !== undefined && (
-            <div className="mt-2">
-              <div className="flex items-center justify-between text-[10px] font-mono text-[var(--muted)] mb-1">
-                <span>Progress</span>
-                <span>{metadata.progress}%</span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-400 rounded-full transition-all duration-300"
-                  style={{ width: `${metadata.progress}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* 3. Dynamic Specialized Blocks (if not standard text) */}
-        <div className="relative z-10 mt-2">
-          {/* IN-PAGE CODE BLOCK PREVIEW */}
-          {previewType === "code" && (
-            <div className="p-2 rounded-xl bg-black/60 border border-white/8 text-[11px] font-mono text-emerald-300 overflow-hidden line-clamp-4 leading-relaxed">
-              <code>{snippet || description}</code>
-            </div>
-          )}
-
-          {/* IN-PAGE CALLOUT PREVIEW */}
-          {previewType === "callout" && (
-            <div className="flex items-start gap-2.5 p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-[11.5px] leading-relaxed">
-              <Lightbulb size={15} className="text-amber-400 shrink-0 mt-0.5" />
-              <p className="line-clamp-3 text-neutral-200">{snippet || description}</p>
-            </div>
-          )}
-
-          {/* IN-PAGE / ROOT TASK PREVIEW */}
-          {previewType === "task" && (
-            <div className="space-y-2">
-              {snippet && (
-                <div className="flex items-center gap-2 p-2 rounded-xl bg-white/[0.04] border border-white/8 text-[12px] text-neutral-200">
-                  {metadata?.status === "Completed" ? (
-                    <CheckSquare size={14} className="text-emerald-400 shrink-0" />
-                  ) : (
-                    <Square size={14} className="text-neutral-400 shrink-0" />
-                  )}
-                  <span className={`truncate ${metadata?.status === "Completed" ? "line-through text-neutral-400" : ""}`}>
-                    {snippet}
+      <Theme theme={neutralTheme} mode={isDarkCanvas ? "dark" : "light"}>
+        <Card
+          width={288}
+          padding={0}
+          variant="default"
+          elevation="high"
+        >
+          <VStack gap={0} className="rounded-2xl bg-background/95 backdrop-blur-xl overflow-hidden">
+            {/* Tinted Header Bar */}
+            <div className="px-3.5 py-2 bg-muted/40 border-b border-border/45">
+              <HStack hAlign="between" vAlign="center" gap={2} wrap="nowrap">
+                <HStack gap={2} vAlign="center" wrap="nowrap" className="min-w-0 flex-1 overflow-hidden">
+                  <span className="shrink-0 inline-flex items-center">
+                    <Badge label={badgeMeta.label} variant={badgeMeta.variant} icon={badgeMeta.icon} />
                   </span>
-                </div>
-              )}
+                  {showParentTitle && (
+                    <Text type="supporting" color="secondary" maxLines={1} hasTruncateTooltip={false}>
+                      {parentPageTitle}
+                    </Text>
+                  )}
+                </HStack>
+                <span className="shrink-0 rounded-full bg-background/80 border border-border/50 px-2 py-0.5">
+                  <Text type="supporting" size="2xs" color="secondary" textWrap="nowrap">
+                    {scopeSummary}
+                  </Text>
+                </span>
+              </HStack>
             </div>
-          )}
 
-          {/* SUB-PAGES / CHILD NODES LIST (Compact preview) */}
-          {children && children.length > 0 && (
-            <div className="mt-2.5 pt-2 border-t border-black/[0.06] dark:border-white/8">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)] block mb-1.5">
-                Sub-pages ({children.length})
-              </span>
-              <div className="space-y-1">
+            {/* Body Content */}
+            <button
+              type="button"
+              onClick={handleActivate}
+              className="w-full text-left px-3.5 py-3 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150 hover:bg-muted/20 active:scale-[0.995]"
+            >
+              <VStack gap={1.5}>
+                {!isPlainParagraphSection && (
+                  <HStack hAlign="between" vAlign="start" gap={2} wrap="nowrap">
+                    <Heading level={4} weight="semibold" maxLines={2}>
+                      {renderInlinePreviewMarkdown(title)}
+                    </Heading>
+                    {metadata?.status && (
+                      <Badge
+                        label={metadata.status}
+                        variant={
+                          metadata.status === "Completed"
+                            ? "success"
+                            : metadata.status === "In Progress"
+                              ? "warning"
+                              : "info"
+                        }
+                      />
+                    )}
+                  </HStack>
+                )}
+
+                {isPlainParagraphSection && rawBody && (
+                  <Text type="body" color="primary" maxLines={3} textWrap="pretty">
+                    {renderInlinePreviewMarkdown(rawBody)}
+                  </Text>
+                )}
+
+                {!isPlainParagraphSection &&
+                  rawBody &&
+                  !isDupBody &&
+                  previewType !== "code" &&
+                  previewType !== "callout" &&
+                  previewType !== "task" && (
+                    <Text type="body" color="secondary" maxLines={3} textWrap="pretty">
+                      {renderInlinePreviewMarkdown(rawBody)}
+                    </Text>
+                  )}
+
+                {previewType === "code" && (
+                  <VStack padding={2} className="rounded-lg bg-secondary border border-border">
+                    <Text type="code" color="primary" maxLines={4}>
+                      {snippet || description || "// Code block"}
+                    </Text>
+                  </VStack>
+                )}
+
+                {previewType === "callout" && (
+                  <HStack gap={2} vAlign="start" padding={2} className="rounded-lg bg-muted border border-border">
+                    <Icon icon={Lightbulb} size="sm" color="warning" />
+                    <Text type="body" color="primary" maxLines={3} textWrap="pretty">
+                      {renderInlinePreviewMarkdown(snippet || description || "")}
+                    </Text>
+                  </HStack>
+                )}
+
+                {previewType === "task" && snippet && (
+                  <HStack gap={2} vAlign="center" padding={2} className="rounded-lg bg-muted border border-border">
+                    <Icon
+                      icon={metadata?.status === "Completed" ? CheckSquare : Square}
+                      size="sm"
+                      color={metadata?.status === "Completed" ? "success" : "secondary"}
+                    />
+                    <Text
+                      type="body"
+                      color={metadata?.status === "Completed" ? "secondary" : "primary"}
+                      hasStrikethrough={metadata?.status === "Completed"}
+                      maxLines={2}
+                    >
+                      {renderInlinePreviewMarkdown(snippet)}
+                    </Text>
+                  </HStack>
+                )}
+              </VStack>
+            </button>
+
+            {children && children.length > 0 && (
+              <VStack gap={1} className="px-3.5 pb-2.5">
+                <Text type="supporting" color="secondary">
+                  Sub-pages ({children.length})
+                </Text>
                 {children.slice(0, 3).map((child) => (
-                  <div
+                  <button
                     key={child.id}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (onSelectPage) onSelectPage(child.id);
-                    }}
-                    className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg text-[11px] transition-colors cursor-pointer group/child ${
-                      isDarkCanvas
-                        ? "bg-white/[0.04] hover:bg-[#E0AC3F]/15 hover:text-[#F0CE8A]"
-                        : "bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
-                    }`}
+                    type="button"
+                    onClick={() => onSelectPage?.(child.id)}
+                    className="w-full rounded-lg px-2 py-1 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                   >
-                    <div className="flex items-center gap-1.5 truncate">
-                      <PageIcon icon={child.icon} size={11} fallback="📄" />
-                      <span className="truncate">{child.title || "Untitled"}</span>
-                    </div>
-                    <ArrowRight size={11} className="text-[var(--muted)] group-hover/child:translate-x-0.5 shrink-0 transition-transform" />
-                  </div>
+                    <HStack hAlign="between" vAlign="center" gap={2} wrap="nowrap">
+                      <HStack gap={1.5} vAlign="center" wrap="nowrap">
+                        <PageIcon icon={child.icon} size={12} fallback="doc" />
+                        <Text type="supporting" color="primary" maxLines={1}>
+                          {child.title || "Untitled"}
+                        </Text>
+                      </HStack>
+                      <Icon icon={ArrowRight} size="xsm" color="secondary" />
+                    </HStack>
+                  </button>
                 ))}
-              </div>
-            </div>
-          )}
-        </div>
+              </VStack>
+            )}
 
-        {/* 4. Footer: Last updated & jump hint */}
-        <div className={`relative z-10 mt-3 pt-2 flex items-center justify-between text-[9.5px] font-mono border-t ${
-          isDarkCanvas
-            ? "border-[#E0AC3F]/20 text-[#F0CE8A]/75"
-            : "border-black/[0.08] dark:border-white/8 text-[var(--muted)]"
-        }`}>
-          <span className="flex items-center gap-1">
-            <Clock size={10} className={isDarkCanvas ? "text-[#E0AC3F]/70" : "text-[var(--muted)]"} />
-            <span>{metadata?.lastUpdated || "Live section"}</span>
-          </span>
-          <span className={`flex items-center gap-1 ${isDarkCanvas ? "text-[#F0CE8A]" : "text-[var(--muted)]"}`}>
-            <span>{isContentSection ? "Jump ↵" : "Open ↵"}</span>
-            <CornerDownLeft size={9} />
-          </span>
-        </div>
-      </div>
-
-      {/* Right side connecting bridge if ruler is on right */}
-      {side === "right" && (
-        <div className="flex items-center shrink-0 -ml-[1px] z-20 pointer-events-none">
-          <div className={`w-1.5 h-1.5 rounded-full -mr-0.5 ${
-            isDarkCanvas
-              ? "bg-[#F0CE8A] ring-2 ring-[#E0AC3F]/50"
-              : "bg-indigo-400 ring-2 ring-indigo-500/40"
-          }`} />
-          <div className={`w-2.5 h-[2px] ${
-            isDarkCanvas
-              ? "bg-gradient-to-r from-[#E0AC3F] to-amber-500"
-              : "bg-gradient-to-r from-indigo-500 to-blue-500"
-          }`} />
-        </div>
-      )}
+            {/* Tinted Footer Bar */}
+            <button
+              type="button"
+              onClick={handleActivate}
+              className="w-full text-left px-3.5 py-2 bg-muted/25 border-t border-border/45 cursor-pointer hover:bg-muted/45 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <HStack hAlign="between" vAlign="center" gap={2} wrap="nowrap">
+                <HStack gap={1} vAlign="center" wrap="nowrap">
+                  <Icon icon={isWordCountFooter ? AlignLeft : Clock} size="xsm" color="secondary" />
+                  <Text type="supporting" color="secondary" maxLines={1} textWrap="nowrap" hasTabularNumbers>
+                    {footerMetaText}
+                  </Text>
+                </HStack>
+                <HStack gap={1.5} vAlign="center" wrap="nowrap">
+                  <Text type="supporting" color="secondary" textWrap="nowrap">
+                    {isContentSection ? "Jump" : "Open"}
+                  </Text>
+                  <Kbd keys="↵" />
+                </HStack>
+              </HStack>
+            </button>
+          </VStack>
+        </Card>
+      </Theme>
     </motion.div>
   );
 
   if (typeof document === "undefined") return null;
-  return createPortal(cardContent, document.body);
+  return createPortal(cardTree, document.body);
 });

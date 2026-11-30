@@ -79,23 +79,24 @@ export default function GraphControls({
   ];
 
   return (
-    <div className="flex items-center gap-0.5 h-10 px-2 rounded-full bg-white/90 dark:bg-[#181920]/90 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_24px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.8)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.08)] select-none">
+    <div className="flex items-center gap-0.5 h-9 px-2 rounded-full bg-background/85 backdrop-blur-xl border border-border/60 shadow-[0_6px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] select-none">
       <GraphLayoutMenu activeLayout={activeLayout} onApply={onApplyLayout} />
-      <div className="w-px h-3.5 bg-black/10 dark:bg-white/10 mx-1 shrink-0" />
+      <div className="w-px h-3.5 bg-border mx-1 shrink-0" />
       {buttons.map((btn, index) => (
         <button
           key={index}
+          type="button"
           onClick={btn.onClick}
           title={btn.label}
           aria-label={btn.label}
-          className={`relative group flex items-center justify-center w-7 h-7 rounded-lg transition-all duration-150 cursor-pointer ${
-            btn.active 
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
-              : "text-slate-600 dark:text-slate-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-slate-900 dark:hover:text-white"
+          className={`relative group flex items-center justify-center w-7 h-7 rounded-full transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            btn.active
+              ? "bg-foreground text-background shadow-2xs font-semibold"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
           }`}
         >
           {btn.icon}
-          <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 rounded-md bg-slate-900/90 dark:bg-black/90 text-white text-[10.5px] font-medium opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-xl z-50 backdrop-blur-md">
+          <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2 py-1 rounded-md bg-foreground text-background text-[10.5px] font-medium opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
             {btn.label}
           </span>
         </button>

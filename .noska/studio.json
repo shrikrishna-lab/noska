@@ -1,0 +1,12 @@
+{
+  "default": "auto",
+  "maxSecondary": 2,
+  "maxSkills": 4,
+  "confirmBeforeRun": false,
+  "orchestrator": {
+    "mode": "balanced",
+    "maxRepairs": 2,
+    "tokenCap": 16384,
+    "showRouting": true
+  }
+}

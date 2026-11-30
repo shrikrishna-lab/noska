@@ -19,7 +19,7 @@ import {
   classifyNetworkError,
   configError,
 } from './core/AIError.js';
-import { AI_PROXY_BASE, resolveProxiedUrl } from './core/providerProxy';
+import { AI_PROXY_BASE, resolveDevProxyUrl, resolveProxiedUrl } from './core/providerProxy';
 import {
   parseOpenAIStream,
   parseOpenAIResponsesStream,
@@ -60,7 +60,7 @@ export interface ProviderSendOpts {
   system?: string;
   messages: AIMessage[];
   maxTokens?: number;
-  effort?: "low" | "medium" | "high";
+  effort?: "low" | "medium" | "high" | "deep";
   thinking?: boolean;
   /** Explicit per-request sampling temperature — overrides the effort curve. */
   temperature?: number;
@@ -145,21 +145,34 @@ async function fetchWithTimeout(
     return res;
   } catch (err: unknown) {
     clearTimeout(timer);
-    // CORS/network fallback: relay through the ai-proxy edge function.
-    // A browser CORS failure always surfaces as a network TypeError, so
-    // this path is only taken when the direct call never completed.
-    const proxied = AI_PROXY_BASE && !composedSignal.aborted
-      ? resolveProxiedUrl(url, init.method ?? "GET", init.headers)
-      : null;
-    if (proxied?.url) {
-      try {
-        return await fetch(proxied.url, {
-          ...init,
-          headers: proxied.headers,
-          signal: composedSignal,
-        });
-      } catch {
-        throw err; // relay unreachable too — surface the original error
+    // CORS/network fallback: in Vite dev, try the same-origin dev proxy first;
+    // otherwise relay through the ai-proxy edge function.
+    if (!composedSignal.aborted) {
+      const devProxyUrl = resolveDevProxyUrl(url);
+      if (devProxyUrl) {
+        try {
+          const devRes = await fetch(devProxyUrl, { ...init, signal: composedSignal });
+          const ct = devRes.headers.get("content-type") || "";
+          if (!ct.includes("text/html")) {
+            return devRes;
+          }
+        } catch {
+          // fall through to edge-function relay
+        }
+      }
+      const proxied = AI_PROXY_BASE
+        ? resolveProxiedUrl(url, init.method ?? "GET", init.headers)
+        : null;
+      if (proxied?.url) {
+        try {
+          return await fetch(proxied.url, {
+            ...init,
+            headers: proxied.headers,
+            signal: composedSignal,
+          });
+        } catch {
+          throw err; // relay unreachable too — surface the original error
+        }
       }
     }
     throw err;
@@ -395,12 +408,12 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Ge
  * an explicit per-request override wins; otherwise reasoning effort maps to
  * a sensible curve (low = focused/deterministic, high = exploratory).
  */
-function resolveTemperature(temperature?: number, effort?: "low" | "medium" | "high", fallback = 0.4): number {
+function resolveTemperature(temperature?: number, effort?: "low" | "medium" | "high" | "deep", fallback = 0.4): number {
   if (typeof temperature === "number" && Number.isFinite(temperature)) {
     return Math.min(Math.max(temperature, 0), 2);
   }
   if (effort === "low") return 0.2;
-  if (effort === "high") return 0.6;
+  if (effort === "high" || effort === "deep") return 0.6;
   return fallback;
 }
 
@@ -606,15 +619,24 @@ export function buildZenResponsesBody(opts: {
   messages: AIMessage[];
   maxTokens: number;
   temperature?: number;
+  effort?: "low" | "medium" | "high" | "deep";
   tools?: NativeToolSpec[];
   stream?: boolean;
 }): Record<string, any> {
+  const isReasoning =
+    opts.modelId.includes("gpt-5") ||
+    opts.modelId.startsWith("o1") ||
+    opts.modelId.startsWith("o3");
   return {
     model: opts.modelId,
     ...(opts.system ? { instructions: opts.system } : {}),
     input: opts.messages.map((m) => ({ role: m.role, content: m.content })),
     max_output_tokens: opts.maxTokens,
-    ...(typeof opts.temperature === "number" ? { temperature: opts.temperature } : {}),
+    ...(isReasoning && opts.effort
+      ? { reasoning: { effort: opts.effort === "deep" ? "high" : opts.effort } }
+      : typeof opts.temperature === "number"
+        ? { temperature: opts.temperature }
+        : {}),
     ...(opts.stream ? { stream: true } : {}),
     ...zenResponsesToolsPayload(opts.tools),
   };
@@ -685,7 +707,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "mistralai/mistral-large-2407", name: "Mistral Large 2", context: 128000 }
     ],
     defaultModel: "anthropic/claude-opus-4.6",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, thinking, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, thinking, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("OpenRouter");
       const modelId = model || this.defaultModel;
       const payload: Record<string, any> = {
@@ -697,7 +719,7 @@ const PROVIDERS: Record<string, AIProvider> = {
           ...messages.map(toOpenAIMessage)
         ]
       };
-      if (effort) payload.reasoning = { effort };
+      if (effort) payload.reasoning = { effort: effort === "deep" ? "high" : effort };
       Object.assign(payload, openAiToolsPayload(tools) || {});
       try {
         const res = await fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
@@ -719,7 +741,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("OpenRouter", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, thinking, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, thinking, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("OpenRouter");
       const modelId = model || this.defaultModel;
       const payload: Record<string, any> = {
@@ -732,7 +754,7 @@ const PROVIDERS: Record<string, AIProvider> = {
           ...messages.map(toOpenAIMessage)
         ]
       };
-      if (effort) payload.reasoning = { effort };
+      if (effort) payload.reasoning = { effort: effort === "deep" ? "high" : effort };
       try {
         const res = await fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
           method: "POST",
@@ -771,7 +793,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "gemini-1.5-flash", name: "Gemini 1.5 Flash", context: 1048576 }
     ],
     defaultModel: "gemini-2.5-flash",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, thinking, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, thinking, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Gemini");
       const modelId = model || this.defaultModel;
       try {
@@ -782,7 +804,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         const generationConfig: Record<string, any> = { maxOutputTokens: maxTokens, temperature: resolveTemperature(temperature, effort) };
         if (modelId.includes("3.7") || modelId.includes("3.6") || modelId.includes("3.5") || modelId.includes("2.5") || modelId.includes("thinking") || thinking) {
           generationConfig.thinkingConfig = {
-            thinkingBudget: effort === "high" ? 16000 : effort === "low" ? 2048 : 8000
+            thinkingBudget: effort === "deep" ? 24000 : effort === "high" ? 16000 : effort === "low" ? 1024 : 4096
           };
         }
         const body: Record<string, any> = { contents, generationConfig };
@@ -811,7 +833,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("Gemini", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, thinking, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, thinking, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Gemini");
       const modelId = model || this.defaultModel;
       try {
@@ -822,7 +844,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         const generationConfig: Record<string, any> = { maxOutputTokens: maxTokens, temperature: resolveTemperature(temperature, effort) };
         if (modelId.includes("3.7") || modelId.includes("3.6") || modelId.includes("3.5") || modelId.includes("2.5") || modelId.includes("thinking") || thinking) {
           generationConfig.thinkingConfig = {
-            thinkingBudget: effort === "high" ? 16000 : effort === "low" ? 2048 : 8000
+            thinkingBudget: effort === "deep" ? 24000 : effort === "high" ? 16000 : effort === "low" ? 1024 : 4096
           };
         }
         const body: Record<string, any> = { contents, generationConfig };
@@ -869,7 +891,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "chatgpt-4o-latest", name: "ChatGPT 4o Latest", context: 128000 }
     ],
     defaultModel: "gpt-5.6-sol",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, thinking, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, thinking, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("OpenAI");
       const modelId = model || this.defaultModel;
       const isReasoning = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.includes("gpt-5") || Boolean(thinking);
@@ -885,7 +907,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         if (!isReasoning) {
           payload.temperature = resolveTemperature(temperature, effort);
         } else {
-          payload.reasoning_effort = effort || "medium";
+          payload.reasoning_effort = effort === "deep" ? "high" : effort || "medium";
         }
         Object.assign(payload, openAiToolsPayload(tools) || {});
         const res = await fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
@@ -905,7 +927,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("OpenAI", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, thinking, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, thinking, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("OpenAI");
       const modelId = model || this.defaultModel;
       const isReasoning = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.includes("gpt-5") || Boolean(thinking);
@@ -922,7 +944,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         if (!isReasoning) {
           payload.temperature = resolveTemperature(temperature, effort);
         } else {
-          payload.reasoning_effort = effort || "medium";
+          payload.reasoning_effort = effort === "deep" ? "high" : effort || "medium";
         }
         const res = await fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
           method: "POST",
@@ -971,7 +993,7 @@ const PROVIDERS: Record<string, AIProvider> = {
           messages
         };
         if (isAdaptiveThinking) {
-          const budget = effort === "high" ? 16000 : effort === "low" ? 2048 : 8000;
+          const budget = effort === "deep" ? 24000 : effort === "high" ? 16000 : effort === "low" ? 2048 : 8000;
           payload.thinking = { type: "enabled", budget_tokens: budget };
           payload.max_tokens = Math.max(payload.max_tokens, budget + 4096);
         } else if (typeof temperature === "number" && Number.isFinite(temperature)) {
@@ -1010,7 +1032,7 @@ const PROVIDERS: Record<string, AIProvider> = {
           messages
         };
         if (isAdaptiveThinking) {
-          const budget = effort === "high" ? 16000 : effort === "low" ? 2048 : 8000;
+          const budget = effort === "deep" ? 24000 : effort === "high" ? 16000 : effort === "low" ? 2048 : 8000;
           payload.thinking = { type: "enabled", budget_tokens: budget };
           payload.max_tokens = Math.max(payload.max_tokens, budget + 4096);
         } else if (typeof temperature === "number" && Number.isFinite(temperature)) {
@@ -1055,7 +1077,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "llama-3.2-90b-vision-preview", name: "Llama 3.2 90B Vision", context: 128000 }
     ],
     defaultModel: "llama-3.3-70b-versatile",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Groq");
       const modelId = model || this.defaultModel;
       try {
@@ -1085,7 +1107,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("Groq", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Groq");
       const modelId = model || this.defaultModel;
       try {
@@ -1129,7 +1151,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "deepseek-vl2", name: "DeepSeek Vision Language 2", context: 64000 }
     ],
     defaultModel: "deepseek-chat",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("DeepSeek");
       const modelId = model || this.defaultModel;
       try {
@@ -1153,7 +1175,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("DeepSeek", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("DeepSeek");
       const modelId = model || this.defaultModel;
       try {
@@ -1195,7 +1217,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "mistral-embed", name: "Mistral Embed", context: 8192 }
     ],
     defaultModel: "mistral-large-latest",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Mistral");
       const modelId = model || this.defaultModel;
       try {
@@ -1219,7 +1241,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("Mistral", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Mistral");
       const modelId = model || this.defaultModel;
       try {
@@ -1261,7 +1283,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "nvidia/Llama-3.1-Nemotron-70B-Instruct-HF", name: "Nemotron 70B Turbo", context: 131072 }
     ],
     defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Together");
       const modelId = model || this.defaultModel;
       try {
@@ -1285,7 +1307,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("Together", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("Together");
       const modelId = model || this.defaultModel;
       try {
@@ -1324,7 +1346,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "grok-beta", name: "Grok Beta Preview", context: 131072 }
     ],
     defaultModel: "grok-2-latest",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("xAI");
       const modelId = model || this.defaultModel;
       try {
@@ -1348,7 +1370,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("xAI", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("xAI");
       const modelId = model || this.defaultModel;
       try {
@@ -1385,9 +1407,10 @@ const PROVIDERS: Record<string, AIProvider> = {
       { id: "meta/llama-3.2-90b-vision-instruct", name: "Llama 3.2 90B Vision", context: 131072 }
     ],
     defaultModel: "nvidia/nemotron-3.5-lightning-30b-a3b",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("NVIDIA");
       const modelId = model || this.defaultModel;
+      const isThinkingModel = modelId.includes("nemotron") || modelId.includes("deepseek") || modelId.includes("thinking");
       try {
         const res = await fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
           method: "POST",
@@ -1402,6 +1425,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort, 0.5),
             top_p: 1,
+            ...(isThinkingModel && effort ? { chat_template_kwargs: { enable_thinking: effort !== "low" } } : {}),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
               ...messages.map(toOpenAIMessage)
@@ -1411,15 +1435,17 @@ const PROVIDERS: Record<string, AIProvider> = {
         await checkResponse(res, "NVIDIA", modelId);
         const data = await res.json();
         onUsage?.(extractOpenAiUsage(data));
-        return (data.choices?.[0]?.message?.content || "") + extractOpenAiToolCalls(data);
+        const msg = data.choices?.[0]?.message;
+        return (msg?.content || msg?.reasoning_content || "") + extractOpenAiToolCalls(data);
       } catch (err: unknown) {
         if (err instanceof AIError) throw err;
         throw classifyNetworkError("NVIDIA", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError("NVIDIA");
       const modelId = model || this.defaultModel;
+      const isThinkingModel = modelId.includes("nemotron") || modelId.includes("deepseek") || modelId.includes("thinking");
       try {
         const res = await fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
           method: "POST",
@@ -1433,6 +1459,7 @@ const PROVIDERS: Record<string, AIProvider> = {
             max_tokens: maxTokens,
             temperature: resolveTemperature(temperature, effort, 0.5),
             top_p: 1,
+            ...(isThinkingModel && effort ? { chat_template_kwargs: { enable_thinking: effort !== "low" } } : {}),
             stream: true, ...openAiToolsPayload(tools),
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
@@ -1479,7 +1506,7 @@ const PROVIDERS: Record<string, AIProvider> = {
     // No free model is reachable from a third-party client, so the default has
     // to be a paid one. This requires credit on the Zen account.
     defaultModel: "claude-sonnet-5",
-    async send({ apiKey, baseUrl, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, baseUrl, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       const url = (baseUrl || this.baseUrl || "https://opencode.ai/zen/v1").replace(/\/+$/, "");
       const modelId = stripProviderPrefix(model || this.defaultModel);
       if (!modelId) {
@@ -1510,7 +1537,10 @@ const PROVIDERS: Record<string, AIProvider> = {
           ? JSON.stringify({
             ...anthropicToolsPayload(tools),
             model: modelId,
-            max_tokens: maxTokens,
+            max_tokens: effort === "high" || effort === "deep" ? Math.max(maxTokens, 16384) : maxTokens,
+            ...(effort === "high" || effort === "deep"
+              ? { thinking: { type: "enabled", budget_tokens: effort === "deep" ? 24000 : 12000 } }
+              : {}),
             ...(system ? { system } : {}),
             messages: messages.map(toAnthropicMessage)
           })
@@ -1521,6 +1551,7 @@ const PROVIDERS: Record<string, AIProvider> = {
               messages,
               maxTokens,
               temperature: resolveTemperature(temperature, effort),
+              effort,
               tools,
             }))
             : JSON.stringify({
@@ -1528,6 +1559,9 @@ const PROVIDERS: Record<string, AIProvider> = {
               model: modelId,
               max_tokens: maxTokens,
               temperature: resolveTemperature(temperature, effort),
+              ...(effort && (modelId.includes("deepseek") || modelId.includes("qwen") || modelId.includes("gpt-5"))
+                ? { reasoning_effort: effort === "deep" ? "high" : effort }
+                : {}),
               messages: [
                 ...(system ? [{ role: "system", content: system }] : []),
                 ...messages.map(toOpenAIMessage)
@@ -1558,7 +1592,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("OpenCode Zen", modelId, err as Error);
       }
     },
-    async *stream({ apiKey, baseUrl, model, system, messages, maxTokens = 2048, effort, temperature, signal, tools }) {
+    async *stream({ apiKey, baseUrl, model, system, messages, maxTokens = 8192, effort, temperature, signal, tools }) {
       const url = (baseUrl || this.baseUrl || "https://opencode.ai/zen/v1").replace(/\/+$/, "");
       const modelId = stripProviderPrefix(model || this.defaultModel);
       if (!modelId) {
@@ -1590,7 +1624,10 @@ const PROVIDERS: Record<string, AIProvider> = {
           ? JSON.stringify({
             ...anthropicToolsPayload(tools),
             model: modelId,
-            max_tokens: maxTokens,
+            max_tokens: effort === "high" || effort === "deep" ? Math.max(maxTokens, 16384) : maxTokens,
+            ...(effort === "high" || effort === "deep"
+              ? { thinking: { type: "enabled", budget_tokens: effort === "deep" ? 24000 : 12000 } }
+              : {}),
             stream: true,
             ...(system ? { system } : {}),
             messages: messages.map(toAnthropicMessage)
@@ -1602,6 +1639,7 @@ const PROVIDERS: Record<string, AIProvider> = {
               messages,
               maxTokens,
               temperature: resolveTemperature(temperature, effort),
+              effort,
               tools,
               stream: true,
             }))
@@ -1609,6 +1647,9 @@ const PROVIDERS: Record<string, AIProvider> = {
               model: modelId,
               max_tokens: maxTokens,
               temperature: resolveTemperature(temperature, effort),
+              ...(effort && (modelId.includes("deepseek") || modelId.includes("qwen") || modelId.includes("gpt-5"))
+                ? { reasoning_effort: effort === "deep" ? "high" : effort }
+                : {}),
               stream: true, ...openAiToolsPayload(tools),
               messages: [
                 ...(system ? [{ role: "system", content: system }] : []),
@@ -1665,7 +1706,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         return [];
       }
     },
-    async send({ baseUrl, model, system, messages, maxTokens = 2048, effort, temperature, signal }) {
+    async send({ baseUrl, model, system, messages, maxTokens = 8192, effort, temperature, signal }) {
       const url = baseUrl || this.baseUrl;
       const modelId = model || this.defaultModel;
       if (!modelId) throw configError("Ollama");
@@ -1691,7 +1732,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         throw classifyNetworkError("Ollama", modelId, err as Error);
       }
     },
-    async *stream({ baseUrl, model, system, messages, maxTokens = 2048, effort, temperature, signal, tools }) {
+    async *stream({ baseUrl, model, system, messages, maxTokens = 8192, effort, temperature, signal, tools }) {
       const url = baseUrl || this.baseUrl;
       const modelId = model || this.defaultModel;
       if (!modelId) throw configError("Ollama");
@@ -1746,7 +1787,7 @@ const PROVIDERS: Record<string, AIProvider> = {
         return [];
       }
     },
-    async send({ baseUrl, apiKey, model, system, messages, maxTokens = 2048, effort, temperature, signal }) {
+    async send({ baseUrl, apiKey, model, system, messages, maxTokens = 8192, effort, temperature, signal }) {
       const url = baseUrl || this.baseUrl;
       const modelId = model || this.defaultModel;
       if (!modelId) throw configError("LM Studio");
@@ -1776,7 +1817,7 @@ const PROVIDERS: Record<string, AIProvider> = {
       }
     },
     // NEW: LM Studio streaming
-    async *stream({ baseUrl, apiKey, model, system, messages, maxTokens = 2048, effort, temperature, signal, tools }) {
+    async *stream({ baseUrl, apiKey, model, system, messages, maxTokens = 8192, effort, temperature, signal, tools }) {
       const url = baseUrl || this.baseUrl;
       const modelId = model || this.defaultModel;
       if (!modelId) throw configError("LM Studio");
@@ -1852,7 +1893,7 @@ export function createCustomProvider(cfg: CustomProviderConfig): AIProvider {
     keyPlaceholder: "sk-… / API key",
     models: cfg.models.map((m) => ({ id: m.id, name: m.name || m.id, context: 128000 })),
     defaultModel: cfg.defaultModel || cfg.models[0]?.id || "",
-    async send({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async send({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError(cfg.name);
       const modelId = model || this.defaultModel;
       try {
@@ -1879,7 +1920,7 @@ export function createCustomProvider(cfg: CustomProviderConfig): AIProvider {
         throw classifyNetworkError(cfg.name, modelId, err as Error);
       }
     },
-    async *stream({ apiKey, model, system, messages, maxTokens = 2048, effort, temperature, tools, onUsage, signal }) {
+    async *stream({ apiKey, model, system, messages, maxTokens = 8192, effort, temperature, tools, onUsage, signal }) {
       if (!apiKey) throw configError(cfg.name);
       const modelId = model || this.defaultModel;
       try {

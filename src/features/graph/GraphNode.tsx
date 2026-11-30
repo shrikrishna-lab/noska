@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 import { motion } from "framer-motion";
 import { PageIcon } from "@/components/PageIcon";
-import { Star } from "lucide-react";
+import { FileText, Star } from "lucide-react";
 import { NODE_VARIANTS } from "./GraphAnimations";
 import { getPageCluster } from "./GraphLegend";
 
@@ -60,50 +60,58 @@ function GraphNodeComponent({
         scale: sizeScale,
         transformOrigin: "center center",
       }}
-      className={`w-[170px] h-[42px] rounded-full border px-3 flex items-center gap-2 cursor-grab active:cursor-grabbing select-none transition-all duration-200 bg-white/90 dark:bg-[#181a24]/90 backdrop-blur-2xl ${
-        isActive 
-          ? "ring-2 ring-blue-500/40 border-blue-500 font-bold shadow-[0_8px_24px_rgba(59,130,246,0.25)]"
-          : "border-black/[0.08] dark:border-white/[0.12] shadow-[0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.8)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.3),inset_0_1px_1px_rgba(255,255,255,0.08)] hover:border-black/20 dark:hover:border-white/25 hover:shadow-[0_8px_24px_rgba(0,0,0,0.1)]"
+      className={`w-[176px] rounded-2xl border px-3 py-2 flex flex-col gap-1.5 cursor-grab active:cursor-grabbing select-none transition-[border-color,box-shadow,opacity] duration-150 bg-background/95 backdrop-blur-xl ${
+        isActive
+          ? "ring-2 ring-sky-500/35 border-sky-500 shadow-[0_10px_26px_rgba(14,165,233,0.18)]"
+          : "border-border/70 shadow-[0_4px_16px_rgba(0,0,0,0.05)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.35)] hover:border-foreground/30 hover:shadow-[0_10px_24px_rgba(0,0,0,0.09)]"
       }`}
     >
-      {/* Category indicator icon squircle */}
-      <div 
-        className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 shadow-2xs"
-        style={{ backgroundColor: `${cluster.color}18`, border: `1px solid ${cluster.color}30` }}
-      >
-        <PageIcon icon={page.icon} size={13} fallback={<span>📄</span>} />
+      {/* Top Row: Icon + Title + Degree */}
+      <div className="flex items-center gap-2 min-w-0">
+        <div
+          className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
+          style={{ backgroundColor: `${cluster.color}16`, border: `1px solid ${cluster.color}30` }}
+        >
+          <PageIcon icon={page.icon} size={13} fallback={<FileText size={13} className="text-muted-foreground" />} />
+        </div>
+
+        {showLabels && (
+          <span className="truncate text-xs font-semibold text-foreground select-none flex-1 leading-tight tracking-tight">
+            {page.title || "Untitled"}
+          </span>
+        )}
+
+        {degree > 0 && (
+          <span
+            className="shrink-0 min-w-[18px] h-4 px-1.5 rounded-md text-[10px] font-medium tabular-nums flex items-center justify-center select-none border"
+            style={{
+              backgroundColor: `${cluster.color}14`,
+              color: cluster.color,
+              borderColor: `${cluster.color}30`
+            }}
+            title={`${degree} connection${degree === 1 ? "" : "s"}`}
+          >
+            {degree}
+          </span>
+        )}
       </div>
-      
+
+      {/* Bottom Row: Cluster + Block Count */}
       {showLabels && (
-        <span className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100 select-none flex-1 leading-none tracking-tight">
-          {page.title || "Untitled"}
-        </span>
+        <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground pl-0.5">
+          <span className="flex items-center gap-1.5 truncate">
+            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: cluster.color }} />
+            <span className="truncate">{cluster.name}</span>
+          </span>
+          <span className="shrink-0 tabular-nums">
+            {Array.isArray(page.blocks) ? `${page.blocks.length} blocks` : "Page"}
+          </span>
+        </div>
       )}
 
-      {/* Connection-count badge (shown when node has links) */}
-      {degree > 0 && (
-        <span
-          className="shrink-0 min-w-[18px] h-4 px-1 rounded-full text-[9.5px] font-bold flex items-center justify-center select-none border"
-          style={{ 
-            backgroundColor: `${cluster.color}18`, 
-            color: cluster.color,
-            borderColor: `${cluster.color}35`
-          }}
-          title={`${degree} connection${degree === 1 ? "" : "s"}`}
-        >
-          {degree}
-        </span>
-      )}
-      
       {page.favorite && (
-        <Star size={11} className="fill-amber-400 text-amber-400 shrink-0 select-none" />
+        <Star size={11} className="fill-amber-400 text-amber-400 absolute -top-1 -right-1 select-none" />
       )}
-      
-      {/* Category Colored Indicator Pulse Dot */}
-      <span 
-        className="w-2 h-2 rounded-full shrink-0 select-none shadow-xs" 
-        style={{ backgroundColor: cluster.color }} 
-      />
     </motion.div>
   );
 }

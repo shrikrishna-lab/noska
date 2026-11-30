@@ -72,14 +72,14 @@ export default function GraphCanvas({
       <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
         <defs>
           <radialGradient id="celestial-core" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(59, 130, 246, 0.08)" />
-            <stop offset="40%" stopColor="rgba(168, 85, 247, 0.04)" />
+            <stop offset="0%" stopColor="rgba(14, 165, 233, 0.07)" />
+            <stop offset="50%" stopColor="rgba(100, 116, 139, 0.03)" />
             <stop offset="100%" stopColor="transparent" />
           </radialGradient>
           <linearGradient id="active-beam-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="var(--accent)" />
-            <stop offset="50%" stopColor="#a855f7" />
-            <stop offset="100%" stopColor="var(--accent)" />
+            <stop offset="0%" stopColor="#0ea5e9" />
+            <stop offset="50%" stopColor="#38bdf8" />
+            <stop offset="100%" stopColor="#0284c7" />
           </linearGradient>
           <linearGradient id="idle-beam-grad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="var(--border-strong)" />

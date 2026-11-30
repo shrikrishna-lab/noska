@@ -379,6 +379,15 @@ interface GitHubRelease {
   assets: Array<{ name: string; size: number; browser_download_url: string }>;
 }
 
+async function deleteReleasesByTag(token: string, repo: string, tag: string) {
+  const listR = await gh<Array<{ id: number; tag_name: string }>>(token, `/repos/${repo}/releases?per_page=30`);
+  if (!listR.ok) return;
+  const matches = (listR.data ?? []).filter((r) => r.tag_name === tag);
+  for (const rel of matches) {
+    await gh(token, `/repos/${repo}/releases/${rel.id}`, { method: "DELETE" });
+  }
+}
+
 async function audit(admin: { id: string; name: string }, action: string, detail: Record<string, unknown>) {
   try {
     await supabase.from("admin_audit_log").insert({
@@ -865,26 +874,14 @@ Deno.serve(async (req: Request) => {
       const deleteTag = body.delete_tag !== false; // default true
       if (!/^(desktop-v|mobile-v)/.test(tag)) return resError("Invalid tag", 400);
 
-      // 1. Delete release from private repo (shrikrishna-lab/noska)
-      const relR = await gh<{ id: number; draft: boolean; tag_name: string }>(
-        token,
-        `/repos/${REPO}/releases/tags/${tag}`,
-      );
-      if (relR.ok && relR.data?.id) {
-        await gh(token, `/repos/${REPO}/releases/${relR.data.id}`, { method: "DELETE" });
-      }
+      // 1. Delete all draft & published releases for this tag from private repo
+      await deleteReleasesByTag(token, REPO, tag);
 
       // 2. Delete release from public distribution repo if exists
       const publicToken = Deno.env.get("RELEASES_REPO_TOKEN") ?? token;
       const publicRepo = `${REPO_OWNER}/noska-desktop-releases`;
       try {
-        const pubRel = await gh<{ id: number }>(
-          publicToken,
-          `/repos/${publicRepo}/releases/tags/${tag}`,
-        );
-        if (pubRel.ok && pubRel.data?.id) {
-          await gh(publicToken, `/repos/${publicRepo}/releases/${pubRel.data.id}`, { method: "DELETE" });
-        }
+        await deleteReleasesByTag(publicToken, publicRepo, tag);
       } catch {}
 
       // 3. Delete Git tag reference so this version can be released again
@@ -913,13 +910,53 @@ Deno.serve(async (req: Request) => {
       const versions = await readVersions(token, branch);
       const tauri = versions.find((v) => v.path.includes("tauri.conf.json"));
 
-      const [runsR, releasesR] = await Promise.all([
+      const publicRepo = `${REPO_OWNER}/noska-desktop-releases`;
+      const publicToken = Deno.env.get("RELEASES_REPO_TOKEN");
+      const [runsR, releasesR, publicReleases] = await Promise.all([
         gh<{ workflow_runs: GitHubRun[] }>(
           token,
-          `/repos/${REPO}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=8`,
+          `/repos/${REPO}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=12`,
         ),
-        gh<GitHubRelease[]>(token, `/repos/${REPO}/releases?per_page=8`),
+        gh<GitHubRelease[]>(token, `/repos/${REPO}/releases?per_page=20`),
+        (async (): Promise<GitHubRelease[]> => {
+          try {
+            const headers: HeadersInit = {
+              Accept: "application/vnd.github+json",
+              "User-Agent": "noska-admin-release",
+            };
+            if (publicToken) headers.Authorization = `Bearer ${publicToken}`;
+            const r = await fetch(`${API}/repos/${publicRepo}/releases?per_page=15`, { headers });
+            if (!r.ok) return [];
+            return ((await r.json()) as GitHubRelease[]).filter((rel) => !rel.draft);
+          } catch {
+            return [];
+          }
+        })(),
       ]);
+
+      const publishedTags = new Set(publicReleases.map((r) => r.tag_name));
+      const privateReleases = releasesR.ok ? (releasesR.data ?? []) : [];
+
+      // Deduplicate private drafts by tag_name (keep newest / most assets), and
+      // hide stale staging drafts whose tag is already published to the public repo.
+      const seenDraftTags = new Set<string>();
+      const uniqueDrafts: GitHubRelease[] = [];
+      for (const r of privateReleases) {
+        if (!r.draft) {
+          if (!publishedTags.has(r.tag_name)) {
+            publishedTags.add(r.tag_name);
+            publicReleases.push(r);
+          }
+          continue;
+        }
+        if (publishedTags.has(r.tag_name) || seenDraftTags.has(r.tag_name)) continue;
+        seenDraftTags.add(r.tag_name);
+        uniqueDrafts.push(r);
+      }
+
+      const mergedReleases = [...publicReleases, ...uniqueDrafts].sort(
+        (a, b) => new Date(b.published_at ?? b.created_at).getTime() - new Date(a.published_at ?? a.created_at).getTime(),
+      );
 
       return res({
         repo: REPO,
@@ -927,7 +964,7 @@ Deno.serve(async (req: Request) => {
         versions,
         currentVersion: tauri?.version ?? null,
         runs: runsR.ok ? (runsR.data!.workflow_runs ?? []) : [],
-        releases: releasesR.ok ? (releasesR.data ?? []) : [],
+        releases: mergedReleases,
       });
     }
 
@@ -1279,18 +1316,24 @@ Deno.serve(async (req: Request) => {
     if (body.action === "publish_draft") {
       const tag = String(body.tag ?? "").trim();
       if (!/^desktop-v/.test(tag)) return resError("Invalid desktop release tag", 400);
-      const listR = await gh<Array<{ id: number; tag_name: string; draft: boolean; html_url: string }>>(
+      const listR = await gh<Array<{ id: number; tag_name: string; draft: boolean; html_url: string; assets?: unknown[] }>>(
         token,
         `/repos/${REPO}/releases?per_page=30`,
       );
       if (!listR.ok) return resError(`GitHub API ${listR.status}: ${listR.raw}`, 502);
-      const target = (listR.data ?? []).find((r) => r.tag_name === tag);
+      const matches = (listR.data ?? [])
+        .filter((r) => r.tag_name === tag)
+        .sort((a, b) => (b.assets?.length ?? 0) - (a.assets?.length ?? 0));
+      const target = matches[0];
       if (!target) return resError(`Release ${tag} not found`, 404);
       const patchR = await gh<{ html_url: string }>(token, `/repos/${REPO}/releases/${target.id}`, {
         method: "PATCH",
         body: { draft: false },
       });
       if (!patchR.ok) return resError(`Publish failed: ${patchR.status} ${patchR.raw}`, 502);
+      for (const extra of matches.slice(1)) {
+        if (extra.draft) await gh(token, `/repos/${REPO}/releases/${extra.id}`, { method: "DELETE" });
+      }
       await audit(admin, "release.published", { tag });
       return res({ ok: true, tag, url: patchR.data?.html_url ?? target.html_url });
     }
@@ -1329,11 +1372,10 @@ Deno.serve(async (req: Request) => {
     const tagRef = await gh<GitHubRef>(token, `/repos/${REPO}/git/ref/tags/${tag}`);
     if (tagRef.ok) {
       if (!force) return resError(`Tag ${tag} already exists. Enable force re-release or delete the existing release first.`, 409);
-      const oldRel = await gh<{ id: number }>(token, `/repos/${REPO}/releases/tags/${tag}`);
-      if (oldRel.ok && oldRel.data?.id) {
-        await gh(token, `/repos/${REPO}/releases/${oldRel.data.id}`, { method: "DELETE" });
-      }
+      await deleteReleasesByTag(token, REPO, tag);
       await gh(token, `/repos/${REPO}/git/refs/tags/${tag}`, { method: "DELETE" });
+    } else if (force) {
+      await deleteReleasesByTag(token, REPO, tag);
     }
 
     const headRef = await gh<GitHubRef>(token, `/repos/${REPO}/git/ref/heads/${branch}`);

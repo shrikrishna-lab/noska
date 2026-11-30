@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
   CHECKOUT_FAILED: "We couldn't start checkout. Please try again.",
   PAYMENT_PROVIDER_NOT_CONFIGURED: "Online payments aren't available yet. Please contact support.",
   ENTITLEMENT_REFRESH_REQUIRED: "Your plan just changed. Refreshing your access…",
+  NETWORK_ERROR: "Couldn't reach the server. Check your connection and try again.",
 };
 
 export function billingMessage(err: BillingErrorShape | { code?: string; message?: string } | unknown): string {

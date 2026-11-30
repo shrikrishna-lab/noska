@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from "react";
 import type { TableBlock } from "../../../types/blocks";
+import RichTextEditor from "./RichTextEditor";
 
 interface SimpleTableProps {
   block: TableBlock;
@@ -58,11 +59,11 @@ export default function SimpleTable({ block, onPatch, isLocked }: SimpleTablePro
           {table.map((row, r) => (
             <tr key={r}>
               {row.map((cell, c) => (
-                <td key={c} className={`relative border border-[var(--border)] ${r === 0 ? "bg-[var(--panel)] font-semibold" : ""}`}>
-                  <input
+                <td key={c} className={`relative border border-[var(--border)] align-top ${r === 0 ? "bg-[var(--panel)] font-semibold" : ""}`}>
+                  <RichTextEditor
                     value={cell}
                     readOnly={isLocked}
-                    onChange={(e) => setCell(r, c, e.target.value)}
+                    onChange={(md) => setCell(r, c, md)}
                     className="w-full bg-transparent px-2 py-2 outline-none"
                   />
                   {!isLocked && c < row.length - 1 && (

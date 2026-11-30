@@ -65,18 +65,39 @@ export default function GraphView({ pages, activeId, onSelect }) {
     const visiblePages = pages.filter((p) => !p.trashed);
     const count = visiblePages.length;
     const centerX = 520;
-    const centerY = 380;
-    const radius = Math.min(240, count * 45 + 90);
+    const centerY = 360;
+    const radius = Math.max(210, Math.min(340, count * 38 + 110));
 
     visiblePages.forEach((page, idx) => {
       if (!initialPos[page.id]) {
         const angle = (idx / Math.max(1, count)) * 2 * Math.PI - Math.PI / 2;
         initialPos[page.id] = {
-          x: centerX + radius * Math.cos(angle) - 80,
-          y: centerY + radius * Math.sin(angle) - 20
+          x: centerX + radius * Math.cos(angle) - 86,
+          y: centerY + radius * Math.sin(angle) - 28
         };
       }
     });
+
+    // De-overlap any colliding nodes (e.g. from older saved positions)
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < visiblePages.length; i++) {
+        for (let j = i + 1; j < visiblePages.length; j++) {
+          const a = initialPos[visiblePages[i].id];
+          const b = initialPos[visiblePages[j].id];
+          if (!a || !b) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          if (Math.abs(dx) < 188 && Math.abs(dy) < 68) {
+            const pushX = dx === 0 ? 96 : (dx > 0 ? 1 : -1) * (188 - Math.abs(dx)) * 0.55;
+            const pushY = dy === 0 ? 36 : (dy > 0 ? 1 : -1) * (68 - Math.abs(dy)) * 0.55;
+            a.x -= pushX;
+            a.y -= pushY;
+            b.x += pushX;
+            b.y += pushY;
+          }
+        }
+      }
+    }
 
     setNodePositions(initialPos);
   }, [pages]);
@@ -347,7 +368,7 @@ export default function GraphView({ pages, activeId, onSelect }) {
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
       onWheel={handleWheel}
-      className="relative flex-1 overflow-hidden select-none bg-[#faf7f2] dark:bg-[#15171f] border-t border-[var(--border)]"
+      className="relative flex-1 overflow-hidden select-none bg-[#f8fafc] dark:bg-[#0b0e14] border-t border-[var(--border)]"
       style={{ cursor: viewMode === "orbit" ? "grab" : "grab" }}
     >
       {/* Background Ambience */}
@@ -363,46 +384,40 @@ export default function GraphView({ pages, activeId, onSelect }) {
           />
         </div>
 
-        {/* Center: Apple-style Mode Switcher Segment Pills */}
-        <div className="pointer-events-auto flex items-center p-0.5 rounded-full bg-white/90 dark:bg-[#181920]/90 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_24px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.8)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.08)] select-none shrink-0">
-          <button
-            onClick={() => setViewMode("constellation")}
-            title="Constellation Hub & Network Flow (Image 1)"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-              viewMode === "constellation"
-                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Sparkles size={12.5} className={viewMode === "constellation" ? "text-amber-400" : "text-amber-500"} />
-            <span>Constellation</span>
-          </button>
-
-          <button
-            onClick={() => setViewMode("scatter")}
-            title="2D Metric Scatter Matrix (Image 2)"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-              viewMode === "scatter"
-                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Sliders size={12.5} className={viewMode === "scatter" ? "text-blue-400" : "text-blue-500"} />
-            <span>Scatter Matrix</span>
-          </button>
-
-          <button
-            onClick={() => setViewMode("orbit")}
-            title="3D Holographic Planetary Orbit (Image 3)"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-              viewMode === "orbit"
-                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-semibold"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Globe size={12.5} className={viewMode === "orbit" ? "text-emerald-400" : "text-emerald-500"} />
-            <span>3D Orbit</span>
-          </button>
+        {/* Center: Sleek Segmented Mode Switcher */}
+        <div className="pointer-events-auto flex items-center p-1 rounded-full bg-background/85 backdrop-blur-xl border border-border/60 shadow-[0_6px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] select-none shrink-0">
+          {(
+            [
+              { id: "constellation", label: "Constellation", icon: Sparkles },
+              { id: "scatter", label: "Scatter", icon: Sliders },
+              { id: "orbit", label: "3D Orbit", icon: Globe },
+            ] as const
+          ).map((mode) => {
+            const IconComp = mode.icon;
+            const isSelected = viewMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setViewMode(mode.id)}
+                className={`relative flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isSelected
+                    ? "text-background font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {isSelected && (
+                  <motion.span
+                    layoutId={animated ? "graph-view-pill" : undefined}
+                    transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                    className="absolute inset-0 rounded-full bg-foreground shadow-xs"
+                  />
+                )}
+                <IconComp size={12} className="relative z-10" />
+                <span className="relative z-10">{mode.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Right: Camera & View Controls */}
@@ -500,6 +515,46 @@ export default function GraphView({ pages, activeId, onSelect }) {
           onClose={() => setSelectedNodeId(null)}
           onCenter={() => centerOnNode(selectedNodeId)}
         />
+      )}
+
+      {/* Bottom-left Floating Zoom Pill */}
+      {viewMode !== "orbit" && (
+        <div className="absolute bottom-4 left-4 z-30 flex items-center gap-0.5 h-9 px-1.5 rounded-full bg-background/85 backdrop-blur-xl border border-border/60 shadow-[0_6px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] select-none">
+          <button
+            type="button"
+            onClick={() => setScale((prev) => Math.max(0.2, +(prev - 0.1).toFixed(2)))}
+            aria-label="Zoom out"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+          >
+            <ZoomOut size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={handleCenterGraph}
+            title="Reset zoom & center"
+            className="px-2 h-7 rounded-full text-[11px] font-medium tabular-nums text-foreground hover:bg-muted transition-colors cursor-pointer"
+          >
+            {Math.round(scale * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={() => setScale((prev) => Math.min(2.5, +(prev + 0.1).toFixed(2)))}
+            aria-label="Zoom in"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+          >
+            <ZoomIn size={13} />
+          </button>
+          <div className="w-px h-3.5 bg-border mx-0.5" />
+          <button
+            type="button"
+            onClick={handleFitGraph}
+            title="Fit graph to view"
+            aria-label="Fit graph to view"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+          >
+            <Maximize size={13} />
+          </button>
+        </div>
       )}
 
       {/* Bottom-right Interactive Minimap (in Constellation mode) */}

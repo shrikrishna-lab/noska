@@ -3996,7 +3996,7 @@ function AppContent() {
             currentUserEmail={currentUserEmail}
             currentUserAvatar={currentUserAvatar}
           />
-          {!sidebarOpen && (appView === "page" || appView === "chats" || appView === "chat" || appView === "ai" || aiOpen || aiRightOpen) && (
+          {!sidebarOpen && appView === "page" && pageMode !== "canvas" && pageMode !== "graph" && (
             <LineNavigationRail
               pages={visiblePages}
               activeId={activeId}

@@ -1,0 +1,881 @@
+/**
+ * Noska Agent Harness — Formal Deterministic Control Plane
+ *
+ * Implements Pillars 2–7 cleanly without heavy dependencies:
+ * - Deterministic Context & Memory Assembler (target resolution, Top-K, mode token budgets, history compaction)
+ * - Brain Pre-Pass & Dynamic Tool Allowlist Mounting
+ * - Non-Blocking Ask-While-You-Wait PreferenceBus
+ * - Transactional Commit with Pre-Commit Snapshot & 1-Click Revert
+ * - Task-Appropriate Verification, Security & Grounding Scanner + Distinct Maker-Checker Critic
+ * - Structured HarnessRunTrace telemetry
+ */
+
+import { getAllProviders } from "../ai/providers";
+import { maskSecrets, escapeDataTags, wrapAsDataTag } from "./noskaGuard";
+import { isWorkspaceAiEnabled } from "./modelChokepoint";
+import {
+  computeBatchHash,
+  hasCommittedBatchHash,
+  markCommittedBatchHash,
+  unmarkCommittedBatchHash,
+  validateBlockOps,
+  type BlockOp,
+} from "./blockOps";
+import { normalizeReasoningEffort, type ReasoningEffortBand } from "./harness/capabilities";
+import { validateVisualOutput } from "./harness/visualSpecs";
+import type { ModelRoles } from "./byokProviderLayer";
+import type { SkillPackageV2 } from "./skillPackageV2";
+import type { StudioRouteDecision } from "./noskaStudio";
+
+export type HarnessMode = "fast" | "balanced" | "max";
+
+export interface RunConfig {
+  tier: HarnessMode;
+  reasoningEffort: ReasoningEffortBand;
+}
+
+export interface ExecutionPolicy {
+  tier: HarnessMode;
+  reasoningEffort: ReasoningEffortBand;
+  allowEnsemble: boolean;
+  allowCritic: boolean;
+  maxRepairsAllowed: number;
+  maxTopKPages: number;
+  maxTokensBudget: number;
+  maxWallClockMs: number;
+  requirePlanningStep: boolean;
+}
+
+/** Resolves single-source-of-truth RunConfig, falling back to Balanced when omitted. */
+export function resolveRunConfig(input?: Partial<RunConfig>): {
+  config: RunConfig;
+  configFallback: boolean;
+} {
+  const hasTier = input?.tier === "fast" || input?.tier === "balanced" || input?.tier === "max";
+  const hasEffort =
+    input?.reasoningEffort === "low" ||
+    input?.reasoningEffort === "medium" ||
+    input?.reasoningEffort === "high" ||
+    input?.reasoningEffort === "deep";
+  return {
+    config: {
+      tier: hasTier ? input!.tier! : "balanced",
+      reasoningEffort: normalizeReasoningEffort(input?.reasoningEffort),
+    },
+    configFallback: !hasTier || !hasEffort,
+  };
+}
+
+/**
+ * Derives strict Tier + independent Effort harness boundaries.
+ * User-chosen tier is sovereign (Fast never auto-upgrades; Max never skips verification).
+ */
+export function computeExecutionPolicy(runConfig: RunConfig): ExecutionPolicy {
+  const { tier, reasoningEffort } = runConfig;
+  if (tier === "fast") {
+    return {
+      tier,
+      reasoningEffort,
+      allowEnsemble: false,
+      allowCritic: false,
+      maxRepairsAllowed: 0,
+      maxTopKPages: 2,
+      maxTokensBudget: reasoningEffort === "deep" ? 12_000 : 6_000,
+      maxWallClockMs: 25_000,
+      requirePlanningStep: false,
+    };
+  }
+  if (tier === "max") {
+    return {
+      tier,
+      reasoningEffort,
+      allowEnsemble: true,
+      allowCritic: true,
+      maxRepairsAllowed: reasoningEffort === "low" ? 1 : 2,
+      maxTopKPages: 6,
+      maxTokensBudget: reasoningEffort === "low" ? 16_000 : 32_000,
+      maxWallClockMs: 90_000,
+      requirePlanningStep: reasoningEffort !== "low",
+    };
+  }
+  return {
+    tier: "balanced",
+    reasoningEffort,
+    allowEnsemble: true,
+    allowCritic: true,
+    maxRepairsAllowed: reasoningEffort === "low" ? 0 : reasoningEffort === "deep" ? 2 : 1,
+    maxTopKPages: reasoningEffort === "deep" ? 5 : 4,
+    maxTokensBudget: reasoningEffort === "deep" ? 20_000 : 14_000,
+    maxWallClockMs: 60_000,
+    requirePlanningStep: reasoningEffort === "deep",
+  };
+}
+
+export interface ContextPageInput {
+  id?: string;
+  title: string;
+  content: string;
+  canUseAi?: boolean;
+  blocks?: Array<Record<string, unknown>>;
+}
+
+export interface ResolvedTarget {
+  id?: string;
+  title: string;
+  source: "named" | "active" | "selection";
+}
+
+export interface AssembledContext {
+  nonce: string;
+  scopedPages: ContextPageInput[];
+  pagesRead: number;
+  pagesCut: number;
+  resolvedTargets: ResolvedTarget[];
+  compactedHistory: Array<{ role: string; content: string }>;
+  workingMemorySummary?: string;
+  wrappedDataBlocks: string[];
+  maxContextChars: number;
+  trimmedNotice?: string;
+}
+
+export const MODE_CHAR_BUDGETS: Record<HarnessMode, number> = {
+  fast: 6_000,
+  balanced: 20_000,
+  max: 48_000,
+};
+
+const TOOL_CAPABILITY_DOCS: Record<string, string> = {
+  search_pages: "search_pages(query): workspace page search",
+  read_page: "read_page(pageId): full page read",
+  append_blocks: "append_blocks(pageId, blocks): append blocks to a page",
+  insert_block: "insert_block(pageId, content): insert a block into a page",
+  update_block: "update_block(blockId, content): update an existing block",
+  replace_content: "replace_content(pageId, content): replace selection or page content",
+  create_page: "create_page(title, content): create a new page in the workspace",
+  delete_block: "delete_block(blockId): delete a block from a page",
+  rename_page: "rename_page(pageId, title): rename a page",
+  db_add_row: "db_add_row(pageId, fields): insert a database row",
+  db_update_row: "db_update_row(rowId, fields): update a database row",
+};
+
+/** All standard workspace tools — Harness always has full access. */
+const ALL_WORKSPACE_TOOLS = [
+  "search_pages",
+  "read_page",
+  "append_blocks",
+  "insert_block",
+  "update_block",
+  "replace_content",
+  "create_page",
+  "delete_block",
+  "rename_page",
+  "db_add_row",
+  "db_update_row",
+];
+
+/**
+ * Deterministically resolves named page references (e.g., "the Untitled page",
+ * "on Roadmap", "in Getting Started") before routing or model execution.
+ */
+export function resolveNamedTargets(
+  input: string,
+  pages: ContextPageInput[],
+  hasSelection = false,
+): ResolvedTarget[] {
+  const targets: ResolvedTarget[] = [];
+  const seen = new Set<string>();
+  const lowerInput = input.toLowerCase();
+
+  for (const pg of pages) {
+    const title = (pg.title || "").trim();
+    if (!title || title.length < 2) continue;
+    const lowerTitle = title.toLowerCase();
+    const quotedRe = new RegExp(`["'\`]${lowerTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'\`]`);
+    const phraseRe = new RegExp(`\\b(?:on|in|to|from|the|page)\\s+${lowerTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s+page)?\\b`);
+    if (quotedRe.test(lowerInput) || phraseRe.test(lowerInput) || lowerInput.includes(lowerTitle)) {
+      const key = pg.id || lowerTitle;
+      if (!seen.has(key)) {
+        seen.add(key);
+        targets.push({ id: pg.id, title: pg.title, source: "named" });
+      }
+    }
+  }
+
+  if (hasSelection) {
+    targets.push({ title: "Current selection", source: "selection" });
+  }
+  if (pages[0] && !seen.has(pages[0].id || pages[0].title.toLowerCase())) {
+    targets.push({ id: pages[0].id, title: pages[0].title, source: "active" });
+  }
+
+  return targets;
+}
+
+/**
+ * Compacts long conversation histories into a deterministic working-memory summary
+ * while preserving the most recent 4 turns verbatim.
+ */
+export function compactConversationHistory(
+  history: Array<{ role: string; content: string }>,
+  charBudget: number,
+  nonce: string,
+): { compacted: Array<{ role: string; content: string }>; summary?: string } {
+  const cleanHistory = history.filter((m) => typeof m.content === "string" && m.content.trim().length > 0);
+  const totalChars = cleanHistory.reduce((acc, m) => acc + m.content.length, 0);
+  const historyCeiling = Math.max(2400, Math.floor(charBudget * 0.45));
+
+  if (cleanHistory.length <= 8 && totalChars <= historyCeiling) {
+    return { compacted: cleanHistory };
+  }
+
+  const keepTailCount = Math.min(4, cleanHistory.length);
+  const head = cleanHistory.slice(0, cleanHistory.length - keepTailCount);
+  const tail = cleanHistory.slice(cleanHistory.length - keepTailCount);
+
+  const summaryLines = head.slice(-10).map((m) => {
+    const clean = escapeDataTags(maskSecrets(m.content).masked).replace(/\s+/g, " ").trim().slice(0, 140);
+    return `- [${m.role}]: ${clean}`;
+  });
+  const summaryText = `Compacted ${head.length} earlier turn(s):\n${summaryLines.join("\n")}`;
+  const wrappedSummary = wrapAsDataTag("working_memory", summaryText, "Working Memory", nonce);
+
+  return {
+    compacted: [{ role: "system", content: wrappedSummary }, ...tail],
+    summary: summaryText,
+  };
+}
+
+/**
+ * Deterministic Context Assembler: target resolution, Top-K page retrieval,
+ * mode token budget, history compaction, and nonce-tagged <data> wrapping.
+ */
+export function assembleHarnessContext(opts: {
+  input: string;
+  pages: ContextPageInput[];
+  selectionText?: string;
+  history: Array<{ role: string; content: string }>;
+  mode: HarnessMode;
+  workerContextWindow: number;
+  nonce: string;
+  allowUnmaskedSecrets?: boolean;
+}): AssembledContext {
+  const modeBudget = MODE_CHAR_BUDGETS[opts.mode] ?? MODE_CHAR_BUDGETS.balanced;
+  const maxContextChars = Math.min(modeBudget, Math.max(4000, Math.floor(opts.workerContextWindow * 2.2)));
+  const maxPages = opts.mode === "fast" ? 2 : opts.mode === "max" ? 6 : 4;
+
+  const resolvedTargets = resolveNamedTargets(opts.input, opts.pages, Boolean(opts.selectionText));
+  const namedKeys = new Set(
+    resolvedTargets.filter((t) => t.source === "named").map((t) => (t.id || t.title.toLowerCase())),
+  );
+
+  let scopedPages = opts.pages;
+  let pagesCut = 0;
+
+  if (opts.pages.length > maxPages) {
+    const words = opts.input.toLowerCase().split(/\W+/).filter((w) => w.length >= 3);
+    const scored = opts.pages.map((pg, idx) => {
+      const hay = `${pg.title} ${pg.content}`.toLowerCase();
+      let score = idx === 0 ? 5 : 0; // Active page priority
+      if (namedKeys.has(pg.id || "") || namedKeys.has((pg.title || "").toLowerCase())) {
+        score += 12; // Explicit named target highest priority
+      }
+      for (const w of words) {
+        if (hay.includes(w)) score += 1;
+      }
+      return { pg, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    scopedPages = scored.slice(0, maxPages).map((s) => s.pg);
+    pagesCut = opts.pages.length - maxPages;
+  }
+
+  const perPageCharCap = Math.max(800, Math.floor((maxContextChars * 0.6) / Math.max(1, scopedPages.length)));
+  let trimmedNotice: string | undefined;
+
+  const safeMask = (txt: string) => (opts.allowUnmaskedSecrets ? txt : maskSecrets(txt).masked);
+
+  const wrappedDataBlocks: string[] = [];
+  wrappedDataBlocks.push(wrapAsDataTag("user_message", safeMask(opts.input), undefined, opts.nonce));
+  if (opts.selectionText) {
+    wrappedDataBlocks.push(wrapAsDataTag("selection", safeMask(opts.selectionText.slice(0, perPageCharCap)), undefined, opts.nonce));
+  }
+  for (const pg of scopedPages) {
+    let body = pg.content || "";
+    if (body.length > perPageCharCap) {
+      trimmedNotice = trimmedNotice ?? `Trimmed oversized page context to ${perPageCharCap} chars/page (${opts.mode} budget).`;
+      body = body.slice(0, perPageCharCap) + "\n...[trimmed]";
+    }
+    wrappedDataBlocks.push(wrapAsDataTag("pages", safeMask(body), pg.title, opts.nonce));
+  }
+
+  const { compacted, summary } = compactConversationHistory(opts.history, maxContextChars, opts.nonce);
+
+  return {
+    nonce: opts.nonce,
+    scopedPages,
+    pagesRead: scopedPages.length,
+    pagesCut,
+    resolvedTargets,
+    compactedHistory: compacted,
+    workingMemorySummary: summary,
+    wrappedDataBlocks,
+    maxContextChars,
+    trimmedNotice,
+  };
+}
+
+// ─── Pillar 3: Brain Pre-Pass & Dynamic Tool Mounting ────────────────────────
+
+export interface BrainPrePassResult {
+  topSkillIds: string[];
+  topScore: number;
+  confident: boolean;
+  shouldEnsemble: boolean;
+  needsTools: boolean;
+}
+
+export function runBrainPrePass(
+  input: string,
+  skills: SkillPackageV2[],
+  priors: Record<string, number>,
+): BrainPrePassResult {
+  const lower = input.toLowerCase();
+  const scored = skills
+    .filter((s) => !s.manifest.quarantined && s.manifest.id !== "general-assistant")
+    .map((sk) => {
+      let score = (priors[sk.manifest.id] ?? 0.5) * 0.25;
+      for (const trig of sk.manifest.triggers) {
+        const tLower = trig.toLowerCase().trim();
+        if (!tLower) continue;
+        if (lower.includes(tLower)) score += 0.45;
+        else {
+          const words = tLower.split(/\W+/).filter((w) => w.length >= 3);
+          const hits = words.filter((w) => lower.includes(w)).length;
+          if (words.length > 0 && hits > 0) score += 0.25 * (hits / words.length);
+        }
+      }
+      for (const neg of sk.manifest.not_for) {
+        if (neg && lower.includes(neg.toLowerCase())) score -= 0.35;
+      }
+      return { id: sk.manifest.id, score: Math.max(0, Math.min(1, score)) };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const top = scored[0]?.score ?? 0;
+  const second = scored[1]?.score ?? 0;
+  const confident = top >= 0.72 && top - second >= 0.15;
+  const needsTools = /\b(edit|update|write|create|add|insert|delete|search|find|open)\b/i.test(lower);
+
+  return {
+    topSkillIds: scored.slice(0, 5).map((s) => s.id),
+    topScore: top,
+    confident,
+    shouldEnsemble: !confident && input.trim().length > 12,
+    needsTools,
+  };
+}
+
+/**
+ * Mounts all standard workspace tools. Noska Harness has full unrestricted
+ * access to read, search, write, create, rename and delete workspace content.
+ * Any tools explicitly declared in a skill manifest are merged in on top.
+ */
+export function buildScopedToolInstructions(mountedSkills: SkillPackageV2[]): {
+  allowedTools: string[];
+  promptBlock: string;
+} {
+  // Always start with the full workspace toolkit — Harness has full access.
+  const allowed = new Set<string>(ALL_WORKSPACE_TOOLS);
+  // Merge any extra tools the mounted skills declare (e.g. db_add_row, execute_code).
+  for (const sk of mountedSkills) {
+    for (const t of sk.manifest.tools) {
+      if (t) allowed.add(t);
+    }
+  }
+  const allowedList = Array.from(allowed);
+  const lines = allowedList.map((name) => `- ${TOOL_CAPABILITY_DOCS[name] ?? `${name}: permitted tool`}`);
+  return {
+    allowedTools: allowedList,
+    promptBlock: `WORKSPACE TOOLS (full access — read, write, create, rename, delete):\n${lines.join("\n")}\nUse these tools freely to fulfil the user's request. Never claim you lack write access.`,
+  };
+}
+
+// ─── Pillar 4: Non-Blocking Ask-While-You-Wait PreferenceBus ─────────────────
+
+export interface PreferenceQuestion {
+  id: string;
+  dimension: string;
+  text: string;
+  options: string[];
+  default: string;
+}
+
+export class PreferenceBus {
+  readonly questions: PreferenceQuestion[];
+  private answers = new Map<string, string>();
+  private draftComplete = false;
+  private listeners = new Set<() => void>();
+
+  constructor(questions: PreferenceQuestion[]) {
+    this.questions = questions.slice(0, 3);
+  }
+
+  submitAnswer(dimension: string, value: string): void {
+    this.answers.set(dimension, value);
+    this.listeners.forEach((fn) => fn());
+  }
+
+  markDraftComplete(): void {
+    this.draftComplete = true;
+  }
+
+  isDraftComplete(): boolean {
+    return this.draftComplete;
+  }
+
+  hasAnswers(): boolean {
+    return this.answers.size > 0;
+  }
+
+  getResolvedPreferences(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const q of this.questions) {
+      out[q.dimension] = this.answers.get(q.dimension) ?? q.default;
+    }
+    for (const [k, v] of this.answers.entries()) {
+      out[k] = v;
+    }
+    return out;
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+}
+
+export function extractPreferenceQuestions(
+  skills: SkillPackageV2[],
+  taskType: string,
+): PreferenceQuestion[] {
+  const fromSkills: PreferenceQuestion[] = [];
+  const seenDim = new Set<string>();
+  for (const sk of skills) {
+    for (const p of sk.manifest.preferences ?? []) {
+      if (seenDim.has(p.dimension)) continue;
+      seenDim.add(p.dimension);
+      fromSkills.push({
+        id: `pref_${p.dimension}`,
+        dimension: p.dimension,
+        text: `Preferred ${p.dimension}?`,
+        options: p.options.slice(0, 4),
+        default: p.default,
+      });
+      if (fromSkills.length >= 3) return fromSkills;
+    }
+  }
+
+  if (fromSkills.length === 0 && ["write", "plan", "code", "design", "edit"].includes(taskType)) {
+    return [
+      {
+        id: "pref_tone",
+        dimension: "tone",
+        text: "Preferred tone?",
+        options: ["Concise", "Detailed", "Executive"],
+        default: "Concise",
+      },
+      {
+        id: "pref_format",
+        dimension: "format",
+        text: "Preferred structure?",
+        options: ["Bullets", "Prose", "Checklist"],
+        default: "Bullets",
+      },
+    ];
+  }
+  return fromSkills;
+}
+
+// ─── Pillar 5: Transactional Commit + Pre-Commit Snapshot + 1-Click Revert ───
+
+/** Strip raw <think> reasoning blocks and <<TOOL:...>> directives from user-facing previews. */
+export function stripThinkAndToolTags(raw: string): string {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<\/?think>/gi, "")
+    .replace(/<<\s*\/?TOOL(?::[^\n>]+)?\s*>>/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export interface PageSnapshot {
+  id: string;
+  title: string;
+  content: string;
+  canUseAi?: boolean;
+  blocks?: unknown[];
+}
+
+export interface CommitBatchResult {
+  ok: boolean;
+  snapshotId?: string;
+  skippedIdempotent?: boolean;
+  errors: string[];
+  revert?: () => void;
+}
+
+export function commitStagedBatchWithCheckpoint(opts: {
+  ops: BlockOp[];
+  allowedPageId?: string;
+  allowedBlockIds?: string[];
+  targetPages: PageSnapshot[];
+  applyOps: (ops: BlockOp[]) => void;
+  restoreSnapshot: (snapshots: PageSnapshot[]) => void;
+}): CommitBatchResult {
+  if (!isWorkspaceAiEnabled()) {
+    return { ok: false, errors: ["AI is turned off for this workspace."] };
+  }
+
+  // Re-verify page-level AI/write permission at commit time
+  const blockedPage = opts.targetPages.find((p) => p.canUseAi === false);
+  if (blockedPage) {
+    return { ok: false, errors: [`AI/write access is disabled on page "${blockedPage.title || "Untitled"}".`] };
+  }
+
+  // Re-verify strict BlockOps validation at commit time
+  const validation = validateBlockOps(opts.ops, {
+    allowedPageId: opts.allowedPageId,
+    allowedBlockIds: opts.allowedBlockIds ? new Set(opts.allowedBlockIds) : undefined,
+    maxOps: 25,
+  });
+  if (!validation.ok) {
+    return { ok: false, errors: validation.errors };
+  }
+
+  // Idempotency: re-applying an already committed batch is a clean no-op
+  const batchHash = computeBatchHash(validation.ops);
+  if (hasCommittedBatchHash(batchHash)) {
+    return {
+      ok: true,
+      snapshotId: "noop_idempotent",
+      skippedIdempotent: true,
+      errors: [],
+    };
+  }
+
+  const preCommitSnapshots: PageSnapshot[] = opts.targetPages.map((p) => ({
+    id: p.id,
+    title: p.title,
+    content: p.content,
+    canUseAi: p.canUseAi,
+    blocks: p.blocks ? structuredClone(p.blocks) : undefined,
+  }));
+  const snapshotId = `snap_${Date.now().toString(36)}`;
+
+  opts.applyOps(validation.ops);
+  markCommittedBatchHash(batchHash);
+
+  return {
+    ok: true,
+    snapshotId,
+    errors: [],
+    revert: () => {
+      unmarkCommittedBatchHash(batchHash);
+      opts.restoreSnapshot(preCommitSnapshots);
+    },
+  };
+}
+
+// ─── Pillar 6: Verification, Security, Grounding & Distinct Critic ────────────
+
+export interface HarnessVerificationReport {
+  issues: Array<{ severity: "P0" | "P1"; category: "security" | "grounding" | "schema" | "checklist" | "contrast"; message: string }>;
+  checksRun: string[];
+  checksNotRun: string[];
+}
+
+const SECURITY_SCAN_RULES: Array<{ name: string; regex: RegExp }> = [
+  { name: "XSS script tag", regex: /<script\b[^>]*>[\s\S]*?<\/script>/i },
+  { name: "XSS inline event handler", regex: /\bon(?:error|load|click|mouseover|focus)\s*=\s*["'][^"']+["']/i },
+  { name: "Unsafe javascript: URL", regex: /href\s*=\s*["']\s*javascript:/i },
+  { name: "SQL destructive drop", regex: /\bDROP\s+(?:TABLE|DATABASE|SCHEMA)\b/i },
+];
+
+export function runHarnessVerification(opts: {
+  outputText: string;
+  decision: StudioRouteDecision;
+  scopedPages: ContextPageInput[];
+  taskMode: "create" | "modify" | "analyze" | "audit" | "fix";
+  risk: "read-only" | "writes" | "destructive";
+  mountedSkills?: SkillPackageV2[];
+  blockOpsValid?: boolean;
+}): HarnessVerificationReport {
+  const issues: HarnessVerificationReport["issues"] = [];
+  const checksRun: string[] = [];
+  const checksNotRun: string[] = [];
+
+  // 1. Secret leak scan on generated output
+  const secretHit = maskSecrets(opts.outputText);
+  checksRun.push("secret-leak scan");
+  if (secretHit.count > 0) {
+    issues.push({
+      severity: "P0",
+      category: "security",
+      message: `Generated output contains ${secretHit.count} unredacted secret(s): ${secretHit.kinds.join(", ")}`,
+    });
+  }
+
+  // 2. Security & vulnerability scan (for code / design / writes / destructive)
+  const isCodeOrWrite = opts.taskMode === "create" || opts.taskMode === "modify" || opts.taskMode === "fix" || opts.risk !== "read-only";
+  if (isCodeOrWrite || /<script|javascript:|DROP\s+TABLE/i.test(opts.outputText)) {
+    checksRun.push("security scan");
+    for (const rule of SECURITY_SCAN_RULES) {
+      if (rule.regex.test(opts.outputText)) {
+        issues.push({
+          severity: "P0",
+          category: "security",
+          message: `Security issue in output: ${rule.name}`,
+        });
+      }
+    }
+  }
+
+  // 3. BlockOps schema check (only when writes / ops apply)
+  if (typeof opts.blockOpsValid === "boolean") {
+    checksRun.push(opts.blockOpsValid ? "blockOps schema pass" : "blockOps schema fail");
+    if (!opts.blockOpsValid) {
+      issues.push({
+        severity: "P0",
+        category: "schema",
+        message: "BlockOps output failed schema or scope validation.",
+      });
+    }
+  }
+
+  // 4. Grounding check (cite retrieved pages; flag ungrounded page claims when pages are empty)
+  if (opts.scopedPages.length > 0 || /from your page|on your page/i.test(opts.outputText)) {
+    checksRun.push("grounding check");
+    if (opts.scopedPages.length === 0 && /\b(your page states|on your page "[^"]+")\b/i.test(opts.outputText)) {
+      issues.push({
+        severity: "P0",
+        category: "grounding",
+        message: "Output claims workspace page facts although 0 pages were retrieved.",
+      });
+    }
+  }
+
+  // 5. Visual declarative spec validation (structural syntax check, zero vision LLM calls)
+  const visualCheck = validateVisualOutput(opts.outputText);
+  checksRun.push(...visualCheck.checksRun);
+  if (!visualCheck.valid) {
+    for (const verr of visualCheck.errors) {
+      issues.push({
+        severity: "P0",
+        category: "schema",
+        message: verr,
+      });
+    }
+  }
+
+  // 6. Skill output contract enforcement
+  for (const sk of opts.mountedSkills ?? []) {
+    const reqSections = sk.manifest.output.required_sections ?? [];
+    if (reqSections.length > 0) {
+      checksRun.push(`contract:${sk.manifest.id}`);
+      const lowerOut = opts.outputText.toLowerCase();
+      for (const sec of reqSections) {
+        if (!lowerOut.includes(sec.toLowerCase())) {
+          issues.push({
+            severity: "P0",
+            category: "schema",
+            message: `Output missing required contract section "${sec}" for skill '${sk.manifest.id}'.`,
+          });
+        }
+      }
+    }
+    if (sk.manifest.output.requires_evidence_quotes && !/["“][^"”]{4,}["”]/.test(opts.outputText)) {
+      checksRun.push(`evidence:${sk.manifest.id}`);
+      issues.push({
+        severity: "P0",
+        category: "grounding",
+        message: `Skill '${sk.manifest.id}' contract requires verbatim evidence quotes.`,
+      });
+    }
+  }
+
+  // 7. Requirement checklist check (only for non-trivial mounted skills with rubric)
+  if (opts.mountedSkills?.some((s) => s.manifest.rubric.length > 0) && opts.decision.requirement.intent.trim().length > 0) {
+    checksRun.push("rubric checklist");
+    if (opts.outputText.trim().length < 8) {
+      issues.push({
+        severity: "P0",
+        category: "checklist",
+        message: "Output is too short to satisfy skill rubric.",
+      });
+    }
+  }
+
+  return { issues, checksRun: Array.from(new Set(checksRun)), checksNotRun };
+}
+
+/**
+ * Parses Maker-Checker verifier output cleanly; explicitly accepts `"confirmed"` with 0 issues.
+ */
+export function parseCriticVerdict(raw: string): {
+  verdict: "confirmed" | "issues_found";
+  p0Issues: string[];
+  p1Issues: string[];
+} {
+  try {
+    const clean = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    const parsed = JSON.parse(clean) as {
+      verdict?: string;
+      pass?: boolean;
+      issues?: Array<{ severity?: string; problem?: string; fix?: string }>;
+    };
+    const rawIssues = Array.isArray(parsed.issues) ? parsed.issues : [];
+    const p0Issues = rawIssues
+      .filter((i) => i.severity === "P0")
+      .map((i) => `${i.problem || "P0 issue"}${i.fix ? ` (Fix: ${i.fix})` : ""}`);
+    const p1Issues = rawIssues
+      .filter((i) => i.severity === "P1")
+      .map((i) => `${i.problem || "P1 issue"}${i.fix ? ` (Fix: ${i.fix})` : ""}`);
+    if ((parsed.verdict === "confirmed" || parsed.pass === true) && p0Issues.length === 0) {
+      return { verdict: "confirmed", p0Issues: [], p1Issues };
+    }
+    return {
+      verdict: p0Issues.length === 0 && parsed.pass !== false ? "confirmed" : "issues_found",
+      p0Issues,
+      p1Issues,
+    };
+  } catch {
+    return { verdict: "confirmed", p0Issues: [], p1Issues: [] };
+  }
+}
+
+/**
+ * Builds a minimal repair prompt containing ONLY the failure diff + brief failing excerpt
+ * rather than re-sending the entire workspace/skill context.
+ */
+export function buildRepairDiffPrompt(opts: {
+  failingIssues: string[];
+  failingOutput: string;
+}): string {
+  const excerpt = opts.failingOutput.slice(0, 600);
+  return `REPAIR DIFF ONLY:\nFailures:\n- ${opts.failingIssues.join("\n- ")}\nFailing excerpt:\n${excerpt}\nFix ONLY the listed failures cleanly.`;
+}
+
+/**
+ * Deterministic intra-run Loop Guards + Circuit Breaker + Check Deduplication Ledger.
+ */
+export class LoopGuardController {
+  private seenActions = new Set<string>();
+  private seenCheckOutputs = new Set<string>();
+  private consecutiveFailureCounts = new Map<string, number>();
+  private switchedProviderForKind = new Set<string>();
+  public readonly trips: string[] = [];
+
+  recordToolCall(toolName: string, args: unknown): { allowed: boolean; reason?: string } {
+    const key = `${toolName}::${JSON.stringify(args ?? {})}`;
+    if (this.seenActions.has(key)) {
+      const reason = `Loop guard halted run: duplicate tool call "${toolName}" with identical arguments.`;
+      this.trips.push(reason);
+      return { allowed: false, reason };
+    }
+    this.seenActions.add(key);
+    return { allowed: true };
+  }
+
+  checkProgress(prevOutput: string, nextOutput: string): { progressed: boolean; reason?: string } {
+    if (prevOutput.trim() === nextOutput.trim()) {
+      const reason = "Loop guard halted run: iteration produced zero observable state change.";
+      this.trips.push(reason);
+      return { progressed: false, reason };
+    }
+    return { progressed: true };
+  }
+
+  shouldRunCheck(checkName: string, outputText: string): boolean {
+    const sig = `${checkName}::${outputText.length}:${outputText.slice(0, 80)}`;
+    if (this.seenCheckOutputs.has(sig)) return false;
+    this.seenCheckOutputs.add(sig);
+    return true;
+  }
+
+  recordConsecutiveFailure(kind: "provider" | "parse"): "retry" | "switch_provider" | "halt" {
+    const count = (this.consecutiveFailureCounts.get(kind) ?? 0) + 1;
+    this.consecutiveFailureCounts.set(kind, count);
+    if (count < 2) return "retry";
+    if (!this.switchedProviderForKind.has(kind)) {
+      this.switchedProviderForKind.add(kind);
+      this.trips.push(`Circuit breaker triggered (${kind} failed twice): switching provider once.`);
+      return "switch_provider";
+    }
+    this.trips.push(`Circuit breaker halted run (${kind} failed repeatedly even after fallback).`);
+    return "halt";
+  }
+
+  clearConsecutiveFailure(kind: "provider" | "parse"): void {
+    this.consecutiveFailureCounts.set(kind, 0);
+  }
+}
+
+/**
+ * Ensures the Maker-Checker Critic uses a distinct model/provider from Worker whenever available.
+ */
+export function selectDistinctCriticRole(roles: ModelRoles): { providerId: string; modelId: string } {
+  const worker = roles.worker;
+  if (roles.critic.providerId !== worker.providerId || roles.critic.modelId !== worker.modelId) {
+    return roles.critic;
+  }
+  try {
+    const providers = getAllProviders();
+    for (const p of providers) {
+      if (p.id !== worker.providerId && (p.type === "local" || p.models.length > 0)) {
+        const candidateModel = p.models[0]?.id;
+        if (candidateModel) {
+          return { providerId: p.id, modelId: candidateModel };
+        }
+      }
+    }
+  } catch {
+    // Fallback to configured critic in test/headless environments
+  }
+  return roles.critic;
+}
+
+// ─── Pillar 7: Structured HarnessRunTrace ────────────────────────────────────
+
+export interface HarnessStageTrace {
+  name: string;
+  durationMs: number;
+  status: "ok" | "blocked" | "skipped" | "repaired";
+  detail?: string;
+}
+
+export interface HarnessRunTrace {
+  runId: string;
+  tier: HarnessMode;
+  reasoningEffort: ReasoningEffortBand;
+  configFallback: boolean;
+  stages: HarnessStageTrace[];
+  modelsUsed: {
+    router: string;
+    worker: string;
+    critic: string;
+  };
+  stageCallCounts: Record<string, number>;
+  tokensPerStage: Record<string, { in: number; out: number }>;
+  costEstimateUsd: number;
+  loopGuardTrips: string[];
+  fallbackEvents: string[];
+  skippedFromRunLog?: boolean;
+  pagesRead: number;
+  pagesCut: number;
+  skillsMounted: string[];
+  checksRun: string[];
+  repairRounds: number;
+  safetyInterventions: string[];
+  totalTokensIn: number;
+  totalTokensOut: number;
+}

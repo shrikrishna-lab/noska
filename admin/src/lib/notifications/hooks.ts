@@ -194,7 +194,7 @@ export function useMarkRead() {
               n.id === id ? { ...n, status: "read" as const, read_at: now } : n
             );
           }
-          if ("data" in old && Array.isArray(old.data)) {
+          if (typeof old === "object" && "data" in old && Array.isArray(old.data)) {
             return {
               ...old,
               data: old.data.map((n: AppNotification) =>
@@ -249,7 +249,7 @@ export function useMarkUnread() {
               n.id === id ? { ...n, status: "unread" as const, read_at: null } : n
             );
           }
-          if ("data" in old && Array.isArray(old.data)) {
+          if (typeof old === "object" && "data" in old && Array.isArray(old.data)) {
             return {
               ...old,
               data: old.data.map((n: AppNotification) =>
@@ -307,7 +307,7 @@ export function useMarkAllRead() {
               n.status === "unread" ? { ...n, status: "read" as const, read_at: now } : n
             );
           }
-          if ("data" in old && Array.isArray(old.data)) {
+          if (typeof old === "object" && "data" in old && Array.isArray(old.data)) {
             return {
               ...old,
               data: old.data.map((n: AppNotification) =>
@@ -356,7 +356,7 @@ export function useArchiveNotification() {
           if (Array.isArray(old)) {
             return old.filter((n: AppNotification) => n.id !== id);
           }
-          if ("data" in old && Array.isArray(old.data)) {
+          if (typeof old === "object" && "data" in old && Array.isArray(old.data)) {
             const resp = old as { data: AppNotification[]; total: number; page_size: number };
             return {
               ...old,
@@ -410,7 +410,7 @@ export function useDeleteNotification() {
           if (Array.isArray(old)) {
             return old.filter((n: AppNotification) => n.id !== id);
           }
-          if ("data" in old && Array.isArray(old.data)) {
+          if (typeof old === "object" && "data" in old && Array.isArray(old.data)) {
             const resp = old as { data: AppNotification[]; total: number; page_size: number };
             return {
               ...old,

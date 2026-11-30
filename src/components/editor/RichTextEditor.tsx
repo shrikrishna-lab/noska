@@ -109,7 +109,30 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
   }, [isComposing]);
 
   const syncFromRichText = useCallback(() => {
-    return richTextToHtml(richText || []);
+    const spans = richText || [];
+    const isFocused = typeof document !== "undefined" && divRef.current && document.activeElement === divRef.current;
+    if (isFocused) {
+      return richTextToHtml(spans);
+    }
+    const expanded = spans.flatMap((span) => {
+      if (span && !span.code && span.text) {
+        const cleanedText = span.text.replace(/§\s*(\d+(?:\.\d+)?)/g, "Section $1");
+        const normalizedSpan = cleanedText !== span.text ? { ...span, text: cleanedText } : span;
+        if (
+          !normalizedSpan.bold &&
+          !normalizedSpan.italic &&
+          !normalizedSpan.strikethrough &&
+          !normalizedSpan.link &&
+          /(\*\*|__|\*|_|`|~~|\[[^\]]+\]\([^)]+\))/.test(normalizedSpan.text)
+        ) {
+          const parsed = markdownToRichText(normalizedSpan.text);
+          return parsed.length > 0 ? parsed : [normalizedSpan];
+        }
+        return [normalizedSpan];
+      }
+      return [span];
+    });
+    return richTextToHtml(expanded);
   }, [richText]);
 
   useLayoutEffect(() => {

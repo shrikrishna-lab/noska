@@ -1,0 +1,76 @@
+{
+  "name": "Halftone Dawn",
+  "slug": "halftone-dawn",
+  "mode": "light",
+  "palette": {
+    "bg0": "#fbf6ec",
+    "bg1": "#f1e4d1",
+    "surface": "#ffffff",
+    "text": "#1f1a17",
+    "muted": "#635950",
+    "accent": "#d9623b",
+    "link": "#9a3e22",
+    "add": "#1e7e45",
+    "remove": "#c93b33"
+  },
+  "background": {
+    "type": "linear-gradient",
+    "angle": 165,
+    "stops": [["bg0", 0], ["bg1", 100]],
+    "grain": 0.03
+  },
+  "chrome": {
+    "bubble": {
+      "bg": "surface",
+      "radius": 14,
+      "border": "rgba(31, 26, 23, 0.09)",
+      "shadow": "0 1px 3px rgba(31, 26, 23, 0.08)"
+    },
+    "input": {
+      "bg": "surface",
+      "radius": 14,
+      "border": "rgba(31, 26, 23, 0.14)"
+    },
+    "window": {
+      "radius": 18,
+      "titlebar": "translucent"
+    },
+    "font": {
+      "ui": "system-ui",
+      "mono": "ui-monospace"
+    }
+  },
+  "art": [
+    {
+      "id": "halftone-main",
+      "file": "art/halftone-main.svg",
+      "anchor": "bottom-right",
+      "size": "34%",
+      "opacity": 0.9,
+      "fade": 24,
+      "blend": "normal"
+    },
+    {
+      "id": "flecks-left",
+      "file": "art/flecks-left.svg",
+      "anchor": "bottom-left",
+      "size": "14%",
+      "opacity": 0.55,
+      "fade": 16
+    }
+  ],
+  "ansi": {
+    "black": "#1f1a17",
+    "red": "#c93b33",
+    "green": "#1e7e45",
+    "yellow": "#c88a1e",
+    "blue": "#36658c",
+    "magenta": "#9e4b73",
+    "cyan": "#2b7a78",
+    "white": "#fbf6ec"
+  },
+  "ascii_banner": [
+    "  .:*~*:._.:*  HALFTONE DAWN",
+    "  warm cream paper & terracotta dots"
+  ]
+}

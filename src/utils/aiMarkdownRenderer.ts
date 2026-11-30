@@ -38,7 +38,7 @@ function parseInline(text: string): string {
 
   // Inline code (escape content inside)
   out = out.replace(/`([^`]+)`/g, (_, code) =>
-    hold(`<code class="px-1.5 py-0.5 rounded-md bg-[var(--surface-3)] border border-[var(--border)] font-mono text-[12px] text-[var(--accent)]">${escapeHtml(code)}</code>`)
+    hold(`<code class="px-1.5 py-0.5 rounded-md bg-[#ede8df]/85 dark:bg-white/10 border border-[#e2ddd2] dark:border-white/12 font-mono text-[12px] font-medium text-[#1c1b18] dark:text-[#f4f3ef]">${escapeHtml(code)}</code>`)
   );
 
   // Images (![alt](url)) — allow https://, http://, and data:image/ URLs
