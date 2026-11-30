@@ -167,9 +167,9 @@ gw_logs*.json
 .vibe/
 .windsurf/
 .zencoder/
-agent/
-data/
-skills/
+/agent/
+/data/
+/skills/
 dev-artifacts/
 
 
