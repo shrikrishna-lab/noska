@@ -145,7 +145,7 @@ createRoot(document.getElementById("root")!).render(
          <ScrollToTop />
          <Suspense fallback={<RouteFallback />}>
          <Routes>
-          <Route path="/" element={<MarketingShell><MarketingHome /></MarketingShell>} />
+          <Route path="/" element={isDesktop() || isMobile() ? <ProductApp /> : <MarketingShell><MarketingHome /></MarketingShell>} />
           <Route path="/pricing" element={<MarketingShell><MarketingPricing /></MarketingShell>} />
           <Route path="/enterprise" element={<MarketingShell><MarketingEnterprise /></MarketingShell>} />
           <Route path="/product" element={<MarketingShell><MarketingProduct /></MarketingShell>} />
