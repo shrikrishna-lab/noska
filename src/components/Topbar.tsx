@@ -100,9 +100,9 @@ function FrostedCalendarIcon({ active = false }: { active?: boolean }) {
 
 const SPRING_TRANSITION = {
   type: "spring" as const,
-  stiffness: 460,
-  damping: 32,
-  mass: 0.8,
+  stiffness: 440,
+  damping: 34,
+  mass: 0.65,
 };
 
 const PAGE_MODES = [

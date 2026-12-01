@@ -160,8 +160,10 @@ export default function TeamSwitcher({ workspaceName, onView }: TeamSwitcherProp
             className="mt-1 space-y-2 rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#252525] p-2 shadow-xs"
           >
             <div className="flex items-center gap-1.5">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.88, rotate: -10 }}
+                transition={{ type: "spring", stiffness: 500, damping: 28 }}
                 onClick={() => {
                   const idx = TEAM_ICONS.indexOf(newIcon);
                   setNewIcon(TEAM_ICONS[(idx + 1) % TEAM_ICONS.length]);
@@ -170,7 +172,7 @@ export default function TeamSwitcher({ workspaceName, onView }: TeamSwitcherProp
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] text-sm hover:bg-black/[0.06] dark:hover:bg-white/[0.09] transition cursor-pointer"
               >
                 {newIcon}
-              </button>
+              </motion.button>
               <input
                 ref={inputRef}
                 value={newName}

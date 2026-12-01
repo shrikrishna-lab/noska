@@ -2158,7 +2158,7 @@ function NoskaSection({ title, children, defaultExpanded = true }: NoskaSectionP
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.8 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden space-y-0.5 mt-0.5"
           >
             {children}
@@ -2188,13 +2188,12 @@ function NoskaNavItem({ icon: Icon, label, subtitle, active, muted, onClick, ari
       type="button"
       aria-label={ariaLabel}
       onClick={onClick}
-      whileHover={{ x: 2 }}
       whileTap={{ scale: 0.985 }}
-      transition={{ type: "spring", stiffness: 450, damping: 32 }}
+      transition={{ type: "spring", stiffness: 460, damping: 36, mass: 0.65 }}
       onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClick?.(e); } }}
       onMouseUp={(e) => (e.currentTarget as HTMLButtonElement).blur()}
       className={`flex ${compact ? "text-[10.5px]" : ""} w-full items-center gap-2 rounded-lg px-2 text-left outline-none relative transition-colors duration-150 cursor-pointer select-none ${active
-        ? "text-neutral-900 dark:text-white font-medium bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.03] dark:border-white/[0.06] shadow-2xs"
+        ? "text-neutral-900 dark:text-white font-medium"
         : muted
           ? "text-neutral-400 dark:text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
           : "text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.035] dark:hover:bg-white/[0.05]"
@@ -2207,6 +2206,13 @@ function NoskaNavItem({ icon: Icon, label, subtitle, active, muted, onClick, ari
         paddingBottom: "var(--sidebar-row-py, 2px)",
       }}
     >
+      {active && (
+        <motion.span
+          layoutId="sidebar-active-pill"
+          transition={{ type: "spring", stiffness: 460, damping: 36, mass: 0.65 }}
+          className="absolute inset-0 rounded-lg bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.03] dark:border-white/[0.06] pointer-events-none"
+        />
+      )}
       <Icon size={compact ? 12 : 13.5} className={`shrink-0 z-10 transition-colors duration-150 ${active ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`} />
       <span className="min-w-0 flex-1 z-10 relative">
         <span className={`block truncate ${active ? "font-medium" : "font-normal"}`}>{label}</span>
