@@ -503,7 +503,16 @@ function renderBlockCore(
   }
   if (block.type === "video") {
     const [videoWidth, setVideoWidth] = React.useState(block.videoWidth || null);
+    const [finalizing, setFinalizing] = React.useState(false);
     const vidRef = React.useRef(null);
+    const isDraftVideo = block.videoStatus === "draft";
+    const isGeneratingVideo = block.videoStatus === "generating";
+
+    // Pillar 5: Unapproved draft videos are never shown on published/shared/locked views.
+    if ((isDraftVideo || isGeneratingVideo) && isLocked) {
+      return null;
+    }
+
     const handleVidResize = (dir) => (e) => {
       e.preventDefault();
       const startX = e.clientX;
@@ -542,13 +551,73 @@ function renderBlockCore(
               onMouseDown={handleVidResize('corner')}>
               <GripHorizontal size={12} className="absolute -bottom-0.5 -right-0.5 text-white drop-shadow" />
             </div>
+            {isDraftVideo && (
+              <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white border border-white/15">
+                <span>DRAFT</span>
+                {block.videoJob?.resolution && <span className="text-white/60">· {block.videoJob.resolution}</span>}
+              </div>
+            )}
             {!isLocked && (
-              <div className="absolute top-2 right-2 opacity-0 group-hover/video:opacity-100 transition flex gap-1">
+              <div className="absolute top-2 right-2 opacity-0 group-hover/video:opacity-100 transition flex items-center gap-1.5">
+                {isDraftVideo && block.videoJob && (
+                  <button
+                    type="button"
+                    disabled={finalizing}
+                    onClick={async () => {
+                      setFinalizing(true);
+                      try {
+                        const { approveAndFinalizeVideo, pollHiggsfieldJob } = await import("../../lib/connections/higgsfield");
+                        const { VIDEO_GENERATION_CATALOG } = await import("../../lib/harness/capabilities");
+                        const modelCap =
+                          VIDEO_GENERATION_CATALOG.find((m) => m.modelId === block.videoJob.model) ??
+                          VIDEO_GENERATION_CATALOG[0];
+                        const submitted = await approveAndFinalizeVideo({
+                          approved: true,
+                          draftRequestId: block.videoJob.requestId,
+                          model: modelCap,
+                          prompt: block.videoJob.prompt,
+                          durationSec: block.videoJob.durationSec,
+                          blockId: block.id,
+                        });
+                        onPatch({
+                          videoStatus: "generating",
+                          videoJob: { ...block.videoJob, requestId: submitted.request_id, statusUrl: submitted.status_url, cancelUrl: submitted.cancel_url },
+                        });
+                        const done = await pollHiggsfieldJob({
+                          requestId: submitted.request_id,
+                          statusUrl: submitted.status_url,
+                          model: modelCap.modelId,
+                          prompt: block.videoJob.prompt,
+                          durationSec: block.videoJob.durationSec,
+                          resolution: "1080p",
+                          isDraft: false,
+                        });
+                        if (done.status === "completed" && done.storage_url) {
+                          onPatch({
+                            text: done.storage_url,
+                            videoStatus: "finalized",
+                            videoJob: {
+                              ...block.videoJob,
+                              resolution: "1080p",
+                              costUsd: done.cost_usd,
+                              creditsUsed: done.credits_used,
+                            },
+                          });
+                        }
+                      } finally {
+                        setFinalizing(false);
+                      }
+                    }}
+                    className="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-black hover:bg-neutral-200 transition disabled:opacity-50"
+                  >
+                    {finalizing ? "Finalizing…" : "Approve & Finalize 1080p"}
+                  </button>
+                )}
                 <input
                   type="text"
                   value={block.text}
                   onChange={(e) => onPatch({ text: e.target.value })}
-                  className="w-48 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] text-[var(--text)] outline-none"
+                  className="w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] text-[var(--text)] outline-none"
                   placeholder="Video URL..."
                 />
                 <button

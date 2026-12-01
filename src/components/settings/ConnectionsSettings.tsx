@@ -175,10 +175,15 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
 
   const handleManualTokenSubmit = async () => {
     if (!showTokenModal || !tokenInput.trim()) return;
+    const trimmed = tokenInput.trim();
+    if (showTokenModal.id === "higgsfield" && !/^[^:\s]+:[^:\s]+$/.test(trimmed)) {
+      onToast?.("Higgsfield credentials must be in KEY_ID:KEY_SECRET format.");
+      return;
+    }
     try {
       await ConnectionsService.connectManualToken({
         providerId: showTokenModal.id,
-        token: tokenInput.trim(),
+        token: trimmed,
         label: tokenLabel.trim() || undefined,
       });
       onToast?.(`Connected to ${showTokenModal.name}!`);
@@ -484,7 +489,9 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
             </div>
 
             <p className="text-xs text-[#706c64] dark:text-white/60 leading-relaxed">
-              Paste your Personal Access Token (PAT) or API Key. Tokens are stored encrypted with AES-256 and never exposed.
+              {showTokenModal.id === "higgsfield"
+                ? "Enter your Higgsfield API credentials in KEY_ID:KEY_SECRET format (HF_CREDENTIALS). Stored encrypted server-side and never exposed to the browser."
+                : "Paste your Personal Access Token (PAT) or API Key. Tokens are stored encrypted with AES-256 and never exposed."}
             </p>
 
             <div className="space-y-3">
@@ -500,12 +507,14 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
               </div>
 
               <div>
-                <label className="block text-[10px] font-semibold text-[#706c64] dark:text-white/60 mb-1">Token / API Key</label>
+                <label className="block text-[10px] font-semibold text-[#706c64] dark:text-white/60 mb-1">
+                  {showTokenModal.id === "higgsfield" ? "Higgsfield Credentials (KEY_ID:KEY_SECRET)" : "Token / API Key"}
+                </label>
                 <input
                   type="password"
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Paste token..."
+                  placeholder={showTokenModal.id === "higgsfield" ? "KEY_ID:KEY_SECRET" : "Paste token..."}
                   className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] px-3.5 py-2 text-xs font-mono text-[#1c1b18] dark:text-white placeholder-[#a09c94] outline-none focus:border-[#1c1b18] dark:focus:border-white/40 transition"
                 />
               </div>

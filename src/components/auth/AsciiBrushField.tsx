@@ -314,7 +314,6 @@ export default function AsciiBrushField({
       aria-hidden="true"
       className={className}
       style={{
-        position: "relative",
         overflow: "hidden",
         pointerEvents: "none",
         ...style,

@@ -490,6 +490,34 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
     status: "live",
     websiteUrl: "https://sentry.io",
   },
+  {
+    id: "higgsfield",
+    slug: "higgsfield",
+    name: "Higgsfield",
+    description: "BYOK AI video generation (Kling 4.0, Seedance 2.5, LTX-2.5) for image-to-video and page-outline storyboards.",
+    category: "Design",
+    icon: "higgsfield",
+    brandColor: "#111110",
+    aliases: ["video", "ai video", "kling", "seedance", "ltx", "storyboard", "higgsfield", "byok"],
+    capabilities: {
+      oauth: false,
+      token: true,
+      multiAccount: false,
+      linkPreview: false,
+      linkMention: false,
+      search: false,
+      actions: true,
+      webhooks: false,
+      syncedDatabase: false,
+    },
+    authModes: ["token"],
+    permissions: [
+      "Submit, poll, finalize, and cancel video generation jobs using your own API key",
+      "Store generated MP4/MOV previews and finalized clips in your Noska media storage",
+    ],
+    status: "live",
+    websiteUrl: "https://open.higgsfield.ai",
+  },
 ];
 
 export const CATEGORIES: ProviderCategory[] = [

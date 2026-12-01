@@ -243,6 +243,15 @@ function MiniBlock({ block, depth }: PreviewBlock) {
         </div>
       );
     case "video":
+      if (block.videoStatus === "draft" || block.videoStatus === "generating" || block.videoStatus === "cancelled") {
+        return null;
+      }
+      return (
+        <div style={indent} className="flex items-center gap-1.5 text-[14px] leading-snug text-[var(--text-secondary)]">
+          <Terminal size={13} className="shrink-0 text-[var(--muted)]" />
+          <span className="truncate flex-1">{btext(block) || "video"}</span>
+        </div>
+      );
     case "audio":
     case "file":
     case "mermaid":

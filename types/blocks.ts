@@ -53,6 +53,19 @@ export interface BaseBlock {
   width?: number | string;
   height?: number | string;
   align?: "left" | "center" | "right" | "full";
+  videoStatus?: "draft" | "finalized" | "generating" | "cancelled" | "failed";
+  videoJob?: {
+    requestId: string;
+    model: string;
+    prompt: string;
+    durationSec: number;
+    resolution: string;
+    statusUrl?: string;
+    cancelUrl?: string;
+    costUsd?: number;
+    creditsUsed?: number;
+    errorMessage?: string;
+  };
   [key: string]: unknown;
 }
 

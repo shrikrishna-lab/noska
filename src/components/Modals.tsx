@@ -17,7 +17,6 @@ import {
   saveStoredTheme,
 } from "../lib/themeStudio";
 import { ThemeStudioLayers } from "./ThemeStudioLayers";
-import { loadDesignSettings, saveDesignSettings, type DesignSettings } from "../lib/designSkill";
 import {
   HOME_GREETING_STORAGE_KEYS,
   loadHomeGreetingSetting,
@@ -572,7 +571,6 @@ export function SettingsModal({
               <div className="space-y-0.5">
                 {[
                   { id: "General", label: "General", icon: Settings },
-                  { id: "Design", label: "Design", icon: Sparkles },
                   { id: "Workspaces", label: "Workspaces", icon: Layers },
                   { id: "Notifications", label: "Notifications", icon: Mail },
                   // Widgets moved to Space
@@ -1521,16 +1519,6 @@ export function SettingsModal({
                 )}
               </div>
             </div>
-          )}
-
-
-          {tab === "Design" && (
-            <DesignSettingsSection
-              onToast={(msg) => {
-                setSaveStatus(msg);
-                setTimeout(() => setSaveStatus(""), 3000);
-              }}
-            />
           )}
 
           {(tab === "Customization" || tab === "Sidebar") && (
@@ -3603,101 +3591,3 @@ function ThemesSettingsSection({ onToast }: { onToast: (msg: string) => void }) 
 }
 
 
-function DesignSettingsSection({ onToast }: { onToast: (msg: string) => void }) {
-  const [settings, setSettings] = useState<DesignSettings>(() => loadDesignSettings());
-
-  const update = (next: DesignSettings) => {
-    setSettings(next);
-    saveDesignSettings(next);
-  };
-
-  const dialMeta: Array<{
-    key: keyof DesignSettings["dials"];
-    label: string;
-    low: string;
-    high: string;
-  }> = [
-    { key: "variance", label: "Design Variance", low: "1 · Symmetric", high: "10 · Editorial" },
-    { key: "motion", label: "Motion Intensity", low: "1 · Static", high: "10 · Choreographed" },
-    { key: "density", label: "Visual Density", low: "1 · Airy", high: "10 · Cockpit" },
-  ];
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-semibold text-[#1c1b18] dark:text-foreground">Design-Skill</h3>
-          <p className="text-xs text-[#6f6b63] dark:text-muted-foreground mt-0.5">
-            Controls Noska AI&apos;s UI design workflow, dials, and accessibility/anti-slop checks.
-          </p>
-        </div>
-        <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
-          <input
-            type="checkbox"
-            checked={settings.enabled}
-            onChange={(e) => {
-              update({ ...settings, enabled: e.target.checked });
-              onToast(e.target.checked ? "Design-Skill enabled" : "Design-Skill disabled");
-            }}
-            className="rounded border-black/20"
-          />
-          <span>Enabled</span>
-        </label>
-      </div>
-
-      <div className="space-y-4 rounded-xl border border-[#e6e1d7] dark:border-white/10 bg-[#faf8f4] dark:bg-white/5 p-4">
-        {dialMeta.map((dial) => (
-          <div key={dial.key} className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#1c1b18] dark:text-foreground">{dial.label}</span>
-              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-black/5 dark:bg-white/10">
-                {settings.dials[dial.key]} / 10
-              </span>
-            </div>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              value={settings.dials[dial.key]}
-              onChange={(e) =>
-                update({
-                  ...settings,
-                  dials: { ...settings.dials, [dial.key]: Number(e.target.value) },
-                })
-              }
-              className="w-full accent-[#1c1b18] dark:accent-white cursor-pointer"
-            />
-            <div className="flex justify-between text-[10px] text-[#6f6b63] dark:text-muted-foreground">
-              <span>{dial.low}</span>
-              <span>{dial.high}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e1d7] dark:border-white/10 p-4">
-        <div className="text-xs space-y-0.5">
-          <div className="font-semibold text-[#1c1b18] dark:text-foreground">Skill Definition</div>
-          <code className="text-[11px] text-[#6f6b63] dark:text-muted-foreground">
-            .noska/skills/design-skill/SKILL.md
-          </code>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              navigator.clipboard?.writeText("/design system");
-            } catch {
-              // ignore clipboard errors
-            }
-            window.dispatchEvent(new CustomEvent("noska:design-command", { detail: "/design system" }));
-            onToast("Copied '/design system' — paste in AI Space to generate DESIGN.md");
-          }}
-          className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1c1b18] text-white dark:bg-white dark:text-black hover:opacity-90 transition cursor-pointer"
-        >
-          Generate DESIGN.md
-        </button>
-      </div>
-    </div>
-  );
-}

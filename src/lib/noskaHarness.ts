@@ -967,4 +967,85 @@ export interface HarnessRunTrace {
   safetyInterventions: string[];
   totalTokensIn: number;
   totalTokensOut: number;
+  videoJobs?: VideoJobTelemetry[];
+}
+
+export interface VideoJobTelemetry {
+  requestId: string;
+  prompt: string;
+  model: string;
+  durationSec: number;
+  resolution: string;
+  status: string;
+  isDraft: boolean;
+  pollAttempts: number;
+  costUsd?: number;
+  creditsUsed?: number;
+}
+
+export interface VideoTierPolicy {
+  tier: HarnessMode;
+  draftOnly: boolean;
+  allowFinalize1080p: boolean;
+  allowStoryboard: boolean;
+  maxVariantsPerClip: number;
+  maxAttempts: number;
+  maxPollAttempts: number;
+  maxPollWallClockMs: number;
+}
+
+/** Pillar 12 + Pillar 10D video generation policy by tier. */
+export function resolveVideoTierPolicy(tier: HarnessMode): VideoTierPolicy {
+  if (tier === "fast") {
+    return {
+      tier,
+      draftOnly: true,
+      allowFinalize1080p: false,
+      allowStoryboard: false,
+      maxVariantsPerClip: 1,
+      maxAttempts: 1,
+      maxPollAttempts: 24,
+      maxPollWallClockMs: 180_000,
+    };
+  }
+  if (tier === "max") {
+    return {
+      tier,
+      draftOnly: false,
+      allowFinalize1080p: true,
+      allowStoryboard: true,
+      maxVariantsPerClip: 2,
+      maxAttempts: 2,
+      maxPollAttempts: 40,
+      maxPollWallClockMs: 300_000,
+    };
+  }
+  return {
+    tier: "balanced",
+    draftOnly: false,
+    allowFinalize1080p: true,
+    allowStoryboard: true,
+    maxVariantsPerClip: 1,
+    maxAttempts: 1,
+    maxPollAttempts: 36,
+    maxPollWallClockMs: 240_000,
+  };
+}
+
+/** Records a video job into HarnessRunTrace (masking any accidental secret pattern). */
+export function recordVideoJobInTrace(
+  trace: HarnessRunTrace,
+  job: VideoJobTelemetry,
+): HarnessRunTrace {
+  const sanitized: VideoJobTelemetry = {
+    ...job,
+    prompt: maskSecrets(job.prompt).masked,
+  };
+  const nextJobs = [...(trace.videoJobs ?? []), sanitized];
+  const addedUsd = typeof job.costUsd === "number" && Number.isFinite(job.costUsd) ? job.costUsd : 0;
+  return {
+    ...trace,
+    videoJobs: nextJobs,
+    costEstimateUsd: Math.round((trace.costEstimateUsd + addedUsd) * 10_000) / 10_000,
+  };
 }

@@ -11,6 +11,7 @@ export type HarnessCapability =
   | "longContext"
   | "vision"
   | "imageGeneration"
+  | "videoGeneration"
   | "embeddings"
   | "audio"
   | "reasoning";
@@ -141,6 +142,7 @@ export function buildCapabilityRegistry(): ProviderCapabilityEntry[] {
           longContext: m.ctx >= 100_000,
           vision: Boolean(m.caps?.vision || /vision|gpt-4o|gpt-5|gemini|claude|llava/i.test(idLower)),
           imageGeneration: supportsImageGeneration(p.id, m.id, m.caps?.imageGeneration),
+          videoGeneration: false,
           embeddings: /embed|text-embedding/i.test(idLower),
           audio: Boolean(m.caps?.audio || /whisper|audio|realtime/i.test(idLower)),
           reasoning: Boolean(m.caps?.reasoning ?? detectModelSupportsReasoning(p.id, m.id)),
@@ -165,6 +167,12 @@ export function resolveCapabilityRoute(
       return {
         ok: false,
         error: "No image provider configured. Add an image-capable provider/model instead of fabricating image output.",
+      };
+    }
+    if (capability === "videoGeneration") {
+      return {
+        ok: false,
+        error: "Higgsfield key missing or invalid — add it in Settings → Connectors.",
       };
     }
     return {
@@ -203,4 +211,118 @@ export class CapabilityFallbackTracker {
     this.events.push(`Fallback(${capability}): ${failedProviderId} -> ${alt.providerId}/${alt.modelId}`);
     return alt;
   }
+}
+
+export interface VideoModelCapability {
+  modelId:
+    | "kling-video/v4.0/image-to-video"
+    | "bytedance/seedance-2.5/image-to-video"
+    | "kling-video/v4.0/reference-to-video"
+    | "minimax/h3-lite/reference-to-video"
+    | "lightricks/ltx-2.5/image-to-video/fast";
+  providerId: "higgsfield";
+  mode: "image-to-video" | "reference-to-video";
+  supportsAudio: boolean;
+  supportsCameraMove: boolean;
+  supportsDraftFlag: boolean;
+  finalizeEndpoint?: "bytedance/seedance-2.5/finalize-draft";
+  minDurationSec: number;
+  maxDurationSec: number;
+  resolutions: Array<"480p" | "720p" | "1080p">;
+  /** Estimated USD/sec from open.higgsfield.ai list pricing; runtime API cost wins when reported. */
+  estimatedUsdPerSec?: number;
+}
+
+export const VIDEO_GENERATION_CATALOG: VideoModelCapability[] = [
+  {
+    modelId: "kling-video/v4.0/image-to-video",
+    providerId: "higgsfield",
+    mode: "image-to-video",
+    supportsAudio: false,
+    supportsCameraMove: false,
+    supportsDraftFlag: false,
+    minDurationSec: 3,
+    maxDurationSec: 30,
+    resolutions: ["720p", "1080p"],
+    estimatedUsdPerSec: 0.063,
+  },
+  {
+    modelId: "bytedance/seedance-2.5/image-to-video",
+    providerId: "higgsfield",
+    mode: "image-to-video",
+    supportsAudio: true,
+    supportsCameraMove: false,
+    supportsDraftFlag: true,
+    finalizeEndpoint: "bytedance/seedance-2.5/finalize-draft",
+    minDurationSec: 4,
+    maxDurationSec: 30,
+    resolutions: ["480p", "720p", "1080p"],
+    estimatedUsdPerSec: 0.118,
+  },
+  {
+    modelId: "lightricks/ltx-2.5/image-to-video/fast",
+    providerId: "higgsfield",
+    mode: "image-to-video",
+    supportsAudio: true,
+    supportsCameraMove: true,
+    supportsDraftFlag: false,
+    minDurationSec: 6,
+    maxDurationSec: 10,
+    resolutions: ["720p", "1080p"],
+  },
+  {
+    modelId: "kling-video/v4.0/reference-to-video",
+    providerId: "higgsfield",
+    mode: "reference-to-video",
+    supportsAudio: false,
+    supportsCameraMove: false,
+    supportsDraftFlag: false,
+    minDurationSec: 3,
+    maxDurationSec: 30,
+    resolutions: ["720p", "1080p"],
+    estimatedUsdPerSec: 0.063,
+  },
+  {
+    modelId: "minimax/h3-lite/reference-to-video",
+    providerId: "higgsfield",
+    mode: "reference-to-video",
+    supportsAudio: false,
+    supportsCameraMove: false,
+    supportsDraftFlag: false,
+    minDurationSec: 4,
+    maxDurationSec: 15,
+    resolutions: ["480p", "720p"],
+  },
+];
+
+/**
+ * Routes a video-generation request by capability (never hardcoded model names in callers).
+ */
+export function resolveVideoModelByCapability(opts: {
+  mode: "image-to-video" | "reference-to-video";
+  wantsAudio?: boolean;
+  wantsCameraMove?: boolean;
+  preferCheapest?: boolean;
+}): VideoModelCapability {
+  const candidates = VIDEO_GENERATION_CATALOG.filter((m) => m.mode === opts.mode);
+  if (opts.mode === "image-to-video") {
+    if (opts.wantsCameraMove) {
+      const cam = candidates.find((m) => m.supportsCameraMove);
+      if (cam) return cam;
+    }
+    if (opts.wantsAudio) {
+      const audio = candidates.find((m) => m.supportsAudio && m.supportsDraftFlag) ?? candidates.find((m) => m.supportsAudio);
+      if (audio) return audio;
+    }
+    if (opts.preferCheapest) {
+      const sorted = [...candidates].sort((a, b) => (a.estimatedUsdPerSec ?? 99) - (b.estimatedUsdPerSec ?? 99));
+      if (sorted[0]) return sorted[0];
+    }
+    return candidates[0];
+  }
+  if (opts.preferCheapest) {
+    const lite = candidates.find((m) => m.modelId === "minimax/h3-lite/reference-to-video");
+    if (lite) return lite;
+  }
+  return candidates[0];
 }
