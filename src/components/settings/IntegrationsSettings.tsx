@@ -182,6 +182,13 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
   // Ecosystem ids whose connector has no live gateway catalog row yet
   const [unavailableIds, setUnavailableIds] = useState<string[]>([]);
 
+  // Inline form state for pinned Custom MCP Server section
+  const [customMcpUrl, setCustomMcpUrl] = useState("");
+  const [customMcpToken, setCustomMcpToken] = useState("");
+  const [customMcpLabel, setCustomMcpLabel] = useState("");
+  const [customMcpBusy, setCustomMcpBusy] = useState(false);
+  const [customMcpError, setCustomMcpError] = useState<string | null>(null);
+
   // Reload connections and connectors
   const reloadData = useCallback(async () => {
     try {
@@ -331,10 +338,14 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
     }
   };
 
+  // Pinned connectors (e.g. Custom MCP Server) render in their own top section, never in the grid below.
+  const pinnedConnectors = useMemo(() => connectors.filter((c) => c.isPinned), [connectors]);
+
   // Filter connectors
   const filteredConnectors = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
     return connectors.filter((c) => {
+      if (c.isPinned) return false;
       // Category filter
       if (selectedCategory === "Recommended") {
         if (!c.isRecommended) return false;
@@ -508,6 +519,138 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
+
+      {/* ── Pinned Connector Section (Custom MCP Server at Top) ─── */}
+      {pinnedConnectors.map((pinned) => {
+        const pinnedConn = connections.find((co) => co.providerId === pinned.id && co.status === "connected");
+        const handlePinnedConnect = async (e: React.FormEvent) => {
+          e.preventDefault();
+          const urlVal = customMcpUrl.trim();
+          if (!/^https:\/\//i.test(urlVal)) {
+            setCustomMcpError("Enter a valid https:// MCP server URL.");
+            return;
+          }
+          setCustomMcpBusy(true);
+          setCustomMcpError(null);
+          try {
+            await ecosystemManager.connectEcosystem(pinned.id, "token", {
+              token: customMcpToken.trim(),
+              label: customMcpLabel.trim() || undefined,
+              serverUrl: urlVal,
+            });
+            onToast?.(`Connected to ${customMcpLabel.trim() || pinned.name}!`);
+            setCustomMcpUrl("");
+            setCustomMcpToken("");
+            setCustomMcpLabel("");
+            await reloadData();
+          } catch (err: any) {
+            setCustomMcpError(err?.message || "Could not connect to MCP server.");
+          } finally {
+            setCustomMcpBusy(false);
+          }
+        };
+
+        return (
+          <section
+            key={pinned.id}
+            data-testid={`pinned-connector-${pinned.id}`}
+            className="mb-6 rounded-2xl border border-[#e8e4db] bg-white p-5 shadow-2xs space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <EcosystemLogo id={pinned.id} name={pinned.name} size="md" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-serif text-base font-medium text-[#1c1b18]">{pinned.name}</h2>
+                    <span className="rounded-full bg-[#f4efe6] px-2 py-0.5 text-[10px] font-medium text-[#57534e]">
+                      Pinned
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#57534e] mt-0.5">
+                    Connect any remote MCP server by HTTPS URL and optional bearer token. Its tools become available to Noska AI automatically.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handlePinnedConnect} className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 items-end">
+              <div className="sm:col-span-5">
+                <label className="block text-[10px] font-semibold text-[#78716c] mb-1">Server URL</label>
+                <input
+                  type="url"
+                  required
+                  value={customMcpUrl}
+                  onChange={(e) => setCustomMcpUrl(e.target.value)}
+                  placeholder="https://your-mcp-server.example.com/mcp"
+                  className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3 py-2 text-xs text-[#1c1b18] placeholder-[#a8a29e] outline-none focus:border-[#1c1b18] transition"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[10px] font-semibold text-[#78716c] mb-1">Bearer token (optional)</label>
+                <input
+                  type="password"
+                  value={customMcpToken}
+                  onChange={(e) => setCustomMcpToken(e.target.value)}
+                  placeholder="Bearer token..."
+                  className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3 py-2 text-xs font-mono text-[#1c1b18] placeholder-[#a8a29e] outline-none focus:border-[#1c1b18] transition"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] font-semibold text-[#78716c] mb-1">Label (optional)</label>
+                <input
+                  type="text"
+                  value={customMcpLabel}
+                  onChange={(e) => setCustomMcpLabel(e.target.value)}
+                  placeholder="e.g. Internal"
+                  className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3 py-2 text-xs text-[#1c1b18] placeholder-[#a8a29e] outline-none focus:border-[#1c1b18] transition"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  disabled={customMcpBusy || !customMcpUrl.trim()}
+                  className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-[#1c1b18] px-3.5 py-2 text-xs font-medium text-white shadow-xs hover:bg-[#33312e] disabled:opacity-50 transition cursor-pointer"
+                >
+                  {customMcpBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
+                  <span>{customMcpBusy ? "Connecting..." : "Connect"}</span>
+                </button>
+              </div>
+            </form>
+
+            {customMcpError && (
+              <p className="text-xs text-red-600" role="alert">
+                {customMcpError}
+              </p>
+            )}
+
+            {pinnedConn && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs text-[#1c1b18]">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <span className="font-semibold">{pinnedConn.displayName || pinnedConn.accountUsername || "Connected MCP Server"}</span>
+                  <span className="text-[#78716c]">· {Object.values(pinnedConn.services).filter((s) => s.enabled).length} tools enabled</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedConnectorForManage(pinned)}
+                    className="rounded-lg border border-[#e8e4db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1c1b18] hover:bg-[#f4efe6] transition cursor-pointer"
+                  >
+                    Manage
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDisconnect(pinned.id, pinned.name)}
+                    className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
+                  >
+                    Disconnect
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })}
 
       {/* ── Modern Ecosystem Cards Grid (Responsive 3-Column) ───── */}
       {loading ? (
@@ -764,8 +907,8 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
           (p) =>
             !catalogSlugs.has(p.slug.toLowerCase()) &&
             !catalogSlugs.has(p.id.toLowerCase()) &&
-            !ecosystemManager.isGatewaySlugLive(p.slug) &&
-            !ecosystemManager.isGatewaySlugLive(p.id),
+            (p.status === "coming_soon" ||
+              (!ecosystemManager.isGatewaySlugLive(p.slug) && !ecosystemManager.isGatewaySlugLive(p.id))),
         );
         if (extras.length === 0) return null;
         return (
@@ -790,7 +933,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         Soon
                       </span>
                     </div>
-                    <p className="truncate text-[11px] text-[#78716c]">{p.description}</p>
+                    <p className="truncate text-[11px] text-[#78716c]">{p.comingSoonReason || p.description}</p>
                   </div>
                 </div>
               ))}

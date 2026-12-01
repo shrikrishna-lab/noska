@@ -64,6 +64,7 @@ export function normalizeBrandKey(id?: string, name?: string): string {
   if (raw.includes("zapier") || raw.includes("zap") || raw.includes("nla")) return "zapier";
   if (raw.includes("make") || raw.includes("integromat") || raw.includes("scenario")) return "make";
   if (raw.includes("n8n") || raw.includes("workflow")) return "n8n";
+  if (raw.includes("higgsfield")) return "higgsfield";
 
   if (raw.includes("mcp") || raw.includes("custom") || raw.includes("plug") || raw.includes("tool")) return "custom-mcp";
 
@@ -476,21 +477,48 @@ export function BrandIcon({
         </svg>
       );
 
+    case "higgsfield":
+      return (
+        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Higgsfield"} className={className} fill="currentColor">
+          <path d="M4 3.5h4.2v6.6h7.6V3.5H20v17h-4.2v-6.7H8.2v6.7H4v-17Z" />
+          <circle cx="12" cy="12" r="1.6" fill="#A3E635" />
+        </svg>
+      );
+
     case "custom-mcp":
+      return (
+        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Custom MCP Server"} className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22v-5" />
+          <path d="M9 8V2" />
+          <path d="M15 8V2" />
+          <path d="M18 8v5a6 6 0 0 1-12 0V8Z" />
+        </svg>
+      );
+
     default:
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || id || "Custom MCP"} className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+        <svg viewBox="0 0 24 24" role="img" aria-label={name || id || "Integration"} className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" strokeOpacity="0.35" />
           <circle cx="12" cy="12" r="3" fill="currentColor" fillOpacity="0.2" />
         </svg>
       );
   }
 }
 
+const KNOWN_BRAND_KEYS = new Set([
+  "google", "google-workspace", "gmail", "googledrive", "googlecalendar", "googledocs", "googlesheets",
+  "microsoft", "outlook", "onedrive", "sharepoint", "teams",
+  "atlassian", "jira", "confluence", "trello", "bitbucket",
+  "github", "gitlab", "vercel", "supabase", "cloudflare", "posthog", "sentry",
+  "slack", "discord", "zoom", "notion", "linear", "clickup", "asana", "figma",
+  "dropbox", "box", "airtable", "hubspot", "salesforce", "intercom", "zendesk",
+  "stripe", "shopify", "zapier", "make", "n8n", "higgsfield", "custom-mcp",
+]);
+
 /**
  * Returns true if the brand has a recognized vector logo in the registry.
  */
 export function hasBrandIcon(id?: string, name?: string): boolean {
   const brand = normalizeBrandKey(id, name);
-  return brand.length > 0;
+  return KNOWN_BRAND_KEYS.has(brand);
 }

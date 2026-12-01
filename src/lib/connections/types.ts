@@ -81,6 +81,8 @@ export interface EcosystemConnectorDefinition {
   websiteUrl?: string;
   docsUrl?: string;
   isRecommended?: boolean;
+  /** Data-driven flag: renders this connector as a dedicated pinned section at the top of IntegrationsSettings instead of in the grid below. */
+  isPinned?: boolean;
 }
 
 export interface ConnectionServiceState {
@@ -154,6 +156,7 @@ export interface IntegrationProviderDefinition {
   permissions: string[];
   detailedScopes?: ProviderPermissionScope[];
   status: "live" | "available" | "coming_soon";
+  comingSoonReason?: string;
   websiteUrl?: string;
   docsUrl?: string;
 }
