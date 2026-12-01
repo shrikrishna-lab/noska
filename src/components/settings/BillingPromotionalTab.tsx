@@ -47,7 +47,10 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
     return () => { cancelled = true; };
   }, []);
 
-  const referralOrigin = typeof window !== "undefined" ? window.location.origin : "https://www.noska.me";
+  const referralOrigin =
+    typeof window !== "undefined" && /^https?:\/\//i.test(window.location.origin) && !/tauri\.localhost/i.test(window.location.origin)
+      ? window.location.origin
+      : "https://www.noska.me";
   const referralLink = referral ? `${referralOrigin}/?ref=${referral.code}` : "";
 
   const showMsg = (msg: string) => {
