@@ -59,9 +59,9 @@ describe("MarketingShell", () => {
     expect(screen.queryByTestId("app-root")).toBeNull();
   });
 
-  it("web + signed out: shows the landing page", () => {
+  it("web + signed out: shows the landing page", async () => {
     renderAt("/");
-    expect(screen.getByTestId("marketing-layout")).toBeTruthy();
+    expect(await screen.findByTestId("marketing-layout")).toBeTruthy();
     expect(screen.getByText("landing-body")).toBeTruthy();
   });
 
