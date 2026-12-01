@@ -68,7 +68,12 @@ Deno.serve(async (req: Request) => {
     case "user.updated": {
       const clerkId = data.id as string
       const emailAddresses = data.email_addresses as Array<Record<string, unknown>> | undefined
-      const email = emailAddresses?.[0]?.email_address as string | undefined
+      const primaryEmailId = data.primary_email_address_id as string | undefined
+      const primaryEmailObj =
+        emailAddresses?.find((e) => e.id === primaryEmailId) ??
+        emailAddresses?.find((e) => (e.verification as { status?: string } | undefined)?.status === "verified") ??
+        emailAddresses?.[0]
+      const email = primaryEmailObj?.email_address as string | undefined
       const firstName = (data.first_name as string) ?? ""
       const lastName = (data.last_name as string) ?? ""
       const name = `${firstName} ${lastName}`.trim() || (data.username as string) || "Workspace User"
@@ -187,6 +192,15 @@ Deno.serve(async (req: Request) => {
       const { error } = await supabase
         .from("user_profiles")
         .upsert(profilePayload, { onConflict: "user_id" })
+
+      // Provider-agnostic one-email = one-account guard: if this Clerk login
+      // mapped to an existing canonical user, ensure no duplicate profile row
+      // remains for the alias Clerk ID.
+      if (targetUserId !== clerkId) {
+        try {
+          await supabase.from("user_profiles").delete().eq("user_id", clerkId)
+        } catch {}
+      }
 
       if (error) {
         console.error("Error upserting user profile:", error)
