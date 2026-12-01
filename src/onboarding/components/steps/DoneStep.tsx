@@ -3,11 +3,12 @@ import { motion } from "framer-motion";
 import { Check, ArrowRight, Loader2 } from "lucide-react";
 import { C } from "../../theme";
 import { useOnboarding } from "../../hooks/useOnboarding";
+import { OnboardingIcon } from "../OnboardingIcon";
 
 const QUICK_ACTIONS = [
-  { icon: "📝", label: "Write a page" },
-  { icon: "📊", label: "Build a view" },
-  { icon: "🔌", label: "Connect MCP" },
+  { icon: "notebook", label: "Write a page" },
+  { icon: "kanban", label: "Build a view" },
+  { icon: "zap", label: "Connect MCP" },
 ];
 
 export default function DoneStep() {
@@ -38,10 +39,10 @@ export default function DoneStep() {
           transition={{ type: "spring", stiffness: 360, damping: 20 }}
         >
           <div
-            className="w-[78px] h-[78px] rounded-2xl flex items-center justify-center text-3xl"
+            className="w-[78px] h-[78px] rounded-2xl flex items-center justify-center text-[#181714]"
             style={{ background: C.beige, border: `2px solid ${C.beigeDark}`, boxShadow: "0 14px 34px rgba(24,23,20,0.12)" }}
           >
-            {form.workspaceIcon}
+            <OnboardingIcon name={form.workspaceIcon} size={34} />
           </div>
           <motion.div
             initial={{ scale: 0 }}
@@ -95,7 +96,7 @@ export default function DoneStep() {
               className="flex flex-col items-center gap-2 px-3 py-3.5 rounded-2xl"
               style={{ background: "#fff", border: `1px solid ${C.border}` }}
             >
-              <span className="text-xl">{icon}</span>
+              <span className="flex items-center justify-center text-[#181714]"><OnboardingIcon name={icon} size={18} /></span>
               <span className="text-xs font-medium leading-tight" style={{ color: C.text }}>{label}</span>
             </motion.div>
           ))}

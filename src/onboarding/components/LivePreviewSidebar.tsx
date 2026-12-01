@@ -4,6 +4,7 @@ import { FileText, Search, Plus, Check, Users, Sparkles, Lock } from "lucide-rea
 import { C } from "../theme";
 import { useOnboarding } from "../hooks/useOnboarding";
 import { previewPagesFor } from "../services/onboardingService";
+import { OnboardingIcon } from "./OnboardingIcon";
 
 const NoskaLogo = "/logo-256.webp";
 
@@ -87,10 +88,10 @@ export default function LivePreviewSidebar({ step }: { step: number }) {
           >
             <div className="flex items-center gap-2 min-w-0">
               <div
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 text-[#181714]"
                 style={{ background: C.beige, border: `1px solid ${C.beigeDark}` }}
               >
-                {form.workspaceIcon || <img src={NoskaLogo} alt="Noska" className="w-4 h-4" />}
+                <OnboardingIcon name={form.workspaceIcon} size={15} />
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold truncate" style={{ color: C.text }}>{wsName}</p>

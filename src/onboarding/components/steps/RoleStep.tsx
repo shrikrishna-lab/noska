@@ -5,6 +5,7 @@ import { C } from "../../theme";
 import { ROLES, USE_CASES } from "../../data";
 import { useOnboarding } from "../../hooks/useOnboarding";
 import { PrimaryBtn, SecondaryBtn } from "../Buttons";
+import { OnboardingIcon } from "../OnboardingIcon";
 
 export default function RoleStep() {
   const { form, setFormField, next, back } = useOnboarding();
@@ -89,7 +90,9 @@ export default function RoleStep() {
                   >
                     {on && <Check size={10} strokeWidth={3.5} className="text-white" />}
                   </div>
-                  <span className="text-base leading-none">{uc.icon}</span>
+                  <span className="flex items-center justify-center text-[#5c564b]">
+                    <OnboardingIcon name={uc.icon} size={16} />
+                  </span>
                   <span style={{ color: C.text, fontWeight: on ? 600 : 400 }}>{uc.label}</span>
                 </motion.button>
               );

@@ -6,6 +6,7 @@ import { WORKSPACE_ICONS } from "../../data";
 import { useOnboarding } from "../../hooks/useOnboarding";
 import { PrimaryBtn, SecondaryBtn } from "../Buttons";
 import FieldInput from "../FieldInput";
+import { OnboardingIcon } from "../OnboardingIcon";
 
 export default function WorkspaceStep() {
   const { form, setFormField, next, back } = useOnboarding();
@@ -41,11 +42,11 @@ export default function WorkspaceStep() {
           whileHover={{ scale: 1.08, rotate: -4 }}
           whileTap={{ scale: 0.94 }}
           onClick={() => setShowPicker((v) => !v)}
-          className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 cursor-pointer"
+          className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer text-[#181714]"
           style={{ background: C.beige, border: `1.5px solid ${C.beigeDark}` }}
           title="Change workspace icon"
         >
-          {form.workspaceIcon}
+          <OnboardingIcon name={form.workspaceIcon} size={22} />
         </motion.button>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-mono uppercase tracking-wider" style={{ color: C.accent }}>
@@ -83,13 +84,13 @@ export default function WorkspaceStep() {
                   whileHover={{ scale: 1.15 }}
                   whileTap={{ scale: 0.92 }}
                   onClick={() => { setFormField("workspaceIcon", icon); setShowPicker(false); }}
-                  className="w-10 h-10 flex items-center justify-center text-xl rounded-xl cursor-pointer"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl cursor-pointer text-[#181714]"
                   style={{
                     background: form.workspaceIcon === icon ? C.beige : C.gray,
                     border: form.workspaceIcon === icon ? `1.5px solid ${C.beigeDark}` : "1.5px solid transparent",
                   }}
                 >
-                  {icon}
+                  <OnboardingIcon name={icon} size={18} />
                 </motion.button>
               ))}
             </motion.div>

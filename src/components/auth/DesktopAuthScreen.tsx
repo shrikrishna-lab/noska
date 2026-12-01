@@ -185,17 +185,95 @@ export default function DesktopAuthScreen() {
     );
   }
 
-  // Idle — QuickLink single entry point.
+  // Idle — QuickLink single entry point with architectural //noska/ ASCII visual.
+  const asciiGlyphs = ["//noska/", "[::]", "<workspace>", "{sync}", "[+]", "///", "0xN0"];
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] px-6 select-none overflow-hidden">
+    <div className="relative min-h-screen flex items-center justify-center bg-[#f4f5f7] px-6 select-none overflow-hidden">
+      {/* Architectural diagonal hairlines (inspired by clean geometric grid) */}
+      <svg
+        aria-hidden
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-45"
+        preserveAspectRatio="none"
+      >
+        <line x1="18%" y1="0%" x2="36%" y2="100%" stroke="#cbd5e1" strokeWidth="1" />
+        <line x1="68%" y1="0%" x2="86%" y2="100%" stroke="#cbd5e1" strokeWidth="1" />
+        <line x1="0%" y1="54%" x2="100%" y2="54%" stroke="#cbd5e1" strokeWidth="1" />
+      </svg>
+
+      {/* Floating minimal architectural blocks */}
+      <motion.div
+        aria-hidden
+        animate={{ y: [0, -8, 0], x: [0, 3, 0] }}
+        transition={{ repeat: Infinity, duration: 6.5, ease: "easeInOut" }}
+        className="pointer-events-none absolute top-[14%] left-[12%] hidden sm:flex flex-col gap-0.5"
+      >
+        <span className="h-3.5 w-3.5 rounded-[2px] bg-amber-400 shadow-sm" />
+        <span className="ml-3.5 h-3.5 w-3.5 rounded-[2px] bg-orange-500 shadow-sm" />
+      </motion.div>
+
+      <motion.div
+        aria-hidden
+        animate={{ y: [0, 7, 0] }}
+        transition={{ repeat: Infinity, duration: 7.2, ease: "easeInOut" }}
+        className="pointer-events-none absolute bottom-[18%] left-[24%] hidden sm:grid grid-cols-2 gap-0.5"
+      >
+        <span className="h-3.5 w-3.5 rounded-[2px] bg-teal-400 shadow-sm" />
+        <span className="h-3.5 w-3.5 rounded-[2px] bg-transparent" />
+        <span className="h-3.5 w-3.5 rounded-[2px] bg-teal-500 shadow-sm" />
+        <span className="h-3.5 w-3.5 rounded-[2px] bg-emerald-700 shadow-sm" />
+      </motion.div>
+
+      <motion.div
+        aria-hidden
+        animate={{ y: [0, -6, 0] }}
+        transition={{ repeat: Infinity, duration: 5.8, ease: "easeInOut" }}
+        className="pointer-events-none absolute top-[24%] right-[16%] hidden sm:flex flex-col items-end gap-0.5"
+      >
+        <span className="h-10 w-3 rounded-[2px] bg-slate-800 shadow-sm" />
+        <span className="h-3.5 w-3.5 rounded-[2px] bg-teal-400 shadow-sm" />
+      </motion.div>
+
+      <motion.div
+        aria-hidden
+        animate={{ x: [0, -6, 0] }}
+        transition={{ repeat: Infinity, duration: 6.8, ease: "easeInOut" }}
+        className="pointer-events-none absolute bottom-[14%] right-[12%] hidden sm:flex items-center gap-0.5"
+      >
+        <span className="h-3.5 w-3.5 rounded-[2px] bg-violet-400 shadow-sm" />
+        <span className="h-3.5 w-12 rounded-[2px] bg-violet-600 shadow-sm" />
+      </motion.div>
+
       <motion.div
         initial={{ opacity: 0, y: 14, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ type: "spring", stiffness: 160, damping: 22 }}
-        className="w-full max-w-[360px] flex flex-col items-center"
+        className="relative z-10 w-full max-w-[400px] flex flex-col items-center"
         data-testid="desktop-auth-idle"
       >
-        <div className="w-16 h-16 mb-7 bg-white border border-slate-200/80 flex items-center justify-center p-3.5 shrink-0 rounded-2xl shadow-lg">
+        {/* Architectural //noska/ ASCII header */}
+        <div className="mb-6 flex flex-col items-center">
+          <div className="relative flex items-center gap-1.5 font-mono text-2xl sm:text-3xl font-bold tracking-tight text-slate-400/90">
+            <span className="text-slate-300 font-light">//</span>
+            <span className="text-slate-700">noska</span>
+            <span className="inline-block h-6 w-2 rounded-[2px] bg-violet-500/85 align-middle" />
+            <span className="inline-block h-4 w-2 rounded-[2px] bg-teal-400/90 align-middle -ml-0.5" />
+            <span className="text-slate-300 font-light">/</span>
+          </div>
+          <div className="mt-2 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase overflow-hidden">
+            {asciiGlyphs.map((g, idx) => (
+              <motion.span
+                key={g}
+                animate={{ opacity: [0.35, 0.9, 0.35] }}
+                transition={{ repeat: Infinity, duration: 3.2, delay: idx * 0.35, ease: "easeInOut" }}
+              >
+                {g}
+              </motion.span>
+            ))}
+          </div>
+        </div>
+
+        <div className="w-14 h-14 mb-5 bg-white border border-slate-200/80 flex items-center justify-center p-3 shrink-0 rounded-2xl shadow-md">
           <img
             src="/logo-256.webp"
             alt="Noska Logo"
@@ -204,7 +282,7 @@ export default function DesktopAuthScreen() {
         </div>
 
         <h1 className="text-2xl font-bold text-slate-900 text-center">Welcome to Noska</h1>
-        <p className="text-sm text-slate-500 mt-2 text-center">
+        <p className="text-sm text-slate-500 mt-1.5 text-center">
           Sign in to continue to your workspace.
         </p>
 
@@ -212,10 +290,10 @@ export default function DesktopAuthScreen() {
           type="button"
           onClick={() => void startBrowserAuth("web")}
           disabled={(status as string) === "starting"}
-          className="w-full h-11 mt-9 rounded-[8px] bg-slate-800 text-white font-semibold text-xs hover:bg-slate-700 transition-all duration-150 disabled:opacity-40 shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
+          className="w-full max-w-[340px] h-11 mt-8 rounded-[8px] bg-slate-900 text-white font-semibold text-xs hover:bg-slate-800 active:scale-[0.99] transition-all duration-150 disabled:opacity-40 shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 cursor-pointer"
         >
           {(status as string) === "starting" ? "Opening browser…" : "Continue with Web"}
-      </button>
+        </button>
 
         {devBypass && (
         <button
