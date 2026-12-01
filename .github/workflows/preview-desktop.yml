@@ -1,0 +1,165 @@
+# Noska Desktop — Dev / Preview build channel (test before prod).
+#
+# Triggered manually (`workflow_dispatch`) or on push to `preview/*` branches.
+# NEVER triggers on `desktop-v*` tags, NEVER writes `latest.json`, and NEVER
+# publishes a stable release. Produces signed Windows (.msi + .exe) installers
+# stamped with a `-dev.<run_number>` version and publishes them as a GitHub
+# pre-release in `shrikrishna-lab/noska-desktop-releases`.
+
+name: Desktop Preview
+
+on:
+  push:
+    branches:
+      - "preview/*"
+  workflow_dispatch:
+    inputs:
+      suffix:
+        description: "Prerelease suffix (e.g. dev or preview)"
+        required: false
+        default: "dev"
+
+concurrency:
+  group: desktop-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Run affected and core test suites
+        run: >-
+          npx vitest --run
+          src/test/themeStudio.test.ts
+          src/test/noskaGuard.test.ts
+          src/test/routerV2.test.ts
+          src/test/assistantToolExecution.test.ts
+          src/test/skillsV2.test.ts
+          src/test/noskaStudio.test.ts
+          src/test/designSkill.test.ts
+          src/test/noskaHarness.test.ts
+          src/test/noskaHarnessEval.test.ts
+
+      - name: Stamp preview version (build-time only)
+        id: ver
+        shell: bash
+        run: |
+          SUFFIX="${{ github.event.inputs.suffix || 'dev' }}"
+          SUFFIX="${SUFFIX//[^a-zA-Z0-9]/}"
+          [ -z "$SUFFIX" ] && SUFFIX="dev"
+          BASE_VERSION=$(node -e "console.log(require('./src-tauri/tauri.conf.json').version.split('-')[0])")
+          PREVIEW_VERSION="${BASE_VERSION}-${SUFFIX}.${{ github.run_number }}"
+          node -e "
+            const fs = require('fs');
+            const v = process.argv[1];
+            const conf = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+            conf.version = v;
+            fs.writeFileSync('src-tauri/tauri.conf.json', JSON.stringify(conf, null, 2) + '\n');
+            let cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8');
+            cargo = cargo.replace(/^version\s*=\s*\"[^\"]+\"/m, 'version = \"' + v + '\"');
+            fs.writeFileSync('src-tauri/Cargo.toml', cargo);
+          " "$PREVIEW_VERSION"
+          echo "preview_version=$PREVIEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=desktop-v$PREVIEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build desktop frontend bundle
+        env:
+          VITE_APP_VERSION: ${{ steps.ver.outputs.tag }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+        run: npm run build:desktop
+
+      - name: Build Windows preview installers (.msi + .exe)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VITE_APP_VERSION: ${{ steps.ver.outputs.tag }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+        run: npx tauri build --bundles msi,nsis
+
+      - name: Collect installers (exclude latest.json)
+        shell: bash
+        run: |
+          mkdir -p dist-preview
+          find src-tauri/target/release/bundle/msi -maxdepth 1 -name '*.msi' -exec cp {} dist-preview/ \;
+          find src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*-setup.exe' -exec cp {} dist-preview/ \;
+          ls -la dist-preview
+
+      - name: Publish GitHub pre-release (never touches latest.json)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        shell: bash
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER="${{ steps.ver.outputs.preview_version }}"
+          SHA="${{ steps.ver.outputs.commit }}"
+          printf '%s\n' \
+            "**PREVIEW — for testing only.**" \
+            "This build does **not** update \`latest.json\` and does **not** touch the stable updater channel." \
+            "" \
+            "- Commit: \`$SHA\`" \
+            "- Version: \`$VER\`" \
+            "" \
+            "### How to install" \
+            "Download the \`.msi\` (or \`-setup.exe\`) from the Assets section below and run it." \
+            > /tmp/PREVIEW-NOTES.md
+          if gh release view "$TAG" --repo shrikrishna-lab/noska-desktop-releases > /dev/null 2>&1; then
+            gh release upload "$TAG" --repo shrikrishna-lab/noska-desktop-releases --clobber dist-preview/*
+          else
+            gh release create "$TAG" dist-preview/* \
+              --repo shrikrishna-lab/noska-desktop-releases \
+              --prerelease \
+              --title "Noska Desktop Preview v$VER" \
+              --notes-file /tmp/PREVIEW-NOTES.md
+          fi
+
+      - name: Write run summary
+        shell: bash
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER="${{ steps.ver.outputs.preview_version }}"
+          SHA="${{ steps.ver.outputs.commit }}"
+          {
+            echo "## Noska Desktop Preview v${VER}"
+            echo ""
+            echo "- **Pre-release URL:** https://github.com/shrikrishna-lab/noska-desktop-releases/releases/tag/${TAG}"
+            echo "- **How to install:** Open the pre-release link above, download the \`.msi\` (or \`-setup.exe\`) asset, and install it locally."
+            echo "- **Stable channel:** Untouched (\`latest.json\` was not modified)."
+            echo ""
+            echo "### Promote to Prod (only after manual verification)"
+            echo "Tag the exact tested commit (\`${SHA}\`) with the stable version tag and push it:"
+            echo "\`\`\`bash"
+            echo "git tag desktop-v<stable_version> ${SHA} && git push origin desktop-v<stable_version>"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
