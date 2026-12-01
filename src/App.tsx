@@ -27,6 +27,10 @@ import { AIProvider, useAI } from "./contexts/AIContext";
 import { TabProvider, useTabs } from "./contexts/TabContext";
 import { WorkspaceTabBar } from "./components/tabs/WorkspaceTabBar";
 import { Confetti, Toast, VoiceFloatingIndicator } from "./components/ui";
+import OfflineStatusPill from "./components/OfflineStatusPill";
+import { installReloadDiagnostics } from "./lib/reloadDiagnostics";
+import { idbCachePages } from "./lib/offlineDb";
+import { fetchStarterKits, applyStarterKit } from "./lib/starterKits";
 import { InfoCardBanner } from "./components/InfoCardBanner";
 import { ReleaseNotesModal } from "./components/ReleaseNotesModal";
 import { useReleaseNotes } from "./hooks/useReleaseNotes";
@@ -318,6 +322,16 @@ function AppContent() {
       else setSaveState("Saved");
     });
   }, [setSaveState]);
+
+  useEffect(() => {
+    installReloadDiagnostics();
+  }, []);
+
+  useEffect(() => {
+    if (pages.length > 0) {
+      void idbCachePages(pages);
+    }
+  }, [pages]);
 
   // A share link can point at a page this user cannot open. Resolved here —
   // immediately after useWorkspace() and therefore before the URL-sync effect
@@ -1592,7 +1606,28 @@ function AppContent() {
   const handleFinalize = useCallback(async (formData: OnboardingFormData): Promise<OnboardingPagePreview[]> => {
     const result: Page[] = [];
     if (formData.template) {
-      result.push(starterPageForTemplate(formData.template) as unknown as Page);
+      let appliedFromDb = false;
+      if (currentUserId && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+        try {
+          const kits = await fetchStarterKits();
+          const matched = kits.find((k) => k.slug === formData.template);
+          if (matched) {
+            const dbPages = await applyStarterKit(matched, {
+              userId: currentUserId,
+              workspaceId: activeWorkspaceId ?? null,
+            });
+            if (dbPages.length > 0) {
+              result.push(...dbPages);
+              appliedFromDb = true;
+            }
+          }
+        } catch {
+          // Fall back to client-side starter page if offline or RPC unavailable
+        }
+      }
+      if (!appliedFromDb) {
+        result.push(starterPageForTemplate(formData.template) as unknown as Page);
+      }
     }
     // "Bring your notes" onboarding step: staged imports become real pages
     // alongside the template starter. Blocks were already parsed + restamped
@@ -1624,7 +1659,7 @@ function AppContent() {
       });
     }
     return result as unknown as OnboardingPagePreview[];
-  }, []);
+  }, [currentUserId, activeWorkspaceId]);
 
   // Onboarding complete — set pages directly in state, persist async
   const handleOnboardingComplete = useCallback(async (formData: OnboardingFormData, starterPages: OnboardingPagePreview[]) => {
@@ -3938,6 +3973,7 @@ function AppContent() {
           <AnimatePresence>
             {toast && <Toast message={toast} onDone={() => setToast("")} />}
           </AnimatePresence>
+          <OfflineStatusPill />
           <VoiceFloatingIndicator />
           {needsUsernameClaim && currentUserId && !isMobile() && (
             <ClaimUsernameModal

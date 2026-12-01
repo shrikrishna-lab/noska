@@ -42,6 +42,12 @@ import {
   WorldClockWidget,
   AmbientSoundscapesWidget,
 } from "./widgets/system";
+import {
+  AppleAnalogClockWidget,
+  TimeZoneScrubberWidget,
+  AppearanceGlassWidget,
+  PlannerSplitGlassWidget,
+} from "./widgets/appleGlass";
 import { IntegrationsHubWidget } from "./widgets/integrations";
 import {
   StreakTrackerWidget,
@@ -735,6 +741,50 @@ const DEFINITIONS: WidgetDefinition[] = [
     defaultSize: "small",
     enabledByDefault: false,
     component: IntegrationsHubWidget,
+  },
+  {
+    id: "apple-analog-clock",
+    name: "Precision Analog Clock",
+    description: "Frosted Apple-style analog & digital timepiece.",
+    category: "system",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium"],
+    defaultSize: "small",
+    enabledByDefault: true,
+    component: AppleAnalogClockWidget,
+  },
+  {
+    id: "timezone-scrubber",
+    name: "Time Zone Scrubber",
+    description: "Compare time zones with an interactive hour scrubber.",
+    category: "system",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium"],
+    defaultSize: "small",
+    enabledByDefault: false,
+    component: TimeZoneScrubberWidget,
+  },
+  {
+    id: "appearance-widget",
+    name: "Appearance Switch",
+    description: "Toggle Day & Night mode directly from your Space.",
+    category: "system",
+    widgetClass: "native",
+    supportedSizes: ["small"],
+    defaultSize: "small",
+    enabledByDefault: false,
+    component: AppearanceGlassWidget,
+  },
+  {
+    id: "planner-split-glass",
+    name: "Planner & Clock",
+    description: "Split frosted glass calendar, tasks, and live clock.",
+    category: "productivity",
+    widgetClass: "native",
+    supportedSizes: ["medium", "large"],
+    defaultSize: "medium",
+    enabledByDefault: false,
+    component: PlannerSplitGlassWidget,
   },
 ];
 

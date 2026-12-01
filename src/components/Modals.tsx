@@ -81,7 +81,7 @@ const VoiceCustomizationSettings = React.lazy(() => import("./settings/VoiceCust
 const NoskaAISettings = React.lazy(() => import("./settings/NoskaAISettings"));
 const ShortcutsSettings = React.lazy(() => import("./ShortcutsSettings"));
 const BillingPromotionalTab = React.lazy(() => import("./settings/BillingPromotionalTab").then(m => ({ default: m.BillingPromotionalTab })));
-const WidgetsSettings = React.lazy(() => import("./settings/WidgetsSettings"));
+// Widgets moved to Space (Home); keep deep-link redirect instead of Settings tab.
 import NotificationSettings from "../features/notifications/Settings";
 const SidebarCustomizer = React.lazy(() => import("./customization/SidebarCustomizer"));
 import { PageIcon } from "./PageIcon";
@@ -575,7 +575,7 @@ export function SettingsModal({
                   { id: "Design", label: "Design", icon: Sparkles },
                   { id: "Workspaces", label: "Workspaces", icon: Layers },
                   { id: "Notifications", label: "Notifications", icon: Mail },
-                  { id: "Widgets", label: "Widgets & Home Screen", icon: LayoutGrid },
+                  // Widgets moved to Space
                   { id: "Shortcuts", label: "Shortcuts", icon: Keyboard },
                   { id: "Voice & Dictation", label: "Voice & Dictation", icon: Mic },
                   { id: "Noska AI", label: "Noska AI", icon: Sparkles },
@@ -660,7 +660,20 @@ export function SettingsModal({
               <React.Suspense fallback={<div className="py-12 text-center text-xs text-[#8c887f]">Loading...</div>}>
               {tab === "Notifications" && <NotificationSettings />}
               {tab === "Widgets" && (
-                <WidgetsSettings onToast={(msg) => setSaveStatus(msg)} />
+                <div className="py-12 text-center space-y-3">
+                  <p className="text-sm font-semibold text-neutral-900 dark:text-white">Widgets moved to your Space</p>
+                  <p className="text-xs text-neutral-500">Manage, add, and configure widgets directly from Home.</p>
+                  <button
+                    onClick={() => {
+                      onClose();
+                      window.dispatchEvent(new CustomEvent("noska:open-widget-picker"));
+                      window.dispatchEvent(new CustomEvent("noska:toast", { detail: "Widgets moved here — manage them from your Space." }));
+                    }}
+                    className="rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 px-4 py-1.5 text-xs font-medium cursor-pointer"
+                  >
+                    Open Space Widget Picker
+                  </button>
+                </div>
               )}
 
               {tab === "Billing" && (

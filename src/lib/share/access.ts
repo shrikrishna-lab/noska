@@ -185,6 +185,51 @@ export async function revokeCollaborator(pageId: string, userId: string): Promis
   if (error) throw new Error(messageOf(error));
 }
 
+export interface BlockedUserRow {
+  id: string;
+  blocked_user_id: string;
+  blocked_username: string | null;
+  reason: string | null;
+  created_at: string;
+}
+
+export async function fetchAllAccessRequestsForOwner(): Promise<AccessRequest[]> {
+  const { data, error } = await (supabase.from as any)("page_access_requests")
+    .select("id,page_id,requester_user_id,requester_username,message,role_requested,status,created_at,responded_at,decision_reason")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(messageOf(error));
+  return (data ?? []) as AccessRequest[];
+}
+
+export async function fetchBlockedUsers(): Promise<BlockedUserRow[]> {
+  const { data, error } = await (supabase.from as any)("owner_blocked_users")
+    .select("id,blocked_user_id,blocked_username,reason,created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(messageOf(error));
+  return (data ?? []) as BlockedUserRow[];
+}
+
+export async function blockWorkspaceUser(
+  blockedUserId: string,
+  blockedUsername?: string | null,
+  reason?: string | null,
+): Promise<void> {
+  const { error } = await (supabase.rpc as any)("block_workspace_user", {
+    p_blocked_user_id: blockedUserId,
+    p_blocked_username: blockedUsername ?? null,
+    p_reason: reason?.trim() ? reason.trim() : null,
+  });
+  if (error) throw new Error(messageOf(error));
+}
+
+export async function unblockWorkspaceUser(blockedUserId: string): Promise<void> {
+  const { error } = await (supabase.rpc as any)("unblock_workspace_user", {
+    p_blocked_user_id: blockedUserId,
+  });
+  if (error) throw new Error(messageOf(error));
+}
+
 /** Owner-only by way of the `pages_guard_link_access` trigger. */
 export async function setPageLinkAccess(pageId: string, access: LinkAccess): Promise<void> {
   const { error } = await supabase

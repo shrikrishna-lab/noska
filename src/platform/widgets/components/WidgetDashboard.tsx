@@ -33,6 +33,7 @@ import { GlobalFilterProvider, useGlobalFilters } from "../data/globalFilters";
 import { getWidgetDefinition, registerCustomWidgets } from "../registry";
 import { customWidgetRegistryId, fetchUserWidgets } from "../customWidgets";
 import { ProviderSyncManager } from "../providers/syncManager";
+import { supabase } from "../../../lib/supabase";
 import type { WidgetInstance, WidgetRuntimeContext } from "../types";
 import type { Page } from "../../../lib/supabaseService";
 
@@ -243,6 +244,21 @@ function DashboardBody({ ctx }: { ctx: WidgetRuntimeContext }) {
       return 0;
     }
   })();
+
+  React.useEffect(() => {
+    const openPicker = () => setPickerOpen(true);
+    window.addEventListener("noska:open-widget-picker", openPicker);
+    const ch = supabase
+      .channel("widget_catalog_live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "widget_catalog" }, () => {
+        window.dispatchEvent(new CustomEvent("noska:widget-catalog-updated"));
+      })
+      .subscribe();
+    return () => {
+      window.removeEventListener("noska:open-widget-picker", openPicker);
+      void supabase.removeChannel(ch);
+    };
+  }, []);
 
   return (
     <div className="space-y-4 pb-8 select-none font-sans">

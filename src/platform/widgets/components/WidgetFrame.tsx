@@ -213,8 +213,11 @@ export function WidgetFrame({
 }) {
   if (!definition) {
     return (
-      <div className="flex h-32 items-center justify-center rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] text-xs text-neutral-400">
-        Widget unavailable
+      <div className="flex h-32 flex-col items-center justify-center gap-1 rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white/70 dark:bg-[#17181c]/70 backdrop-blur-2xl text-xs text-neutral-500">
+        <span>Removed by admin</span>
+        <button onClick={onRemove} className="text-[11px] underline hover:text-neutral-900 dark:hover:text-white cursor-pointer">
+          Dismiss
+        </button>
       </div>
     );
   }
@@ -233,7 +236,7 @@ export function WidgetFrame({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.94, y: 4 }}
       transition={{ type: "spring", stiffness: 450, damping: 32 }}
-      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#e3dfd5] dark:border-white/[0.09] bg-[#faf8f4]/95 dark:bg-[#16171a]/95 backdrop-blur-xl shadow-[0_6px_24px_-6px_rgba(28,27,24,0.08)] dark:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.42)] transition-shadow duration-200 hover:shadow-[0_12px_30px_-8px_rgba(28,27,24,0.14)] dark:hover:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.55)] hover:border-[#d5d0c4] dark:hover:border-white/[0.16] [contain:content] transform-gpu ${
+      className={`group relative flex flex-col overflow-hidden rounded-[24px] border border-white/70 dark:border-white/[0.1] bg-white/75 dark:bg-[#17181c]/75 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_10px_30px_-8px_rgba(18,18,24,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_34px_-8px_rgba(0,0,0,0.55)] transition-shadow duration-200 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_38px_-10px_rgba(18,18,24,0.16)] dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_16px_40px_-10px_rgba(0,0,0,0.65)] [contain:content] transform-gpu ${
         SIZE_CLASS[instance.size]
       } ${dragging ? "opacity-60 ring-2 ring-[#1c1b18]/25 dark:ring-white/30 scale-[0.98]" : ""}`}
       aria-label={definition.name}

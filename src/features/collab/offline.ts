@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import { uid } from '../../utils/blockModel';
 import type { Block } from '../../../types/blocks';
+import { idbReadOutbox, idbReplaceOutbox, type OutboxMutation } from '../../lib/offlineDb';
 
 interface PendingMutation {
   id: string;
@@ -33,6 +34,12 @@ class OfflineManager {
 
   constructor() {
     this.loadQueue();
+    void idbReadOutbox().then((rows) => {
+      if (rows.length > 0 && this.queue.length === 0) {
+        this.queue = rows;
+        this.syncListeners.forEach(cb => cb(this.queue.length));
+      }
+    });
     window.addEventListener('online', () => this.handleOnline());
     window.addEventListener('offline', () => this.handleOffline());
   }
@@ -47,9 +54,12 @@ class OfflineManager {
   }
 
   private saveQueue(): void {
+    void idbReplaceOutbox(this.queue as unknown as OutboxMutation[]);
     try {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(this.queue));
-    } catch { /* quota exceeded — silently drop oldest */ }
+    } catch {
+      // IndexedDB remains the durable outbox even if localStorage quota is full
+    }
   }
 
   private handleOnline(): void {

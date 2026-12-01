@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNotificationPlatform } from "../features/notifications/Provider";
 import { requestNotificationOpen } from "../features/notifications/navigation";
 import { isArchived, isUnread, type NotificationRecord } from "../features/notifications/types";
+import AccessRequestInbox from "./collab/AccessRequestInbox";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CalendarDays,
@@ -6165,7 +6166,7 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
             {
               icon: Users,
               title: "Multiplayer co-editing",
-              desc: "Live presence, cursors, and versioned sync across every shared page.",
+              desc: "Live presence, activity log, and versioned sync across every shared page.",
             },
             {
               icon: MessageSquare,
@@ -6193,6 +6194,8 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
             );
           })}
         </div>
+
+        <AccessRequestInbox />
 
         {/* Shared Documents List */}
         <div className="space-y-4">
