@@ -76,7 +76,11 @@ export default function DesktopAuthPage() {
   // When already signed in on the web before clicking "Continue with Web",
   // let the user confirm "Continue as <account>" or "Use a different account"
   // instead of silently hijacking an existing browser session.
-  const [confirmedAccount, setConfirmedAccount] = useState(() => Boolean(oauthReturn || initialProvider));
+  // Note: desktop's initial launch passes `provider=web` — only OAuth provider
+  // returns (`provider=google|apple|github|microsoft` or `?code=...`) skip confirmation.
+  const [confirmedAccount, setConfirmedAccount] = useState(
+    () => Boolean(oauthReturn || (initialProvider && initialProvider !== "web")),
+  );
 
   const oauthHandled = useRef(false);
   const attached = useRef(false);
