@@ -48,18 +48,8 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
-      - name: Run affected and core test suites
-        run: >-
-          npx vitest --run
-          src/test/themeStudio.test.ts
-          src/test/noskaGuard.test.ts
-          src/test/routerV2.test.ts
-          src/test/assistantToolExecution.test.ts
-          src/test/skillsV2.test.ts
-          src/test/noskaStudio.test.ts
-          src/test/designSkill.test.ts
-          src/test/noskaHarness.test.ts
-          src/test/noskaHarnessEval.test.ts
+      - name: Run tests
+        run: npm test
 
       - name: Stamp preview version (build-time only)
         id: ver
