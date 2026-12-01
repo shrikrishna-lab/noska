@@ -216,15 +216,16 @@ pub fn run() {
 
         builder = builder.manage(spaces::SpacesState::default());
 
-        // Persist size and position only for the main hub window. Exclude MAXIMIZED
-        // and DECORATIONS so the custom borderless titlebar stays clean, and filter
-        // out widget-* windows which manage their own layout in spaces-layout.json.
+        // Persist size, position, and maximized state for the main hub window.
+        // Exclude DECORATIONS so the custom borderless titlebar stays clean, and
+        // filter out widget-* windows which manage their own layout.
         builder = builder.plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_filter(|label| label == "main")
                 .with_state_flags(
                     tauri_plugin_window_state::StateFlags::SIZE
-                        | tauri_plugin_window_state::StateFlags::POSITION,
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
                 )
                 .build()
         )
@@ -292,10 +293,11 @@ pub fn run() {
                     if size.width < 500 || size.height < 400 {
                         let _ = win.unmaximize();
                         let _ = win.set_size(tauri::LogicalSize::new(1280.0, 800.0));
-                        let _ = win.center();
-                        let _ = win.show();
-                        let _ = win.set_focus();
                     }
+                    let _ = win.center();
+                    let _ = win.maximize();
+                    let _ = win.show();
+                    let _ = win.set_focus();
                 }
                 desktop_lifecycle::apply_launch_visibility(app.handle());
             }

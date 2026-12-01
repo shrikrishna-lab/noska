@@ -19,6 +19,7 @@
         "minWidth": 940,
         "minHeight": 600,
         "center": true,
+        "maximized": true,
         "dragDropEnabled": false,
         "decorations": false,
         "shadow": true
