@@ -30,6 +30,7 @@ export type SidebarThemePreset =
   | "frost-titanium"
   | "cosmic-aurora"
   // Soft Smooth Solids
+  | "notion-minimal"
   | "solid-alabaster"
   | "solid-bisque"
   | "solid-oatmeal"
@@ -165,19 +166,19 @@ export interface SidebarCustomizationConfig {
 }
 
 export const DEFAULT_SIDEBAR_CUSTOMIZATION: SidebarCustomizationConfig = {
-  themePreset: "liquid-glass",
-  customBgLight: "linear-gradient(135deg, rgba(246, 246, 250, 0.94) 0%, rgba(255, 255, 255, 0.98) 50%, rgba(242, 243, 248, 0.94) 100%)",
-  customBgDark: "linear-gradient(135deg, rgba(24, 25, 30, 0.94) 0%, rgba(19, 20, 24, 0.98) 50%, rgba(26, 27, 33, 0.94) 100%)",
-  customBorderLight: "rgba(0, 0, 0, 0.08)",
-  customBorderDark: "rgba(255, 255, 255, 0.12)",
-  accentColor: "#C8A97E",
-  activePillColor: "#ffffff",
-  radius: "apple-curved",
-  blur: "deep",
+  themePreset: "notion-minimal",
+  customBgLight: "#F7F7F5",
+  customBgDark: "#191919",
+  customBorderLight: "rgba(55, 53, 47, 0.09)",
+  customBorderDark: "rgba(255, 255, 255, 0.09)",
+  accentColor: "#37352F",
+  activePillColor: "#EFEFEE",
+  radius: "subtle",
+  blur: "soft",
   density: "compact",
   texture: "clean",
-  specularBezel: true,
-  glowEffect: true,
+  specularBezel: false,
+  glowEffect: false,
 
   showQuickNav: true,
   quickTabs: {
@@ -192,10 +193,10 @@ export const DEFAULT_SIDEBAR_CUSTOMIZATION: SidebarCustomizationConfig = {
 
   sectionOrder: [
     "workspace",
-    "company",
     "favorites",
     "recents",
     "privateDocs",
+    "company",
     "teams",
     "sharedSpace",
     "intelligence",
@@ -239,7 +240,7 @@ export const DEFAULT_SIDEBAR_CUSTOMIZATION: SidebarCustomizationConfig = {
   },
 
   showNewCreationButton: true,
-  newCreationColor: "amber-gold",
+  newCreationColor: "monochrome",
   showMoreButton: true,
   showUserInfoCard: true
 };
@@ -381,6 +382,18 @@ export const SIDEBAR_THEME_PRESETS: ThemePresetDefinition[] = [
   },
 
   // ─── SOFT SMOOTH SOLIDS (Zero glare, clean flat luxury) ───
+  {
+    id: "notion-minimal",
+    name: "Notion Minimal",
+    type: "solid",
+    description: "Crisp Notion-inspired neutral surface with quiet contrast and effortless readability",
+    bgLight: "#F7F7F5",
+    bgDark: "#191919",
+    accent: "#37352F",
+    borderLight: "rgba(55, 53, 47, 0.09)",
+    borderDark: "rgba(255, 255, 255, 0.09)",
+    previewGradient: "linear-gradient(135deg, #F7F7F5 0%, #EFEFEE 100%)"
+  },
   {
     id: "solid-alabaster",
     name: "Alabaster White Stone",
@@ -855,6 +868,66 @@ export interface SidebarLayoutTemplate {
 }
 
 export const SIDEBAR_LAYOUT_TEMPLATES: SidebarLayoutTemplate[] = [
+  {
+    id: "notion-minimal",
+    name: "Notion Minimal",
+    tagline: "Default · Minimal Notion workspace with smooth springs",
+    description: "Crisp neutral surface, balanced compact rhythm, and all Notion-style categories & features enabled out of the box.",
+    previewGradient: "linear-gradient(135deg, #F7F7F5 0%, #EFEFEE 100%)",
+    accent: "#37352F",
+    config: {
+      themePreset: "notion-minimal",
+      density: "compact",
+      radius: "subtle",
+      texture: "clean",
+      blur: "soft",
+      specularBezel: false,
+      glowEffect: false,
+      accentColor: "#37352F",
+      activePillColor: "#EFEFEE",
+      showQuickNav: true,
+      quickTabs: { home: true, aiSpace: true, meetings: true, library: true, inbox: true },
+      showSearch: true,
+      showUserInfoCard: true,
+      showNewCreationButton: true,
+      newCreationColor: "monochrome",
+      showMoreButton: true,
+      sectionOrder: ["workspace", "favorites", "recents", "privateDocs", "company", "teams", "sharedSpace", "intelligence", "marketplace", "tools", "support"],
+      sectionVisibility: {
+        workspace: true,
+        company: true,
+        favorites: true,
+        recents: true,
+        privateDocs: true,
+        teams: true,
+        sharedSpace: true,
+        intelligence: true,
+        marketplace: true,
+        tools: true,
+        support: true
+      },
+      itemVisibility: {
+        dailyJournal: true,
+        myTasks: true,
+        calendar: true,
+        companySwitcher: true,
+        companyHome: true,
+        teamSwitcher: true,
+        collabHub: true,
+        commandCenter: true,
+        agents: true,
+        automations: true,
+        aiMeetingCapture: true,
+        templates: true,
+        creatorStudio: true,
+        agentDirectory: true,
+        spacedRepetition: true,
+        apiConsole: true,
+        helpCenter: true,
+        trash: true
+      }
+    }
+  },
   {
     id: "minimal-focus",
     name: "Minimalist Focus",

@@ -551,11 +551,18 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                                   {tpl.name}
                                 </span>
                               </div>
-                              <span
-                                className="px-1.5 py-0.5 rounded-md text-[8px] font-bold uppercase tracking-wider bg-black/10 dark:bg-white/15 backdrop-blur-xs border border-white/20 shadow-2xs"
-                              >
-                                {tpl.config.density}
-                              </span>
+                              <div className="flex items-center gap-1">
+                                {tpl.id === "notion-minimal" && (
+                                  <span className="px-1.5 py-0.5 rounded-md text-[8px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                    Default
+                                  </span>
+                                )}
+                                <span
+                                  className="px-1.5 py-0.5 rounded-md text-[8px] font-bold uppercase tracking-wider bg-black/10 dark:bg-white/15 backdrop-blur-xs border border-white/20 shadow-2xs"
+                                >
+                                  {tpl.config.density}
+                                </span>
+                              </div>
                             </div>
 
                             {/* Mini Mockup Section Rows */}

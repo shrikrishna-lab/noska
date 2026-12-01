@@ -1543,8 +1543,8 @@ const Sidebar = memo(function Sidebar({
                   )}
                 </div>
 
-                {/* Bottom Apple Liquid Gradient Fade Mask */}
-                <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-4 z-20 bg-gradient-to-t from-[#F2F3F8] via-[#F2F3F8]/70 to-transparent dark:from-[#1A1B21] dark:via-[#1A1B21]/70 dark:to-transparent" />
+                {/* Bottom Subtle Fade Mask */}
+                <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-4 z-20 bg-gradient-to-t from-black/[0.03] to-transparent dark:from-black/20 dark:to-transparent" />
               </div>
 
               {/* Bottom Section (Clean Minimal Layout with New Creation Button & More) */}
