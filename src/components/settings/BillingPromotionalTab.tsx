@@ -47,7 +47,10 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
     return () => { cancelled = true; };
   }, []);
 
-  const referralOrigin = typeof window !== "undefined" ? window.location.origin : "https://www.noska.me";
+  const referralOrigin =
+    typeof window !== "undefined" && /^https?:\/\//i.test(window.location.origin) && !/tauri\.localhost/i.test(window.location.origin)
+      ? window.location.origin
+      : "https://www.noska.me";
   const referralLink = referral ? `${referralOrigin}/?ref=${referral.code}` : "";
 
   const showMsg = (msg: string) => {
@@ -386,13 +389,13 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
 
                 <div className="rounded-2xl border border-[#e4ded3] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Credits Earned</span>
+                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">XP Earned</span>
                     <Zap size={14} className="text-amber-500" />
                   </div>
                   <div className="mt-2 text-2xl font-extrabold text-neutral-900 dark:text-white">
-                    {referralLoading && !referral ? "–" : referral?.stats.ai_credits ?? "–"}
+                    {referralLoading && !referral ? "–" : referral?.stats.xp ?? "–"}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-neutral-400">AI credits added</div>
+                  <div className="mt-0.5 text-[11px] text-neutral-400">Level {referral?.stats.level ?? 1}</div>
                 </div>
 
                 <div className="rounded-2xl border border-[#e4ded3] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
@@ -419,7 +422,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
                 <div className="grid gap-3 sm:grid-cols-3">
                   {referral.rewards.map((r) => {
                     const unlocked = (referral.stats.total_referrals ?? 0) >= r.min_referrals;
-                    const valueLabel = r.type === "ai_credits" ? `${r.value} credits` : r.type === "pro_days" ? `${r.value} days Pro` : r.type === "xp" ? `${r.value} XP` : r.value;
+                    const valueLabel = r.type === "pro_days" ? `${r.value} days Pro` : r.type === "xp" ? `${r.value} XP` : r.value;
                     return (
                       <div
                         key={r.id}
@@ -471,7 +474,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
                   </div>
                     <h5 className="text-xs font-bold text-neutral-900 dark:text-white">Unlock tier rewards</h5>
                     <p className="mt-1 text-[11.5px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                      When your invite activates a paid plan, you unlock tier rewards — AI credits land instantly.
+                      When your invite activates a paid plan, you unlock tier rewards — Pro days and XP land instantly.
                     </p>
                 </div>
               </div>

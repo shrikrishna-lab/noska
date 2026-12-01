@@ -16,7 +16,7 @@ import { refreshDefinitions } from "./intelligence/triggerService";
 import { collectLocalDiagnostics, queueLocalBugReport } from "./lib/diagnostics/localDiagnostics";
 import { getDesktopIdentity, subscribePairing, pairingVersion, desktopSignOut, saveSession, toIdentity } from "./lib/desktop/pairing";
 import { clearBrowserAuthState } from "./lib/desktop/browserAuth";
-import { handleShortcutEvent } from "./lib/shortcuts";
+import { handleShortcutEvent, useShortcuts } from "./lib/shortcuts";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import { UIProvider, useUI } from "./contexts/UIContext";
 import { useEntitlements } from "./hooks/billing/useEntitlements";
@@ -27,6 +27,10 @@ import { AIProvider, useAI } from "./contexts/AIContext";
 import { TabProvider, useTabs } from "./contexts/TabContext";
 import { WorkspaceTabBar } from "./components/tabs/WorkspaceTabBar";
 import { Confetti, Toast, VoiceFloatingIndicator } from "./components/ui";
+import OfflineStatusPill from "./components/OfflineStatusPill";
+import { installReloadDiagnostics } from "./lib/reloadDiagnostics";
+import { idbCachePages } from "./lib/offlineDb";
+import { fetchStarterKits, applyStarterKit } from "./lib/starterKits";
 import { InfoCardBanner } from "./components/InfoCardBanner";
 import { ReleaseNotesModal } from "./components/ReleaseNotesModal";
 import { useReleaseNotes } from "./hooks/useReleaseNotes";
@@ -157,7 +161,7 @@ import {
 } from "./utils/pageTreeOps";
 import {
   fetchPages, fetchPageById, fetchSettings, fetchAIChats, savePage, deletePage, saveSetting, fetchUserProfile, fetchUserProfileWithStatus, setOnboardingComplete,
-  fetchPageInvites, acceptPageInvite, declinePageInvite, fetchSharedPages, updateSharedPage as updateSharedPageRemote
+  fetchPageInvites, acceptPageInvite, declinePageInvite, fetchSharedPages, updateSharedPage as updateSharedPageRemote, autoAcceptPendingInvites
 } from "./lib/supabaseService";
 import type { Page, AIChat } from "./lib/supabaseService";
 import { buildPageLink } from "./lib/share/origin";
@@ -318,6 +322,16 @@ function AppContent() {
       else setSaveState("Saved");
     });
   }, [setSaveState]);
+
+  useEffect(() => {
+    installReloadDiagnostics();
+  }, []);
+
+  useEffect(() => {
+    if (pages.length > 0) {
+      void idbCachePages(pages);
+    }
+  }, [pages]);
 
   // A share link can point at a page this user cannot open. Resolved here —
   // immediately after useWorkspace() and therefore before the URL-sync effect
@@ -1592,7 +1606,28 @@ function AppContent() {
   const handleFinalize = useCallback(async (formData: OnboardingFormData): Promise<OnboardingPagePreview[]> => {
     const result: Page[] = [];
     if (formData.template) {
-      result.push(starterPageForTemplate(formData.template) as unknown as Page);
+      let appliedFromDb = false;
+      if (currentUserId && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+        try {
+          const kits = await fetchStarterKits();
+          const matched = kits.find((k) => k.slug === formData.template);
+          if (matched) {
+            const dbPages = await applyStarterKit(matched, {
+              userId: currentUserId,
+              workspaceId: activeWorkspaceId ?? null,
+            });
+            if (dbPages.length > 0) {
+              result.push(...dbPages);
+              appliedFromDb = true;
+            }
+          }
+        } catch {
+          // Fall back to client-side starter page if offline or RPC unavailable
+        }
+      }
+      if (!appliedFromDb) {
+        result.push(starterPageForTemplate(formData.template) as unknown as Page);
+      }
     }
     // "Bring your notes" onboarding step: staged imports become real pages
     // alongside the template starter. Blocks were already parsed + restamped
@@ -1624,7 +1659,7 @@ function AppContent() {
       });
     }
     return result as unknown as OnboardingPagePreview[];
-  }, []);
+  }, [currentUserId, activeWorkspaceId]);
 
   // Onboarding complete — set pages directly in state, persist async
   const handleOnboardingComplete = useCallback(async (formData: OnboardingFormData, starterPages: OnboardingPagePreview[]) => {
@@ -1816,7 +1851,7 @@ function AppContent() {
       "noska_user_id", "noska_workspace_joined", "noska_sidebar_data",
       "noska_share_invites", "noska_ai_profile", "noska_ghost_writer_enabled",
       "noska_api_key", "noska_ai_config", "noska_memory", "noska_user_profile",
-      "noska_inbox_reminders", "noska-graph-positions",
+      "noska_inbox_reminders", "noska_graph_state_v2:default",
       ...(syncVerified ? ["pages", "activeId", "stackedPageIds"] : []),
       "aiChats", "workspaceName", "sidebarOpen",
       "apiKey", "themeFx", "aiProvider", "nvidiaKey", "appView",
@@ -1983,61 +2018,33 @@ function AppContent() {
     return () => clearTimeout(t);
   }, [isDesktop, desktopIdentity, loading]);
 
-  const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  onKeyRef.current = (e: KeyboardEvent) => {
-    const mod = e.metaKey || e.ctrlKey;
-    if (mod && e.key.toLowerCase() === "k") {
-      e.preventDefault();
-      setPaletteOpen(true);
-    }
-    if (mod && (e.key.toLowerCase() === "p" || e.key.toLowerCase() === "n") && !e.shiftKey) {
-      e.preventDefault();
-      addPage("blank");
-    }
-    if (e.key === "?") setHelpOpen(true);
-    if (mod && e.key.toLowerCase() === "z") {
-      e.preventDefault();
-      if (e.shiftKey) redo();
-      else undo();
-    }
-    if (mod && e.key.toLowerCase() === "d") {
-      e.preventDefault();
-      duplicatePage(activePage.id);
-    }
-    if (mod && e.key.toLowerCase() === "y") {
-      e.preventDefault();
-      redo();
-    }
-    if (mod && e.shiftKey && e.key.toLowerCase() === "e") {
-      e.preventDefault();
-      setExportOpen(true);
-    }
-    if (mod && e.shiftKey && e.key.toLowerCase() === "c") {
-      e.preventDefault();
-      setClipperOpen(true);
-    }
-    if (mod && e.shiftKey && e.key.toLowerCase() === "v") {
-      e.preventDefault();
-      setVoiceOpen(true);
-    }
-    if (mod && e.key === "\\") {
-      e.preventDefault();
-      setSidebarOpen(!sidebarOpen);
-    }
-    if (e.altKey && e.key === "ArrowLeft") {
-      e.preventDefault();
-      selectByOffset(-1);
-    }
-    if (e.altKey && e.key === "ArrowRight") {
-      e.preventDefault();
-      selectByOffset(1);
-    }
-  };
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => onKeyRef.current(e);
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
+  useShortcuts({
+    "command-palette": () => setPaletteOpen(true),
+    "new-page": () => addPage("blank"),
+    "toggle-sidebar": () => setSidebarOpen(!sidebarOpen),
+    "go-back": () => selectByOffset(-1),
+    "go-forward": () => selectByOffset(1),
+    undo: () => undo(),
+    redo: () => redo(),
+    duplicate: () => { if (activePage?.id) duplicatePage(activePage.id); },
+    export: () => setExportOpen(true),
+    "web-clipper": () => setClipperOpen(true),
+    voice: () => setVoiceOpen(true),
+    help: () => setHelpOpen(true),
+    "open-ai": () => setAiOpen((prev: boolean) => !prev),
+    "quick-capture": () => addPage("blank"),
+    "open-settings": () => setSettingsOpen(true),
+    "open-inbox": () => handleViewSelect("inbox"),
+    "open-spaces": () => handleViewSelect("spaces"),
+    "toggle-theme": () => setThemeWithTransition(theme === "dark" ? "light" : "dark"),
+    "focus-mode": () => setSidebarOpen(false),
+    "reading-mode": () => setSidebarOpen(!sidebarOpen),
+    "close-panel": () => {
+      setPaletteOpen(false);
+      setHelpOpen(false);
+      setSettingsOpen(false);
+    },
+  });
 
   useEffect(() => {
     const openVoiceSettings = () => { setVoiceSettingsRequested(true); setVoiceOpen(true); };
@@ -2047,10 +2054,17 @@ function AppContent() {
 
   // Centralized shortcut handler (fires for all customizable shortcuts)
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => handleShortcutEvent(e);
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      handleShortcutEvent(e);
+    };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
-  }, []);
+  }, [redo]);
 
   const normalizePageTree = (sourcePages: Page[], orderHints: Map<string, string[]> = new Map()) => normalizePages(sourcePages, orderHints);
 
@@ -2377,6 +2391,7 @@ function AppContent() {
 
   const loadCollabData = useCallback(async (userId: string, isCurrent: () => boolean) => {
     try {
+      await autoAcceptPendingInvites().catch(() => 0);
       const [shared, invites] = await Promise.all([
         fetchSharedPages(userId),
         fetchPageInvites(userId, "pending"),
@@ -3958,6 +3973,7 @@ function AppContent() {
           <AnimatePresence>
             {toast && <Toast message={toast} onDone={() => setToast("")} />}
           </AnimatePresence>
+          <OfflineStatusPill />
           <VoiceFloatingIndicator />
           {needsUsernameClaim && currentUserId && !isMobile() && (
             <ClaimUsernameModal
@@ -4103,6 +4119,8 @@ function AppContent() {
                         pages={pages}
                         activeId={activeId}
                         onSelect={handlePageSelect}
+                        onUpdatePage={updatePage}
+                        onOpenCanvas={() => setPageMode("canvas")}
                       /></Suspense>
                     ) : (
                       <SplitWorkspaceRenderer

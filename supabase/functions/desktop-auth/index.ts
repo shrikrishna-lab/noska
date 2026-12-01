@@ -143,20 +143,55 @@ async function supabaseSessionForClerkUser(clerkSub: string): Promise<{
   });
   if (!extRes.ok) throw httpError(401, "unauthorized", "Clerk user not found");
   const extUser = await extRes.json();
-  const supabaseUid = extUser?.external_id as string | undefined;
-  if (!supabaseUid || !/^[0-9a-f-]{36}$/i.test(supabaseUid)) {
-    throw httpError(403, "no_mapping", "This account has no linked Supabase identity. Contact support.");
+  const mappedUid = extUser?.external_id as string | undefined;
+  const hasMappedUid = Boolean(mappedUid && /^[0-9a-f-]{36}$/i.test(mappedUid));
+  if (!clerk.email) {
+    throw httpError(403, "no_email", "This account has no email address. Contact support.");
   }
 
   // 2. Start a magic-link flow for that user and verify it — yields a real session.
-  const linkRes = await rest("/auth/v1/admin/generate_link", {
+  //    If the user has no Supabase Auth row or Clerk external_id yet, provision/link it.
+  let linkRes = await rest("/auth/v1/admin/generate_link", {
     method: "POST",
     body: JSON.stringify({ type: "magiclink", email: clerk.email }),
   });
+  if (!linkRes.ok) {
+    const createRes = await rest("/auth/v1/admin/users", {
+      method: "POST",
+      body: JSON.stringify({
+        email: clerk.email,
+        email_confirm: true,
+        user_metadata: { clerk_id: clerkSub, full_name: clerk.name ?? undefined },
+      }),
+    });
+    if (createRes.ok || createRes.status === 422) {
+      linkRes = await rest("/auth/v1/admin/generate_link", {
+        method: "POST",
+        body: JSON.stringify({ type: "magiclink", email: clerk.email }),
+      });
+    }
+  }
   if (!linkRes.ok) throw httpError(500, "link_failed", "Could not start session exchange");
   const link = await linkRes.json();
-  const linkUserId = link?.user?.id ?? link?.id;
-  if (linkUserId !== supabaseUid) throw httpError(500, "mapping_mismatch", `Identity mapping mismatch (${linkUserId} vs ${supabaseUid})`);
+  const linkUserId = (link?.user?.id ?? link?.id) as string | undefined;
+  if (!linkUserId || !/^[0-9a-f-]{36}$/i.test(linkUserId)) {
+    throw httpError(500, "link_failed", "Could not resolve Supabase identity");
+  }
+  if (hasMappedUid && linkUserId !== mappedUid) {
+    throw httpError(500, "mapping_mismatch", `Identity mapping mismatch (${linkUserId} vs ${mappedUid})`);
+  }
+  const supabaseUid = hasMappedUid ? mappedUid! : linkUserId;
+  if (!hasMappedUid) {
+    // Persist the link onto Clerk's external_id best-effort so future logins match directly.
+    await fetch(`${CLERK_API}/users/${encodeURIComponent(clerkSub)}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${CLERK_SECRET_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ external_id: supabaseUid }),
+    }).catch(() => {});
+  }
 
   const verifyRes = await fetch(`${URL_BASE}/auth/v1/verify`, {
     method: "POST",

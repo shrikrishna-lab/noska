@@ -32,25 +32,13 @@ interface CollabEventMap {
   "presence:sync": { pageId: string; users: PresenceUser[] };
   "presence:join": { pageId: string; user: PresenceUser };
   "presence:leave": { pageId: string; userId: string };
-  "cursor:remove": { pageId: string; userId: string };
-  "cursor:move": { pageId: string; userId: string; x: number; y: number; targetBlockId?: string | null; [key: string]: unknown };
-  "selection:change": { pageId: string; userId: string; blockId?: string; start?: number; end?: number; [key: string]: unknown };
   "block:edit": { pageId: string; userId: string; blockId: string; [key: string]: unknown };
   "block:edit-stop": { pageId: string; userId: string; blockId: string; [key: string]: unknown };
-  "canvas:node-move": { pageId: string; userId: string; nodeId: string; x: number; y: number; [key: string]: unknown };
-  "canvas:transform": { pageId: string; userId: string; z: number; x: number; y: number; [key: string]: unknown };
-  "typing": { pageId: string; userId: string; [key: string]: unknown };
+  "typing": { pageId: string; userId: string; userName?: string; userAvatar?: string; userColor?: string; [key: string]: unknown };
 }
 
 type CollabEventName = keyof CollabEventMap;
 type CollabListener<E extends CollabEventName> = (data: CollabEventMap[E]) => void;
-
-interface SelectionRange {
-  blockId?: string;
-  startOffset?: number;
-  endOffset?: number;
-  text?: string;
-}
 
 class RealtimeCollab {
   private channels = new Map<string, RealtimeChannel>();
@@ -60,16 +48,12 @@ class RealtimeCollab {
   private userColor: string | null = null;
   private listeners = new Map<string, Set<(data: unknown) => void>>();
   private _joinedWorkspace = false;
-  /** Per-page join refcount: usePresence, useCursor and session.ts may all
+  /** Per-page join refcount: usePresence and session.ts may both
    * join the same page — channels must survive until the LAST consumer
    * leaves, not the first. */
   private _pageRefs = new Map<string, number>();
-
-  // Throttle state for高频 events (cursor, typing)
-  private _lastCursorSend = 0;
   private _lastTypingSend = 0;
-  private static readonly CURSOR_THROTTLE_MS = 50; // 20fps max
-  private static readonly TYPING_THROTTLE_MS = 1000; // 1 per second
+  private static readonly TYPING_THROTTLE_MS = 1000;
 
   private static _getColor(id: string): string {
     const colors = [
@@ -181,7 +165,6 @@ class RealtimeCollab {
 
     pres.on("presence", { event: "leave" }, ({ key }) => {
       this._emit("presence:leave", { pageId, userId: key });
-      this._emit("cursor:remove", { pageId, userId: key });
     });
 
     pres.subscribe(async (status) => {
@@ -207,28 +190,12 @@ class RealtimeCollab {
 
     const bc = supabase.channel(`broadcast:${pageId}`);
 
-    bc.on("broadcast", { event: "cursor" }, ({ payload }) => {
-      if (payload.userId !== this.userId) this._emit("cursor:move", { pageId, ...payload });
-    });
-
-    bc.on("broadcast", { event: "selection" }, ({ payload }) => {
-      if (payload.userId !== this.userId) this._emit("selection:change", { pageId, ...payload });
-    });
-
     bc.on("broadcast", { event: "block:edit" }, ({ payload }) => {
       if (payload.userId !== this.userId) this._emit("block:edit", { pageId, ...payload });
     });
 
     bc.on("broadcast", { event: "block:edit-stop" }, ({ payload }) => {
       if (payload.userId !== this.userId) this._emit("block:edit-stop", { pageId, ...payload });
-    });
-
-    bc.on("broadcast", { event: "canvas:node-move" }, ({ payload }) => {
-      if (payload.userId !== this.userId) this._emit("canvas:node-move", { pageId, ...payload });
-    });
-
-    bc.on("broadcast", { event: "canvas:transform" }, ({ payload }) => {
-      if (payload.userId !== this.userId) this._emit("canvas:transform", { pageId, ...payload });
     });
 
     bc.on("broadcast", { event: "typing" }, ({ payload }) => {
@@ -275,61 +242,6 @@ class RealtimeCollab {
     }
   }
 
-  sendCursor(pageId: string, x: number, y: number, targetBlockId: string | null = null): void {
-    // Throttle cursor updates to reduce egress (20fps max)
-    const now = Date.now();
-    if (now - this._lastCursorSend < RealtimeCollab.CURSOR_THROTTLE_MS) return;
-    this._lastCursorSend = now;
-
-    const ch = this._channel(`broadcast:${pageId}`);
-    if (!ch) return;
-    // Identity included so remote cursor layers can render name/color directly
-    ch.send({
-      type: "broadcast",
-      event: "cursor",
-      payload: {
-        ...this._identity(),
-        x,
-        y,
-        targetBlockId, // Keep full name for compatibility
-      },
-    }).catch((e) => {
-      console.warn("realtimeCollab: sendCursor failed", e);
-    });
-  }
-
-  sendSelection(pageId: string, range?: SelectionRange | null): void {
-    const ch = this._channel(`broadcast:${pageId}`);
-    if (!ch) return;
-    ch.send({
-      type: "broadcast",
-      event: "selection",
-      payload: {
-        ...this._identity(),
-        blockId: range?.blockId,
-        // Consumers read startOffset/endOffset (useSelections) — keep both
-        // spellings in sync; do not shorten one side only.
-        startOffset: range?.startOffset,
-        endOffset: range?.endOffset,
-      },
-    }).catch((e) => {
-      console.warn("realtimeCollab: sendSelection failed", e);
-    });
-  }
-
-  sendBlockEdit(pageId: string, blockId: string): void {
-    const ch = this._channel(`broadcast:${pageId}`);
-    if (!ch) return;
-    // Minimal payload
-    ch.send({
-      type: "broadcast",
-      event: "block:edit",
-      payload: { userId: this.userId, blockId },
-    }).catch((e) => {
-      console.warn("realtimeCollab: sendBlockEdit failed", e);
-    });
-  }
-
   sendBlockEditStop(pageId: string, blockId: string): void {
     const ch = this._channel(`broadcast:${pageId}`);
     if (!ch) return;
@@ -343,38 +255,20 @@ class RealtimeCollab {
     });
   }
 
-  sendCanvasNodeMove(pageId: string, nodeId: string, x: number, y: number): void {
-    const ch = this._channel(`broadcast:${pageId}`);
-    if (!ch) return;
-    // Minimal payload
-    ch.send({
-      type: "broadcast",
-      event: "canvas:node-move",
-      payload: { userId: this.userId, nodeId, x, y },
-    }).catch((e) => {
-      console.warn("realtimeCollab: sendCanvasNodeMove failed", e);
-    });
-  }
-
-  sendCanvasTransform(pageId: string, zoom: number, panX: number, panY: number): void {
-    const ch = this._channel(`broadcast:${pageId}`);
-    if (!ch) return;
-    // Minimal payload
-    ch.send({
-      type: "broadcast",
-      event: "canvas:transform",
-      payload: { userId: this.userId, z: zoom, x: panX, y: panY }, // Shortened
-    }).catch((e) => {
-      console.warn("realtimeCollab: sendCanvasTransform failed", e);
-    });
+  getPresenceUsers(pageId: string): PresenceUser[] {
+    const ch = this._channel(`presence:${pageId}`);
+    if (!ch) return [];
+    const state = ch.presenceState();
+    return Object.entries(state).map(([key, entries]) => ({
+      id: key,
+      ...((entries[0] as Record<string, unknown>) || {}),
+    }));
   }
 
   sendTyping(pageId: string): void {
-    // Throttle typing indicators to 1 per second
     const now = Date.now();
     if (now - this._lastTypingSend < RealtimeCollab.TYPING_THROTTLE_MS) return;
     this._lastTypingSend = now;
-
     const ch = this._channel(`broadcast:${pageId}`);
     if (!ch) return;
     ch.send({

@@ -1,64 +1,9 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { realtimeCollab } from '../../lib/realtimeCollab';
 
-// ─── Debounced Cursor Broadcasting ────────────────────────────
-
-export function useDebouncedCursor(pageId: string | null, throttleMs = 50) {
-  const lastSent = useRef(0);
-  const pendingX = useRef(0);
-  const pendingY = useRef(0);
-  const pendingBlockId = useRef<string | null>(null);
-  const rafId = useRef<number | null>(null);
-
-  const send = useCallback((x: number, y: number, targetBlockId?: string | null) => {
-    pendingX.current = x;
-    pendingY.current = y;
-    pendingBlockId.current = targetBlockId ?? null;
-
-    if (rafId.current) return;
-
-    rafId.current = requestAnimationFrame(() => {
-      rafId.current = null;
-      const now = Date.now();
-      if (now - lastSent.current >= throttleMs && pageId) {
-        realtimeCollab.sendCursor(pageId, pendingX.current, pendingY.current, pendingBlockId.current);
-        lastSent.current = now;
-      }
-    });
-  }, [pageId, throttleMs]);
-
-  useEffect(() => {
-    return () => {
-      if (rafId.current) cancelAnimationFrame(rafId.current);
-    };
-  }, []);
-
-  return send;
-}
-
-// ─── Throttled Selection Broadcasting ──────────────────────────
-
-export function useDebouncedSelection(pageId: string | null, throttleMs = 100) {
-  const lastSent = useRef(0);
-
-  const send = useCallback((range?: { blockId?: string; startOffset?: number; endOffset?: number; text?: string } | null) => {
-    const now = Date.now();
-    if (now - lastSent.current >= throttleMs && pageId) {
-      realtimeCollab.sendSelection(pageId, range);
-      lastSent.current = now;
-    }
-  }, [pageId, throttleMs]);
-
-  return send;
-}
-
-// ─── Typing Indicator (debounced) ─────────────────────────────
-
 export function useTypingIndicator(pageId: string | null, debounceMs = 2000) {
-  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSent = useRef(0);
-
-  const send = useCallback(() => {
+  return useCallback(() => {
     const now = Date.now();
     if (now - lastSent.current < debounceMs) return;
     if (pageId) {
@@ -66,14 +11,6 @@ export function useTypingIndicator(pageId: string | null, debounceMs = 2000) {
       lastSent.current = now;
     }
   }, [pageId, debounceMs]);
-
-  useEffect(() => {
-    return () => {
-      if (timeout.current) clearTimeout(timeout.current);
-    };
-  }, []);
-
-  return send;
 }
 
 // ─── Batched Supabase Queries ─────────────────────────────────

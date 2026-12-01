@@ -90,8 +90,8 @@ All functions use the **service role key** for database access (bypasses RLS).
 ### Realtime Publication
 
 Tables in the `supabase_realtime` publication:
-- `collaboration_sessions`
-- `block_locks`
+- `audit_events`
+- `page_versions`
 - `audit_events`
 - `page_versions`
 - `page_permissions`
@@ -230,7 +230,7 @@ Vercel automatically provisions SSL certificates. For custom domains, configure 
         │  │  └─ audit_events                  │  │
         │  │                                    │  │
         │  │  Realtime (WebSocket)              │  │
-        │  │  └─ collaboration_sessions         │  │
+        │  │  └─ audit_events (activity log)    │  │
         │  └────────────────────────────────────┘  │
         └────────────────┬─────────────────────────┘
                          │

@@ -1,37 +1,41 @@
-import { Html, Head, Preview, Body, Container, Section, Text, Button, Hr, Tailwind } from "@react-email/components";
+import * as React from "react";
+import { Text, Link } from "@react-email/components";
+import { EmailShell, DataRows, TYPE_SCALE, EMAIL_COLORS, formatEmailDate } from "./_shared/EmailSystem";
 
-interface PasswordChangedProps {
+export interface PasswordChangedProps {
   name: string;
+  changedAt?: string | Date;
 }
 
-export default function PasswordChanged({ name }: PasswordChangedProps) {
+export default function PasswordChanged({ name, changedAt }: PasswordChangedProps) {
+  const when = formatEmailDate(changedAt);
   return (
-    <Html>
-      <Head />
-      <Preview>Your password has been changed</Preview>
-      <Tailwind>
-        <Body className="bg-gray-50 font-sans">
-          <Container className="mx-auto max-w-[480px] p-6">
-            <Section className="rounded-xl bg-white p-8 shadow-sm">
-              <Text className="text-2xl font-bold text-gray-900">Password Changed</Text>
-              <Text className="mt-4 text-gray-600">Hi {name},</Text>
-              <Text className="text-gray-600">
-                Your Noska account password was successfully changed.
-              </Text>
-              <Text className="text-gray-600">
-                If you did not make this change, please contact support immediately.
-              </Text>
-              <Section className="mt-6 text-center">
-                <Button href="https://noska.me" className="rounded-lg bg-indigo-600 px-6 py-3 text-white no-underline">
-                  Go to Noska
-                </Button>
-              </Section>
-              <Hr className="my-6 border-gray-200" />
-              <Text className="text-xs text-gray-400">© 2026 Noska. All rights reserved.</Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <EmailShell
+      preview="Your Noska password was changed"
+      eyebrow="Security notice"
+      headline="Your password was changed"
+      footerReason="This is a mandatory security notice for your Noska account."
+    >
+      <Text style={TYPE_SCALE.body}>
+        Hi {name}, the password for your Noska account was updated.
+      </Text>
+      <DataRows
+        rows={[
+          { label: "Account", value: name },
+          { label: "Event", value: "Password updated" },
+          { label: "Date", value: when },
+        ]}
+      />
+      <Text style={TYPE_SCALE.body}>
+        If this wasn't you,{" "}
+        <Link
+          href="https://www.noska.me/support"
+          style={{ color: EMAIL_COLORS.ink, fontWeight: "600", textDecoration: "underline" }}
+        >
+          reset your password and contact support
+        </Link>{" "}
+        right away.
+      </Text>
+    </EmailShell>
   );
 }

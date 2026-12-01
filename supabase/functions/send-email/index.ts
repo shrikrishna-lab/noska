@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js";
+import { renderEmailShell, renderTicketStrip, renderDataRows, escEmail } from "../_shared/email/system.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -308,12 +309,17 @@ async function handleSendBroadcast(payload: BroadcastPayload, settings: { apiKey
 
   for (const user of users) {
     try {
-      const html = `<div style="font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-        <h2 style="margin-top: 0;">${payload.title}</h2>
-        <p>${payload.message.replace(/\n/g, "<br>")}</p>
-        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-        <p style="color: #6b7280; font-size: 12px;">You are receiving this because you use Noska.</p>
-      </div>`;
+      const bodyHtml = `<p style="margin:0 0 14px 0;">${escEmail(payload.message).replace(/\n/g, "<br />")}</p>`;
+      const html = renderEmailShell({
+        preview: payload.title,
+        eyebrow: "Announcement",
+        headline: payload.title,
+        bodyHtml,
+        footerReason: "You're receiving this broadcast because you use Noska.",
+        footerLinkLabel: "Manage notifications",
+        footerLinkUrl: "https://www.noska.me/settings",
+      });
+      const text = `${payload.title}\n\n${payload.message}\n\n— Noska`;
 
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -325,7 +331,8 @@ async function handleSendBroadcast(payload: BroadcastPayload, settings: { apiKey
           from: settings.fromEmail,
           to: user.email,
           subject: payload.title,
-          html: html,
+          html,
+          text,
         }),
       });
 
@@ -390,16 +397,22 @@ async function handleSendInvite(payload: { waitlist_id: string; name: string; em
   // www host is canonical — the apex (noska.me) only 308-redirects to it.
   const appUrl = Deno.env.get("PUBLIC_SITE_URL") ?? "https://www.noska.me";
   const inviteUrl = `${appUrl}/invite/${inviteCode}`;
-  const html = `<div style="font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-    <h2 style="margin-top: 0;">You're invited to Noska!</h2>
-    <p>Hey ${entry.name},</p>
-    <p>You've been invited to join Noska — the intelligent workspace for teams.</p>
-    <p style="margin: 24px 0;"><strong>Your invite code:</strong> <code style="background: #f3f4f6; padding: 4px 8px; border-radius: 4px; font-size: 14px;">${inviteCode}</code></p>
-    <p style="margin: 0 0 24px; color: #6b7280; font-size: 13px;">Or enter this code at ${appUrl}/code</p>
-    <a href="${inviteUrl}" style="display: inline-block; padding: 12px 24px; background-color: #7c3aed; color: white; text-decoration: none; border-radius: 8px; margin: 16px 0;">Accept Invite</a>
-    <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-    <p style="color: #6b7280; font-size: 12px;">If you didn't sign up, you can ignore this email.</p>
-  </div>`;
+  const html = renderEmailShell({
+    preview: "Your invite to Noska is ready.",
+    eyebrow: "Waitlist invite",
+    headline: "You're invited to Noska",
+    bodyHtml: `<p style="margin:0 0 14px 0;">Hi ${escEmail(entry.name || "there")}, your waitlist spot is ready. Use the invite code below to activate your workspace.</p>
+      ${renderTicketStrip("Invite code", inviteCode)}
+      ${renderDataRows([
+        { label: "Status", value: "Invited" },
+        { label: "Code entry", value: `${appUrl}/code` },
+      ])}`,
+    ctaLabel: "Accept invite",
+    ctaUrl: inviteUrl,
+    ctaNote: `Or enter ${inviteCode} at ${appUrl}/code`,
+    footerReason: "If you didn't request access to Noska, ignore this email.",
+  });
+  const text = `Hi ${entry.name || "there"},\n\nYou're invited to Noska.\n\nInvite code: ${inviteCode}\nAccept invite: ${inviteUrl}\nOr enter the code at ${appUrl}/code\n\n— Noska`;
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -412,6 +425,7 @@ async function handleSendInvite(payload: { waitlist_id: string; name: string; em
       to: entry.email,
       subject: "You're invited to Noska!",
       html,
+      text,
     }),
   });
 

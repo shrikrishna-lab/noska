@@ -55,7 +55,7 @@ const HOW_IT_WORKS = [
   {
     step: "03",
     title: "Unlock real rewards",
-    desc: "As invited friends activate paid plans, you unlock Pro days, AI credits, XP, and badges.",
+    desc: "As invited friends activate paid plans, you unlock Pro days, XP, and badges.",
     icon: Trophy,
   },
 ];
@@ -109,7 +109,7 @@ function buildAsciiArt(mode: "pass" | "network" | "trophy", code: string, link: 
     "│  ✦ NOSKA · INVITE PASS                   │",
     "│                                          │",
     "│  CODE : " + safeCode + "                   │",
-    "│  PERK : Pro Days + AI Credits + XP       │",
+    "│  PERK : Pro Days + XP + Badges           │",
     "│                                          │",
     "│  JOIN : " + (link ? link.slice(0, 32).padEnd(32, " ") : "https://www.noska.me/?ref=CODE  ") + " │",
     "└──────────────────────────────────────────┘",
@@ -206,7 +206,7 @@ function InteractivePassCard({
 {`+------------------------------------+
 | 01  Share link or code             |
 | 02  Friend activates a paid plan   |
-| 03  Unlock Pro days + AI credits   |
+| 03  Unlock Pro days + XP + badges    |
 +------------------------------------+`}
           </pre>
           <div className="flex items-center justify-between text-[11px] text-[#a09c94]">
@@ -479,9 +479,9 @@ export default function Referrals() {
                   <p className="text-[11px] text-[#706c64]">{copy.unlockedTiers}</p>
                 </motion.div>
                 <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
-                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.aiCredits}</p>
-                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{(summary?.stats.ai_credits ?? 0).toLocaleString()}</p>
-                  <p className="text-[11px] text-[#706c64]">{copy.bonusCredits}</p>
+                  <p className="text-[11px] font-medium text-[#8c887f]">XP</p>
+                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{(summary?.stats.xp ?? 0).toLocaleString()}</p>
+                  <p className="text-[11px] text-[#706c64]">Bonus XP</p>
                 </motion.div>
                 <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
                   <p className="text-[11px] font-medium text-[#8c887f]">{copy.levelXp}</p>

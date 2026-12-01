@@ -17,7 +17,6 @@ import {
   saveStoredTheme,
 } from "../lib/themeStudio";
 import { ThemeStudioLayers } from "./ThemeStudioLayers";
-import { loadDesignSettings, saveDesignSettings, type DesignSettings } from "../lib/designSkill";
 import {
   HOME_GREETING_STORAGE_KEYS,
   loadHomeGreetingSetting,
@@ -81,7 +80,7 @@ const VoiceCustomizationSettings = React.lazy(() => import("./settings/VoiceCust
 const NoskaAISettings = React.lazy(() => import("./settings/NoskaAISettings"));
 const ShortcutsSettings = React.lazy(() => import("./ShortcutsSettings"));
 const BillingPromotionalTab = React.lazy(() => import("./settings/BillingPromotionalTab").then(m => ({ default: m.BillingPromotionalTab })));
-const WidgetsSettings = React.lazy(() => import("./settings/WidgetsSettings"));
+// Widgets moved to Space (Home); keep deep-link redirect instead of Settings tab.
 import NotificationSettings from "../features/notifications/Settings";
 const SidebarCustomizer = React.lazy(() => import("./customization/SidebarCustomizer"));
 import { PageIcon } from "./PageIcon";
@@ -98,7 +97,7 @@ import {
   type ProfileCardGradient,
 } from "../lib/profileCardGradient";
 import {
-  sendPageInvite, fetchSentPageInvites, withdrawPageInvite, type PageInviteRole,
+  sendPageInvite, sendPageInviteByEmail, fetchSentPageInvites, withdrawPageInvite, type PageInviteRole,
   isUsernameAvailable, isValidUsernameFormat, normalizeUsername, setUsername,
   fetchUserProfile, updateUserProfile, detectLocationFromIp,
   uploadImage, ensureImagesBucket, searchUsersByUsername, preloadUserDirectory, searchUsersInMemory, type UserSearchResult
@@ -572,10 +571,9 @@ export function SettingsModal({
               <div className="space-y-0.5">
                 {[
                   { id: "General", label: "General", icon: Settings },
-                  { id: "Design", label: "Design", icon: Sparkles },
                   { id: "Workspaces", label: "Workspaces", icon: Layers },
                   { id: "Notifications", label: "Notifications", icon: Mail },
-                  { id: "Widgets", label: "Widgets & Home Screen", icon: LayoutGrid },
+                  // Widgets moved to Space
                   { id: "Shortcuts", label: "Shortcuts", icon: Keyboard },
                   { id: "Voice & Dictation", label: "Voice & Dictation", icon: Mic },
                   { id: "Noska AI", label: "Noska AI", icon: Sparkles },
@@ -660,7 +658,20 @@ export function SettingsModal({
               <React.Suspense fallback={<div className="py-12 text-center text-xs text-[#8c887f]">Loading...</div>}>
               {tab === "Notifications" && <NotificationSettings />}
               {tab === "Widgets" && (
-                <WidgetsSettings onToast={(msg) => setSaveStatus(msg)} />
+                <div className="py-12 text-center space-y-3">
+                  <p className="text-sm font-semibold text-neutral-900 dark:text-white">Widgets moved to your Space</p>
+                  <p className="text-xs text-neutral-500">Manage, add, and configure widgets directly from Home.</p>
+                  <button
+                    onClick={() => {
+                      onClose();
+                      window.dispatchEvent(new CustomEvent("noska:open-widget-picker"));
+                      window.dispatchEvent(new CustomEvent("noska:toast", { detail: "Widgets moved here — manage them from your Space." }));
+                    }}
+                    className="rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 px-4 py-1.5 text-xs font-medium cursor-pointer"
+                  >
+                    Open Space Widget Picker
+                  </button>
+                </div>
               )}
 
               {tab === "Billing" && (
@@ -1203,7 +1214,7 @@ export function SettingsModal({
                       "noska_memory",
                       "noska_user_profile",
                       "noska_inbox_reminders",
-                      "noska-graph-positions",
+                      "noska_graph_state_v2:default",
                       "pages",
                       "aiChats",
                       "activeChatId",
@@ -1484,7 +1495,13 @@ export function SettingsModal({
                               }
                             } catch (err) {
                               setUpdateState("error");
-                              setUpdateError(err instanceof Error ? err.message : "Update check failed.");
+                              setUpdateError(
+                                err instanceof Error
+                                  ? err.message
+                                  : typeof err === "string" && err
+                                    ? err
+                                    : "Update check failed.",
+                              );
                             }
                           }}
                           className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] disabled:opacity-50 text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
@@ -1502,16 +1519,6 @@ export function SettingsModal({
                 )}
               </div>
             </div>
-          )}
-
-
-          {tab === "Design" && (
-            <DesignSettingsSection
-              onToast={(msg) => {
-                setSaveStatus(msg);
-                setTimeout(() => setSaveStatus(""), 3000);
-              }}
-            />
           )}
 
           {(tab === "Customization" || tab === "Sidebar") && (
@@ -2044,6 +2051,37 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
   const [searched, setSearched] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserSearchResult | null>(null);
+  const [publishStats, setPublishStats] = useState<{ views: number; forks: number; forkers: Array<{ user_name: string; created_at: string }> }>({ views: 0, forks: 0, forkers: [] });
+
+  React.useEffect(() => {
+    if (tab !== "publish" || !page?.id) return;
+    let active = true;
+    import("../lib/supabase").then(async ({ supabase }) => {
+      try {
+        const sb = supabase as unknown as { from(t: string): any };
+        const { data } = await sb
+          .from("collab_activity")
+          .select("action,user_name,created_at")
+          .eq("page_id", page.id)
+          .in("action", ["view", "fork", "viewed", "forked"])
+          .order("created_at", { ascending: false })
+          .limit(200);
+        if (!active || !Array.isArray(data)) return;
+        const rows = data as Array<{ action?: string; user_name?: string; created_at?: string }>;
+        const views = rows.filter((r) => /view/.test(String(r.action))).length;
+        const forkRows = rows.filter((r) => /fork/.test(String(r.action)));
+        setPublishStats({
+          views,
+          forks: forkRows.length,
+          forkers: forkRows.slice(0, 5).map((r) => ({
+            user_name: String(r.user_name || "Workspace user"),
+            created_at: String(r.created_at || new Date().toISOString()),
+          })),
+        });
+      } catch { /* non-fatal */ }
+    });
+    return () => { active = false; };
+  }, [tab, page?.id]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -2326,6 +2364,15 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
     setSending(true);
     setInviteError(null);
     try {
+      if (!userToInvite && handle.includes("@")) {
+        const res = await sendPageInviteByEmail(page.id, handle, access);
+        setUsernameInput("");
+        setSelectedUser(null);
+        setShowSuggestions(false);
+        onToast?.(res.resent ? `Resent invite email to ${handle}` : `Sent invite email to ${handle}`);
+        await loadSentInvites();
+        return;
+      }
       await sendPageInvite({
         pageId: page.id,
         pageTitle: page.title || "Untitled",
@@ -2826,51 +2873,144 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
             </div>
           </div>
         ) : (
-          <div className="mt-6 p-6 space-y-4 text-center rounded-2xl bg-neutral-50/50 dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/10">
-            <div className="h-12 w-12 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-[#a8824b] flex items-center justify-center mx-auto shadow-2xs">
-              <Globe size={22} />
+          <div className="mt-5 p-5 space-y-4 rounded-2xl bg-neutral-50/50 dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/10">
+            <div className="flex items-start gap-3">
+              <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border ${page.visibility === "public" ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400" : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/40 text-[#a8824b]"}`}>
+                <Globe size={19} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+                  {page.visibility === "public" ? "Published to Web" : "Publish this page to the web"}
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 leading-relaxed">
+                  {page.visibility === "public"
+                    ? "Live on the web. Manage reader permissions, forks, and popularity below."
+                    : "Anyone signed in will be able to read and explore this page."}
+                </p>
+              </div>
             </div>
-            <div>
-              <div className="text-sm font-semibold text-neutral-900 dark:text-white">Publish this page to the web</div>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-xs mx-auto leading-relaxed">
-                Anyone signed in will be able to read and explore this page. They cannot edit it.
-              </p>
-            </div>
+
             {page.visibility === "public" && (
-              <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                This page is already published.
-              </p>
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
+                    <div className="text-[10.5px] font-medium uppercase tracking-wider text-neutral-400">Views</div>
+                    <div className="mt-1 text-xl font-bold text-neutral-900 dark:text-white tabular-nums">{publishStats.views}</div>
+                  </div>
+                  <div className="rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
+                    <div className="text-[10.5px] font-medium uppercase tracking-wider text-neutral-400">Forks</div>
+                    <div className="mt-1 text-xl font-bold text-neutral-900 dark:text-white tabular-nums">{publishStats.forks}</div>
+                  </div>
+                </div>
+
+                {publishStats.forkers.length > 0 && (
+                  <div className="rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] p-3 space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-neutral-400">Recent Forks</div>
+                    {publishStats.forkers.map((f, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-neutral-800 dark:text-neutral-200">{f.user_name}</span>
+                        <span className="text-[10.5px] text-neutral-400">{new Date(f.created_at).toLocaleDateString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] px-3 py-2.5 text-xs">
+                  <div>
+                    <div className="font-medium text-neutral-900 dark:text-white">Allow readers to fork</div>
+                    <div className="text-[11px] text-neutral-500">Readers can duplicate a copy into their workspace</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={accessBusy || locked}
+                    onClick={async () => {
+                      const nextMode: LinkAccess = linkAccess === "fork" ? "view" : "fork";
+                      setAccessBusy(true);
+                      try {
+                        const { supabase } = await import("../lib/supabase");
+                        const { error } = await supabase.from("pages").update({ link_access: nextMode } as never).eq("id", page.id);
+                        if (error) throw new Error(error.message);
+                        setLinkAccess(nextMode);
+                        onToast?.(nextMode === "fork" ? "Forking enabled for readers" : "Switched to read-only");
+                      } catch (err) {
+                        setAccessError(err instanceof Error ? err.message : "Could not update fork setting.");
+                      } finally {
+                        setAccessBusy(false);
+                      }
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      linkAccess === "fork"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                        : "bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300"
+                    }`}
+                  >
+                    {linkAccess === "fork" ? "Forking On" : "View Only"}
+                  </button>
+                </div>
+              </>
             )}
-            <button
-              onClick={async () => {
-                if (locked) return;
-                setAccessBusy(true);
-                setAccessError(null);
-                try {
-                  const { supabase } = await import("../lib/supabase");
-                  const { error } = await supabase
-                    .from("pages")
-                    .update({ visibility: "public" } as never)
-                    .eq("id", page.id);
-                  if (error) throw new Error(error.message);
-                  // Mirror it locally: the fork option is gated on published
-                  // state, so a stale `page.visibility` would leave the owner
-                  // staring at "publish first" after they just published.
-                  onVisibilityChange?.(page.id, "public");
-                  onToast?.("Page published to web");
-                } catch (err) {
-                  setAccessError(err instanceof Error ? err.message : "Could not publish this page.");
-                } finally {
-                  setAccessBusy(false);
-                }
-                copyLink();
-              }}
-              disabled={accessBusy || locked}
-              className="w-full py-2.5 rounded-xl bg-[#E3CFB3] hover:bg-[#d8c2a2] text-neutral-900 text-xs font-semibold shadow-2xs flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-60"
-            >
-              <Globe size={14} />
-              <span>Publish to web & Copy URL</span>
-            </button>
+
+            <div className="flex gap-2">
+              <button
+                onClick={async () => {
+                  if (locked) return;
+                  if (page.visibility === "public") {
+                    copyLink();
+                    return;
+                  }
+                  setAccessBusy(true);
+                  setAccessError(null);
+                  try {
+                    const { supabase } = await import("../lib/supabase");
+                    const { error } = await supabase
+                      .from("pages")
+                      .update({ visibility: "public" } as never)
+                      .eq("id", page.id);
+                    if (error) throw new Error(error.message);
+                    onVisibilityChange?.(page.id, "public");
+                    window.dispatchEvent(new CustomEvent("noska:shared-pages-changed"));
+                    onToast?.("Page published to web");
+                    copyLink();
+                  } catch (err) {
+                    setAccessError(err instanceof Error ? err.message : "Could not publish this page.");
+                  } finally {
+                    setAccessBusy(false);
+                  }
+                }}
+                disabled={accessBusy || locked}
+                className="flex-1 py-2.5 rounded-xl bg-[#E3CFB3] hover:bg-[#d8c2a2] text-neutral-900 text-xs font-semibold shadow-2xs flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-60"
+              >
+                <Globe size={14} />
+                <span>{page.visibility === "public" ? "Copy Public URL" : "Publish to web & Copy URL"}</span>
+              </button>
+              {page.visibility === "public" && (
+                <button
+                  onClick={async () => {
+                    if (locked) return;
+                    setAccessBusy(true);
+                    try {
+                      const { supabase } = await import("../lib/supabase");
+                      const { error } = await supabase
+                        .from("pages")
+                        .update({ visibility: "private" } as never)
+                        .eq("id", page.id);
+                      if (error) throw new Error(error.message);
+                      onVisibilityChange?.(page.id, "private");
+                      window.dispatchEvent(new CustomEvent("noska:shared-pages-changed"));
+                      onToast?.("Unpublished from web");
+                    } catch (err) {
+                      setAccessError(err instanceof Error ? err.message : "Could not unpublish.");
+                    } finally {
+                      setAccessBusy(false);
+                    }
+                  }}
+                  disabled={accessBusy || locked}
+                  className="px-4 py-2.5 rounded-xl border border-red-500/25 bg-red-500/5 hover:bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+                >
+                  Unpublish
+                </button>
+              )}
+            </div>
           </div>
         )}
       </motion.div>
@@ -3451,101 +3591,3 @@ function ThemesSettingsSection({ onToast }: { onToast: (msg: string) => void }) 
 }
 
 
-function DesignSettingsSection({ onToast }: { onToast: (msg: string) => void }) {
-  const [settings, setSettings] = useState<DesignSettings>(() => loadDesignSettings());
-
-  const update = (next: DesignSettings) => {
-    setSettings(next);
-    saveDesignSettings(next);
-  };
-
-  const dialMeta: Array<{
-    key: keyof DesignSettings["dials"];
-    label: string;
-    low: string;
-    high: string;
-  }> = [
-    { key: "variance", label: "Design Variance", low: "1 · Symmetric", high: "10 · Editorial" },
-    { key: "motion", label: "Motion Intensity", low: "1 · Static", high: "10 · Choreographed" },
-    { key: "density", label: "Visual Density", low: "1 · Airy", high: "10 · Cockpit" },
-  ];
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-semibold text-[#1c1b18] dark:text-foreground">Design-Skill</h3>
-          <p className="text-xs text-[#6f6b63] dark:text-muted-foreground mt-0.5">
-            Controls Noska AI&apos;s UI design workflow, dials, and accessibility/anti-slop checks.
-          </p>
-        </div>
-        <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
-          <input
-            type="checkbox"
-            checked={settings.enabled}
-            onChange={(e) => {
-              update({ ...settings, enabled: e.target.checked });
-              onToast(e.target.checked ? "Design-Skill enabled" : "Design-Skill disabled");
-            }}
-            className="rounded border-black/20"
-          />
-          <span>Enabled</span>
-        </label>
-      </div>
-
-      <div className="space-y-4 rounded-xl border border-[#e6e1d7] dark:border-white/10 bg-[#faf8f4] dark:bg-white/5 p-4">
-        {dialMeta.map((dial) => (
-          <div key={dial.key} className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#1c1b18] dark:text-foreground">{dial.label}</span>
-              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-black/5 dark:bg-white/10">
-                {settings.dials[dial.key]} / 10
-              </span>
-            </div>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              value={settings.dials[dial.key]}
-              onChange={(e) =>
-                update({
-                  ...settings,
-                  dials: { ...settings.dials, [dial.key]: Number(e.target.value) },
-                })
-              }
-              className="w-full accent-[#1c1b18] dark:accent-white cursor-pointer"
-            />
-            <div className="flex justify-between text-[10px] text-[#6f6b63] dark:text-muted-foreground">
-              <span>{dial.low}</span>
-              <span>{dial.high}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e1d7] dark:border-white/10 p-4">
-        <div className="text-xs space-y-0.5">
-          <div className="font-semibold text-[#1c1b18] dark:text-foreground">Skill Definition</div>
-          <code className="text-[11px] text-[#6f6b63] dark:text-muted-foreground">
-            .noska/skills/design-skill/SKILL.md
-          </code>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              navigator.clipboard?.writeText("/design system");
-            } catch {
-              // ignore clipboard errors
-            }
-            window.dispatchEvent(new CustomEvent("noska:design-command", { detail: "/design system" }));
-            onToast("Copied '/design system' — paste in AI Space to generate DESIGN.md");
-          }}
-          className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1c1b18] text-white dark:bg-white dark:text-black hover:opacity-90 transition cursor-pointer"
-        >
-          Generate DESIGN.md
-        </button>
-      </div>
-    </div>
-  );
-}

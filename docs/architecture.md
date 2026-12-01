@@ -93,8 +93,8 @@ Supabase Postgres with multiple schemas (all `public`):
 - `workspace_settings` — key-value workspace configuration
 
 ### Collaboration Tables
-- `collaboration_sessions` — real-time presence per page
-- `block_locks` — per-block edit locks with 30s TTL
+- `audit_events` — activity log per page/block (who edited what, when)
+- `page_versions` — page snapshots for version history
 - `audit_events` — full edit history with AI metadata
 - `page_versions` — snapshot-based version history
 - `page_permissions` — granular per-page access control
@@ -124,8 +124,8 @@ Supabase Postgres with multiple schemas (all `public`):
 ## Realtime (`supabase_realtime` publication)
 
 Tables enabled for real-time subscriptions:
-- `collaboration_sessions`
-- `block_locks`
+- `page_versions`
+- `audit_events`
 - `audit_events`
 - `page_versions`
 - `page_permissions`

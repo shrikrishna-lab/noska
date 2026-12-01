@@ -21,6 +21,7 @@ import {
 } from "../../lib/desktop/browserAuth";
 import { devSignInLocal, isDevBypassAvailable } from "../../lib/devAuth";
 import { openExternal } from "../../lib/desktop/links";
+import AsciiBrushField from "./AsciiBrushField";
 
 const TERMS_URL = "https://www.noska.me/terms";
 const PRIVACY_URL = "https://www.noska.me/privacy";
@@ -185,17 +186,54 @@ export default function DesktopAuthScreen() {
     );
   }
 
-  // Idle — QuickLink single entry point.
+  // Idle — QuickLink single entry point with architectural //noska/ ASCII visual.
+  const asciiGlyphs = ["//noska/", "[::]", "<workspace>", "{sync}", "[+]", "///", "0xN0"];
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] px-6 select-none overflow-hidden">
+    <div className="relative min-h-screen w-full flex items-center justify-center bg-[#f7f6f2] px-6 select-none overflow-hidden">
+      {/* Interactive ASCIIbrushfield full-bleed background */}
+      <AsciiBrushField
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        ink="#1e293b"
+        opacity={0.55}
+        font={{ fontSize: "14px", letterSpacing: "0.06em", lineHeight: "1.15em" }}
+        brush={{ radius: 72, strength: 0.85, fade: 0.32 }}
+        idle={{ on: true, radius: 92, strength: 0.5, speed: 1.05 }}
+      />
+
+      {/* Subtle architectural center hairline */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-slate-300/60 to-transparent" />
+      </div>
+
       <motion.div
-        initial={{ opacity: 0, y: 14, scale: 0.985 }}
+        initial={{ opacity: 0, y: 12, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: "spring", stiffness: 160, damping: 22 }}
-        className="w-full max-w-[360px] flex flex-col items-center"
+        transition={{ type: "spring", stiffness: 170, damping: 24 }}
+        className="relative z-10 w-full max-w-[380px] rounded-3xl border border-black/[0.07] bg-white/85 backdrop-blur-xl px-8 py-9 shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)] flex flex-col items-center"
         data-testid="desktop-auth-idle"
       >
-        <div className="w-16 h-16 mb-7 bg-white border border-slate-200/80 flex items-center justify-center p-3.5 shrink-0 rounded-2xl shadow-lg">
+        {/* Minimal //noska/ wordmark */}
+        <div className="mb-5 flex flex-col items-center">
+          <div className="flex items-center gap-1.5 font-mono text-xl font-semibold tracking-tight text-slate-800">
+            <span className="text-slate-400 font-light">//</span>
+            <span>noska</span>
+            <span className="text-slate-400 font-light">/</span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase">
+            {asciiGlyphs.slice(0, 4).map((g, idx) => (
+              <motion.span
+                key={g}
+                animate={{ opacity: [0.4, 0.95, 0.4] }}
+                transition={{ repeat: Infinity, duration: 3, delay: idx * 0.35, ease: "easeInOut" }}
+              >
+                {g}
+              </motion.span>
+            ))}
+          </div>
+        </div>
+
+        <div className="w-12 h-12 mb-4 bg-white border border-slate-200/80 flex items-center justify-center p-2.5 shrink-0 rounded-2xl shadow-sm">
           <img
             src="/logo-256.webp"
             alt="Noska Logo"
@@ -203,8 +241,8 @@ export default function DesktopAuthScreen() {
           />
         </div>
 
-        <h1 className="text-2xl font-bold text-slate-900 text-center">Welcome to Noska</h1>
-        <p className="text-sm text-slate-500 mt-2 text-center">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 text-center">Welcome to Noska</h1>
+        <p className="text-sm text-slate-500 mt-1.5 text-center">
           Sign in to continue to your workspace.
         </p>
 
@@ -212,10 +250,10 @@ export default function DesktopAuthScreen() {
           type="button"
           onClick={() => void startBrowserAuth("web")}
           disabled={(status as string) === "starting"}
-          className="w-full h-11 mt-9 rounded-[8px] bg-slate-800 text-white font-semibold text-xs hover:bg-slate-700 transition-all duration-150 disabled:opacity-40 shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
+          className="w-full h-11 mt-7 rounded-full bg-[#111110] text-white font-semibold text-xs hover:bg-black active:scale-[0.99] transition-all duration-150 disabled:opacity-40 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 cursor-pointer"
         >
           {(status as string) === "starting" ? "Opening browser…" : "Continue with Web"}
-      </button>
+        </button>
 
         {devBypass && (
         <button

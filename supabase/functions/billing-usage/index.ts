@@ -2,10 +2,10 @@
 // Body: { action: "check"|"consume", feature_key, amount?, workspace_id? }
 // Never trusts client counters; resolves via billing_active_subscription + plan features + overrides + usage.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit, activeTopups, allocateTopupConsume } from "../_shared/billing/helpers.ts";
+import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit } from "../_shared/billing/helpers.ts";
 
 const LIMIT_KEYS = new Set([
-  "monthly_ai_credits", "daily_ai_requests", "max_workspaces", "max_pages", "max_storage_mb",
+  "max_workspaces", "max_pages", "max_storage_mb",
   "max_file_size_mb", "max_members", "max_databases", "max_widgets", "max_automations",
   "max_custom_agents", "max_mcp_calls",
 ]);
@@ -67,24 +67,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const wsId = typeof body.workspace_id === "string" && body.workspace_id ? body.workspace_id : null;
     const limit = override?.limit_value ?? prow?.limit_value ?? null;
     if (limit === null || limit === undefined) {
-      if (action === "consume" && featureKey === "monthly_ai_credits") {
-        // Still meter unlimited pools for analytics (no enforcement).
-        await db().rpc("service_consume_usage", {
-          p_user_id: user.sub, p_feature: featureKey, p_amount: amount, p_workspace_id: wsId, p_limit: null,
-        }).catch(() => null);
-      }
       if (action === "check" || action === "consume") {
         return json(req, 200, { ok: true, feature: featureKey, unlimited: true });
       }
       throw HttpError(400, "INVALID_REQUEST", "Unknown action.");
     }
-    const isDaily = featureKey === "daily_ai_requests";
-    const pStart = isDaily
-      ? new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
-      : ((active?.current_period_start as string | undefined) ?? new Date(now.getFullYear(), now.getMonth(), 1).toISOString());
-    const pEnd = isDaily
-      ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString()
-      : ((active?.current_period_end as string | undefined) ?? new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString());
+    const pStart = (active?.current_period_start as string | undefined) ?? new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    const pEnd = (active?.current_period_end as string | undefined) ?? new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
 
     let current = 0;
     if (featureKey === "max_workspaces") {
@@ -96,12 +85,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       current = ((rows ?? []) as Array<{ usage_value: number }>).reduce((a, r) => a + Number(r.usage_value), 0);
     }
 
-    // AI credits draw from plan pool + promotional top-up pool (§10).
-    let bonusPool = 0;
-    if (featureKey === "monthly_ai_credits") {
-      bonusPool = (await activeTopups(user.sub)).reduce((a, g) => a + g.remaining, 0);
-    }
-    const poolLimit = Number(limit) + bonusPool;
+    const poolLimit = Number(limit);
 
     if (current + amount > poolLimit) {
       return json(req, 403, { code: "LIMIT_EXCEEDED", feature: featureKey, current, limit: poolLimit, upgrade_required: true });
@@ -109,23 +93,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (action === "check") return json(req, 200, { ok: true, feature: featureKey, current, limit: poolLimit });
 
     if (action === "consume") {
-      // Consume top-ups first (FIFO), remainder from the plan pool (atomic, locked).
-      let remainder = amount;
-      if (featureKey === "monthly_ai_credits" && bonusPool > 0) {
-        remainder = await allocateTopupConsume(user.sub, amount);
-      }
-      if (remainder > 0) {
-        const { data: res, error: rpcErr } = await db().rpc("service_consume_usage", {
-          p_user_id: user.sub, p_feature: featureKey, p_amount: remainder, p_workspace_id: wsId, p_limit: Number(limit),
-        });
-        if (rpcErr) throw HttpError(500, "USAGE_RECORD_FAILED", "Could not record usage.");
-        const r = res as { ok?: boolean; code?: string; current?: number } | null;
-        if (r && r.ok === false) {
-          if (r.code === "LIMIT_EXCEEDED") {
-            return json(req, 403, { code: "LIMIT_EXCEEDED", feature: featureKey, current: r.current, limit: poolLimit, upgrade_required: true });
-          }
-          throw HttpError(500, "USAGE_RECORD_FAILED", "Could not record usage.");
+      const { data: res, error: rpcErr } = await db().rpc("service_consume_usage", {
+        p_user_id: user.sub, p_feature: featureKey, p_amount: amount, p_workspace_id: wsId, p_limit: poolLimit,
+      });
+      if (rpcErr) throw HttpError(500, "USAGE_RECORD_FAILED", "Could not record usage.");
+      const r = res as { ok?: boolean; code?: string; current?: number } | null;
+      if (r && r.ok === false) {
+        if (r.code === "LIMIT_EXCEEDED") {
+          return json(req, 403, { code: "LIMIT_EXCEEDED", feature: featureKey, current: r.current, limit: poolLimit, upgrade_required: true });
         }
+        throw HttpError(500, "USAGE_RECORD_FAILED", "Could not record usage.");
       }
       blog("usage_consumed", { feature: featureKey, amount });
       return json(req, 200, { ok: true, feature: featureKey, consumed: amount, current: current + amount, limit: poolLimit });

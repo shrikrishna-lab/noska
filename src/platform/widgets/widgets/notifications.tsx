@@ -155,7 +155,7 @@ export function AttentionRequiredWidget({ size, ctx }: WidgetProps) {
     }
     for (const invite of ctx.pendingInvites) {
       list.push({
-        key: `invite:${String(invite.id ?? Math.random())}`,
+        key: `invite:${String(invite.id ?? invite.page_id ?? invite.pageTitle ?? "pending")}`,
         icon: <UserPlus size={13} className="mt-0.5 shrink-0 text-blue-500" />,
         title: "Pending page invite",
         detail: String(invite.page_title ?? invite.pageTitle ?? "A page wants your attention"),

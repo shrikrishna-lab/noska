@@ -36,7 +36,6 @@ const BillingConfig = lazy(() => import("@/pages/billing/BillingConfig").then((m
 const BillingFeatures = lazy(() => import("@/pages/billing/BillingFeatures").then((m) => ({ default: m.BillingFeatures })));
 const BillingUsage = lazy(() => import("@/pages/billing/BillingUsage").then((m) => ({ default: m.BillingUsage })));
 const BillingCustomers = lazy(() => import("@/pages/billing/BillingCustomers").then((m) => ({ default: m.BillingCustomers })));
-const BillingTopups = lazy(() => import("@/pages/billing/BillingTopups").then((m) => ({ default: m.BillingTopups })));
 const BillingFailed = lazy(() => import("@/pages/billing/BillingFailed").then((m) => ({ default: m.BillingFailed })));
 const Models = lazy(() => import("@/pages/Models").then((m) => ({ default: m.Models })));
 const FeatureFlags = lazy(() => import("@/pages/FeatureFlags").then((m) => ({ default: m.FeatureFlags })));
@@ -189,7 +188,6 @@ export default function App() {
                       <Route path="billing/features" element={<Suspense fallback={<PageLoading />}><BillingFeatures /></Suspense>} />
                       <Route path="billing/usage" element={<Suspense fallback={<PageLoading />}><BillingUsage /></Suspense>} />
                       <Route path="billing/customers" element={<Suspense fallback={<PageLoading />}><BillingCustomers /></Suspense>} />
-                      <Route path="billing/topups" element={<Suspense fallback={<PageLoading />}><BillingTopups /></Suspense>} />
                       <Route path="billing/failed" element={<Suspense fallback={<PageLoading />}><BillingFailed /></Suspense>} />
                       <Route path="ai-usage" element={<Navigate to="/billing/usage" replace />} />
                       <Route path="user-ai-dashboard" element={<Navigate to="/billing/usage" replace />} />

@@ -1,43 +1,42 @@
 /**
  * Noska Widget Platform — Action & Automation Widgets.
- * Powered by reusable ActionPrimitive.
+ * Powered by reusable ActionPrimitive; every action executes a real operation.
  */
 import React from "react";
-import { Play, Webhook, Sparkles, RefreshCw, Send, CheckSquare, Plus } from "lucide-react";
+import { Sparkles, RefreshCw, Plus, FilePlus2 } from "lucide-react";
 import { ActionPrimitive, type ActionItem } from "../primitives/ActionPrimitive";
+import { ProviderSyncManager } from "../providers/syncManager";
 import type { WidgetProps } from "../types";
 
 export function ActionButtonsWidget({ size, ctx }: WidgetProps) {
   const actions: ActionItem[] = [
     {
-      id: "act-deploy",
-      label: "Trigger Production Build",
-      description: "Vercel / Supabase Sync",
-      actionType: "workflow",
-      icon: Play,
-      requiresConfirmation: true,
-      confirmationMessage: "Trigger immediate production deployment for workspace?",
-    },
-    {
-      id: "act-ai-digest",
-      label: "Generate Weekly AI Digest",
-      description: "Synthesize all active pages",
-      actionType: "ai_prompt",
-      icon: Sparkles,
-    },
-    {
       id: "act-sync-cache",
-      label: "Purge & Resync Connectors",
-      description: "GitHub, Google, Slack",
+      label: "Resync Connected Data",
+      description: "Refresh GitHub, Google & workspace cache",
       actionType: "provider_action",
       icon: RefreshCw,
     },
     {
+      id: "act-ai-digest",
+      label: "Ask Noska AI",
+      description: "Open AI assistant for workspace",
+      actionType: "ai_prompt",
+      icon: Sparkles,
+    },
+    {
       id: "act-task",
-      label: "Create Sprint Task",
-      description: "Add to active board",
+      label: "Create New Task",
+      description: "Add a todo block to workspace",
       actionType: "create_record",
       icon: Plus,
+    },
+    {
+      id: "act-page",
+      label: "Create New Page",
+      description: "Start a fresh blank page",
+      actionType: "create_record",
+      icon: FilePlus2,
     },
   ];
 
@@ -47,14 +46,15 @@ export function ActionButtonsWidget({ size, ctx }: WidgetProps) {
       actions={actions}
       size={size}
       onExecute={async (act) => {
-        if (act.actionType === "ai_prompt") {
+        if (act.id === "act-sync-cache") {
+          await ProviderSyncManager.refreshAll();
+          ctx.actions.onToast?.("Connected data synchronized");
+        } else if (act.id === "act-ai-digest") {
           ctx.actions.onAI();
-          ctx.actions.onToast?.("AI Weekly Digest requested 🧠");
-        } else if (act.actionType === "create_record") {
+        } else if (act.id === "act-task") {
           ctx.actions.onNew("todo");
-          ctx.actions.onToast?.("New task opened 📝");
-        } else {
-          ctx.actions.onToast?.(`Executed action: ${act.label} ⚡`);
+        } else if (act.id === "act-page") {
+          ctx.actions.onNew("page");
         }
       }}
     />

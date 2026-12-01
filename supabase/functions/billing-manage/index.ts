@@ -38,6 +38,27 @@ Deno.serve(async (req: Request): Promise<Response> => {
       } catch { /* provider cancel is best-effort; local state + webhooks converge */ }
     }
 
+    // Re-evaluate active admin overrides on plan change/cancel so they never survive silently.
+    async function reevaluateOverrides(reason: string): Promise<Array<{ id: string; feature_key: string }>> {
+      const nowIso = new Date().toISOString();
+      const { data: ovs } = await db()
+        .from("billing_entitlement_overrides")
+        .select("id,feature_key,enabled,limit_value,expires_at")
+        .eq("user_id", user.sub)
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
+      const active = (ovs ?? []) as Array<{ id: string; feature_key: string; enabled: boolean | null; limit_value: number | null; expires_at: string | null }>;
+      if (active.length === 0) return [];
+      await db().from("billing_audit_log").insert({
+        actor_id: user.sub,
+        target_user_id: user.sub,
+        action: "override_reevaluated",
+        reason,
+        old_value: { overrides: active.map((o) => ({ id: o.id, feature_key: o.feature_key, enabled: o.enabled, limit_value: o.limit_value })) },
+        new_value: { flagged: active.length },
+      });
+      return active.map((o) => ({ id: o.id, feature_key: o.feature_key }));
+    }
+
     if (action === "cancel") {
       if (s.status === "cancelled" && s.cancel_at_period_end) {
         return json(req, 409, { code: "SUBSCRIPTION_ALREADY_CANCELLED", message: "Subscription is already set to cancel." });
@@ -61,8 +82,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
           metadata: { at: "period_end", by: "self" },
         });
       }
-      blog("subscription_cancelled", { mode: immediate ? "immediate" : "period_end" });
-      return json(req, 200, { ok: true, cancel_at_period_end: !immediate, current_period_end: s.current_period_end });
+      const active_overrides_flagged = await reevaluateOverrides(`cancel:${immediate ? "immediate" : "period_end"}`);
+      blog("subscription_cancelled", { mode: immediate ? "immediate" : "period_end", overrides_flagged: active_overrides_flagged.length });
+      return json(req, 200, { ok: true, cancel_at_period_end: !immediate, current_period_end: s.current_period_end, active_overrides_flagged });
     }
 
     if (action === "resume") {
@@ -129,8 +151,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
         subscription_id: s.id, event_type: "downgraded", old_status: s.status, new_status: s.status,
         metadata: { scheduled_plan: t.slug, effective: s.current_period_end, by: "self" },
       });
-      blog("subscription_downgraded", { to: t.slug });
-      return json(req, 200, { ok: true, mode: "downgrade_scheduled", effective: s.current_period_end, plan: t.slug });
+      const active_overrides_flagged = await reevaluateOverrides(`downgrade:${t.slug}`);
+      blog("subscription_downgraded", { to: t.slug, overrides_flagged: active_overrides_flagged.length });
+      return json(req, 200, { ok: true, mode: "downgrade_scheduled", effective: s.current_period_end, plan: t.slug, active_overrides_flagged });
     }
 
     // Downgrade preview (§16): current usage vs target plan limits — warn before applying.

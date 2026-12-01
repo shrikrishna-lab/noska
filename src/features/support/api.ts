@@ -485,7 +485,7 @@ export function useMySupportTickets(pollMs = 30000): TicketListState {
 
   const refresh = useCallback(async () => {
     try {
-      const rows = await withRetry(fetchMySupportTickets);
+      const rows = await withRetry(fetchMySupportTickets, 2, 600, 8000);
       if (!mounted.current) return;
       setTickets(rows);
       setError(null);

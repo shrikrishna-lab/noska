@@ -124,7 +124,11 @@ const TOOL_CATEGORY: Record<string, PermissionCategory> = {
   // Memory
   remember_preference: "memory",
   // External / cross-cutting
+  list_notifications: "read",
+  mark_notifications: "update",
   send_notification: "external",
+  list_connectors: "read",
+  call_custom_connector: "external",
   create_flashcards: "update",
   // Multi-agent delegation, agents & automations management
   call_subagent: "agents",

@@ -42,21 +42,16 @@ function useKeyCapture(onCapture: (shortcut: string) => void, enabled: boolean) 
       if (e.shiftKey) parts.push('Shift');
 
       const key = e.key === ' ' ? 'Space' : e.key === 'Escape' ? '' : e.key;
-      if (key && !['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) {
+      const isPrimaryKey = Boolean(key && !['Control', 'Meta', 'Alt', 'Shift'].includes(e.key));
+      if (isPrimaryKey) {
         parts.push(key.length === 1 ? key.toUpperCase() : key);
-      }
-
-      if (parts.length > 0) {
         bufferRef.current = parts;
-      }
-
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        if (bufferRef.current.length > 0) {
-          onCapture(bufferRef.current.join('+'));
-        }
+        if (timerRef.current) clearTimeout(timerRef.current);
+        onCapture(parts.join('+'));
         stopRecording();
-      }, 300);
+      } else if (e.key === 'Escape') {
+        stopRecording();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown, true);

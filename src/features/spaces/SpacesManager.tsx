@@ -56,7 +56,10 @@ export default function SpacesManager({
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const layout = await getSpacesLayout();
+      const layout = await Promise.race([
+        getSpacesLayout(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Layout timeout")), 5000)),
+      ]);
       setWidgets(layout.widgets);
       setDeviceId(layout.deviceId);
       if (desktop) {

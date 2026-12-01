@@ -86,18 +86,9 @@ export async function completeReferralActivation(userId: string): Promise<void> 
       const { data: rewards } = await db().from("referral_rewards").select("*").eq("active", true).order("min_referrals", { ascending: true });
       const tiers = ((rewards ?? []) as RewardRow[]).filter((r) => Number(r.min_referrals) <= Number(total ?? 1));
       const tier = tiers.length ? tiers[tiers.length - 1] : null;
-      let grantedCredits = 0;
       let xpGain = 0;
-      if (tier && Number(tier.value) > 0) {
-        if (tier.type === "ai_credits") {
-          grantedCredits = Number(tier.value);
-          await db().from("billing_topup_purchases").insert({
-            user_id: pr.referrer_id, product_id: null, provider_order_id: `referral:${pr.id}`,
-            credits_granted: grantedCredits, credits_used: 0, status: "granted", expires_at: null,
-          });
-        } else if (tier.type === "xp") {
-          xpGain = Number(tier.value);
-        }
+      if (tier && Number(tier.value) > 0 && tier.type === "xp") {
+        xpGain = Number(tier.value);
       }
       const { data: codeRow } = await db().from("referral_codes").select("*").eq("user_id", pr.referrer_id).maybeSingle();
       const cr = codeRow as CodeRow | null;
@@ -106,7 +97,6 @@ export async function completeReferralActivation(userId: string): Promise<void> 
           active_referrals: active ?? cr.active_referrals,
           total_referrals: total ?? cr.total_referrals,
           rewards_earned: Number(cr.rewards_earned ?? 0) + 1,
-          ai_credits: Number(cr.ai_credits ?? 0) + grantedCredits,
           xp: Number(cr.xp ?? 0) + xpGain,
           updated_at: new Date().toISOString(),
         }).eq("id", cr.id);
@@ -115,7 +105,7 @@ export async function completeReferralActivation(userId: string): Promise<void> 
         reward_id: tier ? tier.id : null,
         reward_claimed: Boolean(tier),
       }).eq("id", pr.id);
-      blog("referral_completed", { referrer: pr.referrer_id, tier: tier ? tier.name : null, granted_credits: grantedCredits });
+      blog("referral_completed", { referrer: pr.referrer_id, tier: tier ? tier.name : null });
     }
   } catch (err) {
     blog("referral_complete_failed", { error: err instanceof Error ? err.message : String(err) });

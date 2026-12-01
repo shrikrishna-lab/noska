@@ -20,7 +20,7 @@ const initialState: OnboardingState = {
   form: {
     username: "",
     workspaceName: "",
-    workspaceIcon: "🏢",
+    workspaceIcon: "building",
     role: "",
     useCase: [],
     teamSize: "",

@@ -1,32 +1,32 @@
-import { Html, Head, Preview, Body, Container, Section, Text, Hr, Tailwind } from "@react-email/components";
+import * as React from "react";
+import { Text, Link } from "@react-email/components";
+import { EmailShell, TYPE_SCALE, EMAIL_COLORS } from "./_shared/EmailSystem";
 
-interface WaitlistRejectedProps {
+export interface WaitlistRejectedProps {
   name: string;
 }
 
 export default function WaitlistRejected({ name }: WaitlistRejectedProps) {
   return (
-    <Html>
-      <Head />
-      <Preview>Waitlist update from Noska</Preview>
-      <Tailwind>
-        <Body className="bg-gray-50 font-sans">
-          <Container className="mx-auto max-w-[480px] p-6">
-            <Section className="rounded-xl bg-white p-8 shadow-sm">
-              <Text className="text-2xl font-bold text-gray-900">Waitlist Update</Text>
-              <Text className="mt-4 text-gray-600">Hi {name},</Text>
-              <Text className="text-gray-600">
-                Thank you for your interest in Noska. Unfortunately, at this time we are not able to offer you access.
-              </Text>
-              <Text className="text-gray-600">
-                We'll reach out if anything changes. Thank you for your understanding.
-              </Text>
-              <Hr className="my-6 border-gray-200" />
-              <Text className="text-xs text-gray-400">© 2026 Noska. All rights reserved.</Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <EmailShell
+      preview="An update on your Noska waitlist request"
+      eyebrow="Waitlist update"
+      headline="We can't offer access just yet"
+      footerReason="You're receiving this because you joined the Noska waitlist."
+    >
+      <Text style={TYPE_SCALE.body}>
+        Hi {name}, thank you for requesting access to Noska. We're onboarding in small batches and aren't able to open a seat for you right now.
+      </Text>
+      <Text style={TYPE_SCALE.body}>
+        You can{" "}
+        <Link
+          href="https://www.noska.me/launch"
+          style={{ color: EMAIL_COLORS.ink, fontWeight: "600", textDecoration: "underline" }}
+        >
+          rejoin the waitlist or follow our public launch
+        </Link>{" "}
+        as new spots open up.
+      </Text>
+    </EmailShell>
   );
 }

@@ -928,7 +928,7 @@ Limits count workspaces you **own**, per account. Workspace *members* never cons
 
 How many workspaces each plan includes lives in your billing plan, not in this document. Your live allowance is always visible in the workspace switcher (\`used of limit · PlanName\`), in **Settings → Billing** usage meters, and on the [pricing page](/pricing). If any number below disagrees with those screens, the screens win.
 
-Paid plans generally unlock, on top of more workspaces: bigger AI credit pools, more storage, more members per workspace, and priority support — see [pricing](/pricing) for the current per-plan breakdown.
+Paid plans generally unlock, on top of more workspaces: more storage, more members per workspace, custom agents, MCP access, custom widgets, and priority support — see [pricing](/pricing) for the current per-plan breakdown.
 
 **What happens at the limit**
 
@@ -1140,7 +1140,7 @@ This means even if an attacker compromised the frontend code, they still couldn'
   },
   'plans': {
     title: 'Plans & Pricing',
-    body: `Noska offers plans for individuals, teams, and enterprises: Free, Plus, Pro, Team, and Enterprise. Exact allowances (workspaces, AI credits, storage, members) live in each plan and are enforced automatically — your live numbers are always shown in the workspace switcher and **Settings → Billing**.
+    body: `Noska offers plans for individuals, teams, and enterprises: Free, Plus, Pro, Team, and Enterprise. Exact allowances (workspaces, storage, members, custom agents, widgets) live in each plan and are enforced automatically — your live numbers are always shown in the workspace switcher and **Settings → Billing**.
 
 **Free**
 
@@ -1157,7 +1157,7 @@ Everything in Free, plus:
 
 - More workspaces (per-plan allowance, visible in-app)
 - More collaborators and members
-- Bigger AI credit pools and storage
+- More storage, custom widgets, and custom agents
 - Full page history
 - Priority support
 

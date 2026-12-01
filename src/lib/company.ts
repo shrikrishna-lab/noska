@@ -246,11 +246,53 @@ export async function inviteToCompany(
   email: string,
   jobTitle?: string
 ): Promise<string> {
-  return rpc<string>("invite_to_organization", {
+  const id = await rpc<string>("invite_to_organization", {
     p_org_id: orgId,
     p_email: email,
     p_job_title: jobTitle || "Team Member",
   })
+  try {
+    const { data } = await t("organization_invitations")
+      .select("invite_token, organizations(name)")
+      .eq("id", id)
+      .maybeSingle()
+    const token = (data as { invite_token?: string } | null)?.invite_token
+    const orgName = (data as { organizations?: { name?: string } } | null)?.organizations?.name
+    if (token) {
+      await supabase.functions.invoke("invite-notify", {
+        body: {
+          kind: "org",
+          invite_token: token,
+          recipient_email: email.trim(),
+          target_name: orgName || "Workspace",
+          role: jobTitle || "Team Member",
+        },
+      })
+    }
+  } catch {
+    // Email delivery is best-effort; the invitation row is already saved.
+  }
+  return id
+}
+
+export async function resendInvitation(inviteId: string): Promise<void> {
+  const res = await rpc<{ id: string; invite_token: string; email: string }>(
+    "resend_organization_invitation",
+    { p_invite_id: inviteId },
+  )
+  try {
+    await supabase.functions.invoke("invite-notify", {
+      body: {
+        kind: "org",
+        invite_token: res.invite_token,
+        recipient_email: res.email,
+        target_name: "Workspace",
+        role: "Team Member",
+      },
+    })
+  } catch {
+    // Best-effort email resend
+  }
 }
 
 export async function getCompanyInvitations(orgId: string): Promise<OrganizationInvitation[]> {
@@ -591,16 +633,6 @@ export async function getOrgSettings(orgId: string): Promise<Record<string, unkn
 export async function setOrgSetting(orgId: string, key: string, value: unknown): Promise<void> {
   const { error } = await t("organization_settings")
     .upsert({ organization_id: orgId, key, value } as any, { onConflict: "organization_id,key" })
-  if (error) throw new Error(error.message)
-}
-
-// ─── Resend Invitation ─────────────────────────────────────────────────────
-
-export async function resendInvitation(inviteId: string): Promise<void> {
-  const { error } = await t("organization_invitations")
-    .update({ expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() })
-    .eq("id", inviteId)
-    .eq("status", "pending")
   if (error) throw new Error(error.message)
 }
 

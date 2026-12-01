@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
+import { realtimeCollab } from '../../lib/realtimeCollab';
 import type { Block } from '../../../types/blocks';
 
 interface AISuggestion {
@@ -168,19 +169,18 @@ export function useAICollaboratorInsights(pageId: string | null) {
     setLoading(true);
 
     try {
-      const { data: sessions } = await supabase
-        .from('collaboration_sessions' as any)
-        .select('*')
-        .eq('page_id', pageId);
-
+      const presenceUsers = realtimeCollab.getPresenceUsers(pageId);
       const { data: activity } = await supabase
         .from('collab_activity' as any)
         .select('*')
         .eq('page_id', pageId);
 
-      if (!sessions || !activity) return;
+      if (!activity) return;
 
-      const sessionsArr = sessions as unknown as { user_id: string; user_name: string }[];
+      const sessionsArr = presenceUsers.map((u) => ({
+        user_id: String(u.userId ?? u.id ?? ''),
+        user_name: String(u.userName ?? 'Collaborator'),
+      }));
       const activityArr = activity as unknown as { user_id: string; user_name: string; action: string; created_at: string }[];
 
       const userMap = new Map<string, AICollaboratorInsight>();

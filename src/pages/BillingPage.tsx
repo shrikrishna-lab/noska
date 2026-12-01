@@ -25,7 +25,7 @@ export default function BillingPage() {
   return (
     <div className="mx-auto min-h-screen max-w-4xl p-4 sm:p-8">
       <h1 className="mb-1 text-2xl font-bold tracking-tight">Billing</h1>
-      <p className="mb-6 text-sm text-neutral-500">Plan, usage, credits, invoices and payment history.</p>
+      <p className="mb-6 text-sm text-neutral-500">Plan, usage, invoices and payment history.</p>
       <BillingSettings />
     </div>
   );

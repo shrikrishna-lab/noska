@@ -11,7 +11,7 @@ import { useBillingPlans, usePlanFeatures, useFeatureCatalog, useUpdatePlan, use
 import { PlanBadge } from "@/components/ui/PlanBadge";
 import toast from "react-hot-toast";
 
-const LIMIT_KEYS = ["monthly_ai_credits", "daily_ai_requests", "max_workspaces", "max_pages", "max_storage_mb", "max_file_size_mb", "max_members", "max_databases", "max_widgets", "max_automations", "max_custom_agents", "max_mcp_calls"];
+const LIMIT_KEYS = ["max_workspaces", "max_pages", "max_storage_mb", "max_file_size_mb", "max_members", "max_databases", "max_widgets", "max_automations", "max_custom_agents", "max_mcp_calls"];
 
 export function BillingPlans() {
   const plans = useBillingPlans();

@@ -108,12 +108,7 @@ export default function AuthPage(_props: AuthPageProps) {
         await authenticateWithRedirect({ strategy, redirectUrl, redirectUrlComplete: `${appOrigin}/sso-callback` });
         return;
       }
-      // Last resort only: Clerk's hosted sign-in page. Force/fallback URLs
-      // also land on /sso-callback so AuthCallbackScreen does the routing.
-      await clerk.redirectToSignIn({
-        signInForceRedirectUrl: `${appOrigin}/sso-callback`,
-        signInFallbackRedirectUrl: `${appOrigin}/sso-callback`,
-      });
+      throw new Error("Could not start OAuth sign-in in this browser. Please try again.");
     } catch (e) {
       setError((e as Error).message || "Failed to sign in. Please try again.");
       setLoadingProvider(null);

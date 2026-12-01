@@ -12,6 +12,7 @@ const TabHoverPreview = React.lazy(() => import("./TabHoverPreview"));
 import { usePresence } from "../../hooks/usePresence";
 import CollabPresenceBar from "../collab/CollabPresenceBar";
 import { HoverMarqueeText } from "../ui/HoverMarqueeText";
+import { useSidebarCustomization } from "../../features/customization/sidebarCustomization";
 
 interface WorkspaceTabBarProps {
   pages: Page[];
@@ -287,9 +288,16 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
     return m.title.toLowerCase().includes(overflowSearch.trim().toLowerCase());
   });
 
+  const { config: sidebarConfig } = useSidebarCustomization();
+  const isNotionMinimal = sidebarConfig.themePreset === "notion-minimal";
+
   return (
     <div
-      className="group/tabbar relative flex h-[44px] w-full select-none items-end border-b border-[var(--border)] bg-[var(--surface-2)] px-3 pt-3.5 overflow-hidden z-20 text-[12px] transition-colors"
+      className={`group/tabbar relative flex w-full select-none items-end border-b px-3 overflow-hidden z-20 text-[12px] transition-colors ${
+        isNotionMinimal
+          ? "h-[38px] pt-1.5 border-black/[0.08] dark:border-white/[0.07] bg-[#F7F7F5] dark:bg-[#202020]"
+          : "h-[44px] pt-3.5 border-[var(--border)] bg-[var(--surface-2)]"
+      }`}
       onWheel={handleWheel}
     >
       {/* Scrollable Tabs Container */}
@@ -317,12 +325,10 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
                   layout
                   initial={{
                     opacity: 0,
-                    scale: 0.84,
+                    scale: 0.94,
                     maxWidth: 0,
                     paddingLeft: 0,
-                    paddingRight: 0,
-                    y: 8,
-                    filter: "blur(3px)"
+                    paddingRight: 0
                   }}
                   animate={{
                     opacity: 1,
@@ -330,35 +336,23 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
                     maxWidth: isPinned ? 44 : 200,
                     paddingLeft: isPinned ? 8 : 12,
                     paddingRight: isPinned ? 8 : 12,
-                    y: 0,
-                    filter: "blur(0px)",
                     transition: {
-                      opacity: { duration: 0.22 },
-                      scale: { type: "spring", stiffness: 420, damping: 26 },
-                      maxWidth: { type: "spring", stiffness: 360, damping: 28 },
-                      paddingLeft: { duration: 0.2 },
-                      paddingRight: { duration: 0.2 },
-                      y: { type: "spring", stiffness: 420, damping: 26 }
+                      duration: 0.22,
+                      ease: [0.22, 1, 0.36, 1]
                     }
                   }}
                   exit={{
                     opacity: 0,
-                    scale: 0.72,
+                    scale: 0.94,
                     maxWidth: 0,
                     paddingLeft: 0,
                     paddingRight: 0,
                     marginLeft: 0,
                     marginRight: 0,
                     borderWidth: 0,
-                    y: -8,
-                    filter: "blur(3px)",
                     transition: {
-                      opacity: { duration: 0.18, ease: "easeOut" },
-                      scale: { duration: 0.22, ease: [0.32, 0, 0.67, 0] },
-                      maxWidth: { duration: 0.28, ease: [0.32, 0.72, 0, 1] },
-                      paddingLeft: { duration: 0.24 },
-                      paddingRight: { duration: 0.24 },
-                      y: { duration: 0.22 }
+                      duration: 0.18,
+                      ease: [0.22, 1, 0.36, 1]
                     }
                   }}
                   dragListener={!tab.pinned}

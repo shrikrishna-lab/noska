@@ -29,10 +29,12 @@ export function WidgetPicker({
   open,
   onClose,
   onOpenAIDashboard,
+  onOpenCustomBuilder,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenAIDashboard?: () => void;
+  onOpenCustomBuilder?: () => void;
 }) {
   const { layout, addWidget, isAvailable, isBeta } = useWidgetEngine();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -84,6 +86,26 @@ export function WidgetPicker({
 
         {/* AI Dashboard Banner & Smart URL Detector */}
         <div className="px-5 pt-1 pb-3 space-y-2.5">
+          {onOpenCustomBuilder && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenCustomBuilder();
+              }}
+              className="flex w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <Plus size={14} className="text-neutral-600 dark:text-neutral-300" />
+                <div>
+                  <p className="text-xs font-semibold text-neutral-900 dark:text-white">Create Custom Widget</p>
+                  <p className="text-[10.5px] text-neutral-500">Pick a live data source, visualization &amp; filters</p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-300">Build →</span>
+            </button>
+          )}
+
           {onOpenAIDashboard && (
             <div
               onClick={() => {

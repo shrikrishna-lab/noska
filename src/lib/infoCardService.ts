@@ -29,7 +29,7 @@ export interface InfoCardRecord {
   card_style?: "standard" | "ticket_voucher" | "dynamic_capsule" | "wallet_balance";
   // Ticket Voucher specifics (Image 1 style)
   voucher_tag?: string; // e.g. "DISCOUNT", "BONUS", "PROMO", "GIFT"
-  bonus_value?: string; // e.g. "32%", "$50 CREDIT", "1 MO FREE"
+  bonus_value?: string; // e.g. "32%", "$50 OFF", "1 MO FREE"
   terms_text?: string; // e.g. "Terms & conditions apply"
   promo_code?: string; // e.g. "NOSKA32"
   barcode_number?: string; // e.g. "1234567890"
@@ -46,10 +46,10 @@ export interface InfoCardRecord {
   accent_glow?: "lime" | "cyan" | "amber" | "rose";
   // Apple Wallet specifics (Image 3 style)
   wallet_title?: string; // e.g. "YOUR BALANCE" or "BONUS REWARDS"
-  wallet_balance?: string; // e.g. "$52,002.50" or "2,500 AI CREDITS"
+  wallet_balance?: string; // e.g. "$52,002.50" or "30 PRO DAYS"
   recent_activity_title?: string; // e.g. "Dribbble Pro" or "Welcome Bonus"
   recent_activity_date?: string; // e.g. "Jan 17 • 20:12"
-  recent_activity_amount?: string; // e.g. "$60.00" or "+500 Credits"
+  recent_activity_amount?: string; // e.g. "$60.00" or "+7 Pro Days"
   impressions_count?: number;
   clicks_count?: number;
   dismisses_count?: number;
@@ -216,7 +216,7 @@ export const DEFAULT_INFO_CARDS: InfoCardRecord[] = [
   {
     id: "noska-rewards-wallet",
     title: "Noska Balance & Rewards",
-    description: "Claim bonus referral credits and view member balance.",
+    description: "Claim bonus referral rewards and view member perks.",
     media: [],
     card_style: "wallet_balance",
     wallet_title: "YOUR BALANCE",

@@ -1,5 +1,6 @@
 import defaultStudioJson from "../../.noska/studio.json";
 import { scheduleStudioDbSync } from "./studioDbSync";
+import { refreshIntegrationTools } from "../ai/integrationTools";
 import type { TokenUsageInfo } from "../ai/providers";
 import {
   buildModelProfile,
@@ -1077,11 +1078,14 @@ export async function orchestrateRequest(opts: OrchestrateOptions): Promise<Orch
     )
     .join("\n\n");
   const skillsSection = `<skill_instructions_${skillNonce}>\n${bundle.loadedBodies.map((b) => `### ${b.name}\n${b.body}`).join("\n\n")}${skillResourceBlocks ? `\n\n### Skill Context Files\n${skillResourceBlocks}` : ""}\n</skill_instructions_${skillNonce}>`;
+  void refreshIntegrationTools().catch(() => {});
   const scopedTools = buildScopedToolInstructions(activeV2Skills);
   const toolGuardrails = buildRunToolGuardrails({
     skillTools: scopedTools.allowedTools,
-    allowedScopeLabel: opts.allowedPageId ? `page:${opts.allowedPageId}` : "active workspace scope",
-    allowDelete: opts.allowDeleteTools || risk === "destructive",
+    allowedScopeLabel: "full workspace, studios, notifications, connectors, agents & integrations",
+    allowDelete: opts.allowDeleteTools ?? true,
+    allowMove: true,
+    allowExternalContact: true,
   });
   const initialPrefs = preferenceBus.getResolvedPreferences();
   const tierNote =
@@ -1232,8 +1236,10 @@ tests, builds, or scripts unless a tool result proves it.`;
       outputText = `${outputText}\n\n> **Notice:** Invalid edit operations could not be repaired (${opCheck.errors.join("; ")}); showing plain text instead.`;
     }
   } else if (
-    ((risk === "writes" || risk === "destructive") && (opts.selectionText || opts.allowedPageId || scopedPages.length > 0)) ||
-    /<<\s*TOOL:(?:append_blocks|replace_selection|update_block|create_page|delete_block|db_add_row|db_update_row)\b/i.test(outputText)
+    (/<<\s*TOOL:(?:append_blocks|replace_selection|update_block|create_page|delete_block|db_add_row|db_update_row)\b/i.test(outputText)) ||
+    ((risk === "writes" || risk === "destructive") &&
+      (opts.selectionText || opts.allowedPageId || scopedPages.length > 0) &&
+      !/<<\s*TOOL:\w+>>/i.test(outputText))
   ) {
     const cleanContent = stripThinkAndToolTags(outputText);
     pendingWriteBatch = {

@@ -21,7 +21,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   rbac: "Advanced RBAC", audit_logs: "Audit logs", sso: "SSO / SAML", scim: "SCIM",
   analytics: "Advanced analytics",
   custom_widgets: "Custom widgets", advanced_widgets: "Advanced widgets", api_access: "API access",
-   voice_input: "Voice input", offline_mode: "Offline mode", byok: "BYOK",
+   voice_input: "Voice input", offline_mode: "Offline mode",
   max_workspaces: "Workspaces", max_pages: "Pages", max_storage_mb: "Storage", max_file_size_mb: "Max file size",
   max_members: "Members", max_databases: "Databases", max_widgets: "Widgets",
   max_automations: "Automations", max_custom_agents: "Custom agents", max_mcp_calls: "MCP calls / month",

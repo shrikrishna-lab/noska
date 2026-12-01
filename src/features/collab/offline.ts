@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import { uid } from '../../utils/blockModel';
 import type { Block } from '../../../types/blocks';
+import { idbReadOutbox, idbReplaceOutbox, type OutboxMutation } from '../../lib/offlineDb';
 
 interface PendingMutation {
   id: string;
@@ -33,6 +34,12 @@ class OfflineManager {
 
   constructor() {
     this.loadQueue();
+    void idbReadOutbox().then((rows) => {
+      if (rows.length > 0 && this.queue.length === 0) {
+        this.queue = rows;
+        this.syncListeners.forEach(cb => cb(this.queue.length));
+      }
+    });
     window.addEventListener('online', () => this.handleOnline());
     window.addEventListener('offline', () => this.handleOffline());
   }
@@ -47,9 +54,12 @@ class OfflineManager {
   }
 
   private saveQueue(): void {
+    void idbReplaceOutbox(this.queue as unknown as OutboxMutation[]);
     try {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(this.queue));
-    } catch { /* quota exceeded — silently drop oldest */ }
+    } catch {
+      // IndexedDB remains the durable outbox even if localStorage quota is full
+    }
   }
 
   private handleOnline(): void {
@@ -198,103 +208,28 @@ interface BlockLock {
   expires_at: string;
 }
 
-const LOCK_TTL_MS = 30_000;
-const LOCK_COLUMNS = 'id,page_id,block_id,user_id,user_name,user_color,acquired_at,expires_at';
 let lockInterval: ReturnType<typeof setInterval> | null = null;
 
-export async function acquireBlockLock(pageId: string, blockId: string, userId: string, userName: string, userColor: string): Promise<BlockLock | null> {
-  const expiresAt = new Date(Date.now() + LOCK_TTL_MS).toISOString();
-
-  const { data: existing } = await supabase
-    .from('block_locks')
-    .select(LOCK_COLUMNS)
-    .eq('page_id', pageId)
-    .eq('block_id', blockId)
-    .neq('user_id', userId)
-    .gt('expires_at', new Date().toISOString())
-    .single();
-
-  if (existing) return null;
-
-  await supabase
-    .from('block_locks')
-    .delete()
-    .eq('page_id', pageId)
-    .eq('block_id', blockId)
-    .eq('user_id', userId);
-
-  const { data, error } = await supabase
-    .from('block_locks')
-    .insert({
-      page_id: pageId,
-      block_id: blockId,
-      user_id: userId,
-      user_name: userName,
-      user_color: userColor,
-      acquired_at: new Date().toISOString(),
-      expires_at: expiresAt,
-    })
-    .select()
-    .single();
-
-  if (error) return null;
-  return data as unknown as BlockLock;
+export async function acquireBlockLock(_pageId: string, _blockId: string, _userId: string, _userName: string, _userColor: string): Promise<BlockLock | null> {
+  return null;
 }
 
-export async function releaseBlockLock(pageId: string, blockId: string, userId: string): Promise<void> {
-  await supabase
-    .from('block_locks')
-    .delete()
-    .eq('page_id', pageId)
-    .eq('block_id', blockId)
-    .eq('user_id', userId);
+export async function releaseBlockLock(_pageId: string, _blockId: string, _userId: string): Promise<void> {}
+
+export async function refreshBlockLock(_pageId: string, _blockId: string, _userId: string): Promise<boolean> {
+  return true;
 }
 
-export async function refreshBlockLock(pageId: string, blockId: string, userId: string): Promise<boolean> {
-  const expiresAt = new Date(Date.now() + LOCK_TTL_MS).toISOString();
-  const { error } = await supabase
-    .from('block_locks')
-    .update({ expires_at: expiresAt })
-    .eq('page_id', pageId)
-    .eq('block_id', blockId)
-    .eq('user_id', userId);
-
-  return !error;
+export async function getBlockLocks(_pageId: string): Promise<BlockLock[]> {
+  return [];
 }
 
-export async function getBlockLocks(pageId: string): Promise<BlockLock[]> {
-  const { data, error } = await supabase
-    .from('block_locks')
-    .select(LOCK_COLUMNS)
-    .eq('page_id', pageId)
-    .gt('expires_at', new Date().toISOString());
-
-  if (error || !data) return [];
-  return data as unknown as BlockLock[];
+export async function isBlockLocked(_pageId: string, _blockId: string, _excludeUserId?: string): Promise<BlockLock | null> {
+  return null;
 }
 
-export async function isBlockLocked(pageId: string, blockId: string, excludeUserId?: string): Promise<BlockLock | null> {
-  let query = supabase
-    .from('block_locks')
-    .select(LOCK_COLUMNS)
-    .eq('page_id', pageId)
-    .eq('block_id', blockId)
-    .gt('expires_at', new Date().toISOString());
-
-  if (excludeUserId) {
-    query = query.neq('user_id', excludeUserId);
-  }
-
-  const { data, error } = await query.single();
-  if (error || !data) return null;
-  return data as unknown as BlockLock;
-}
-
-export function startLockRefresh(pageId: string, blockId: string, userId: string): void {
+export function startLockRefresh(_pageId: string, _blockId: string, _userId: string): void {
   stopLockRefresh();
-  lockInterval = setInterval(() => {
-    refreshBlockLock(pageId, blockId, userId);
-  }, LOCK_TTL_MS / 3);
 }
 
 export function stopLockRefresh(): void {

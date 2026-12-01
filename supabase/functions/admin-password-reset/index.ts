@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "jsr:@supabase/supabase-js"
+import { renderEmailShell, renderDataRows, escEmail } from "../_shared/email/system.ts"
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
@@ -24,95 +25,21 @@ async function sendResetEmail(to: string, token: string, adminName: string) {
 
   const resetLink = `${APP_URL}/control/reset-password?token=${token}`
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>Reset Your Admin Password — Noska</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.5;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f3f4f6;">
-    <tr>
-      <td align="center" style="padding: 40px 20px;">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 24px; overflow: hidden; box-shadow: 0 20px 40px rgba(102, 126, 234, 0.25);">
-          <tr>
-            <td style="padding: 48px 40px 40px 40px;">
-              <div align="center">
-                <div style="display: inline-block; width: 64px; height: 64px; background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; box-shadow: 0 8px 20px rgba(251, 191, 36, 0.4);">
-                  <span style="color: #ffffff; font-size: 30px;">🔐</span>
-                </div>
-              </div>
-              <h1 style="margin: 0 0 16px 0; color: #ffffff; font-size: 32px; font-weight: 800; text-align: center; letter-spacing: -0.5px;">Reset Your Admin Password</h1>
-              <p style="margin: 0 0 32px 0; color: rgba(255,255,255,0.9); font-size: 16px; text-align: center; line-height: 1.6;">
-                Hi <strong>${adminName}</strong>,<br>
-                You requested a password reset for your Noska admin account. Click below to set a new password:
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 0 40px 40px 40px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td align="center" style="padding-bottom: 24px;">
-                    <table cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td align="center" style="border-radius: 14px;" bgcolor="#ffffff">
-                          <a href="${resetLink}" style="display: inline-block; padding: 16px 48px; font-size: 16px; font-weight: 700; text-align: center; text-decoration: none; color: #4f46e5; border-radius: 14px; mso-hide: all; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                            Reset Password
-                          </a>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td align="center" style="padding-top: 24px;">
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td align="center">
-                          <p style="margin: 0 0 12px 0; color: #6b7280; font-size: 14px; line-height: 1.6;">Or copy and paste this link into your browser:</p>
-                          <p style="margin: 0; word-break: break-all; color: #4f46e5; font-size: 13px; line-height: 1.6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-                            <a href="${resetLink}" style="color: #4f46e5; text-decoration: underline;">${resetLink}</a>
-                          </p>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 32px 40px 40px 40px; border-top: 1px solid rgba(255,255,255,0.2);">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td align="left">
-                    <p style="margin: 0 0 8px 0; color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.5; font-weight: 600;">⏰ Link expires in 1 hour</p>
-                    <p style="margin: 0; color: rgba(255,255,255,0.6); font-size: 13px; line-height: 1.5;">
-                      If you didn't request this change, please ignore this email.
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="padding-top: 24px;">
-          <tr>
-            <td align="center">
-              <p style="margin: 0; color: #9ca3af; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">
-                Noska Admin — Secure Control Panel
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`
+  const html = renderEmailShell({
+    preview: "Reset your Noska admin password",
+    eyebrow: "Admin security",
+    headline: "Reset your admin password",
+    bodyHtml: `<p style="margin:0 0 14px 0;">Hi ${escEmail(adminName)}, a password reset was requested for your Noska Admin account.</p>
+      ${renderDataRows([
+        { label: "Account", value: adminName },
+        { label: "Expires in", value: "1 hour" },
+      ])}`,
+    ctaLabel: "Reset password",
+    ctaUrl: resetLink,
+    ctaNote: `If the button doesn't open, copy this link: ${resetLink}`,
+    footerReason: "If you didn't request this admin password reset, ignore this email.",
+  })
+  const text = `Hi ${adminName},\n\nReset your Noska admin password (link expires in 1 hour):\n${resetLink}\n\nIf you didn't request this, ignore this email.\n\n— Noska Admin`
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -126,6 +53,7 @@ async function sendResetEmail(to: string, token: string, adminName: string) {
         to: [to],
         subject: "Reset your Noska admin password",
         html,
+        text,
       }),
     })
 

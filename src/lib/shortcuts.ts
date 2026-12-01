@@ -47,10 +47,17 @@ export const SHORTCUT_DEFINITIONS: ShortcutDef[] = [
   { id: 'export', label: 'Export', description: 'Export page content', category: 'Actions', defaultShortcut: 'Ctrl+Shift+E' },
   { id: 'web-clipper', label: 'Web Clipper', description: 'Capture content from web', category: 'Actions', defaultShortcut: 'Ctrl+Shift+C' },
   { id: 'voice', label: 'Voice Dictation', description: 'Start speech-to-text recording', category: 'Actions', defaultShortcut: 'Ctrl+Shift+V' },
+  { id: 'open-ai', label: 'Open Noska AI', description: 'Toggle the AI assistant panel', category: 'Actions', defaultShortcut: 'Ctrl+J' },
+  { id: 'quick-capture', label: 'Quick Capture', description: 'Open quick capture note modal', category: 'Actions', defaultShortcut: 'Ctrl+Shift+Q' },
   { id: 'help', label: 'Help', description: 'Open keyboard shortcuts help', category: 'Actions', defaultShortcut: '?' },
 
   // View
   { id: 'reading-mode', label: 'Reading Mode', description: 'Toggle distraction-free reading', category: 'View', defaultShortcut: 'Ctrl+Shift+R' },
+  { id: 'focus-mode', label: 'Focus Mode', description: 'Collapse chrome for distraction-free writing', category: 'View', defaultShortcut: 'Ctrl+Shift+F' },
+  { id: 'toggle-theme', label: 'Toggle Theme', description: 'Switch between light and dark mode', category: 'View', defaultShortcut: 'Ctrl+Shift+T' },
+  { id: 'open-settings', label: 'Open Settings', description: 'Open workspace & app settings', category: 'View', defaultShortcut: 'Ctrl+,' },
+  { id: 'open-inbox', label: 'Open Inbox', description: 'Open notifications & reminders inbox', category: 'View', defaultShortcut: 'Ctrl+Shift+I' },
+  { id: 'open-spaces', label: 'Desktop Widgets', description: 'Open floating desktop widgets manager', category: 'View', defaultShortcut: 'Ctrl+Shift+W' },
   { id: 'close-panel', label: 'Close Panel', description: 'Close open panel or modal', category: 'View', defaultShortcut: 'Escape' },
 ];
 
@@ -128,13 +135,26 @@ export function onShortcutMatch(fn: (id: string, e: KeyboardEvent) => void) {
 }
 
 export function handleShortcutEvent(e: KeyboardEvent): string | null {
+  const target = e.target as HTMLElement | null;
+  const isEditable = Boolean(
+    target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable),
+  );
+  const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
+  if (isEditable && !hasModifier && e.key !== 'Escape') {
+    return null;
+  }
+
   const parts: string[] = [];
   if (e.ctrlKey || e.metaKey) parts.push('mod');
   if (e.altKey) parts.push('alt');
   if (e.shiftKey) parts.push('shift');
-  const key = e.key === ' ' ? 'space' : e.key.toLowerCase();
-  if (!['control', 'meta', 'alt', 'shift'].includes(key)) parts.push(key);
-  const pressed = parts.join('+');
+  const rawKey = e.key === ' ' ? 'space' : e.key.toLowerCase();
+  if (!['control', 'meta', 'alt', 'shift'].includes(rawKey)) parts.push(rawKey);
+  const pressed = normalizeKey(parts.join('+'));
 
   for (const def of SHORTCUT_DEFINITIONS) {
     const current = _customShortcuts[def.id] || def.defaultShortcut;
@@ -147,7 +167,15 @@ export function handleShortcutEvent(e: KeyboardEvent): string | null {
 }
 
 function normalizeKey(s: string): string {
-  return s.toLowerCase().replace(/ctrl\+/g, 'mod+').replace(/cmd\+/g, 'mod+').replace(/\s+/g, '');
+  const tokens = s
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .split('+')
+    .filter(Boolean)
+    .map((t) => (t === 'ctrl' || t === 'cmd' || t === 'meta' || t === 'command' ? 'mod' : t === 'esc' ? 'escape' : t));
+  const mods = ['mod', 'alt', 'shift'].filter((m) => tokens.includes(m));
+  const keys = tokens.filter((t) => t !== 'mod' && t !== 'alt' && t !== 'shift');
+  return [...mods, ...keys].join('+');
 }
 
 // ── React Hook ─────────────────────────────────────────────────

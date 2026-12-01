@@ -895,47 +895,6 @@ export type Database = {
         }
         Relationships: []
       }
-      block_locks: {
-        Row: {
-          acquired_at: string | null
-          block_id: string
-          expires_at: string | null
-          id: string
-          page_id: string | null
-          user_color: string
-          user_id: string
-          user_name: string
-        }
-        Insert: {
-          acquired_at?: string | null
-          block_id: string
-          expires_at?: string | null
-          id?: string
-          page_id?: string | null
-          user_color?: string
-          user_id: string
-          user_name: string
-        }
-        Update: {
-          acquired_at?: string | null
-          block_id?: string
-          expires_at?: string | null
-          id?: string
-          page_id?: string | null
-          user_color?: string
-          user_id?: string
-          user_name?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "block_locks_page_id_fkey"
-            columns: ["page_id"]
-            isOneToOne: false
-            referencedRelation: "pages"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       blog_posts: {
         Row: {
           author: string | null
@@ -1016,56 +975,6 @@ export type Database = {
           version?: string | null
         }
         Relationships: []
-      }
-      collaboration_sessions: {
-        Row: {
-          current_block_id: string | null
-          id: string
-          last_activity: string | null
-          page_id: string | null
-          started_at: string | null
-          status: string | null
-          updated_at: string | null
-          user_avatar: string | null
-          user_color: string
-          user_id: string
-          user_name: string
-        }
-        Insert: {
-          current_block_id?: string | null
-          id?: string
-          last_activity?: string | null
-          page_id?: string | null
-          started_at?: string | null
-          status?: string | null
-          updated_at?: string | null
-          user_avatar?: string | null
-          user_color?: string
-          user_id: string
-          user_name: string
-        }
-        Update: {
-          current_block_id?: string | null
-          id?: string
-          last_activity?: string | null
-          page_id?: string | null
-          started_at?: string | null
-          status?: string | null
-          updated_at?: string | null
-          user_avatar?: string | null
-          user_color?: string
-          user_id?: string
-          user_name?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "collaboration_sessions_page_id_fkey"
-            columns: ["page_id"]
-            isOneToOne: false
-            referencedRelation: "pages"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       creator_profiles: {
         Row: {
@@ -4180,7 +4089,6 @@ export type Database = {
         Returns: number
       }
       check_admin_exists: { Args: never; Returns: boolean }
-      clean_stale_sessions: { Args: never; Returns: undefined }
       cleanup_admin_audit_log: {
         Args: { p_retention_days?: number; p_session_token?: string }
         Returns: number

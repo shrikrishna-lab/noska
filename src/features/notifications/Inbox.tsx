@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { Archive, Bell, CheckCheck, ChevronDown, ChevronRight, RotateCw } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Archive, Bell, CheckCheck, ChevronDown, ChevronRight, Mail, RotateCw, Check, X } from 'lucide-react';
 import { useNotificationPlatform } from './Provider';
 import { isArchived, isUnread, type NotificationRecord } from './types';
 import { requestNotificationOpen } from './navigation';
+import { supabase, getAuthUserId } from '../../lib/supabase';
+import { acceptPageInvite, declinePageInvite } from '../../lib/supabaseService';
 export function NotificationInbox({ compact = false }: { compact?: boolean }) {
   const platform = useNotificationPlatform();
   const [filter, setFilter] = useState('all');
@@ -11,6 +13,26 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
   const [oldest, setOldest] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pendingPageInvites, setPendingPageInvites] = useState<Array<{ id: string; page_id: string; page_title: string | null; inviter_username: string | null; role: string; created_at: string }>>([]);
+  const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
+
+  const loadPendingInvites = async () => {
+    try {
+      const uid = await getAuthUserId();
+      if (!uid) return;
+      const { data } = await supabase
+        .from('page_invites')
+        .select('id,page_id,page_title,inviter_username,role,created_at')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (Array.isArray(data)) setPendingPageInvites(data);
+    } catch { /* non-fatal */ }
+  };
+
+  useEffect(() => {
+    void loadPendingInvites();
+  }, [platform.notifications.length]);
   const toggle = (setter: typeof setSelected, id: string) => setter(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const rows = useMemo(() => platform.notifications.filter(n => {
     if (filter === 'archived' ? !isArchived(n) : isArchived(n)) return false;
@@ -43,6 +65,58 @@ export function NotificationInbox({ compact = false }: { compact?: boolean }) {
     <div className="my-3 flex flex-wrap gap-2 text-xs"><input aria-label="Search notifications" placeholder="Search loaded notifications…" value={search} onChange={e => setSearch(e.target.value)} className="min-w-32 flex-1 rounded border border-[var(--border)] bg-transparent px-3 py-2" /><select aria-label="Group notifications" value={groupBy} onChange={e => setGroupBy(e.target.value)} className="rounded bg-[var(--surface)] p-2"><option value="date">By date</option><option value="page">By page</option><option value="category">By category</option></select><button onClick={() => setOldest(!oldest)} className="rounded px-2 hover:bg-[var(--hover)]">{oldest ? 'Oldest first' : 'Newest first'}</button></div>
     {rows.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-3 text-xs"><label className="flex gap-2"><input type="checkbox" aria-label="Select loaded notifications" checked={rows.every(n => selected.has(n.id))} onChange={e => setSelected(new Set(e.target.checked ? rows.map(n => n.id) : []))} />Select loaded</label><button disabled={!selected.size || platform.pending} onClick={() => void markSelected(true)} className="disabled:opacity-40">Read</button><button disabled={!selected.size || platform.pending} onClick={() => void markSelected(false)} className="disabled:opacity-40">Unread</button><button disabled={!selected.size || platform.pending} onClick={() => void markSelected(undefined, filter !== 'archived')} className="disabled:opacity-40">{filter === 'archived' ? 'Restore' : 'Archive'}</button></div>}
     {platform.error && <div role="alert" className="my-3 rounded border border-red-500/30 p-3 text-sm">{platform.error} <button className="underline" onClick={() => void platform.refresh()}>Retry</button></div>}
+    {(filter === 'invites' || filter === 'all') && pendingPageInvites.length > 0 && (
+      <section aria-label="Pending Invitations" className="my-3 space-y-2">
+        <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
+          <Mail size={12} /> Pending Page Invitations ({pendingPageInvites.length})
+        </div>
+        {pendingPageInvites.map(inv => (
+          <div key={inv.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs">
+            <div className="min-w-0">
+              <div className="font-semibold text-[var(--text)] truncate">{inv.page_title || 'Shared Page'}</div>
+              <div className="text-[var(--muted)] mt-0.5">
+                Invited by {inv.inviter_username || 'a teammate'} · Role: <span className="font-medium capitalize">{inv.role}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                disabled={inviteBusyId === inv.id}
+                onClick={async () => {
+                  setInviteBusyId(inv.id);
+                  try {
+                    const uid = await getAuthUserId();
+                    if (uid) await acceptPageInvite(inv.id, uid);
+                    setPendingPageInvites(prev => prev.filter(x => x.id !== inv.id));
+                    window.dispatchEvent(new CustomEvent('noska:shared-pages-changed'));
+                  } finally {
+                    setInviteBusyId(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 font-medium cursor-pointer disabled:opacity-50"
+              >
+                <Check size={12} /> Accept
+              </button>
+              <button
+                disabled={inviteBusyId === inv.id}
+                onClick={async () => {
+                  setInviteBusyId(inv.id);
+                  try {
+                    const uid = await getAuthUserId();
+                    if (uid) await declinePageInvite(inv.id, uid);
+                    setPendingPageInvites(prev => prev.filter(x => x.id !== inv.id));
+                  } finally {
+                    setInviteBusyId(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1 text-[var(--muted)] hover:text-[var(--text)] cursor-pointer disabled:opacity-50"
+              >
+                <X size={12} /> Decline
+              </button>
+            </div>
+          </div>
+        ))}
+      </section>
+    )}
     {platform.loading && <p role="status" className="py-12 text-center text-sm">Loading notifications…</p>}
     {!platform.loading && !platform.error && !rows.length && <div className="py-14 text-center"><Archive className="mx-auto mb-3 text-[var(--muted)]" size={30} /><h2 className="font-medium">{search || filter !== 'all' ? 'No matching notifications' : 'You’re all caught up'}</h2><p className="mt-2 text-sm text-[var(--muted)]">{platform.hasMore ? 'Load older notifications to continue browsing.' : 'New mentions and workspace updates will appear here.'}</p></div>}
     {groups.map(([group, items]) => <section key={group} aria-label={group} className="mb-5"><h2 className="mb-1 truncate py-2 text-xs font-medium text-[var(--muted)]">{group}</h2><ul className="divide-y divide-[var(--border)]">{items.map(n => <li key={n.id} data-notification-row tabIndex={0} className={`group rounded p-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${isUnread(n) ? 'bg-[var(--hover)]' : ''}`} onKeyDown={e => {

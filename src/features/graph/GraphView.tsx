@@ -1,576 +1,667 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import GraphBackground from "./GraphBackground";
-import GraphCanvas from "./GraphCanvas";
-import GraphScatterView from "./GraphScatterView";
-import GraphOrbitView from "./GraphOrbitView";
-import GraphDiscoverySidebar from "./GraphDiscoverySidebar";
-import GraphControls from "./GraphControls";
-import GraphMiniMap from "./GraphMiniMap";
-import GraphSearch from "./GraphSearch";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ZoomIn, ZoomOut, Maximize, Clock, X, Check, Ban, Sparkles } from "lucide-react";
+import { supabase } from "../../lib/supabase";
+import type { Block, Page } from "../../lib/supabaseService";
+import { realtimeCollab } from "../../lib/realtimeCollab";
+import { CANVAS_VERSION, createBoard, makeElement, saveCanvasData, type CanvasData, type Connector } from "../canvas/canvasStore";
+import GraphCanvas2D, { type PresenceDot } from "./GraphCanvas2D";
 import GraphBreadcrumb from "./GraphBreadcrumb";
-import GraphLegend, { getPageCluster } from "./GraphLegend";
+import GraphControls from "./GraphControls";
+import GraphDiscoverySidebar from "./GraphDiscoverySidebar";
 import GraphInfoPanel from "./GraphInfoPanel";
-import GraphLayoutMenu from "./GraphLayoutMenu";
-import { autoArrangeLayout } from "./graphPhysics";
-import { computeLayout, computeDegrees } from "./graphLayouts";
-import { getAllRelations } from "../../utils/pageLinks";
+import GraphLegend from "./GraphLegend";
+import GraphMiniMap from "./GraphMiniMap";
 import {
-  Sparkles,
-  Layers,
-  Sliders,
-  Globe,
-  RotateCcw,
-  Maximize,
-  ZoomIn,
-  ZoomOut,
-  Crosshair
-} from "lucide-react";
+  buildGraphData,
+  buildSnapshotAtDate,
+  DEFAULT_GRAPH_SETTINGS,
+  extractLocalSubgraph,
+  matchesSearchQuery,
+  type GraphEdgeModel,
+  type GraphNodeModel,
+  type GraphSettings,
+  type UnlinkedMentionHint,
+} from "./graphModel";
+import { SpatialForceSimulation } from "./graphPhysics";
+import { loadSyncedGraphState, saveSyncedGraphState } from "./graphSync";
 
-export type GraphViewMode = "constellation" | "scatter" | "orbit";
+interface GraphViewProps {
+  pages: Page[];
+  activeId?: string | null;
+  workspaceId?: string;
+  onSelect?: (pageId: string) => void;
+  onUpdatePage?: (pageId: string, patch: Partial<Page>) => void;
+  onOpenCanvas?: () => void;
+}
 
-export default function GraphView({ pages, activeId, onSelect }) {
-  const [viewMode, setViewMode] = useState<GraphViewMode>("constellation");
-  const [nodePositions, setNodePositions] = useState({});
+interface VersionRow {
+  page_id: string;
+  title?: string | null;
+  blocks?: Block[] | null;
+  created_at: string;
+}
+
+export default function GraphView({
+  pages,
+  activeId,
+  workspaceId = "default",
+  onSelect,
+  onUpdatePage,
+  onOpenCanvas,
+}: GraphViewProps) {
+  const [settings, setSettings] = useState<GraphSettings>(DEFAULT_GRAPH_SETTINGS);
+  const [savedPositions, setSavedPositions] = useState<Record<string, { x: number; y: number }>>({});
+  const [syncedReady, setSyncedReady] = useState(false);
+
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [scale, setScale] = useState(1);
-  const [hoveredNodeId, setHoveredNodeId] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [showLabels, setShowLabels] = useState(true);
-  const [selectedNodeId, setSelectedNodeId] = useState(null);
-  const [linkFilters, setLinkFilters] = useState({ hierarchy: true, tag: true, mention: true });
-  const [tagFilter, setTagFilter] = useState<string | null>(null);
-  const [activeLayout, setActiveLayout] = useState("constellation");
-  const [sizeByConnections, setSizeByConnections] = useState(false);
-  
-  const [animated, setAnimated] = useState(() => {
+  const [containerSize, setContainerSize] = useState({ width: 960, height: 640 });
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const [hoveredNode, setHoveredNode] = useState<{ node: GraphNodeModel; pos: { x: number; y: number }; mod: boolean } | null>(null);
+  const [hoveredEdge, setHoveredEdge] = useState<{ edge: GraphEdgeModel; pos: { x: number; y: number } } | null>(null);
+  const [activeSuggestion, setActiveSuggestion] = useState<{ edge: GraphEdgeModel; pos: { x: number; y: number } } | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  // Time-travel state
+  const [timeTravelActive, setTimeTravelActive] = useState(false);
+  const [versions, setVersions] = useState<VersionRow[]>([]);
+  const [timeTravelIndex, setTimeTravelIndex] = useState(100);
+
+  // Presence roster per page
+  const [presenceByPageId, setPresenceByPageId] = useState<Map<string, PresenceDot[]>>(new Map());
+
+  const [darkMode, setDarkMode] = useState(() =>
+    typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false
+  );
+  const reducedMotion = useMemo(() => {
     try {
-      return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch {
-      return true;
+      return false;
     }
-  });
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [containerSize, setContainerSize] = useState({ width: 800, height: 600 });
-  const isDraggingBg = useRef(false);
-  const dragStart = useRef({ x: 0, y: 0 });
-
-  // Initialize and persist node positions
-  useEffect(() => {
-    const saved = localStorage.getItem("noska-graph-positions");
-    const initialPos = saved ? JSON.parse(saved) : {};
-    
-    const visiblePages = pages.filter((p) => !p.trashed);
-    const count = visiblePages.length;
-    const centerX = 520;
-    const centerY = 360;
-    const radius = Math.max(210, Math.min(340, count * 38 + 110));
-
-    visiblePages.forEach((page, idx) => {
-      if (!initialPos[page.id]) {
-        const angle = (idx / Math.max(1, count)) * 2 * Math.PI - Math.PI / 2;
-        initialPos[page.id] = {
-          x: centerX + radius * Math.cos(angle) - 86,
-          y: centerY + radius * Math.sin(angle) - 28
-        };
-      }
-    });
-
-    // De-overlap any colliding nodes (e.g. from older saved positions)
-    for (let pass = 0; pass < 4; pass++) {
-      for (let i = 0; i < visiblePages.length; i++) {
-        for (let j = i + 1; j < visiblePages.length; j++) {
-          const a = initialPos[visiblePages[i].id];
-          const b = initialPos[visiblePages[j].id];
-          if (!a || !b) continue;
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          if (Math.abs(dx) < 188 && Math.abs(dy) < 68) {
-            const pushX = dx === 0 ? 96 : (dx > 0 ? 1 : -1) * (188 - Math.abs(dx)) * 0.55;
-            const pushY = dy === 0 ? 36 : (dy > 0 ? 1 : -1) * (68 - Math.abs(dy)) * 0.55;
-            a.x -= pushX;
-            a.y -= pushY;
-            b.x += pushX;
-            b.y += pushY;
-          }
-        }
-      }
-    }
-
-    setNodePositions(initialPos);
-  }, [pages]);
-
-  // Monitor canvas container dimensions for viewport sizing
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (let entry of entries) {
-        setContainerSize({
-          width: entry.contentRect.width || 800,
-          height: entry.contentRect.height || 600
-        });
-      }
-    });
-    resizeObserver.observe(containerRef.current);
-    return () => resizeObserver.disconnect();
   }, []);
 
-  const savePositions = (newPos) => {
-    setNodePositions(newPos);
-    localStorage.setItem("noska-graph-positions", JSON.stringify(newPos));
-  };
+  const simulationRef = useRef<SpatialForceSimulation | null>(null);
+  if (!simulationRef.current) {
+    simulationRef.current = new SpatialForceSimulation(settings.forces, 0, 0);
+  }
+  const simulation = simulationRef.current;
 
-  // Drag Background to Pan Graph Viewport (Constellation & Scatter modes)
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
-    if (viewMode === "orbit") return; // Orbit handles its own 3D rotation
-    if (e.target !== e.currentTarget && !(e.target as HTMLElement).classList.contains("graph-bg")) return;
-    
-    isDraggingBg.current = true;
-    dragStart.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
-    if (containerRef.current) containerRef.current.style.cursor = "grabbing";
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDraggingBg.current) return;
-    setPan({
-      x: e.clientX - dragStart.current.x,
-      y: e.clientY - dragStart.current.y
+  // Observe dark mode class changes & container size
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      setContainerSize({ width: el.clientWidth || 960, height: el.clientHeight || 640 });
     });
-  };
+    ro.observe(el);
+    setContainerSize({ width: el.clientWidth || 960, height: el.clientHeight || 640 });
 
-  const handleMouseUp = () => {
-    if (isDraggingBg.current) {
-      isDraggingBg.current = false;
-      if (containerRef.current) containerRef.current.style.cursor = "grab";
-    }
-  };
+    const mo = new MutationObserver(() => {
+      setDarkMode(document.documentElement.classList.contains("dark"));
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const zoomIntensity = 0.05;
-    const delta = e.deltaY < 0 ? 1 : -1;
-    const nextScale = Math.min(2.5, Math.max(0.2, scale + delta * zoomIntensity * scale));
-    setScale(nextScale);
-  };
-
-  // Node Drag Handlers
-  const handleNodeDrag = (pageId: string, info: any) => {
-    const startPos = nodePositions[pageId] || { x: 500, y: 350 };
-    const updated = {
-      ...nodePositions,
-      [pageId]: {
-        x: startPos.x + info.delta.x / scale,
-        y: startPos.y + info.delta.y / scale
-      }
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
     };
-    savePositions(updated);
-  };
+  }, []);
 
-  // Calculate links (hierarchy, shared tags, and [[ mentions)
-  const links = useMemo(() => {
-    const calculatedLinks = [];
-    const visiblePages = pages.filter((p) => !p.trashed);
-    const visibleIds = new Set(visiblePages.map(p => p.id));
-    
-    visiblePages.forEach((page) => {
-      // Parent-child relationships
-      if (linkFilters.hierarchy && page.parentId && visibleIds.has(page.parentId)) {
-        const childPos = nodePositions[page.id];
-        const parentPos = nodePositions[page.parentId];
-        if (childPos && parentPos) {
-          calculatedLinks.push({
-            id: `${page.id}-${page.parentId}`,
-            source: page.parentId,
-            target: page.id,
-            x1: parentPos.x + 80,
-            y1: parentPos.y + 20,
-            x2: childPos.x + 80,
-            y2: childPos.y + 20,
-            type: "hierarchy"
-          });
-        }
-      }
+  // Center initial pan when container first mounts
+  const initializedPanRef = useRef(false);
+  useEffect(() => {
+    if (!initializedPanRef.current && containerSize.width > 0) {
+      initializedPanRef.current = true;
+      setPan({ x: containerSize.width / 2, y: containerSize.height / 2 });
+    }
+  }, [containerSize]);
 
-      // Shared tags relationships
-      visiblePages.forEach((other) => {
-        if (other.id === page.id) return;
-        const sharedTags = page.tags?.filter((t) => other.tags?.includes(t)) || [];
-        if (linkFilters.tag && sharedTags.length > 0) {
-          const matchTag = !tagFilter || sharedTags.includes(tagFilter);
-          if (matchTag) {
-            const exists = calculatedLinks.some(
-              (l) => l.id === `${page.id}-${other.id}` || l.id === `${other.id}-${page.id}`
-            );
-            if (!exists) {
-              const pos1 = nodePositions[page.id];
-              const pos2 = nodePositions[other.id];
-              if (pos1 && pos2) {
-                calculatedLinks.push({
-                  id: `${page.id}-${other.id}`,
-                  source: page.id,
-                  target: other.id,
-                  x1: pos1.x + 80,
-                  y1: pos1.y + 20,
-                  x2: pos2.x + 80,
-                  y2: pos2.y + 20,
-                  type: "tag"
-                });
-              }
-            }
-          }
-        }
-      });
-
-      // [[ mention relationships
-      if (linkFilters.mention) {
-        const relations = getAllRelations(page.id, pages);
-        relations.outgoing.forEach((link) => {
-          if (!visibleIds.has(link.pageId)) return;
-          const linkId = `${page.id}-${link.pageId}`;
-          const exists = calculatedLinks.some(
-            (l) => l.id === linkId || l.id === `${link.pageId}-${page.id}`
-          );
-          if (exists) return;
-          const pos1 = nodePositions[page.id];
-          const pos2 = nodePositions[link.pageId];
-          if (pos1 && pos2) {
-            calculatedLinks.push({
-              id: linkId,
-              source: page.id,
-              target: link.pageId,
-              x1: pos1.x + 80,
-              y1: pos1.y + 20,
-              x2: pos2.x + 80,
-              y2: pos2.y + 20,
-              type: "mention"
-            });
-          }
-        });
-      }
+  // Load synced layout & settings
+  useEffect(() => {
+    let active = true;
+    loadSyncedGraphState(workspaceId).then((st) => {
+      if (!active) return;
+      setSavedPositions(st.positions);
+      setSettings(st.settings);
+      simulation.setForces(st.settings.forces);
+      setSyncedReady(true);
     });
-    return calculatedLinks;
-  }, [pages, nodePositions, linkFilters, tagFilter]);
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, simulation]);
 
-  // Center camera focused on a specific selected node
-  const centerOnNode = (nodeId: string) => {
-    const pos = nodePositions[nodeId];
-    if (!pos) return;
+  // Debounced autosave to synced store
+  const saveTimerRef = useRef<number | null>(null);
+  const scheduleSave = useCallback(
+    (nextSettings: GraphSettings, explicitPositions?: Record<string, { x: number; y: number }>) => {
+      if (!syncedReady || timeTravelActive) return;
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(() => {
+        const positions = explicitPositions ?? simulation.getPositions();
+        setSavedPositions(positions);
+        void saveSyncedGraphState(workspaceId, {
+          positions,
+          settings: nextSettings,
+          updatedAt: new Date().toISOString(),
+        });
+      }, 650);
+    },
+    [syncedReady, timeTravelActive, simulation, workspaceId]
+  );
 
-    const targetScale = 1.1;
-    const targetPanX = containerSize.width / 2 - (pos.x + 80) * targetScale;
-    const targetPanY = containerSize.height / 2 - (pos.y + 20) * targetScale;
+  // Presence roster subscription (no cursor stream)
+  useEffect(() => {
+    const refreshPresence = () => {
+      const next = new Map<string, PresenceDot[]>();
+      for (const p of pages) {
+        if (p.trashed) continue;
+        const users = realtimeCollab.getPresenceUsers(p.id);
+        if (users.length > 0) {
+          next.set(
+            p.id,
+            users.map((u) => ({ userId: u.userId, name: u.userName, color: u.userColor || "#10b981" }))
+          );
+        }
+      }
+      setPresenceByPageId(next);
+    };
+    refreshPresence();
+    const unsub = realtimeCollab.on("presence:sync", refreshPresence);
+    return () => {
+      unsub();
+    };
+  }, [pages]);
 
-    setPan({ x: targetPanX, y: targetPanY });
-    setScale(targetScale);
-    setSelectedNodeId(nodeId);
-    onSelect?.(nodeId);
+  // Load version snapshots when time-travel is toggled on
+  useEffect(() => {
+    if (!timeTravelActive || versions.length > 0 || !supabase) return;
+    const ids = pages.filter((p) => !p.trashed).map((p) => p.id).slice(0, 200);
+    if (ids.length === 0) return;
+    (supabase as unknown as { from(t: string): any })
+      .from("page_versions")
+      .select("page_id, title, blocks, created_at")
+      .in("page_id", ids)
+      .order("created_at", { ascending: true })
+      .limit(400)
+      .then(({ data }: { data?: VersionRow[] }) => {
+        if (Array.isArray(data)) setVersions(data);
+      })
+      .catch(() => {});
+  }, [timeTravelActive, versions.length, pages]);
+
+  const timeBounds = useMemo(() => {
+    const times = pages
+      .map((p) => (p.createdAt ? new Date(p.createdAt).getTime() : NaN))
+      .filter((t) => Number.isFinite(t));
+    const min = times.length > 0 ? Math.min(...times) : Date.now() - 30 * 86400000;
+    const max = Date.now();
+    return { min, max: Math.max(min + 1, max) };
+  }, [pages]);
+
+  const timeTravelIso = useMemo(() => {
+    const t = timeBounds.min + ((timeBounds.max - timeBounds.min) * timeTravelIndex) / 100;
+    return new Date(t).toISOString();
+  }, [timeBounds, timeTravelIndex]);
+
+  // Build graph data (live or time-travel snapshot)
+  const rawGraph = useMemo(() => {
+    if (timeTravelActive) {
+      return buildSnapshotAtDate(pages, versions, timeTravelIso, settings);
+    }
+    return buildGraphData(pages, settings);
+  }, [pages, versions, timeTravelActive, timeTravelIso, settings]);
+
+  // Apply scope (global vs local) and live filters without rebuilding simulation from scratch
+  const visibleGraph = useMemo(() => {
+    let nodes = rawGraph.nodes;
+    let edges = rawGraph.edges;
+
+    if (settings.scope === "local") {
+      const focusId = selectedNodeId || activeId || nodes[0]?.id || null;
+      const sub = extractLocalSubgraph(nodes, edges, focusId, settings.localDepth, {
+        incoming: settings.localIncoming,
+        outgoing: settings.localOutgoing,
+        neighborLinks: settings.localNeighborLinks,
+      });
+      nodes = sub.nodes;
+      edges = sub.edges;
+    }
+
+    if (!settings.filters.showOrphans) {
+      nodes = nodes.filter((n) => !n.isOrphan);
+    }
+    if (settings.filters.tag) {
+      const tagNeedle = settings.filters.tag.toLowerCase();
+      nodes = nodes.filter((n) => !n.isLocked && n.tags.some((t) => t.toLowerCase() === tagNeedle));
+    }
+    if (settings.filters.search.trim()) {
+      nodes = nodes.filter((n) => matchesSearchQuery(n, settings.filters.search));
+    }
+
+    const keepIds = new Set(nodes.map((n) => n.id));
+    edges = edges.filter((e) => keepIds.has(e.source) && keepIds.has(e.target));
+
+    return { nodes, edges };
+  }, [rawGraph, settings, selectedNodeId, activeId]);
+
+  // Sync physics engine whenever visible nodes/edges or saved positions change
+  useEffect(() => {
+    simulation.syncGraph(visibleGraph.nodes, visibleGraph.edges, savedPositions);
+  }, [visibleGraph.nodes, visibleGraph.edges, savedPositions, simulation]);
+
+  const handleSettingsChange = (next: GraphSettings) => {
+    const forcesChanged =
+      next.forces.centerStrength !== settings.forces.centerStrength ||
+      next.forces.repelStrength !== settings.forces.repelStrength ||
+      next.forces.linkStrength !== settings.forces.linkStrength ||
+      next.forces.linkDistance !== settings.forces.linkDistance;
+    setSettings(next);
+    if (forcesChanged) simulation.setForces(next.forces);
+    scheduleSave(next);
   };
 
-  const handleNodeSelect = (nodeId: string) => {
-    setSelectedNodeId(prev => prev === nodeId ? null : nodeId);
-    onSelect?.(nodeId);
-  };
-
-  const handleCenterGraph = () => {
-    setPan({ x: 0, y: 0 });
-    setScale(1.0);
+  const handleResetLayout = () => {
+    simulation.resetPositions();
+    setPan({ x: containerSize.width / 2, y: containerSize.height / 2 });
+    setScale(1);
+    scheduleSave(settings, {});
   };
 
   const handleFitGraph = () => {
-    const visiblePages = pages.filter((p) => !p.trashed);
-    if (visiblePages.length === 0) return;
+    const nodes = visibleGraph.nodes;
+    if (nodes.length === 0) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      const sim = simulation.getNode(n.id);
+      if (!sim) continue;
+      if (sim.x < minX) minX = sim.x;
+      if (sim.y < minY) minY = sim.y;
+      if (sim.x > maxX) maxX = sim.x;
+      if (sim.y > maxY) maxY = sim.y;
+    }
+    if (!Number.isFinite(minX)) return;
+    const pad = 90;
+    const bw = Math.max(120, maxX - minX + pad * 2);
+    const bh = Math.max(120, maxY - minY + pad * 2);
+    const nextScale = Math.max(0.2, Math.min(1.6, Math.min(containerSize.width / bw, containerSize.height / bh)));
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    setScale(nextScale);
+    setPan({
+      x: containerSize.width / 2 - cx * nextScale,
+      y: containerSize.height / 2 - cy * nextScale,
+    });
+  };
 
-    let minX = Infinity, maxX = -Infinity;
-    let minY = Infinity, maxY = -Infinity;
+  const centerOnNode = (id: string) => {
+    const sim = simulation.getNode(id);
+    setSelectedNodeId(id);
+    if (!sim) return;
+    const nextScale = Math.max(scale, 1.1);
+    setScale(nextScale);
+    setPan({
+      x: containerSize.width / 2 - sim.x * nextScale,
+      y: containerSize.height / 2 - sim.y * nextScale,
+    });
+  };
 
-    visiblePages.forEach((page) => {
-      const pos = nodePositions[page.id] || { x: 500, y: 350 };
-      if (pos.x < minX) minX = pos.x;
-      if (pos.x > maxX) maxX = pos.x;
-      if (pos.y < minY) minY = pos.y;
-      if (pos.y > maxY) maxY = pos.y;
+  const acceptSuggestedLink = (sourceId: string, targetId: string, suggestionId?: string) => {
+    if (timeTravelActive || !onUpdatePage) return;
+    const sourcePage = pages.find((p) => p.id === sourceId);
+    const targetPage = pages.find((p) => p.id === targetId);
+    if (!sourcePage || !targetPage || targetPage.isEncrypted && targetPage.isLocked) return;
+
+    const targetTitle = targetPage.title || "Untitled";
+    const newBlock: Block = {
+      id: `lnk-${Date.now().toString(36)}`,
+      type: "text",
+      text: `Related: [[${targetTitle}]]`,
+    };
+    onUpdatePage(sourceId, { blocks: [...(sourcePage.blocks ?? []), newBlock] });
+    if (suggestionId) {
+      handleSettingsChange({
+        ...settings,
+        dismissedSuggestions: [...settings.dismissedSuggestions, suggestionId],
+      });
+    }
+    setActiveSuggestion(null);
+  };
+
+  const dismissSuggestedLink = (suggestionId: string) => {
+    handleSettingsChange({
+      ...settings,
+      dismissedSuggestions: [...settings.dismissedSuggestions, suggestionId],
+    });
+    setActiveSuggestion(null);
+  };
+
+  const handleSendToCanvas = () => {
+    const chosenNodes =
+      selectedIds.size > 0
+        ? visibleGraph.nodes.filter((n) => selectedIds.has(n.id))
+        : visibleGraph.nodes.slice(0, 30);
+    if (chosenNodes.length === 0) return;
+
+    const targetPageId = activeId || chosenNodes[0].id;
+    const chosenSet = new Set(chosenNodes.map((n) => n.id));
+    const board = createBoard(targetPageId, `Graph Export (${chosenNodes.length})`);
+    const elements: Record<string, ReturnType<typeof makeElement>> = {};
+    const pageToEl = new Map<string, string>();
+
+    chosenNodes.forEach((n, idx) => {
+      const sim = simulation.getNode(n.id);
+      const x = sim ? Math.round(sim.x * 1.4 + 400) : 200 + (idx % 5) * 260;
+      const y = sim ? Math.round(sim.y * 1.4 + 300) : 200 + Math.floor(idx / 5) * 160;
+      const el = makeElement("sticky", x, y);
+      el.text = n.isLocked
+        ? "🔒 Locked Page"
+        : n.previewText
+          ? `${n.title}\n\n${n.previewText}`
+          : n.title;
+      elements[el.id] = el;
+      pageToEl.set(n.id, el.id);
     });
 
-    minX -= 100;
-    maxX += 260;
-    minY -= 100;
-    maxY += 100;
-
-    const graphW = maxX - minX;
-    const graphH = maxY - minY;
-
-    const fitScale = Math.max(0.35, Math.min(1.4, Math.min(containerSize.width / graphW, containerSize.height / graphH)));
-    const targetCenterX = minX + graphW / 2;
-    const targetCenterY = minY + graphH / 2;
-
-    const targetPanX = containerSize.width / 2 - targetCenterX * fitScale;
-    const targetPanY = containerSize.height / 2 - targetCenterY * fitScale;
-
-    setPan({ x: targetPanX, y: targetPanY });
-    setScale(fitScale);
-  };
-
-  const handleAutoArrange = () => {
-    const solvedPositions = autoArrangeLayout(pages, links, nodePositions, 520, 380);
-    savePositions(solvedPositions);
-    setActiveLayout("force");
-  };
-
-  const handleApplyLayout = (layoutId: string) => {
-    setActiveLayout(layoutId);
-    if (layoutId === "force") {
-      handleAutoArrange();
-      return;
+    const connectors: Connector[] = [];
+    for (const e of visibleGraph.edges) {
+      if (e.type === "suggested") continue;
+      if (!chosenSet.has(e.source) || !chosenSet.has(e.target)) continue;
+      const fromId = pageToEl.get(e.source);
+      const toId = pageToEl.get(e.target);
+      if (fromId && toId) {
+        connectors.push({
+          id: `conn-${connectors.length}`,
+          from: fromId,
+          to: toId,
+          type: "related_to",
+          label: e.type,
+        });
+      }
     }
-    const cx = 520, cy = 400;
-    const solved = computeLayout(layoutId, pages, links, cx, cy);
-    if (solved) {
-      savePositions(solved);
-      setTimeout(() => handleFitGraph(), 30);
-    }
-  };
 
-  const degrees = useMemo(() => computeDegrees(pages, links), [pages, links]);
-  const maxDegree = useMemo(() => Math.max(1, ...Object.values(degrees)), [degrees]);
-
-  const handleExport = () => {
-    const mapExport = {
-      nodes: pages.filter(p => !p.trashed).map(p => ({
-        id: p.id,
-        title: p.title,
-        tags: p.tags,
-        parentId: p.parentId
-      })),
-      relations: links.map(l => ({ id: l.id, type: l.type })),
-      positions: nodePositions
+    const canvasData: CanvasData = {
+      version: CANVAS_VERSION,
+      elements,
+      connectors,
+      blockMeta: {},
     };
-
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(mapExport, null, 2));
-    const dlAnchor = document.createElement("a");
-    dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download", `noska_graph_${new Date().toISOString().slice(0, 10)}.json`);
-    document.body.appendChild(dlAnchor);
-    dlAnchor.click();
-    dlAnchor.remove();
+    saveCanvasData(targetPageId, canvasData, board.id);
+    onOpenCanvas?.();
   };
 
-  const activePage = pages.find(p => p.id === activeId);
-  const activeCluster = activePage ? getPageCluster(activePage) : null;
+  const selectedNode = selectedNodeId ? rawGraph.nodeMap.get(selectedNodeId) ?? null : null;
 
   return (
     <div
       ref={containerRef}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
-      onWheel={handleWheel}
-      className="relative flex-1 overflow-hidden select-none bg-[#f8fafc] dark:bg-[#0b0e14] border-t border-[var(--border)]"
-      style={{ cursor: viewMode === "orbit" ? "grab" : "grab" }}
+      className="relative flex-1 overflow-hidden bg-[#f8fafc] dark:bg-[#0b0e14] border-t border-border select-none"
     >
-      {/* Background Ambience */}
-      <GraphBackground pan={pan} scale={scale} animated={animated} />
-
-      {/* ── Unified Top Navigation Bar (Zero Overlap Flex Layout) ── */}
-      <div className="absolute top-3.5 left-4 right-4 z-30 flex items-center justify-between gap-3 pointer-events-none select-none">
-        {/* Left: Breadcrumbs */}
-        <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+      {/* Top unified bar */}
+      <div className="absolute top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto">
           <GraphBreadcrumb
-            activeNodeClusterName={activeCluster?.name}
-            totalNodesCount={pages.filter((p) => !p.trashed).length}
+            activeNodeClusterName={selectedNode && !selectedNode.isLocked ? selectedNode.clusterName : undefined}
+            totalNodesCount={visibleGraph.nodes.length}
           />
         </div>
-
-        {/* Center: Sleek Segmented Mode Switcher */}
-        <div className="pointer-events-auto flex items-center p-1 rounded-full bg-background/85 backdrop-blur-xl border border-border/60 shadow-[0_6px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] select-none shrink-0">
-          {(
-            [
-              { id: "constellation", label: "Constellation", icon: Sparkles },
-              { id: "scatter", label: "Scatter", icon: Sliders },
-              { id: "orbit", label: "3D Orbit", icon: Globe },
-            ] as const
-          ).map((mode) => {
-            const IconComp = mode.icon;
-            const isSelected = viewMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => setViewMode(mode.id)}
-                className={`relative flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  isSelected
-                    ? "text-background font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {isSelected && (
-                  <motion.span
-                    layoutId={animated ? "graph-view-pill" : undefined}
-                    transition={{ type: "spring", stiffness: 520, damping: 36 }}
-                    className="absolute inset-0 rounded-full bg-foreground shadow-xs"
-                  />
-                )}
-                <IconComp size={12} className="relative z-10" />
-                <span className="relative z-10">{mode.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right: Camera & View Controls */}
-        <div className="pointer-events-auto hidden sm:flex items-center gap-2 shrink-0">
+        <div className="pointer-events-auto">
           <GraphControls
-            onZoomIn={() => setScale((prev) => Math.min(2.5, prev + 0.1))}
-            onZoomOut={() => setScale((prev) => Math.max(0.2, prev - 0.1))}
+            scope={settings.scope}
+            onToggleScope={(scope) => handleSettingsChange({ ...settings, scope })}
+            timeTravelActive={timeTravelActive}
+            onToggleTimeTravel={() => setTimeTravelActive((v) => !v)}
+            selectedCount={selectedIds.size}
+            onSendToCanvas={handleSendToCanvas}
+            onResetLayout={handleResetLayout}
             onFitGraph={handleFitGraph}
-            onCenterGraph={handleCenterGraph}
-            onAutoArrange={handleAutoArrange}
-            showLabels={showLabels}
-            onToggleLabels={() => setShowLabels(!showLabels)}
-            animated={animated}
-            onToggleAnimation={() => setAnimated(!animated)}
-            onExport={handleExport}
-            activeLayout={activeLayout}
-            onApplyLayout={handleApplyLayout}
-            sizeByConnections={sizeByConnections}
-            onToggleSizeByConnections={() => setSizeByConnections((s) => !s)}
           />
         </div>
       </div>
 
-      {/* ── Active Visual Graph Engine ── */}
-      {viewMode === "constellation" && (
-        <GraphCanvas
-          pages={pages}
-          links={links}
-          nodePositions={nodePositions}
-          pan={pan}
-          scale={scale}
-          activeId={activeId}
-          hoveredNodeId={hoveredNodeId}
-          searchQuery={searchQuery}
-          showLabels={showLabels}
-          animated={animated}
-          onNodeDrag={handleNodeDrag}
-          onNodeSelect={handleNodeSelect}
-          degrees={degrees}
-          maxDegree={maxDegree}
-          sizeByConnections={sizeByConnections}
-        />
-      )}
-
-      {viewMode === "scatter" && (
-        <GraphScatterView
-          pages={pages}
-          links={links}
-          activeId={activeId}
-          onSelectNode={handleNodeSelect}
-          pan={pan}
-          scale={scale}
-        />
-      )}
-
-      {viewMode === "orbit" && (
-        <GraphOrbitView
-          pages={pages}
-          links={links}
-          activeId={activeId}
-          onSelectNode={handleNodeSelect}
-          pan={pan}
-          scale={scale}
-        />
-      )}
-
-      {/* ── Right Floating Discovery & Filter Panel (Matching Image 1) ── */}
-      <GraphDiscoverySidebar
-        pages={pages}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        selectedTag={tagFilter}
-        onSelectTag={setTagFilter}
-        linkFilters={linkFilters}
-        onLinkFilterChange={setLinkFilters}
-        onSelectNode={centerOnNode}
-        activeId={activeId}
-        totalLinksCount={links.length}
-      />
-
-      {/* Search overlay dropdown widget */}
-      <GraphSearch
-        pages={pages}
-        onSelectNode={centerOnNode}
-        onSearchChange={setSearchQuery}
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-      />
-
-      {/* Node Detail Info Panel */}
-      {selectedNodeId && (
-        <GraphInfoPanel
-          page={pages.find(p => p.id === selectedNodeId)}
-          nodePosition={nodePositions[selectedNodeId]}
-          onClose={() => setSelectedNodeId(null)}
-          onCenter={() => centerOnNode(selectedNodeId)}
-        />
-      )}
-
-      {/* Bottom-left Floating Zoom Pill */}
-      {viewMode !== "orbit" && (
-        <div className="absolute bottom-4 left-4 z-30 flex items-center gap-0.5 h-9 px-1.5 rounded-full bg-background/85 backdrop-blur-xl border border-border/60 shadow-[0_6px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] select-none">
+      {/* Time-travel banner */}
+      {timeTravelActive && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 rounded-full border border-amber-500/40 bg-amber-500/10 backdrop-blur-md px-4 py-1.5 text-xs shadow-lg max-w-[92vw]">
+          <Clock size={13} className="text-amber-600 dark:text-amber-300 shrink-0" />
+          <span className="font-medium text-foreground whitespace-nowrap">
+            Viewing {new Date(timeTravelIso).toLocaleDateString()} (read-only)
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={timeTravelIndex}
+            onChange={(e) => setTimeTravelIndex(Number(e.target.value))}
+            className="w-28 sm:w-44 accent-amber-500"
+          />
           <button
             type="button"
-            onClick={() => setScale((prev) => Math.max(0.2, +(prev - 0.1).toFixed(2)))}
-            aria-label="Zoom out"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            onClick={() => setTimeTravelActive(false)}
+            className="rounded-full bg-foreground text-background px-2.5 py-0.5 text-[11px] font-medium cursor-pointer shrink-0"
           >
-            <ZoomOut size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={handleCenterGraph}
-            title="Reset zoom & center"
-            className="px-2 h-7 rounded-full text-[11px] font-medium tabular-nums text-foreground hover:bg-muted transition-colors cursor-pointer"
-          >
-            {Math.round(scale * 100)}%
-          </button>
-          <button
-            type="button"
-            onClick={() => setScale((prev) => Math.min(2.5, +(prev + 0.1).toFixed(2)))}
-            aria-label="Zoom in"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-          >
-            <ZoomIn size={13} />
-          </button>
-          <div className="w-px h-3.5 bg-border mx-0.5" />
-          <button
-            type="button"
-            onClick={handleFitGraph}
-            title="Fit graph to view"
-            aria-label="Fit graph to view"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-          >
-            <Maximize size={13} />
+            Return to present
           </button>
         </div>
       )}
 
-      {/* Bottom-right Interactive Minimap (in Constellation mode) */}
-      {viewMode === "constellation" && (
-        <GraphMiniMap
-          pages={pages}
-          nodePositions={nodePositions}
+      {/* Empty / small workspace state */}
+      {visibleGraph.nodes.length === 0 ? (
+        <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
+          <div className="max-w-sm rounded-2xl border border-border bg-background/90 p-6 shadow-sm space-y-2">
+            <Sparkles size={20} className="mx-auto text-violet-500" />
+            <h3 className="text-sm font-semibold text-foreground">Your Thought Graph is empty</h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Create pages and connect them with <code className="font-mono">[[Page Title]]</code> mentions,
+              shared <code className="font-mono">#tags</code>, or sub-pages to grow your graph.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <GraphCanvas2D
+          nodes={visibleGraph.nodes}
+          edges={visibleGraph.edges}
+          simulation={simulation}
+          activeId={activeId}
+          selectedIds={selectedIds}
+          hoveredNodeId={hoveredNode?.node.id ?? null}
+          hoveredEdgeId={hoveredEdge?.edge.id ?? null}
+          presenceByPageId={presenceByPageId}
+          display={settings.display}
           pan={pan}
           scale={scale}
-          containerWidth={containerSize.width}
-          containerHeight={containerSize.height}
+          darkMode={darkMode}
+          reducedMotion={reducedMotion}
           onPanChange={setPan}
-          onResetView={handleCenterGraph}
-          onFitGraph={handleFitGraph}
+          onScaleChange={setScale}
+          onHoverNode={(node, pos, mod) => setHoveredNode(node && pos ? { node, pos, mod } : null)}
+          onHoverEdge={(edge, pos) => setHoveredEdge(edge && pos ? { edge, pos } : null)}
+          onClickNode={(node, shiftKey) => {
+            if (shiftKey) {
+              setSelectedIds((prev) => {
+                const next = new Set(prev);
+                if (next.has(node.id)) next.delete(node.id);
+                else next.add(node.id);
+                return next;
+              });
+              return;
+            }
+            setSelectedNodeId(node.id);
+            onSelect?.(node.id);
+          }}
+          onClickSuggestedEdge={(edge, pos) => setActiveSuggestion({ edge, pos })}
+          onDragEnd={() => scheduleSave(settings)}
+          onLassoSelect={(ids) => setSelectedIds(new Set(ids))}
         />
       )}
+
+      {/* Modifier-key hover page preview (blocked for locked pages) */}
+      {hoveredNode && hoveredNode.mod && !hoveredNode.node.isLocked && (
+        <div
+          className="pointer-events-none absolute z-40 w-64 rounded-xl border border-border bg-background/95 backdrop-blur-md p-3 shadow-xl text-xs"
+          style={{
+            left: Math.min(containerSize.width - 270, hoveredNode.pos.x + 14),
+            top: Math.min(containerSize.height - 140, hoveredNode.pos.y + 14),
+          }}
+        >
+          <div className="font-semibold text-foreground truncate">{hoveredNode.node.title}</div>
+          {hoveredNode.node.previewText ? (
+            <p className="mt-1 text-[11px] text-muted-foreground line-clamp-3">{hoveredNode.node.previewText}</p>
+          ) : (
+            <p className="mt-1 text-[11px] text-muted-foreground italic">Empty page</p>
+          )}
+        </div>
+      )}
+
+      {/* Edge hover reason tooltip */}
+      {hoveredEdge && !activeSuggestion && (
+        <div
+          className="pointer-events-none absolute z-40 rounded-lg border border-border bg-background/95 backdrop-blur-md px-2.5 py-1.5 text-[11px] shadow-md"
+          style={{
+            left: Math.min(containerSize.width - 220, hoveredEdge.pos.x + 10),
+            top: Math.min(containerSize.height - 50, hoveredEdge.pos.y + 10),
+          }}
+        >
+          <span className="font-medium text-foreground">{hoveredEdge.edge.reason}</span>
+          {hoveredEdge.edge.type === "suggested" && (
+            <span className="ml-1.5 text-amber-600 dark:text-amber-400">· Click to link</span>
+          )}
+        </div>
+      )}
+
+      {/* Suggested edge action popover */}
+      {activeSuggestion && !timeTravelActive && (
+        <div
+          className="absolute z-40 w-60 rounded-xl border border-amber-500/40 bg-background/95 backdrop-blur-md p-3 shadow-xl text-xs space-y-2"
+          style={{
+            left: Math.min(containerSize.width - 250, activeSuggestion.pos.x + 10),
+            top: Math.min(containerSize.height - 120, activeSuggestion.pos.y + 10),
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+              <Sparkles size={11} /> Suggested Link
+            </span>
+            <button onClick={() => setActiveSuggestion(null)} className="cursor-pointer text-muted-foreground">
+              <X size={12} />
+            </button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">{activeSuggestion.edge.reason}</p>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                acceptSuggestedLink(
+                  activeSuggestion.edge.source,
+                  activeSuggestion.edge.target,
+                  activeSuggestion.edge.id
+                )
+              }
+              className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-foreground text-background py-1 text-[11px] font-medium cursor-pointer"
+            >
+              <Check size={11} /> Accept [[ ]]
+            </button>
+            <button
+              type="button"
+              onClick={() => dismissSuggestedLink(activeSuggestion.edge.id)}
+              className="flex items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <Ban size={11} /> Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      <GraphDiscoverySidebar
+        settings={settings}
+        onSettingsChange={handleSettingsChange}
+        allTags={rawGraph.allTags}
+        orphans={rawGraph.orphans}
+        unlinkedMentions={rawGraph.unlinkedMentions}
+        nodeCount={visibleGraph.nodes.length}
+        edgeCount={visibleGraph.edges.length}
+        onSelectNode={centerOnNode}
+        onResetLayout={handleResetLayout}
+        onAcceptUnlinked={(u: UnlinkedMentionHint) => acceptSuggestedLink(u.sourceId, u.targetId)}
+      />
+
+      <GraphLegend
+        groups={settings.groups}
+        clusters={rawGraph.clusters}
+        onRenameCluster={(cid, name) =>
+          handleSettingsChange({
+            ...settings,
+            clusterNames: { ...settings.clusterNames, [cid]: name },
+          })
+        }
+      />
+
+      {selectedNode && (
+        <GraphInfoPanel
+          node={selectedNode}
+          edges={rawGraph.edges}
+          nodeMap={rawGraph.nodeMap}
+          readOnly={timeTravelActive}
+          onClose={() => setSelectedNodeId(null)}
+          onCenter={centerOnNode}
+          onOpenPage={(id) => onSelect?.(id)}
+          onAcceptSuggestion={(edge) => acceptSuggestedLink(edge.source, edge.target, edge.id)}
+          onDismissSuggestion={(edge) => dismissSuggestedLink(edge.id)}
+        />
+      )}
+
+      {/* Bottom-left zoom pill */}
+      <div className="absolute bottom-4 left-4 z-30 flex items-center gap-0.5 h-9 px-1.5 rounded-full bg-background/90 backdrop-blur-xl border border-border/70 shadow-md">
+        <button
+          type="button"
+          onClick={() => setScale((s) => Math.max(0.15, +(s - 0.15).toFixed(2)))}
+          aria-label="Zoom out"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+        >
+          <ZoomOut size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPan({ x: containerSize.width / 2, y: containerSize.height / 2 });
+            setScale(1);
+          }}
+          className="px-2 h-7 rounded-full text-[11px] font-medium tabular-nums text-foreground hover:bg-muted cursor-pointer"
+          title="Reset zoom"
+        >
+          {Math.round(scale * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={() => setScale((s) => Math.min(3.5, +(s + 0.15).toFixed(2)))}
+          aria-label="Zoom in"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+        >
+          <ZoomIn size={13} />
+        </button>
+        <div className="w-px h-3.5 bg-border mx-0.5" />
+        <button
+          type="button"
+          onClick={handleFitGraph}
+          aria-label="Fit graph"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+        >
+          <Maximize size={13} />
+        </button>
+      </div>
+
+      <GraphMiniMap
+        nodes={visibleGraph.nodes}
+        simulation={simulation}
+        pan={pan}
+        scale={scale}
+        containerWidth={containerSize.width}
+        containerHeight={containerSize.height}
+        darkMode={darkMode}
+        onPanChange={setPan}
+      />
     </div>
   );
 }

@@ -42,16 +42,17 @@ import {
 import { TOOLS } from "./tools.ts";
 import { TOOLS_V5 } from "./tools-v5.ts";
 import { TOOLS_V6, RESOURCES, PROMPTS, readResource, getPrompt } from "./tools-v6.ts";
+import { TOOLS_V7 } from "./tools-v7.ts";
 
 const PROTOCOL_VERSION = PROTOCOL_VERSION_DEFAULT;
 const SERVER_NAME = "noska";
-const SERVER_VERSION = "5.1.0";
+const SERVER_VERSION = "5.2.0";
 
 /* Dedupe by name — LAST registry wins. (V4 registered run-agent /
  * run-automation as honest UNSUPPORTED stubs; V5 registers the real
  * server-side executors under the same names. Spreading naively would
  * shadow the real implementations with the stubs.) */
-const _ALL = [...TOOLS, ...TOOLS_V5, ...TOOLS_V6];
+const _ALL = [...TOOLS, ...TOOLS_V5, ...TOOLS_V6, ...TOOLS_V7];
 const _byName = new Map<string, (typeof _ALL)[number]>();
 for (const t of _ALL) _byName.set(t.name, t);
 const ALL_TOOLS = [..._byName.values()];

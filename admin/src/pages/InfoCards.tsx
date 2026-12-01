@@ -255,7 +255,7 @@ const INITIAL_CARDS: ManagedInfoCard[] = [
   {
     id: "noska-rewards-wallet",
     title: "Noska Balance & Rewards",
-    description: "Claim bonus referral credits and view member balance.",
+    description: "Claim bonus referral rewards and view member perks.",
     media: [],
     card_style: "wallet_balance",
     wallet_title: "YOUR BALANCE",
@@ -2008,7 +2008,7 @@ export function InfoCardsPage() {
                         <div className="space-y-1">
                           <Label className="text-[11px] text-muted-foreground">Balance Card Title</Label>
                           <Input
-                            placeholder="e.g. YOUR BALANCE, BONUS CREDITS"
+                            placeholder="e.g. YOUR BALANCE, BONUS REWARDS"
                             value={walletTitle}
                             onChange={(e) => setWalletTitle(e.target.value.toUpperCase())}
                             className="text-xs h-8 font-bold"
@@ -2016,9 +2016,9 @@ export function InfoCardsPage() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Balance / Credit Amount</Label>
+                          <Label className="text-[11px] text-muted-foreground">Balance / Reward Amount</Label>
                           <Input
-                            placeholder="e.g. $ 52,002.50, 2,500 Credits"
+                            placeholder="e.g. $ 52,002.50, 30 Pro Days"
                             value={walletBalance}
                             onChange={(e) => setWalletBalance(e.target.value)}
                             className="text-xs h-8 font-mono font-black"

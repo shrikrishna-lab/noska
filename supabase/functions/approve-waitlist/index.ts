@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "jsr:@supabase/supabase-js"
+import { renderEmailShell, renderTicketStrip, renderDataRows, escEmail } from "../_shared/email/system.ts"
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
@@ -143,16 +144,24 @@ Deno.serve(async (req: Request) => {
       emailError = "No email provider configured — set RESEND_API_KEY as a function secret or add resend_api_key in Admin → Settings → Email. The invite link below can be shared manually."
       console.error("[approve-waitlist] email skipped:", emailError)
     } else {
-      const html = `<div style="font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-        <h2 style="margin-top: 0;">You're in! Welcome to Noska 🎉</h2>
-        <p>Hey ${entry.name},</p>
-        <p>Great news — you've been approved from the waitlist! You can now create your account and start using Noska.</p>
-        <p style="margin: 24px 0;"><strong>Your invite code:</strong> <code style="background: #f3f4f6; padding: 4px 8px; border-radius: 4px; font-size: 14px;">${inviteCode}</code></p>
-        <p style="margin: 0 0 24px; color: #6b7280; font-size: 13px;">Or enter this code at ${appUrl}/code</p>
-        <a href="${clerkInvitationUrl ?? inviteUrl}" style="display: inline-block; padding: 12px 24px; background-color: #7c3aed; color: white; text-decoration: none; border-radius: 8px; margin: 16px 0;">Accept Invitation</a>
-        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-        <p style="color: #6b7280; font-size: 12px;">If you didn't sign up for Noska, you can ignore this email.</p>
-      </div>`
+      const targetUrl = clerkInvitationUrl ?? inviteUrl
+      const html = renderEmailShell({
+        preview: "You're in — your Noska invite code is ready.",
+        eyebrow: "Waitlist",
+        headline: "You're in",
+        bodyHtml: `<p style="margin:0 0 14px 0;">Hi ${escEmail(entry.name || "there")}, your waitlist request has been approved. Use the invite code below to create your account.</p>
+          ${renderTicketStrip("Invite code", inviteCode)}
+          ${renderDataRows([
+            { label: "Status", value: "Approved" },
+            { label: "Workspace", value: "Ready to claim" },
+            { label: "Code entry", value: `${appUrl}/code` },
+          ])}`,
+        ctaLabel: "Open Noska",
+        ctaUrl: targetUrl,
+        ctaNote: `Or enter ${inviteCode} at ${appUrl}/code`,
+        footerReason: "If you didn't request access to Noska, ignore this email.",
+      })
+      const text = `Hi ${entry.name || "there"},\n\nYou're in. Your Noska waitlist request has been approved.\n\nInvite code: ${inviteCode}\nOpen Noska: ${targetUrl}\nOr enter the code at ${appUrl}/code\n\n— Noska`
 
       try {
         const emailRes = await fetch("https://api.resend.com/emails", {
@@ -164,8 +173,9 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             from: config.fromEmail,
             to: entry.email,
-            subject: "You're approved for Noska! 🎉",
+            subject: "You're approved for Noska",
             html,
+            text,
             click_tracking: true,
             open_tracking: true,
           }),

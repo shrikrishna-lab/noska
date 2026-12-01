@@ -221,6 +221,51 @@ fn setup_deep_links(app: &tauri::App) {
 /// Mobile entry point: generates the JNI exports (Rust.create/start) the
 /// generated Android shell calls after System.loadLibrary — without this the
 /// APK crashes with UnsatisfiedLinkError on launch.
+#[tauri::command]
+fn send_desktop_notification(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+    notification_id: Option<String>,
+    silent: Option<bool>,
+) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::{Emitter, Manager};
+        use tauri_winrt_notification::{Duration, Sound, Toast};
+        let app_id = app.config().identifier.clone();
+        let app_handle = app.clone();
+        let nid = notification_id.clone();
+        let mut toast = Toast::new(&app_id)
+            .title(&title)
+            .text1(&body)
+            .duration(Duration::Short);
+        if silent.unwrap_or(false) {
+            toast = toast.sound(None);
+        } else {
+            toast = toast.sound(Some(Sound::Default));
+        }
+        toast = toast.on_activated(move |_action| {
+            if let Some(main) = app_handle.get_webview_window("main") {
+                let _ = main.show();
+                let _ = main.unminimize();
+                let _ = main.set_focus();
+                if let Some(ref id) = nid {
+                    let _ = main.emit("desktop://notification-clicked", id.clone());
+                }
+            }
+            Ok(())
+        });
+        toast.show().map_err(|e| format!("Windows toast failed: {e}"))?;
+        return Ok(true);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, title, body, notification_id, silent);
+        Ok(false)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(desktop)]
@@ -287,6 +332,7 @@ pub fn run() {
             update_desktop_preferences,
             show_desktop_main,
             set_desktop_unread_count,
+            send_desktop_notification,
             spaces::spaces_get_layout,
             spaces::spaces_open_widget,
             spaces::spaces_close_widget,
@@ -327,7 +373,13 @@ pub fn run() {
                     let _ = win.set_focus();
                 }
                 desktop_lifecycle::apply_launch_visibility(app.handle());
-                spaces::restore_enabled_widgets(app.handle());
+                // Defer spawning enabled widget windows slightly so the main
+                // window paints first on cold start without competing for WebView2 init.
+                let widget_app = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(180));
+                    spaces::restore_enabled_widgets(&widget_app);
+                });
             }
             Ok(())
         })

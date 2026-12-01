@@ -33,7 +33,7 @@ export function BillingUsage() {
     <div className="mx-auto max-w-7xl p-4 sm:p-6 space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Usage &amp; AI Credits</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Feature Usage</h1>
           <p className="mt-1 text-sm text-muted-foreground">Metered consumption by user, workspace, feature, and billing period</p>
         </div>
         <Button

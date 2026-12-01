@@ -107,6 +107,7 @@ import { PageIcon } from "./PageIcon";
 import { HoverMarqueeText } from "./ui/HoverMarqueeText";
 
 import type { Page } from "../lib/supabaseService";
+import { supabase } from "../lib/supabase";
 import TeamSwitcher from "./teams/TeamSwitcher";
 import { CompanySwitcher } from "./company/CompanySwitcher";
 import { JoinCompanyModal } from "./company/JoinCompanyModal";
@@ -357,12 +358,59 @@ const Sidebar = memo(function Sidebar({
     .slice(0, 5),
     [pages]);
 
-  const rootPageIds = useMemo(() => pages.filter(p => !p.parentId).map(p => p.id), [pages]);
+  const [sharedOutIds, setSharedOutIds] = useState<Set<string>>(new Set());
 
-  // Shared pages are flat from the reader's point of view — the owner owns the
-  // hierarchy, so nesting is not ours to render or reorder here.
-  const sharedRootIds = useMemo(
-    () => sharedPages.filter(p => !p.trashed && !p.hiddenFromRecents).map(p => p.id),
+  useEffect(() => {
+    let active = true;
+    const ownedIds = pages.filter(p => !p.trashed).map(p => p.id);
+    const refreshSharedOut = async () => {
+      if (ownedIds.length === 0) {
+        if (active) setSharedOutIds(new Set());
+        return;
+      }
+      try {
+        const [{ data: perms }, { data: invs }] = await Promise.all([
+          supabase.from("page_permissions").select("page_id").in("page_id", ownedIds.slice(0, 150)),
+          supabase.from("page_invites").select("page_id").in("page_id", ownedIds.slice(0, 150)).in("status", ["pending", "accepted"]),
+        ]);
+        if (!active) return;
+        const next = new Set<string>();
+        for (const r of perms ?? []) if (r?.page_id) next.add(r.page_id);
+        for (const r of invs ?? []) if (r?.page_id) next.add(r.page_id);
+        setSharedOutIds(next);
+      } catch { /* non-fatal */ }
+    };
+    void refreshSharedOut();
+    window.addEventListener("noska:shared-pages-changed", refreshSharedOut);
+    return () => {
+      active = false;
+      window.removeEventListener("noska:shared-pages-changed", refreshSharedOut);
+    };
+  }, [pages]);
+
+  // Private Documents: owned pages that are neither published to web nor shared with collaborators
+  const rootPageIds = useMemo(
+    () => pages.filter(p => !p.parentId && p.visibility !== "public" && !sharedOutIds.has(p.id)).map(p => p.id),
+    [pages, sharedOutIds],
+  );
+
+  // Owned pages shared privately (invited collaborators) vs published to web
+  const ownedPrivateShareIds = useMemo(
+    () => pages.filter(p => !p.parentId && !p.trashed && p.visibility !== "public" && sharedOutIds.has(p.id)).map(p => p.id),
+    [pages, sharedOutIds],
+  );
+  const ownedPublicWebIds = useMemo(
+    () => pages.filter(p => !p.parentId && !p.trashed && p.visibility === "public").map(p => p.id),
+    [pages],
+  );
+
+  // Incoming shared pages split into Private Shares vs Public Web
+  const incomingPrivateShareIds = useMemo(
+    () => sharedPages.filter(p => !p.trashed && !p.hiddenFromRecents && p.visibility !== "public").map(p => p.id),
+    [sharedPages],
+  );
+  const incomingPublicWebIds = useMemo(
+    () => sharedPages.filter(p => !p.trashed && !p.hiddenFromRecents && p.visibility === "public").map(p => p.id),
     [sharedPages],
   );
 
@@ -871,18 +919,21 @@ const Sidebar = memo(function Sidebar({
             </NoskaSection>
           </div>
         );
-      case "sharedSpace":
+      case "sharedSpace": {
+        const privateShareIds = [...ownedPrivateShareIds, ...incomingPrivateShareIds];
+        const publicWebIds = [...ownedPublicWebIds, ...incomingPublicWebIds];
+        const allSharedPool = [...pages, ...sharedPages];
         return (
           <div key="sharedSpace">
             <NoskaSection title="Shared Space" defaultExpanded={true}>
-              {sharedRootIds.length > 0 && (
+              {privateShareIds.length > 0 && (
                 <div className="mb-1">
                   <div className="px-2 pb-0.5 pt-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                    Shared with you
+                    Private Shares
                   </div>
                   <PageTree
-                    content={sharedRootIds}
-                    allBlocks={sharedPages}
+                    content={privateShareIds}
+                    allBlocks={allSharedPool}
                     activeId={activeId}
                     collapsedPages={collapsedPages}
                     onToggleCollapse={onToggleCollapse}
@@ -892,7 +943,26 @@ const Sidebar = memo(function Sidebar({
                     onRemoveFromRecents={onRemoveFromRecents}
                     onCopyLink={onCopyLink}
                     onToast={onToast}
-                    emptyMessage="No pages shared with you yet"
+                  />
+                </div>
+              )}
+              {publicWebIds.length > 0 && (
+                <div className="mb-1">
+                  <div className="px-2 pb-0.5 pt-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+                    Public Web
+                  </div>
+                  <PageTree
+                    content={publicWebIds}
+                    allBlocks={allSharedPool}
+                    activeId={activeId}
+                    collapsedPages={collapsedPages}
+                    onToggleCollapse={onToggleCollapse}
+                    onSelect={onSelect}
+                    onPatchPage={onPatchPage}
+                    onRenamePage={onRenamePage}
+                    onRemoveFromRecents={onRemoveFromRecents}
+                    onCopyLink={onCopyLink}
+                    onToast={onToast}
                   />
                 </div>
               )}
@@ -916,6 +986,7 @@ const Sidebar = memo(function Sidebar({
             </NoskaSection>
           </div>
         );
+      }
       case "intelligence":
         return (
           <div key="intelligence">
@@ -1027,6 +1098,8 @@ const Sidebar = memo(function Sidebar({
     }
   };
 
+  const isNotionMinimal = customConfig.themePreset === "notion-minimal";
+
   return (
     <motion.aside
       initial={false}
@@ -1035,23 +1108,33 @@ const Sidebar = memo(function Sidebar({
         opacity: 1
       }}
       transition={isResizing ? { duration: 0 } : SPRING_PRESETS.soft}
-      className="relative flex h-full shrink-0 flex-col overflow-visible select-none z-30 p-2 pointer-events-auto font-sans"
+      className={`relative flex h-full shrink-0 flex-col overflow-visible select-none z-30 pointer-events-auto font-sans ${
+        isNotionMinimal ? "p-0" : "p-2"
+      }`}
     >
       {/* Outer Specular Precision Shell */}
       <div
-        className={`relative flex h-full w-full flex-col ${radiusOuterClass} ${customConfig.specularBezel !== false
-          ? "p-[2px] bg-gradient-to-br from-white/95 via-[#E6EAF5]/80 via-30% to-white/95 dark:from-white/20 dark:via-white/5 dark:to-white/15 shadow-[0_2px_6px_-1px_rgba(18,18,26,0.04),0_10px_24px_-4px_rgba(18,18,26,0.06),0_24px_48px_-8px_rgba(18,18,26,0.08)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4),0_12px_36px_-6px_rgba(0,0,0,0.5)]"
-          : "p-[1px] border shadow-lg"
-          } transition-all duration-200`}
+        className={`relative flex h-full w-full flex-col ${
+          isNotionMinimal
+            ? "rounded-none border-r border-black/[0.08] dark:border-white/[0.07]"
+            : `${radiusOuterClass} ${
+                customConfig.specularBezel !== false
+                  ? "p-[2px] bg-gradient-to-br from-white/95 via-[#E6EAF5]/80 via-30% to-white/95 dark:from-white/20 dark:via-white/5 dark:to-white/15 shadow-[0_2px_6px_-1px_rgba(18,18,26,0.04),0_10px_24px_-4px_rgba(18,18,26,0.06),0_24px_48px_-8px_rgba(18,18,26,0.08)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4),0_12px_36px_-6px_rgba(0,0,0,0.5)]"
+                  : "p-[1px] border shadow-lg"
+              }`
+        } transition-all duration-200`}
         style={{
-          boxShadow: customConfig.glowEffect ? `0 0 30px ${customConfig.accentColor}28` : undefined
+          boxShadow: !isNotionMinimal && customConfig.glowEffect ? `0 0 30px ${customConfig.accentColor}28` : undefined
         }}
       >
 
-        {/* Inner Liquid Glass Body with Dynamic Theme Background & Texture Overlay */}
+        {/* Inner Body with Dynamic Theme Background & Texture Overlay */}
         <div
-          className={`relative flex h-full w-full flex-col justify-between ${radiusInnerClass} ${blurClass} shadow-[inset_0px_1.5px_2px_0px_rgba(255,255,255,0.95),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.05)] dark:shadow-[inset_0px_1px_1.5px_0px_rgba(255,255,255,0.12),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.4)] text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "p-3" : "p-2 items-center"
-            }`}
+          className={`relative flex h-full w-full flex-col justify-between ${
+            isNotionMinimal
+              ? "rounded-none shadow-none"
+              : `${radiusInnerClass} ${blurClass} shadow-[inset_0px_1.5px_2px_0px_rgba(255,255,255,0.95),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.05)] dark:shadow-[inset_0px_1px_1.5px_0px_rgba(255,255,255,0.12),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.4)]`
+          } text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "p-3" : "p-2 items-center"}`}
           style={{
             background: (theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches))
               ? (customConfig.customBgDark || "linear-gradient(135deg, rgba(24, 25, 30, 0.94), rgba(19, 20, 24, 0.98))")
@@ -1543,8 +1626,8 @@ const Sidebar = memo(function Sidebar({
                   )}
                 </div>
 
-                {/* Bottom Apple Liquid Gradient Fade Mask */}
-                <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-4 z-20 bg-gradient-to-t from-[#F2F3F8] via-[#F2F3F8]/70 to-transparent dark:from-[#1A1B21] dark:via-[#1A1B21]/70 dark:to-transparent" />
+                {/* Bottom Subtle Fade Mask */}
+                <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-4 z-20 bg-gradient-to-t from-black/[0.03] to-transparent dark:from-black/20 dark:to-transparent" />
               </div>
 
               {/* Bottom Section (Clean Minimal Layout with New Creation Button & More) */}
@@ -2146,7 +2229,7 @@ function NoskaSection({ title, children, defaultExpanded = true }: NoskaSectionP
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.8 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden space-y-0.5 mt-0.5"
           >
             {children}
@@ -2176,13 +2259,12 @@ function NoskaNavItem({ icon: Icon, label, subtitle, active, muted, onClick, ari
       type="button"
       aria-label={ariaLabel}
       onClick={onClick}
-      whileHover={{ x: 2 }}
       whileTap={{ scale: 0.985 }}
-      transition={{ type: "spring", stiffness: 450, damping: 32 }}
+      transition={{ type: "spring", stiffness: 460, damping: 36, mass: 0.65 }}
       onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onClick?.(e); } }}
       onMouseUp={(e) => (e.currentTarget as HTMLButtonElement).blur()}
       className={`flex ${compact ? "text-[10.5px]" : ""} w-full items-center gap-2 rounded-lg px-2 text-left outline-none relative transition-colors duration-150 cursor-pointer select-none ${active
-        ? "text-neutral-900 dark:text-white font-medium bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.03] dark:border-white/[0.06] shadow-2xs"
+        ? "text-neutral-900 dark:text-white font-medium"
         : muted
           ? "text-neutral-400 dark:text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
           : "text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.035] dark:hover:bg-white/[0.05]"
@@ -2195,6 +2277,13 @@ function NoskaNavItem({ icon: Icon, label, subtitle, active, muted, onClick, ari
         paddingBottom: "var(--sidebar-row-py, 2px)",
       }}
     >
+      {active && (
+        <motion.span
+          layoutId="sidebar-active-pill"
+          transition={{ type: "spring", stiffness: 460, damping: 36, mass: 0.65 }}
+          className="absolute inset-0 rounded-lg bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.03] dark:border-white/[0.06] pointer-events-none"
+        />
+      )}
       <Icon size={compact ? 12 : 13.5} className={`shrink-0 z-10 transition-colors duration-150 ${active ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`} />
       <span className="min-w-0 flex-1 z-10 relative">
         <span className={`block truncate ${active ? "font-medium" : "font-normal"}`}>{label}</span>

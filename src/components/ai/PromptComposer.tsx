@@ -16,7 +16,6 @@ import {
   Terminal,
   FolderKanban,
 } from 'lucide-react';
-import { realtimeCollab } from '../../lib/realtimeCollab';
 import { aiManager } from '../../ai/AIManager';
 import { modelRegistry } from '../../ai/models/ModelRegistry';
 import { readFileAsAttachment, type AIAttachment } from '../../ai/multimodal';
@@ -258,10 +257,7 @@ export default function PromptComposer({
   const handleChange = useCallback((val: string) => {
     historyCursorRef.current = null;
     setPrompt(val);
-    if (page?.id && realtimeCollab.isJoined()) {
-      realtimeCollab.sendTyping(page.id);
-    }
-  }, [setPrompt, page?.id]);
+  }, [setPrompt]);
 
   const handleTextareaKeyDown = useCallback((event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;

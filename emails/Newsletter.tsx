@@ -1,43 +1,64 @@
-import { Html, Head, Preview, Body, Container, Section, Text, Button, Hr, Tailwind } from "@react-email/components";
+import * as React from "react";
+import { Text, Link, Section } from "@react-email/components";
+import { EmailShell, SecondaryBlock, TYPE_SCALE, EMAIL_COLORS } from "./_shared/EmailSystem";
 
-interface NewsletterProps {
+export interface NewsletterProps {
   title: string;
   previewText: string;
   sections: Array<{ heading: string; body: string; ctaLabel?: string; ctaUrl?: string }>;
   unsubscribeLink: string;
 }
 
-export default function Newsletter({ title, previewText, sections, unsubscribeLink }: NewsletterProps) {
+export default function Newsletter({
+  title,
+  previewText,
+  sections,
+  unsubscribeLink,
+}: NewsletterProps) {
+  const [lead, second, ...rest] = sections;
   return (
-    <Html>
-      <Head />
-      <Preview>{previewText}</Preview>
-      <Tailwind>
-        <Body className="bg-gray-50 font-sans">
-          <Container className="mx-auto max-w-[480px] p-6">
-            <Section className="rounded-xl bg-white p-8 shadow-sm">
-              <Text className="text-2xl font-bold text-gray-900">{title}</Text>
-              {sections.map((section, i) => (
-                <Section key={i} className="mt-6">
-                  <Text className="text-lg font-semibold text-gray-900">{section.heading}</Text>
-                  <Text className="text-gray-600">{section.body}</Text>
-                  {section.ctaLabel && section.ctaUrl && (
-                    <Section className="mt-2">
-                      <Button href={section.ctaUrl} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white no-underline">
-                        {section.ctaLabel}
-                      </Button>
-                    </Section>
-                  )}
-                </Section>
-              ))}
-              <Hr className="my-6 border-gray-200" />
-              <Text className="text-xs text-gray-400">
-                <a href={unsubscribeLink} className="text-gray-400 underline">Unsubscribe</a> from these emails.
-              </Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <EmailShell
+      preview={previewText}
+      eyebrow="Noska Dispatch"
+      headline={title}
+      ctaLabel={lead?.ctaLabel}
+      ctaUrl={lead?.ctaUrl}
+      footerReason="You're receiving this because you subscribed to Noska updates."
+      footerLinkLabel="Unsubscribe"
+      footerLinkUrl={unsubscribeLink}
+    >
+      {lead && (
+        <Section style={{ marginBottom: "8px" }}>
+          <Text style={{ ...TYPE_SCALE.body, fontWeight: "600", color: EMAIL_COLORS.ink, marginBottom: "6px" }}>
+            {lead.heading}
+          </Text>
+          <Text style={TYPE_SCALE.body}>{lead.body}</Text>
+        </Section>
+      )}
+      {second && (
+        <SecondaryBlock
+          title={second.heading}
+          body={second.body}
+          linkLabel={second.ctaLabel || "Read more"}
+          linkUrl={second.ctaUrl || "https://www.noska.me"}
+        />
+      )}
+      {rest.map((section, idx) => (
+        <Section key={`${section.heading}-${idx}`} style={{ marginTop: "18px" }}>
+          <Text style={{ ...TYPE_SCALE.body, fontWeight: "600", color: EMAIL_COLORS.ink, marginBottom: "4px" }}>
+            {section.heading}
+          </Text>
+          <Text style={TYPE_SCALE.body}>{section.body}</Text>
+          {section.ctaLabel && section.ctaUrl && (
+            <Link
+              href={section.ctaUrl}
+              style={{ color: EMAIL_COLORS.ink, fontSize: "13px", fontWeight: "600", textDecoration: "underline" }}
+            >
+              {section.ctaLabel}
+            </Link>
+          )}
+        </Section>
+      ))}
+    </EmailShell>
   );
 }

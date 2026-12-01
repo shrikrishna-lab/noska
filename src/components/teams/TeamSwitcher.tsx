@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react"
+import { motion, AnimatePresence } from "framer-motion"
 import PageIcon from "@/components/PageIcon";
 import { useTeams } from "../../lib/TeamContext"
 import TeamSettingsModal from "./TeamSettingsModal"
@@ -148,55 +149,71 @@ export default function TeamSwitcher({ workspaceName, onView }: TeamSwitcherProp
       })}
 
       {/* 3. Inline Create New Teamspace */}
-      {creating ? (
-        <div className="space-y-1.5 p-1.5 bg-black/[0.02] dark:bg-white/[0.03] rounded-lg border border-black/[0.06] dark:border-white/[0.08] shadow-2xs mt-1">
-          <div className="flex items-center gap-1.5">
-            <select
-              value={newIcon}
-              onChange={(e) => setNewIcon(e.target.value)}
-              className="w-8 h-6 rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-neutral-800 text-center text-xs outline-none cursor-pointer"
-            >
-              {TEAM_ICONS.map((ic) => (
-                <option key={ic} value={ic}>{ic}</option>
-              ))}
-            </select>
-            <input
-              ref={inputRef}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleCreate()
-                if (e.key === "Escape") setCreating(false)
-              }}
-              placeholder="Teamspace name..."
-              className="flex-1 min-w-0 h-6 rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-neutral-800 px-1.5 text-[11.5px] text-neutral-900 dark:text-white outline-none placeholder:text-neutral-400 focus:border-amber-500"
-            />
-          </div>
-          <div className="flex gap-1">
-            <button
-              onClick={handleCreate}
-              disabled={!newName.trim()}
-              className="flex-1 h-6 rounded-md bg-amber-500 text-white text-[11px] font-semibold hover:opacity-90 active:scale-95 disabled:opacity-40 transition cursor-pointer"
-            >
-              Create
-            </button>
-            <button
-              onClick={() => setCreating(false)}
-              className="h-6 rounded-md border border-black/10 dark:border-white/10 px-2 text-[11px] text-neutral-400 hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          onClick={() => setCreating(true)}
-          className="w-full flex min-h-[26px] h-[26px] items-center justify-start gap-2 px-2 rounded-lg text-[11.5px] font-normal text-neutral-400 dark:text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition cursor-pointer"
-        >
-          <Plus size={13} className="text-amber-500 shrink-0" />
-          <span>New teamspace</span>
-        </button>
-      )}
+      <AnimatePresence initial={false} mode="wait">
+        {creating ? (
+          <motion.div
+            key="teamspace-create-card"
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 450, damping: 32 }}
+            className="mt-1 space-y-2 rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#252525] p-2 shadow-xs"
+          >
+            <div className="flex items-center gap-1.5">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.88, rotate: -10 }}
+                transition={{ type: "spring", stiffness: 500, damping: 28 }}
+                onClick={() => {
+                  const idx = TEAM_ICONS.indexOf(newIcon);
+                  setNewIcon(TEAM_ICONS[(idx + 1) % TEAM_ICONS.length]);
+                }}
+                title="Cycle icon"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] text-sm hover:bg-black/[0.06] dark:hover:bg-white/[0.09] transition cursor-pointer"
+              >
+                {newIcon}
+              </motion.button>
+              <input
+                ref={inputRef}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleCreate()
+                  if (e.key === "Escape") setCreating(false)
+                }}
+                placeholder="Teamspace name..."
+                className="flex-1 min-w-0 h-7 rounded-lg border border-transparent bg-black/[0.03] dark:bg-white/[0.05] px-2 text-[11.5px] text-neutral-900 dark:text-white outline-none placeholder:text-neutral-400 focus:border-black/20 dark:focus:border-white/20 focus:bg-white dark:focus:bg-[#1f1f1f] transition"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCreating(false)}
+                className="h-6 rounded-md px-2 text-[11px] font-medium text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreate}
+                disabled={!newName.trim()}
+                className="h-6 rounded-md bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 px-3 text-[11px] font-medium hover:opacity-90 active:scale-[0.97] disabled:opacity-35 transition cursor-pointer"
+              >
+                Create
+              </button>
+            </div>
+          </motion.div>
+        ) : (
+          <button
+            key="teamspace-new-btn"
+            onClick={() => setCreating(true)}
+            className="w-full flex min-h-[26px] h-[26px] items-center justify-start gap-2 px-2 rounded-lg text-[11.5px] font-normal text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition cursor-pointer group"
+          >
+            <Plus size={13} className="text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-200 shrink-0 transition" />
+            <span>New teamspace</span>
+          </button>
+        )}
+      </AnimatePresence>
 
       {settingsTeam && (
         <TeamSettingsModal

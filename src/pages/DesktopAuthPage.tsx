@@ -52,7 +52,7 @@ async function callFnWithRetry(body: Record<string, unknown>, jwt: string, attem
   throw new Error(NETWORK_ERROR);
 }
 
-type OAuthProvider = "google" | "apple" | "github";
+type OAuthProvider = "google" | "apple" | "github" | "microsoft";
 
 export default function DesktopAuthPage() {
   const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
@@ -73,6 +73,14 @@ export default function DesktopAuthPage() {
   const [phase, setPhase] = useState<Phase>("authenticating");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // When already signed in on the web before clicking "Continue with Web",
+  // let the user confirm "Continue as <account>" or "Use a different account"
+  // instead of silently hijacking an existing browser session.
+  // Note: desktop's initial launch passes `provider=web` — only OAuth provider
+  // returns (`provider=google|apple|github|microsoft` or `?code=...`) skip confirmation.
+  const [confirmedAccount, setConfirmedAccount] = useState(
+    () => Boolean(oauthReturn || (initialProvider && initialProvider !== "web")),
+  );
 
   const oauthHandled = useRef(false);
   const attached = useRef(false);
@@ -92,7 +100,7 @@ export default function DesktopAuthPage() {
   /* ── attach once a session exists ─────────────────────────────────────── */
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !validTx || attached.current) return;
+    if (!isLoaded || !isSignedIn || !validTx || !confirmedAccount || attached.current) return;
     attached.current = true;
     (async () => {
       setPhase("attaching");
@@ -118,7 +126,7 @@ export default function DesktopAuthPage() {
         attached.current = false; // allow retry (e.g. transient network)
       }
     })();
-  }, [isLoaded, isSignedIn, validTx, tx, sessionId, getToken]);
+  }, [isLoaded, isSignedIn, validTx, confirmedAccount, tx, sessionId, getToken]);
 
   /* ── automatic desktop handoff (fallback button below) ────────────────── */
 
@@ -161,7 +169,13 @@ export default function DesktopAuthPage() {
     if (provider === "google") capture("google_login");
     try {
       const strategy =
-        provider === "github" ? "oauth_github" : provider === "apple" ? "oauth_apple" : "oauth_google";
+        provider === "github"
+          ? "oauth_github"
+          : provider === "microsoft"
+            ? "oauth_microsoft"
+            : provider === "apple"
+              ? "oauth_apple"
+              : "oauth_google";
       // Return to this page with the transaction context intact; Clerk adds
       // its own ?code=&state= params, which the effect above consumes.
       const redirectUrl = `${window.location.origin}/desktop-auth?tx=${tx}&s=${encodeURIComponent(csrf)}&provider=${provider}`;
@@ -252,6 +266,59 @@ export default function DesktopAuthPage() {
     );
   }
 
+  if (isSignedIn && !confirmedAccount) {
+    const email = user?.primaryEmailAddress?.emailAddress ?? "";
+    const fullName = user?.fullName || user?.firstName || email || "your account";
+    return (
+      <Shell data-testid="desktop-auth-account-confirm">
+        <p className="text-[10px] font-mono tracking-[0.3em] text-slate-400 uppercase text-center">Noska</p>
+        <h1 className="text-xl font-bold text-slate-900 text-center mt-3">Continue to Desktop</h1>
+        <p className="text-sm text-slate-500 mt-1.5 text-center">
+          You&apos;re currently signed in on the web.
+        </p>
+
+        <div className="w-full mt-6 rounded-xl border border-slate-200/80 bg-white p-3.5 flex items-center gap-3 shadow-xs">
+          {user?.imageUrl ? (
+            <img src={user.imageUrl} alt={fullName} className="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200" />
+          ) : (
+            <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-bold shrink-0">
+              {fullName.slice(0, 1).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-slate-900 truncate">{fullName}</div>
+            {email && <div className="text-xs text-slate-500 truncate">{email}</div>}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirmedAccount(true)}
+          className="w-full h-11 mt-5 rounded-[8px] bg-slate-900 text-white font-semibold text-xs hover:bg-slate-800 transition-all duration-150 disabled:opacity-40 shadow-sm cursor-pointer"
+        >
+          Continue as {user?.firstName || fullName}
+        </button>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await clerk.signOut();
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="w-full h-10 mt-2.5 rounded-[8px] border border-slate-200 bg-white text-slate-700 font-medium text-xs hover:bg-slate-50 transition-all duration-150 disabled:opacity-40 cursor-pointer"
+        >
+          Use a different account
+        </button>
+      </Shell>
+    );
+  }
+
   if (phase === "attaching" || isSignedIn) {
     return (
       <Shell>
@@ -292,6 +359,12 @@ export default function DesktopAuthPage() {
           provider="github"
           isLoading={busy && initialProvider === "github"}
           onClick={() => void startOAuth("github")}
+          disabled={busy}
+        />
+        <ProviderButton
+          provider="microsoft"
+          isLoading={busy && initialProvider === "microsoft"}
+          onClick={() => void startOAuth("microsoft")}
           disabled={busy}
         />
       </div>

@@ -75,11 +75,7 @@ export type MarketplaceTemplateType = "page_template";
  * default) and 'refunded' assigned in requestRefund(). */
 export type TemplateAdditionStatus = "active" | "refunded";
 
-/** collaboration_sessions.status / the `status` field broadcast via
- * realtimeCollab.updateStatus — only 'viewing' is assigned anywhere in
- * current code (src/lib/realtimeCollab.js joinPage default track call).
- * usePresence.js's `ownStatus` local state also defaults to 'viewing' but
- * nothing else in the app currently sets a different value. */
+/** Status field broadcast via Supabase Presence (`realtimeCollab.updateStatus`). */
 export type CollaborationStatus = "viewing";
 
 /** page_permissions.role — the full fixed set of roles the permission
