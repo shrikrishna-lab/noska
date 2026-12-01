@@ -341,6 +341,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Card members and checklists",
     ],
     status: "coming_soon",
+    comingSoonReason: "Needs Trello OAuth 1.0a support — coming soon",
     websiteUrl: "https://trello.com",
   },
   {
@@ -515,7 +516,8 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Submit, poll, finalize, and cancel video generation jobs using your own API key",
       "Store generated MP4/MOV previews and finalized clips in your Noska media storage",
     ],
-    status: "live",
+    status: "coming_soon",
+    comingSoonReason: "Higgsfield MCP server coming soon — BYOK REST video generation is active in editor",
     websiteUrl: "https://open.higgsfield.ai",
   },
 ];

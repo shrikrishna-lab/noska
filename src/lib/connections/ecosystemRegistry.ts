@@ -1056,6 +1056,9 @@ export const ECOSYSTEM_CONNECTORS: EcosystemConnectorDefinition[] = [
     authModes: ["token"],
     defaultScopes: [],
     docsUrl: "https://modelcontextprotocol.io",
+    // Data-driven pinning: renders Custom MCP Server in its own top section
+    // with an inline URL + bearer token form, and excludes it from the grid below.
+    isPinned: true,
     services: [
       {
         id: "mcp_tools",
@@ -1069,6 +1072,38 @@ export const ECOSYSTEM_CONNECTORS: EcosystemConnectorDefinition[] = [
         ],
         resourceTypes: [{ id: "tool", name: "Tool", pluralName: "Tools", icon: "zap" }],
         toolNames: [],
+      },
+    ],
+  },
+
+  // ── 29b. Sentry (Official MCP) ───────────────────────────────────
+  {
+    id: "sentry",
+    slug: "sentry",
+    name: "Sentry",
+    description: "Inspect production errors, stack traces, and release health via Sentry's official hosted MCP server.",
+    tagline: "Issues · Stack Traces · Releases",
+    category: "Development",
+    secondaryCategories: ["Workspace"],
+    icon: "sentry",
+    brandColor: "#362D59",
+    authModes: ["oauth"],
+    defaultScopes: [],
+    websiteUrl: "https://sentry.io",
+    docsUrl: "https://mcp.sentry.dev",
+    services: [
+      {
+        id: "sentry_issues",
+        name: "Issues & Errors",
+        description: "Search issues, inspect stack traces, and summarize release regressions",
+        icon: "sentry",
+        defaultEnabled: true,
+        requiredScopes: [],
+        permissions: [
+          { id: "read", label: "Read issues & events", description: "View Sentry projects, issues, and stack traces", type: "read" },
+        ],
+        resourceTypes: [{ id: "issue", name: "Issue", pluralName: "Issues", icon: "alert" }],
+        toolNames: ["sentry.list_issues", "sentry.get_issue"],
       },
     ],
   },
