@@ -21,6 +21,25 @@ clipboard-manager, global-shortcut, os, process:allow-exit. The webview's own
 `navigator.clipboard` covers copy/paste without granting a native clipboard
 plugin.
 
+### Floating Widget Windows (`src-tauri/capabilities/widget.json`)
+
+Scoped strictly to `windows: ["widget-*"]`. Widget windows use the **background-hub**
+model: `main` remains alive (hidden in the system tray when closed or in
+`--widgets-only` mode) and owns Supabase/network access; widget windows talk
+to `main` over validated Tauri IPC (`spaces_dispatch_mutation`,
+`spaces_report_bounds`, `spaces_update_widget_options` scoped to the caller's
+own `widget-*` ID).
+
+| Permission | Why | Risk |
+|---|---|---|
+| `core:event:default` | Receive `spaces://data-sync`, `spaces://auth-state`, `spaces://options-updated` | Low — event bus only |
+| `core:window:allow-start-dragging`, `allow-set-size`, `allow-set-position`, `allow-outer-position`, `allow-outer-size` | Frameless drag, corner resize, grid/edge snap, multi-monitor bounds reporting | Low — own window geometry only |
+| `core:window:allow-close`, `allow-show`, `allow-hide` | Independent widget close/show/hide without closing `main` | Low — own window visibility only |
+| `core:window:allow-set-always-on-top`, `allow-is-always-on-top`, `allow-set-ignore-cursor-events` | Floating pin-on-top and click-through glance mode | Low — own window flags only |
+| `notification:default` | Focus timer / reminder alerts from standalone widgets | Low |
+
+Deliberately **not** granted to `widget-*`: `fs:*`, `shell:*`, `http:*`, `updater:*`, `process:*`.
+
 ## 2. IPC commands
 
 There are **zero custom Rust commands** (`#[tauri::command]`). The entire

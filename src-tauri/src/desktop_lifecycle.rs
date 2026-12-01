@@ -138,9 +138,11 @@ pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
 pub fn apply_launch_visibility(app: &AppHandle) {
     let state = app.state::<DesktopLifecycle>();
     let args: Vec<String> = std::env::args().collect();
-    let should_hide = state.preferences.lock().map(|preferences| {
-        preferences.hide_on_launch(&args) && state.tray_available.load(Ordering::Relaxed)
-    }).unwrap_or(false);
+    let should_hide = (args.iter().any(|a| a == "--widgets-only")
+        || state.preferences.lock().map(|preferences| {
+            preferences.hide_on_launch(&args)
+        }).unwrap_or(false))
+        && state.tray_available.load(Ordering::Relaxed);
     if should_hide {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.hide();

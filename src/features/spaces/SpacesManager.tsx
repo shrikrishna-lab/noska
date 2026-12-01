@@ -332,6 +332,19 @@ export default function SpacesManager({
 
                       <button
                         type="button"
+                        onClick={() => void handleUpdateOption(w, { clickThrough: !w.clickThrough })}
+                        title={w.clickThrough ? "Disable click-through" : "Enable click-through"}
+                        className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                          w.clickThrough
+                            ? "border-[#1c1b18] bg-[#1c1b18] text-white"
+                            : "border-[#e8e4db] bg-white text-[#706c64] hover:text-[#1c1b18]"
+                        }`}
+                      >
+                        Click-through
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => void handleUpdateOption(w, { alwaysOnTop: !w.alwaysOnTop })}
                         title={w.alwaysOnTop ? "Unpin from top" : "Always on top"}
                         className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${

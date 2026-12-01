@@ -39,6 +39,7 @@ import RingLoader from "./components/auth/RingLoader";
 import DesktopSetupAnimation from "./components/desktop/DesktopSetupAnimation";
 import AuthPage from "./components/auth/AuthPage";
 import ClaimUsernameModal from "./components/auth/ClaimUsernameModal";
+import { shouldShowUsernameClaimModal } from "./components/auth/usernameClaimGate";
 import OnboardingPage from "./onboarding/pages/OnboardingPage";
 import OnboardingTransitionOverlay from "./onboarding/components/OnboardingTransitionOverlay";
 import CreateFirstWorkspaceGate from "./components/workspaces/CreateFirstWorkspaceGate";
@@ -155,7 +156,7 @@ import {
   ensurePageEntity
 } from "./utils/pageTreeOps";
 import {
-  fetchPages, fetchPageById, fetchSettings, fetchAIChats, savePage, deletePage, saveSetting, fetchUserProfile, setOnboardingComplete,
+  fetchPages, fetchPageById, fetchSettings, fetchAIChats, savePage, deletePage, saveSetting, fetchUserProfile, fetchUserProfileWithStatus, setOnboardingComplete,
   fetchPageInvites, acceptPageInvite, declinePageInvite, fetchSharedPages, updateSharedPage as updateSharedPageRemote
 } from "./lib/supabaseService";
 import type { Page, AIChat } from "./lib/supabaseService";
@@ -970,21 +971,21 @@ function AppContent() {
         .catch((e) => console.warn("App: realtime auth failed", e));
 
       // 2. Fetch data from Supabase (filtered by user_id if logged in)
-      let prefetchedProfile: Awaited<ReturnType<typeof fetchUserProfile>> = null;
+      let prefetchedProfileResult: Awaited<ReturnType<typeof fetchUserProfileWithStatus>> | null = null;
       try {
-        const [remotePages, remoteSettings, remoteProfile] = await Promise.all([
+        const [remotePages, remoteSettings, remoteProfileResult] = await Promise.all([
           // Anonymous visitors only need the auth screen. Avoid querying
           // owner-scoped tables before Clerk has supplied a session token;
           // those requests are expected to be rejected by Supabase RLS and
           // otherwise surface a misleading startup warning in production.
           effectiveUserId ? fetchPages(effectiveUserId) : Promise.resolve([]),
           effectiveUserId ? fetchSettings().catch(() => ({})) : Promise.resolve({}),
-          effectiveUserId ? fetchUserProfile(effectiveUserId).catch(() => null) : Promise.resolve(null),
+          effectiveUserId ? fetchUserProfileWithStatus(effectiveUserId) : Promise.resolve(null),
         ]);
         if (!isCurrent()) return;
         loadedPages = remotePages;
         loadedSettings = remoteSettings;
-        prefetchedProfile = remoteProfile;
+        prefetchedProfileResult = remoteProfileResult;
 
         // AI chats are stored 100% locally in browser localStorage / cache (private, instant, offline-first)
         try {
@@ -1189,8 +1190,12 @@ function AppContent() {
       loadCollabData(u.id, isCurrent);
 
       try {
-        const profile = prefetchedProfile ?? await fetchUserProfile(u.id);
+        const profileResult = prefetchedProfileResult ?? await fetchUserProfileWithStatus(u.id);
         if (!isCurrent()) return;
+        if (profileResult.status === "error") {
+          console.warn("[App] fetchUserProfile failed for user", u.id, profileResult.error);
+        }
+        const profile = profileResult.status === "loaded" ? profileResult.profile : null;
         setCurrentUsername(profile?.username ?? null);
         setCurrentUserAvatar(profile?.avatar_url || null);
         const actualAvatar = profile?.avatar_url || u.imageUrl || '👤';
@@ -1209,9 +1214,18 @@ function AppContent() {
           // they land in the workspace, instead of forcing them back
           // through the full onboarding wizard.
           if (!profile?.onboarding_complete && u.id) {
-            setOnboardingComplete(u.id, profile?.use_case || null, profile?.workspace_name || `${uname}'s Workspace`, profile?.username).catch(() => {});
+            setOnboardingComplete(u.id, profile?.use_case || null, profile?.workspace_name || `${uname}'s Workspace`, profile?.username).catch((err) => {
+              console.warn("[App] setOnboardingComplete failed for user", u.id, err);
+            });
           }
-          setNeedsUsernameClaim(!profile?.username && !isMobile());
+          setNeedsUsernameClaim(
+            shouldShowUsernameClaimModal({
+              profileLoaded: profileResult.status === "loaded",
+              profileError: profileResult.status === "error",
+              profile,
+              isMobile: isMobile(),
+            }),
+          );
           // Returning user: set their data
           const normalized = normalizePages(loadedPages.map(p => ({ ...p, content: p.content || [] })));
           // Register the DB/local merged state as the sync baseline so the
@@ -3948,7 +3962,10 @@ function AppContent() {
           {needsUsernameClaim && currentUserId && !isMobile() && (
             <ClaimUsernameModal
               userId={currentUserId}
-              onDone={(username) => { setCurrentUsername(username); setNeedsUsernameClaim(false); }}
+              onDone={(username) => {
+                if (username) setCurrentUsername(username);
+                setNeedsUsernameClaim(false);
+              }}
             />
           )}
           <Sidebar

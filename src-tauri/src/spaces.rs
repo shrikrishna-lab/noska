@@ -184,6 +184,37 @@ pub fn clamp_to_monitors(
     )
 }
 
+fn snap_to_grid_and_edges(
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    monitors: &[MonitorRect],
+) -> (i32, i32) {
+    const GRID: i32 = 12;
+    const EDGE_SNAP: i32 = 16;
+    let mut sx = ((x as f64 / GRID as f64).round() as i32) * GRID;
+    let mut sy = ((y as f64 / GRID as f64).round() as i32) * GRID;
+    if let Some(m) = monitors.iter().find(|m| {
+        x + (width as i32) / 2 >= m.x
+            && x + (width as i32) / 2 <= m.x + m.width
+            && y + (height as i32) / 2 >= m.y
+            && y + (height as i32) / 2 <= m.y + m.height
+    }) {
+        if (sx - m.x).abs() <= EDGE_SNAP {
+            sx = m.x + 12;
+        } else if ((m.x + m.width) - (sx + width as i32)).abs() <= EDGE_SNAP {
+            sx = m.x + m.width - width as i32 - 12;
+        }
+        if (sy - m.y).abs() <= EDGE_SNAP {
+            sy = m.y + 12;
+        } else if ((m.y + m.height) - (sy + height as i32)).abs() <= EDGE_SNAP {
+            sy = m.y + m.height - height as i32 - 12;
+        }
+    }
+    (sx, sy)
+}
+
 fn collect_monitors(app: &AppHandle) -> Vec<MonitorRect> {
     app.available_monitors()
         .unwrap_or_default()
@@ -252,6 +283,67 @@ pub fn close_all_widget_windows(app: &AppHandle) {
     }
 }
 
+pub fn set_all_widgets_visible(app: &AppHandle, visible: bool) {
+    if visible {
+        restore_enabled_widgets(app);
+    }
+    for (label, win) in app.webview_windows() {
+        if is_widget_label(&label) {
+            if visible {
+                let _ = win.show();
+            } else {
+                let _ = win.hide();
+            }
+        }
+    }
+}
+
+pub fn restore_enabled_widgets(app: &AppHandle) {
+    let widgets = {
+        let state = app.state::<SpacesState>();
+        let Ok(guard) = state.layout.lock() else { return; };
+        guard.widgets.clone()
+    };
+    for w in widgets.into_iter().filter(|w| w.enabled) {
+        let _ = spawn_widget_window(app, &w);
+    }
+}
+
+pub fn quick_launch_from_tray(app: &AppHandle, widget_type: &str) -> Result<WidgetConfig, String> {
+    if !is_allowed_widget_type(widget_type) {
+        return Err(format!("Unsupported widget type: {widget_type}"));
+    }
+    let widget_id = generate_uuid_v4();
+    let (dw, dh) = default_size_for_type(widget_type);
+    let monitors = collect_monitors(app);
+    let (dx, dy, _, _) = clamp_to_monitors(80, 80, dw, dh, &monitors);
+    let cfg = {
+        let state = app.state::<SpacesState>();
+        let mut layout = state.layout.lock().map_err(|e| e.to_string())?;
+        let offset = (layout.widgets.len() as i32 % 5) * 28;
+        let new_cfg = WidgetConfig {
+            id: widget_id,
+            widget_type: widget_type.to_string(),
+            title: format!("Noska {}", capitalize(widget_type)),
+            enabled: true,
+            x: dx + offset,
+            y: dy + offset,
+            width: dw,
+            height: dh,
+            always_on_top: false,
+            skip_taskbar: true,
+            opacity: 1.0,
+            click_through: false,
+            settings: serde_json::json!({}),
+        };
+        layout.widgets.push(new_cfg.clone());
+        new_cfg
+    };
+    persist_layout(app);
+    spawn_widget_window(app, &cfg)?;
+    Ok(cfg)
+}
+
 pub fn require_main_label(label: &str) -> Result<(), String> {
     if label == "main" {
         Ok(())
@@ -284,7 +376,9 @@ fn spawn_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result<(), String
         .shadow(true)
         .resizable(true)
         .always_on_top(cfg.always_on_top)
-        .skip_taskbar(cfg.skip_taskbar);
+        .skip_taskbar(cfg.skip_taskbar)
+        .visible_on_all_workspaces(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0));
     #[cfg(not(target_os = "macos"))]
     let builder = builder.transparent(true);
     let win = builder
@@ -424,8 +518,25 @@ pub fn spaces_update_widget_options(
     skip_taskbar: Option<bool>,
     opacity: Option<f32>,
     click_through: Option<bool>,
+    settings: Option<serde_json::Value>,
 ) -> Result<WidgetConfig, String> {
-    require_main(&window)?;
+    let caller = window.label();
+    if caller != "main" {
+        if !is_widget_label(caller) {
+            return Err("Unauthorized window".into());
+        }
+        let caller_id = caller
+            .rsplitn(6, '-')
+            .take(5)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join("-");
+        if caller_id != id {
+            return Err("Widget windows may only update their own options".into());
+        }
+    }
     let label = widget_label(&widget_type, &id)?;
     let updated = {
         let state = app.state::<SpacesState>();
@@ -446,6 +557,9 @@ pub fn spaces_update_widget_options(
         }
         if let Some(ct) = click_through {
             found.click_through = ct;
+        }
+        if let Some(next_settings) = settings {
+            found.settings = next_settings;
         }
         found.clone()
     };
@@ -474,7 +588,8 @@ pub fn spaces_report_bounds(
     }
     let id = window.label().rsplitn(6, '-').take(5).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("-");
     let monitors = collect_monitors(&app);
-    let (cx, cy, cw, ch) = clamp_to_monitors(x, y, width, height, &monitors);
+    let (sx, sy) = snap_to_grid_and_edges(x, y, width, height, &monitors);
+    let (cx, cy, cw, ch) = clamp_to_monitors(sx, sy, width, height, &monitors);
     {
         let state = app.state::<SpacesState>();
         let mut layout = state.layout.lock().map_err(|e| e.to_string())?;

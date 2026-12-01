@@ -3568,6 +3568,7 @@ export type Database = {
           user_id: string
           user_name: string
           username: string | null
+          username_prompt_dismissed_at: string | null
           workspace_name: string | null
         }
         Insert: {
@@ -3593,6 +3594,7 @@ export type Database = {
           user_id: string
           user_name?: string
           username?: string | null
+          username_prompt_dismissed_at?: string | null
           workspace_name?: string | null
         }
         Update: {
@@ -3618,6 +3620,7 @@ export type Database = {
           user_id?: string
           user_name?: string
           username?: string | null
+          username_prompt_dismissed_at?: string | null
           workspace_name?: string | null
         }
         Relationships: []

@@ -106,7 +106,7 @@ fn setup_app_menu(app: &tauri::App) -> tauri::Result<()> {
 #[cfg(desktop)]
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     use tauri::{
-        menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+        menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
         tray::TrayIconBuilder,
     };
     let open = MenuItem::with_id(app, "open", "Open Noska", true, None::<&str>)?;
@@ -116,7 +116,25 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let paused = desktop_lifecycle::preferences(app.handle())
         .map(|preferences| preferences.notifications_paused).unwrap_or(false);
     let pause = CheckMenuItem::with_id(app, "pause-notifications", "Pause Notifications", true, paused, None::<&str>)?;
-    let spaces_item = MenuItem::with_id(app, "spaces", "Manage Spaces", true, None::<&str>)?;
+
+    let w_show = MenuItem::with_id(app, "widgets-show-all", "Show All Widgets", true, None::<&str>)?;
+    let w_hide = MenuItem::with_id(app, "widgets-hide-all", "Hide All Widgets", true, None::<&str>)?;
+    let w_sep1 = PredefinedMenuItem::separator(app)?;
+    let w_tasks = MenuItem::with_id(app, "widget-add:tasks", "Add Tasks Widget", true, None::<&str>)?;
+    let w_notes = MenuItem::with_id(app, "widget-add:notes", "Add Quick Notes Widget", true, None::<&str>)?;
+    let w_cal = MenuItem::with_id(app, "widget-add:calendar", "Add Calendar Widget", true, None::<&str>)?;
+    let w_focus = MenuItem::with_id(app, "widget-add:focus", "Add Focus Timer Widget", true, None::<&str>)?;
+    let w_goals = MenuItem::with_id(app, "widget-add:goals", "Add Goals Widget", true, None::<&str>)?;
+    let w_ai = MenuItem::with_id(app, "widget-add:ai", "Add Noska AI Widget", true, None::<&str>)?;
+    let w_sep2 = PredefinedMenuItem::separator(app)?;
+    let spaces_item = MenuItem::with_id(app, "spaces", "Manage Spaces…", true, None::<&str>)?;
+    let widgets_menu = Submenu::with_items(
+        app,
+        "Widgets",
+        true,
+        &[&w_show, &w_hide, &w_sep1, &w_tasks, &w_notes, &w_cal, &w_focus, &w_goals, &w_ai, &w_sep2, &spaces_item],
+    )?;
+
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Noska", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
@@ -124,29 +142,38 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
     let menu = Menu::with_items(
         app,
-        &[&open, &sep1, &new_page, &search, &inbox, &spaces_item, &pause, &settings, &sep2, &quit],
+        &[&open, &sep1, &new_page, &search, &inbox, &widgets_menu, &pause, &settings, &sep2, &quit],
     )?;
 
     let mut tray = TrayIconBuilder::with_id("noska-tray")
         .tooltip("Noska")
         .menu(&menu)
         .show_menu_on_left_click(true)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "quit" => {
-                spaces::close_all_widget_windows(app);
-                app.exit(0);
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            if let Some(widget_type) = id.strip_prefix("widget-add:") {
+                let _ = spaces::quick_launch_from_tray(app, widget_type);
+                return;
             }
-            "pause-notifications" => desktop_lifecycle::toggle_pause(app),
-            action @ ("open" | "new-page" | "search" | "inbox" | "spaces" | "settings") => {
-                focus_main_window(app);
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.emit(desktop_lifecycle::ACTION_EVENT, action);
-                    if action == "new-page" {
-                        let _ = win.emit(TRAY_ACTION_EVENT, action);
+            match id {
+                "quit" => {
+                    spaces::close_all_widget_windows(app);
+                    app.exit(0);
+                }
+                "widgets-show-all" => spaces::set_all_widgets_visible(app, true),
+                "widgets-hide-all" => spaces::set_all_widgets_visible(app, false),
+                "pause-notifications" => desktop_lifecycle::toggle_pause(app),
+                action @ ("open" | "new-page" | "search" | "inbox" | "spaces" | "settings") => {
+                    focus_main_window(app);
+                    if let Some(win) = app.get_webview_window("main") {
+                        let _ = win.emit(desktop_lifecycle::ACTION_EVENT, action);
+                        if action == "new-page" {
+                            let _ = win.emit(TRAY_ACTION_EVENT, action);
+                        }
                     }
                 }
+                _ => {}
             }
-            _ => {}
         });
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
@@ -300,6 +327,7 @@ pub fn run() {
                     let _ = win.set_focus();
                 }
                 desktop_lifecycle::apply_launch_visibility(app.handle());
+                spaces::restore_enabled_widgets(app.handle());
             }
             Ok(())
         })

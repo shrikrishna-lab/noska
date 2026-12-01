@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
-import { isUsernameAvailable, isValidUsernameFormat, normalizeUsername, setUsername } from "../../lib/supabaseService";
+import {
+  dismissUsernamePrompt,
+  fetchUserProfileWithStatus,
+  isUsernameAvailable,
+  isValidUsernameFormat,
+  normalizeUsername,
+  setUsername,
+} from "../../lib/supabaseService";
 import { isMobile } from "../../platform";
 
 type CheckState = "idle" | "checking" | "available" | "taken" | "invalid";
@@ -9,7 +16,7 @@ const DEBOUNCE_MS = 400;
 
 interface ClaimUsernameModalProps {
   userId: string;
-  onDone: (username: string) => void;
+  onDone: (username: string | null) => void;
 }
 
 /**
@@ -27,8 +34,22 @@ export default function ClaimUsernameModal({ userId, onDone }: ClaimUsernameModa
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
 
-  const handleSkip = () => {
-    onDone(normalizeUsername(value) || "user");
+  const handleSkip = async () => {
+    if (submitting) return;
+    if (!userId) {
+      setError("You must be signed in to skip this prompt.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await dismissUsernamePrompt(userId);
+      onDone(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not save your preference. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   useEffect(() => {
@@ -69,22 +90,23 @@ export default function ClaimUsernameModal({ userId, onDone }: ClaimUsernameModa
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
+    if (!userId) {
+      setError("You must be signed in to claim a username.");
+      return;
+    }
     const cleaned = normalizeUsername(value);
     setSubmitting(true);
     setError(null);
     try {
-      if (!userId) {
-        onDone(cleaned);
-        return;
-      }
       await setUsername(userId, cleaned);
-      onDone(cleaned);
-    } catch (err: any) {
-      if (err?.message?.includes("without an authenticated user") || !userId) {
-        onDone(cleaned);
+      const verified = await fetchUserProfileWithStatus(userId);
+      if (verified.status === "error" || verified.profile?.username !== cleaned) {
+        setError("Username could not be verified. Please try again.");
         return;
       }
-      setError(err?.message || "Failed to set username. Please try again.");
+      onDone(cleaned);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to set username. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -96,7 +118,8 @@ export default function ClaimUsernameModal({ userId, onDone }: ClaimUsernameModa
         <button
           type="button"
           onClick={handleSkip}
-          className="absolute top-4 right-4 text-[var(--muted,#71717a)] hover:text-[var(--text,#18181b)] p-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 transition-colors"
+          disabled={submitting}
+          className="absolute top-4 right-4 text-[var(--muted,#71717a)] hover:text-[var(--text,#18181b)] p-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 transition-colors disabled:opacity-40"
           aria-label="Close"
         >
           <X size={18} />
@@ -145,7 +168,8 @@ export default function ClaimUsernameModal({ userId, onDone }: ClaimUsernameModa
           <button
             type="button"
             onClick={handleSkip}
-            className="w-full rounded-xl border border-[var(--border,rgba(120,120,128,0.2))] py-2.5 text-sm font-medium text-[var(--muted,#71717a)] dark:text-neutral-400 hover:text-[var(--text,#18181b)] transition-colors"
+            disabled={submitting}
+            className="w-full rounded-xl border border-[var(--border,rgba(120,120,128,0.2))] py-2.5 text-sm font-medium text-[var(--muted,#71717a)] dark:text-neutral-400 hover:text-[var(--text,#18181b)] transition-colors disabled:opacity-40"
           >
             Skip for now
           </button>

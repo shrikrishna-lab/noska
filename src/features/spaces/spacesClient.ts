@@ -206,6 +206,7 @@ export async function updateSpaceWidgetOptions(
     skipTaskbar?: boolean;
     opacity?: number;
     clickThrough?: boolean;
+    settings?: Record<string, unknown>;
   },
 ): Promise<SpaceWidgetConfig> {
   return invokeTauri<SpaceWidgetConfig>("spaces_update_widget_options", {
@@ -215,5 +216,6 @@ export async function updateSpaceWidgetOptions(
     skipTaskbar: opts.skipTaskbar,
     opacity: opts.opacity,
     clickThrough: opts.clickThrough,
+    settings: opts.settings,
   });
 }

@@ -1167,6 +1167,36 @@ export async function setUsername(userId: string, username: string): Promise<Tab
   return data;
 }
 
+/**
+ * Persists dismissal of the desktop "Choose your username" prompt on the
+ * user's profile row so skipping never re-prompts across launches or updates.
+ */
+export async function dismissUsernamePrompt(userId: string): Promise<Tables<"user_profiles">> {
+  requireOwner(userId);
+  const now = new Date().toISOString();
+  const { data: updated, error: updateError } = await supabase
+    .from("user_profiles")
+    .update({ username_prompt_dismissed_at: now, updated_at: now })
+    .eq("user_id", userId)
+    .select()
+    .maybeSingle();
+  if (updateError) {
+    throw updateError;
+  }
+  if (updated) {
+    return updated;
+  }
+  const { data: upserted, error: upsertError } = await supabase
+    .from("user_profiles")
+    .upsert({ user_id: userId, username_prompt_dismissed_at: now, updated_at: now }, { onConflict: "user_id" })
+    .select()
+    .single();
+  if (upsertError) {
+    throw upsertError;
+  }
+  return upserted;
+}
+
 /** Resolves a `@username` or email to the user's id/display name for the Share
  * modal's "invite by username" flow. Returns `null` if no such username
  * exists — callers surface this as "user not found" rather than throwing,
@@ -1332,14 +1362,68 @@ export async function searchUsersByUsername(query: string, limit = 6, excludeUse
   return [];
 }
 
-export async function fetchUserProfile(userId: string): Promise<Tables<"user_profiles"> | null> {
-  const { data, error } = await supabase
+const USER_PROFILE_COLUMNS =
+  "user_id,user_name,username,username_prompt_dismissed_at,workspace_name,onboarding_complete,use_case,avatar_url,bio,country,state,city,postal_code,role,preferences,email,created_at,updated_at";
+const USER_PROFILE_COLUMNS_LEGACY =
+  "user_id,user_name,username,workspace_name,onboarding_complete,use_case,avatar_url,bio,country,state,city,postal_code,role,preferences,email,created_at,updated_at";
+
+export type FetchUserProfileResult =
+  | { status: "loaded"; profile: Tables<"user_profiles"> | null }
+  | { status: "error"; error: unknown };
+
+async function queryUserProfileOnce(userId: string): Promise<{ data: Tables<"user_profiles"> | null; error: { code?: string; message?: string } | null }> {
+  const res = await supabase
     .from("user_profiles")
-    .select("user_id,user_name,username,workspace_name,onboarding_complete,use_case,avatar_url,bio,country,state,city,postal_code,role,preferences,email,created_at,updated_at")
+    .select(USER_PROFILE_COLUMNS)
     .eq("user_id", userId)
     .maybeSingle();
-  if (error && error.code !== "42P01") return null;
-  return data as Tables<"user_profiles"> | null;
+  if (res.error && res.error.code === "42703") {
+    const legacy = await supabase
+      .from("user_profiles")
+      .select(USER_PROFILE_COLUMNS_LEGACY)
+      .eq("user_id", userId)
+      .maybeSingle();
+    return {
+      data: legacy.data ? ({ ...legacy.data, username_prompt_dismissed_at: null } as Tables<"user_profiles">) : null,
+      error: legacy.error,
+    };
+  }
+  return { data: res.data as Tables<"user_profiles"> | null, error: res.error };
+}
+
+/**
+ * Fetches a user's profile, distinguishing a missing row (`profile: null`)
+ * from a failed fetch (`status: "error"`). Retries once on transient failure
+ * and logs errors with the user id so callers never confuse an error with
+ * "no username set".
+ */
+export async function fetchUserProfileWithStatus(userId: string): Promise<FetchUserProfileResult> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { data, error } = await queryUserProfileOnce(userId);
+      if (!error) {
+        return { status: "loaded", profile: data };
+      }
+      if (error.code === "42P01") {
+        return { status: "loaded", profile: null };
+      }
+      if (attempt === 1) {
+        console.warn("[supabaseService] fetchUserProfile failed for user", userId, error);
+        return { status: "error", error };
+      }
+    } catch (err: unknown) {
+      if (attempt === 1) {
+        console.warn("[supabaseService] fetchUserProfile threw for user", userId, err);
+        return { status: "error", error: err };
+      }
+    }
+  }
+  return { status: "error", error: new Error("fetchUserProfile exhausted retries") };
+}
+
+export async function fetchUserProfile(userId: string): Promise<Tables<"user_profiles"> | null> {
+  const result = await fetchUserProfileWithStatus(userId);
+  return result.status === "loaded" ? result.profile : null;
 }
 
 /** Fields a user can edit from their own Profile view (self-service,

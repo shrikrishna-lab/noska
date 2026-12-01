@@ -82,7 +82,7 @@ const NoskaAISettings = React.lazy(() => import("./settings/NoskaAISettings"));
 const ShortcutsSettings = React.lazy(() => import("./ShortcutsSettings"));
 const BillingPromotionalTab = React.lazy(() => import("./settings/BillingPromotionalTab").then(m => ({ default: m.BillingPromotionalTab })));
 const WidgetsSettings = React.lazy(() => import("./settings/WidgetsSettings"));
-const NotificationSettings = React.lazy(() => import("../features/notifications/Settings"));
+import NotificationSettings from "../features/notifications/Settings";
 const SidebarCustomizer = React.lazy(() => import("./customization/SidebarCustomizer"));
 import { PageIcon } from "./PageIcon";
 import { UserAvatar } from "./UserAvatar";
@@ -1494,7 +1494,7 @@ export function SettingsModal({
                           ) : (
                             <RotateCw size={13} />
                           )}
-                          {updateState === "checking" ? "Checking..." : "Check for Updates"}
+                          {updateState === "checking" ? "Checking..." : updateState === "error" ? "Retry" : "Check for Updates"}
                         </button>
                       </div>
                     </div>

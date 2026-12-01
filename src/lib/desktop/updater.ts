@@ -4,17 +4,74 @@
 
 import { isDesktop } from "./platform";
 
+export const UPDATE_CHECK_TIMEOUT_MS = 10_000;
+
 export interface AppUpdate {
   version: string;
   notes?: string;
   install: () => Promise<void>;
 }
 
-export async function checkForUpdate(): Promise<AppUpdate | null> {
+interface RawUpdate {
+  version: string;
+  body?: string;
+  downloadAndInstall: () => Promise<void>;
+}
+
+export interface CheckForUpdateOptions {
+  timeoutMs?: number;
+  checkFn?: () => Promise<RawUpdate | null>;
+  windowLabel?: string;
+  isOnline?: boolean;
+  skipDevGuard?: boolean;
+}
+
+async function resolveCurrentWindowLabel(): Promise<string> {
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    return getCurrentWindow().label;
+  } catch {
+    return "main";
+  }
+}
+
+export async function checkForUpdate(options: CheckForUpdateOptions = {}): Promise<AppUpdate | null> {
   if (!isDesktop()) return null;
-  if (import.meta.env.DEV) return null;
-  const { check } = await import("@tauri-apps/plugin-updater");
-  const update = await check();
+  if (import.meta.env.DEV && !options.skipDevGuard) return null;
+
+  const label = options.windowLabel ?? (await resolveCurrentWindowLabel());
+  if (label.startsWith("widget-")) {
+    throw new Error("Update checks are only permitted from the main Noska window.");
+  }
+
+  const online =
+    options.isOnline ?? (typeof navigator !== "undefined" ? navigator.onLine : true);
+  if (!online) {
+    throw new Error("You are offline. Connect to the internet to check for updates.");
+  }
+
+  const timeoutMs = options.timeoutMs ?? UPDATE_CHECK_TIMEOUT_MS;
+  const runCheck =
+    options.checkFn ??
+    (async () => {
+      const { check } = await import("@tauri-apps/plugin-updater");
+      return (await check()) as RawUpdate | null;
+    });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("Update check timed out. Check your connection and try again."));
+    }, timeoutMs);
+  });
+
+  let update: RawUpdate | null;
+  try {
+    update = await Promise.race([runCheck(), timeoutPromise]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+
   if (!update) return null;
   return {
     version: update.version,

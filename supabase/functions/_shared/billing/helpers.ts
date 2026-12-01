@@ -16,6 +16,7 @@ export function allowedOrigin(req: Request): string {
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return o;
   if (/^https:\/\/([\w-]+\.)?noska\.me(:\d+)?$/.test(o)) return o;
   if (/^https:\/\/([\w-]+\.)?vercel\.app$/.test(o)) return o;
+  if (/^https?:\/\/tauri\.localhost(:\d+)?$/.test(o)) return o;
   if (/^tauri:\/\/localhost/.test(o)) return "tauri://localhost";
   return "https://app.noska.me";
 }

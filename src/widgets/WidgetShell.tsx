@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { X, Pin, PinOff, ExternalLink, Lock, WifiOff } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { X, Pin, PinOff, ExternalLink, Lock, WifiOff, Clock, Sparkles, MousePointerClick } from "lucide-react";
 import {
   SPACES_AUTH_STATE_EVENT,
   SPACES_DATA_SYNC_EVENT,
@@ -16,6 +17,9 @@ import CalendarWidget from "./CalendarWidget";
 import FocusWidget from "./FocusWidget";
 import GoalsWidget from "./GoalsWidget";
 import AiWidget from "./AiWidget";
+
+export type WidgetPreset = "clean" | "focus" | "playful";
+const PRESET_ORDER: WidgetPreset[] = ["clean", "focus", "playful"];
 
 function parseWidgetRoute(): { widgetType: string; widgetId: string } {
   const hash = window.location.hash.replace(/^#\/?/, "");
@@ -42,8 +46,13 @@ function loadCachedSnapshot(): SpacesDataSnapshot {
 
 export default function WidgetShell() {
   const [{ widgetType, widgetId }] = useState(parseWidgetRoute);
+  const prefersReducedMotion = useReducedMotion();
   const [alwaysOnTop, setAlwaysOnTop] = useState(false);
+  const [clickThrough, setClickThrough] = useState(false);
   const [opacity, setOpacity] = useState(1);
+  const [preset, setPreset] = useState<WidgetPreset>("clean");
+  const [dragging, setDragging] = useState(false);
+  const [hidden, setHidden] = useState(() => (typeof document !== "undefined" ? document.visibilityState === "hidden" : false));
   const [snapshot, setSnapshot] = useState<SpacesDataSnapshot>(loadCachedSnapshot);
   const [signedIn, setSignedIn] = useState(true);
   const [online, setOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
@@ -51,6 +60,52 @@ export default function WidgetShell() {
   // Keep a stable ref to the latest online value inside async flush
   const onlineRef = useRef(online);
   onlineRef.current = online;
+
+  useEffect(() => {
+    const onVis = () => setHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  const updateOwnOptions = async (patch: {
+    alwaysOnTop?: boolean;
+    clickThrough?: boolean;
+    opacity?: number;
+    settings?: Record<string, unknown>;
+  }) => {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("spaces_update_widget_options", {
+        widgetType,
+        id: widgetId,
+        alwaysOnTop: patch.alwaysOnTop,
+        clickThrough: patch.clickThrough,
+        opacity: patch.opacity,
+        settings: patch.settings,
+      });
+    } catch {
+      // Fallback for non-Tauri preview
+    }
+  };
+
+  const togglePin = () => {
+    const next = !alwaysOnTop;
+    setAlwaysOnTop(next);
+    void updateOwnOptions({ alwaysOnTop: next });
+  };
+
+  const toggleClickThrough = () => {
+    const next = !clickThrough;
+    setClickThrough(next);
+    void updateOwnOptions({ clickThrough: next });
+  };
+
+  const cyclePreset = () => {
+    const idx = PRESET_ORDER.indexOf(preset);
+    const next = PRESET_ORDER[(idx + 1) % PRESET_ORDER.length];
+    setPreset(next);
+    void updateOwnOptions({ settings: { preset: next } });
+  };
 
   const closeWindow = async () => {
     try {
@@ -107,11 +162,20 @@ export default function WidgetShell() {
         ]);
         if (disposed) return;
 
-        const u1 = await listen<{ alwaysOnTop?: boolean; opacity?: number }>(
+        const u1 = await listen<{
+          alwaysOnTop?: boolean;
+          clickThrough?: boolean;
+          opacity?: number;
+          settings?: { preset?: WidgetPreset };
+        }>(
           "spaces://options-updated",
           (e) => {
             if (typeof e.payload?.alwaysOnTop === "boolean") setAlwaysOnTop(e.payload.alwaysOnTop);
+            if (typeof e.payload?.clickThrough === "boolean") setClickThrough(e.payload.clickThrough);
             if (typeof e.payload?.opacity === "number") setOpacity(e.payload.opacity);
+            if (e.payload?.settings?.preset && PRESET_ORDER.includes(e.payload.settings.preset)) {
+              setPreset(e.payload.settings.preset);
+            }
           }
         );
 
@@ -130,12 +194,36 @@ export default function WidgetShell() {
           }
         });
 
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        const win = getCurrentWindow();
+        let boundsTimer: ReturnType<typeof setTimeout> | undefined;
+        const scheduleBoundsReport = () => {
+          if (boundsTimer) clearTimeout(boundsTimer);
+          boundsTimer = setTimeout(async () => {
+            try {
+              const [pos, size] = await Promise.all([win.outerPosition(), win.outerSize()]);
+              await invoke("spaces_report_bounds", {
+                x: pos.x,
+                y: pos.y,
+                width: size.width,
+                height: size.height,
+              });
+            } catch {
+              // ignore outside Tauri
+            }
+          }, 220);
+        };
+        const u4 = await win.onMoved(scheduleBoundsReport);
+        const u5 = await win.onResized(scheduleBoundsReport);
+
         if (disposed) {
           u1();
           u2();
           u3();
+          u4();
+          u5();
         } else {
-          unlisteners.push(u1, u2, u3);
+          unlisteners.push(u1, u2, u3, u4, u5);
           await invoke("spaces_dispatch_mutation", {
             payload: { opId: createOpId(), type: "request-sync" },
           }).catch(() => {});
@@ -181,20 +269,73 @@ export default function WidgetShell() {
     }
   };
 
+  const presetBorder =
+    preset === "focus"
+      ? "border-black/20 dark:border-white/25"
+      : preset === "playful"
+        ? "border-amber-500/30"
+        : "border-[var(--border)]";
+
+  const isStale = !snapshot.syncedAt;
+
   return (
-    <div
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96, y: 6 }}
+      animate={{
+        opacity,
+        scale: dragging && !prefersReducedMotion ? 1.015 : 1,
+        y: 0,
+      }}
+      transition={
+        prefersReducedMotion || hidden
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 360, damping: 28, mass: 0.7 }
+      }
       style={{ opacity }}
-      className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-xl select-none"
+      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border ${presetBorder} bg-[var(--surface)]/95 backdrop-blur-xl text-[var(--text)] shadow-xl select-none`}
     >
       <header
         data-tauri-drag-region
+        onMouseDown={() => setDragging(true)}
+        onMouseUp={() => setDragging(false)}
+        onMouseLeave={() => setDragging(false)}
         className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-2)]/70 px-3 py-2 cursor-move"
       >
         <div className="flex items-center gap-2 min-w-0" data-tauri-drag-region>
           <span className="h-2 w-2 rounded-full bg-[var(--accent)] shrink-0" />
           <span className="truncate text-xs font-semibold capitalize">{widgetType}</span>
+          {isStale && online && (
+            <span
+              title="Showing cached data while syncing"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]"
+            >
+              <Clock size={9} /> Cached
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={cyclePreset}
+            title={`Style preset: ${preset} (click to switch)`}
+            aria-label={`Style preset: ${preset}`}
+            className="grid h-6 w-6 place-items-center rounded-md text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+          >
+            <Sparkles size={11} />
+          </button>
+          <button
+            type="button"
+            onClick={toggleClickThrough}
+            title={clickThrough ? "Disable click-through" : "Enable click-through"}
+            aria-label={clickThrough ? "Disable click-through" : "Enable click-through"}
+            className={`grid h-6 w-6 place-items-center rounded-md cursor-pointer ${
+              clickThrough
+                ? "bg-[var(--text)] text-[var(--surface)]"
+                : "text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-white/10"
+            }`}
+          >
+            <MousePointerClick size={11} />
+          </button>
           <button
             type="button"
             onClick={() => void openInMain()}
@@ -204,12 +345,19 @@ export default function WidgetShell() {
           >
             <ExternalLink size={12} />
           </button>
-          <span
-            title={alwaysOnTop ? "Pinned on top" : "Not pinned"}
-            className="grid h-6 w-6 place-items-center rounded-md text-[var(--text-secondary)]"
+          <button
+            type="button"
+            onClick={togglePin}
+            title={alwaysOnTop ? "Unpin from top" : "Pin always on top"}
+            aria-label={alwaysOnTop ? "Unpin from top" : "Pin always on top"}
+            className={`grid h-6 w-6 place-items-center rounded-md cursor-pointer ${
+              alwaysOnTop
+                ? "bg-[var(--text)] text-[var(--surface)]"
+                : "text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-white/10"
+            }`}
           >
             {alwaysOnTop ? <Pin size={12} /> : <PinOff size={12} />}
-          </span>
+          </button>
           <button
             type="button"
             onClick={() => void closeWindow()}
@@ -274,6 +422,6 @@ export default function WidgetShell() {
           </div>
         )}
       </main>
-    </div>
+    </motion.div>
   );
 }

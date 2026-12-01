@@ -173,6 +173,26 @@ export function WidgetConfigSheet({
             {activeTab === "display" && (
               <div className="space-y-4">
                 <div>
+                  <label className="text-xs font-bold block mb-1.5">Style Preset</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["clean", "focus", "playful"] as const).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => updateField("preset", preset)}
+                        className={`p-2 rounded-xl border text-xs font-semibold capitalize text-center transition cursor-pointer ${
+                          (draftConfig.preset || "clean") === preset
+                            ? "border-[#1c1b18] dark:border-white bg-black/5 dark:bg-white/10 font-bold"
+                            : "border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-white/5 text-[#706c64]"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
                   <label className="text-xs font-bold block mb-1.5">Information Density</label>
                   <div className="grid grid-cols-3 gap-2">
                     {["compact", "normal", "comfortable"].map((den) => (
