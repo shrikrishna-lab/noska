@@ -1027,6 +1027,8 @@ const Sidebar = memo(function Sidebar({
     }
   };
 
+  const isNotionMinimal = customConfig.themePreset === "notion-minimal";
+
   return (
     <motion.aside
       initial={false}
@@ -1035,23 +1037,33 @@ const Sidebar = memo(function Sidebar({
         opacity: 1
       }}
       transition={isResizing ? { duration: 0 } : SPRING_PRESETS.soft}
-      className="relative flex h-full shrink-0 flex-col overflow-visible select-none z-30 p-2 pointer-events-auto font-sans"
+      className={`relative flex h-full shrink-0 flex-col overflow-visible select-none z-30 pointer-events-auto font-sans ${
+        isNotionMinimal ? "p-0" : "p-2"
+      }`}
     >
       {/* Outer Specular Precision Shell */}
       <div
-        className={`relative flex h-full w-full flex-col ${radiusOuterClass} ${customConfig.specularBezel !== false
-          ? "p-[2px] bg-gradient-to-br from-white/95 via-[#E6EAF5]/80 via-30% to-white/95 dark:from-white/20 dark:via-white/5 dark:to-white/15 shadow-[0_2px_6px_-1px_rgba(18,18,26,0.04),0_10px_24px_-4px_rgba(18,18,26,0.06),0_24px_48px_-8px_rgba(18,18,26,0.08)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4),0_12px_36px_-6px_rgba(0,0,0,0.5)]"
-          : "p-[1px] border shadow-lg"
-          } transition-all duration-200`}
+        className={`relative flex h-full w-full flex-col ${
+          isNotionMinimal
+            ? "rounded-none border-r border-black/[0.08] dark:border-white/[0.07]"
+            : `${radiusOuterClass} ${
+                customConfig.specularBezel !== false
+                  ? "p-[2px] bg-gradient-to-br from-white/95 via-[#E6EAF5]/80 via-30% to-white/95 dark:from-white/20 dark:via-white/5 dark:to-white/15 shadow-[0_2px_6px_-1px_rgba(18,18,26,0.04),0_10px_24px_-4px_rgba(18,18,26,0.06),0_24px_48px_-8px_rgba(18,18,26,0.08)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4),0_12px_36px_-6px_rgba(0,0,0,0.5)]"
+                  : "p-[1px] border shadow-lg"
+              }`
+        } transition-all duration-200`}
         style={{
-          boxShadow: customConfig.glowEffect ? `0 0 30px ${customConfig.accentColor}28` : undefined
+          boxShadow: !isNotionMinimal && customConfig.glowEffect ? `0 0 30px ${customConfig.accentColor}28` : undefined
         }}
       >
 
-        {/* Inner Liquid Glass Body with Dynamic Theme Background & Texture Overlay */}
+        {/* Inner Body with Dynamic Theme Background & Texture Overlay */}
         <div
-          className={`relative flex h-full w-full flex-col justify-between ${radiusInnerClass} ${blurClass} shadow-[inset_0px_1.5px_2px_0px_rgba(255,255,255,0.95),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.05)] dark:shadow-[inset_0px_1px_1.5px_0px_rgba(255,255,255,0.12),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.4)] text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "p-3" : "p-2 items-center"
-            }`}
+          className={`relative flex h-full w-full flex-col justify-between ${
+            isNotionMinimal
+              ? "rounded-none shadow-none"
+              : `${radiusInnerClass} ${blurClass} shadow-[inset_0px_1.5px_2px_0px_rgba(255,255,255,0.95),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.05)] dark:shadow-[inset_0px_1px_1.5px_0px_rgba(255,255,255,0.12),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.4)]`
+          } text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "p-3" : "p-2 items-center"}`}
           style={{
             background: (theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches))
               ? (customConfig.customBgDark || "linear-gradient(135deg, rgba(24, 25, 30, 0.94), rgba(19, 20, 24, 0.98))")
