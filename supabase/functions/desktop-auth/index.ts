@@ -534,6 +534,14 @@ async function handleConsume(transactionId: string, verifier: string) {
   if (!row.clerk_sub) return json({ status: "pending" });
   try {
     const sess = await supabaseSessionForClerkUser(row.clerk_sub);
+    // Resolve canonical_user_id via identity_aliases so Desktop uses the same
+    // canonical profile ID as Web (falling back to clerk_sub, never the raw GoTrue UUID).
+    const aliasRes = await rest(
+      `/rest/v1/identity_aliases?select=canonical_user_id&alias_user_id=in.(${encodeURIComponent(sess.supabase_uid)},${encodeURIComponent(row.clerk_sub)})&limit=1`,
+      { method: "GET" },
+    );
+    const aliasRows = aliasRes.ok ? ((await aliasRes.json().catch(() => [])) as Array<{ canonical_user_id?: string }>) : [];
+    const canonicalUserId = aliasRows[0]?.canonical_user_id || row.clerk_sub;
     await txnConsume(transactionId);
     return json({
       status: "complete",
@@ -542,7 +550,7 @@ async function handleConsume(transactionId: string, verifier: string) {
         sid: sess.supabase_uid,
         expires_at: sess.expires_at,
         refresh_token: sess.refresh_token,
-        identity: { id: sess.supabase_uid, email: sess.email },
+        identity: { id: canonicalUserId, email: sess.email },
       },
     });
   } catch (e) {
