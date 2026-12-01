@@ -50,8 +50,6 @@ import { PageIcon } from "./PageIcon";
 import { renderInlineMd } from "./ui/MarkdownLite";
 
 import InPageFind from "./InPageFind";
-import { CursorOverlay } from "../features/collab/CursorOverlay";
-import { useDebouncedCursor } from "../features/collab/performance";
 import useMultiBlockSelect from "../hooks/useMultiBlockSelect";
 import {
   AlignLeft, Heading1, Heading2, Heading3, Heading4, List, ListChecks, ChevronLeft, ChevronRight, ChevronDown, CheckSquare,
@@ -841,7 +839,6 @@ export default function Editor({
   const sharedViaPermissions = usePageIsShared(page?.id ?? null);
   const pageIsShared = !!page.sharedRole || sharedViaPermissions || page.visibility === "public";
   const { users, ownStatus, setStatus: setOwnStatus } = usePresence(pageIsShared ? page?.id : null);
-  const sendCursor = useDebouncedCursor(pageIsShared ? page?.id : null);
 
   const handleExport = () => {
     const text = (page.blocks || []).map(b => b.text || "").join("\n\n");
@@ -1107,12 +1104,6 @@ export default function Editor({
         const pct = Math.round((target.scrollTop / total) * 100);
         onScrollPercent?.(pct);
       }}
-      onMouseMove={(e) => {
-        if (pageIsShared) {
-          const rect = e.currentTarget.getBoundingClientRect();
-          sendCursor(e.clientX - rect.left, e.clientY - rect.top + e.currentTarget.scrollTop);
-        }
-      }}
       className={`min-h-0 flex-1 overflow-y-auto scrollbar-thin relative transition-all duration-200 ${page.fontStyle === "serif"
           ? "font-serif"
           : page.fontStyle === "mono"
@@ -1142,9 +1133,6 @@ export default function Editor({
           style={{ background: page.pageMeshBg }}
         />
       )}
-
-      {/* Live cursors from other collaborators */}
-      <CursorOverlay pageId={page.id} />
 
       {/* ─── Pinned Viewport Corner Toolbar: Left Upper Corner Breadcrumbs & Right Upper Corner Actions ─── */}
       <div className="sticky top-0 left-0 right-0 w-full z-20 pointer-events-none flex items-center justify-between px-3 sm:px-5 py-2">

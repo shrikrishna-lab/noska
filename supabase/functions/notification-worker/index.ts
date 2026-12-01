@@ -7,8 +7,18 @@ interface Delivery {
   user_id: string;
   notification_id: string;
   subscription_id: string | null;
-  channel: "push" | "broadcast";
+  channel: "push" | "broadcast" | "email";
   claim_token: string;
+}
+
+const REQUIRED_EMAIL_TYPES = new Set(["mention", "reply", "comment", "invite", "assignment"]);
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 Deno.serve(async (request: Request) => {
@@ -22,6 +32,9 @@ Deno.serve(async (request: Request) => {
   const privateKey = Deno.env.get("VAPID_PRIVATE_KEY");
   const subject = Deno.env.get("VAPID_SUBJECT");
   const pushReady = Boolean(publicKey && privateKey && subject);
+  const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
+  const resendFrom = Deno.env.get("RESEND_FROM_EMAIL") || Deno.env.get("FROM_EMAIL") || "Noska <notifications@noska.ai>";
+  const appOrigin = (Deno.env.get("APP_ORIGIN") ?? "https://app.noska.ai").replace(/\/+$/, "");
   try {
     if (pushReady) webpush.setVapidDetails(subject!, publicKey!, privateKey!);
     const reminders = await db.rpc("notification_process_reminders", { p_limit: 100 });
@@ -52,6 +65,61 @@ Deno.serve(async (request: Request) => {
             });
             if (result.error) throw new Error("BROADCAST_FAILED");
             if (result.data) sent++;
+            return;
+          }
+          if (delivery.channel === "email") {
+            if (!resendKey) {
+              await finish(false, "RESEND_NOT_CONFIGURED");
+              return;
+            }
+            const [notificationRes, userRes] = await Promise.all([
+              db.from("notifications")
+                .select("id,title,body,message,type,action_url,page_id,is_read,is_archived")
+                .eq("id", delivery.notification_id)
+                .eq("user_id", delivery.user_id)
+                .maybeSingle(),
+              db.auth.admin.getUserById(delivery.user_id),
+            ]);
+            if (notificationRes.error || userRes.error) throw new Error("EMAIL_LOOKUP_FAILED");
+            const n = notificationRes.data;
+            const recipientEmail = userRes.data?.user?.email;
+            if (!n || !recipientEmail || n.is_read || n.is_archived || !REQUIRED_EMAIL_TYPES.has(n.type)) {
+              await finish(false, "NO_LONGER_ELIGIBLE", true);
+              return;
+            }
+            const title = (n.title || "New activity in Noska").trim();
+            const body = (n.body || n.message || "You have a new update waiting in Noska.").trim();
+            const path = n.action_url && n.action_url.startsWith("/")
+              ? n.action_url
+              : n.page_id
+                ? `/my-workspace?page=${encodeURIComponent(n.page_id)}`
+                : "/my-workspace";
+            const targetUrl = `${appOrigin}${path}`;
+            const emailRes = await fetch("https://api.resend.com/emails", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${resendKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                from: resendFrom,
+                to: [recipientEmail],
+                subject: title,
+                text: `${title}\n\n${body}\n\nOpen in Noska: ${targetUrl}`,
+                html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111;background:#fff;">
+  <p style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#737373;margin:0 0 12px;">Noska</p>
+  <h2 style="font-size:18px;font-weight:600;margin:0 0 8px;">${escapeHtml(title)}</h2>
+  <p style="font-size:14px;line-height:1.55;color:#404040;margin:0 0 20px;">${escapeHtml(body)}</p>
+  <a href="${escapeHtml(targetUrl)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#111;color:#fff;text-decoration:none;font-size:13px;font-weight:500;">Open in Noska</a>
+</div>`,
+              }),
+            });
+            if (!emailRes.ok) {
+              const permanent = emailRes.status === 400 || emailRes.status === 422;
+              await finish(false, `EMAIL_HTTP_${emailRes.status}`, permanent);
+              return;
+            }
+            await finish(true);
             return;
           }
           if (!pushReady) {

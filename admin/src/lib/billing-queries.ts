@@ -96,14 +96,6 @@ export interface BillingAuditRow {
   entity_type: string; entity_id: string; reason: string | null; created_at: string;
 }
 export interface ConfigRow { key: string; value: unknown; updated_at: string }
-export interface TopupProductRow {
-  id: string; name: string; slug: string; credits: number; price: number; currency: string;
-  expiry_days: number; is_active: boolean; display_order: number;
-}
-export interface TopupPurchaseRow {
-  id: string; user_id: string; product_id: string | null; credits_granted: number;
-  credits_used: number; status: string | null; expires_at: string | null; created_at: string;
-}
 export interface PlanPriceRow {
   id: string; plan_id: string; currency: string; country_code: string | null;
   monthly_price: number; yearly_price: number; is_active: boolean;
@@ -139,8 +131,6 @@ export const useBillingWebhooks = (status?: string) => useQuery({
 });
 export const useBillingAudit = () => useQuery({ queryKey: ["billing", "audit"], queryFn: () => adminSelect<BillingAuditRow>("billing_audit_logs", "*", { order: "created_at desc", limit: 200 }) });
 export const useBillingConfig = () => useQuery({ queryKey: ["billing", "config"], queryFn: () => adminSelect<ConfigRow>("billing_config", "*") });
-export const useTopupProducts = () => useQuery({ queryKey: ["billing", "topups"], queryFn: () => adminSelect<TopupProductRow>("billing_topup_products", "*", { order: "display_order asc" }) });
-export const useTopupPurchases = () => useQuery({ queryKey: ["billing", "topup-purchases"], queryFn: () => adminSelect<TopupPurchaseRow>("billing_topup_purchases", "*", { order: "created_at desc", limit: 200 }) });
 export const usePlanPrices = () => useQuery({ queryKey: ["billing", "plan-prices"], queryFn: () => adminSelect<PlanPriceRow>("billing_plan_prices", "*") });
 export const useTaxRates = () => useQuery({ queryKey: ["billing", "tax"], queryFn: () => adminSelect<TaxRateRow>("billing_tax_rates", "*") });
 export const useUsageRecords = () => useQuery({ queryKey: ["billing", "usage"], queryFn: () => adminSelect<UsageRow>("billing_usage_records", "*", { order: "created_at desc", limit: 200 }) });
@@ -272,26 +262,6 @@ export const useAdminGrantSubscription = () => useBillingMutation(
   [["billing", "subscriptions"], ["admin", "users"]],
 );
 
-export const useGrantTopupCredits = () => useBillingMutation(
-  async (input: { user_id: string; product_id: string; quantity?: number; reason: string }) => {
-    const product = await adminSelect<TopupProductRow>("billing_topup_products", "*", { eq: ["id", input.product_id], limit: 1 });
-    if (!product?.[0]) throw new Error("Product not found");
-    const credits = product[0].credits * (input.quantity ?? 1);
-    const id = await adminInsert("billing_topup_purchases", {
-      user_id: input.user_id,
-      product_id: input.product_id,
-      credits_granted: credits,
-      credits_used: 0,
-      status: "active",
-      expires_at: product[0].expiry_days ? new Date(Date.now() + product[0].expiry_days * 24 * 60 * 60 * 1000).toISOString() : null,
-      created_at: new Date().toISOString(),
-    });
-    await audit("topup_granted", "billing_topup_purchase", id, input.user_id, null, { product_id: input.product_id, credits }, input.reason);
-    return id;
-  },
-  [["billing", "topup-purchases"], ["admin", "users"]],
-);
-
 export const useAdminSetConfig = () => useBillingMutation(
   async (input: { key: string; value: unknown; reason?: string }) => {
     if (!supabase) throw new Error("Supabase not available");
@@ -330,32 +300,6 @@ export const useDeleteFeature = () => useBillingMutation(
     await audit("feature_deprecated", "billing_feature", input.id, null, null, { is_deprecated: true }, input.reason);
   },
   [["billing", "catalog"]],
-);
-
-export const useCreateTopupProduct = () => useBillingMutation(
-  async (input: Record<string, unknown> & { reason?: string }) => {
-    const { reason, ...data } = input;
-    const id = await adminInsert("billing_topup_products", data);
-    await audit("topup_created", "billing_topup", id, null, null, data, reason ?? "");
-    return id;
-  },
-  [["billing", "topups"]],
-);
-
-export const useUpdateTopupProduct = () => useBillingMutation(
-  async (input: { id: string; patch: Record<string, unknown>; reason?: string }) => {
-    await adminUpdate("billing_topup_products", input.id, input.patch);
-    await audit("topup_updated", "billing_topup", input.id, null, null, input.patch, input.reason ?? "");
-  },
-  [["billing", "topups"]],
-);
-
-export const useDeleteTopupProduct = () => useBillingMutation(
-  async (input: { id: string; reason: string }) => {
-    await adminUpdate("billing_topup_products", input.id, { is_active: false });
-    await audit("topup_deleted", "billing_topup", input.id, null, null, { is_active: false }, input.reason);
-  },
-  [["billing", "topups"]],
 );
 
 export const useUpsertPlanPrice = () => useBillingMutation(

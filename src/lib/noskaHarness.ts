@@ -11,6 +11,7 @@
  */
 
 import { getAllProviders } from "../ai/providers";
+import { getIntegrationToolDefinitions } from "../ai/integrationTools";
 import { maskSecrets, escapeDataTags, wrapAsDataTag } from "./noskaGuard";
 import { isWorkspaceAiEnabled } from "./modelChokepoint";
 import {
@@ -145,33 +146,107 @@ export const MODE_CHAR_BUDGETS: Record<HarnessMode, number> = {
 };
 
 const TOOL_CAPABILITY_DOCS: Record<string, string> = {
-  search_pages: "search_pages(query): workspace page search",
+  // Core pages, blocks & databases
+  search_pages: "search_pages(query): search workspace pages",
+  list_pages: "list_pages(): list all active pages",
+  get_page_content: "get_page_content(page_id|title): read full page content",
   read_page: "read_page(pageId): full page read",
-  append_blocks: "append_blocks(pageId, blocks): append blocks to a page",
-  insert_block: "insert_block(pageId, content): insert a block into a page",
-  update_block: "update_block(blockId, content): update an existing block",
-  replace_content: "replace_content(pageId, content): replace selection or page content",
-  create_page: "create_page(title, content): create a new page in the workspace",
-  delete_block: "delete_block(blockId): delete a block from a page",
-  rename_page: "rename_page(pageId, title): rename a page",
-  db_add_row: "db_add_row(pageId, fields): insert a database row",
-  db_update_row: "db_update_row(rowId, fields): update a database row",
+  create_page: "create_page(title, content, icon?, tags?): create a new page",
+  rename_page: "rename_page(title, page_id?): rename a page",
+  move_page: "move_page(page_id?, parent_id?): move page hierarchy",
+  duplicate_page: "duplicate_page(page_id?, title?): duplicate a page",
+  trash_page: "trash_page(page_id?): move page to trash",
+  restore_page: "restore_page(page_id): restore trashed page",
+  list_trashed_pages: "list_trashed_pages(): list trashed pages",
+  append_blocks: "append_blocks(content, page_id?): append markdown blocks",
+  insert_block: "insert_block(text, type?, index?, page_id?): insert block",
+  update_block: "update_block(index|blockId, text|content, page_id?): update block",
+  replace_content: "replace_content(content, page_id?): replace page content",
+  delete_blocks: "delete_blocks(indices, page_id?): delete blocks",
+  delete_block: "delete_block(blockId): delete block",
+  add_todo: "add_todo(text, page_id?): add todo block",
+  undo_action: "undo_action(): undo last AI action",
+  set_page_tags: "set_page_tags(tags, page_id?): tag page",
+  batch_tag: "batch_tag(tags, page_ids, mode?): bulk tag pages",
+  favorite_page: "favorite_page(page_id?, favorite?): toggle favorite",
+  set_page_icon: "set_page_icon(icon, page_id?): set page emoji icon",
+  set_page_cover: "set_page_cover(cover, page_id?): set page cover",
+  get_page_hierarchy: "get_page_hierarchy(page_id?): parent/children/backlinks",
+  get_page_lineage: "get_page_lineage(page_id?): edit history",
+  get_workspace_stats: "get_workspace_stats(): workspace statistics",
+  analyze_page: "analyze_page(page_id?): audit page quality",
+  export_page: "export_page(page_id?): export page",
+  create_page_from_template: "create_page_from_template(title, template): templated page",
+  execute_slash_command: "execute_slash_command(command, text, page_id?): run any slash block command",
+  create_flashcards: "create_flashcards(page_id, cards): create study flashcards",
+  create_database: "create_database(title, columns?, rows?): create interactive database",
+  query_database: "query_database(database_title?, column?, equals?): query database rows",
+  aggregate_database: "aggregate_database(database_title?, group_by?, numeric_column?): rollup analytics",
+  autofill_database: "autofill_database(...): populate database rows",
+  csv_to_database: "csv_to_database(...): import CSV into database",
+  database_to_csv: "database_to_csv(...): export database as CSV",
+  db_add_row: "db_add_row(pageId, fields): insert database row",
+  db_update_row: "db_update_row(rowId, fields): update database row",
+  // Notifications, reminders & navigation
+  list_notifications: "list_notifications(filter?, limit?): read real notifications, unread count & reminders",
+  mark_notifications: "mark_notifications(ids?, read?, archived?, all?): mark notifications read/archived",
+  send_notification: "send_notification(title, message, action_url?): send in-app notification",
+  create_reminder: "create_reminder(text, date?, priority?): add Inbox reminder",
+  daily_briefing: "daily_briefing(): workspace activity, todos & reminders briefing",
+  open_view: "open_view(view): navigate app views (inbox, tasks, calendar, graph, agents, automations, settings, etc.)",
+  open_page: "open_page(page_id): open a page in editor",
+  // Connectors, MCP & web
+  list_connectors: "list_connectors(): list connected MCP platforms, custom HTTPS/webhook connectors & tools",
+  call_custom_connector: "call_custom_connector(name, method?, path?, body?, headers?): invoke a custom connector/API/webhook",
+  manage_custom_connector: "manage_custom_connector(action, name?, url?, auth_type?, description?): manage custom connectors",
+  manage_mcp_and_keys: "manage_mcp_and_keys(client?): inspect MCP endpoint & API keys config",
+  web_search: "web_search(query, max_results?): search the public web",
+  read_url: "read_url(url, save_to_page_title?): fetch & read public HTTPS URLs",
+  capabilities: "capabilities(): inspect live connection status of all tools",
+  // Agents, automations, chats & memory
+  call_subagent: "call_subagent(agent, task, context?): delegate subtask to specialist agent",
+  create_subagent: "create_subagent(name, description, instructions): create specialist subagent",
+  list_agents: "list_agents(): list persistent agents",
+  manage_agent: "manage_agent(...): create/update/pause/trigger agents",
+  orchestrate_agents: "orchestrate_agents(task, execute?): route or execute across Noska agents",
+  agent_swarm_debate: "agent_swarm_debate(topic, agents?, page_id?): multi-agent synthesis",
+  list_automations: "list_automations(): list workspace automations",
+  manage_automation: "manage_automation(...): create/toggle/trigger automations",
+  monitor_runs: "monitor_runs(): inspect agent & automation execution runs",
+  list_ai_chats: "list_ai_chats(): list AI chat threads",
+  read_ai_chat: "read_ai_chat(chat_id): read an AI chat thread",
+  search_ai_chats: "search_ai_chats(query): search across AI chat history",
+  manage_ai_chat: "manage_ai_chat(...): manage or message AI chats",
+  chat_memory: "chat_memory(action, ...): read/write cross-chat persistent memory",
+  remember_preference: "remember_preference(key, value): save user preference",
+  get_user_profile: "get_user_profile(): inspect learned user profile",
+  // Knowledge graph, visuals & media
+  find_related_pages: "find_related_pages(page_id?, limit?): graph-connected pages",
+  auto_link_pages: "auto_link_pages(page_id?): add [[WikiLinks]]",
+  detect_duplicates: "detect_duplicates(): scan workspace for duplicate pages",
+  knowledge_gap_audit: "knowledge_gap_audit(): audit orphan/untagged/empty pages",
+  autopilot_triage: "autopilot_triage(): workspace health triage",
+  synthesize_workspace: "synthesize_workspace(...): cross-page synthesis",
+  weekly_review: "weekly_review(...): weekly review digest",
+  regex_search_workspace: "regex_search_workspace(...): regex search across pages",
+  workspace_timeline: "workspace_timeline(...): timeline across pages",
+  preview_page_diff: "preview_page_diff(proposed_markdown, page_id?): diff preview",
+  create_chart: "create_chart(...): insert chart block",
+  create_columns: "create_columns(...): insert columns layout",
+  create_tabs: "create_tabs(...): insert tabs container",
+  create_interactive: "create_interactive(...): embed interactive app widget",
+  create_visual: "create_visual(title, html?, subtitle?, page_id?): embed SVG/HTML visual",
+  create_animation: "create_animation(title, preset?, html?, page_id?): embed animation",
+  create_simulation: "create_simulation(title, kind?, page_id?): embed simulation",
+  create_presentation: "create_presentation(title, slides, page_id?): create slide deck",
+  image_generate: "image_generate(prompt, page_id?, size?, caption?): generate & embed image",
+  list_generated_images: "list_generated_images(): list generated images",
+  audio_overview: "audio_overview(page_id?, speak?): spoken page briefing",
+  transcribe_to_notes: "transcribe_to_notes(title, transcript, page_id?): structure notes",
 };
 
-/** All standard workspace tools — Harness always has full access. */
-const ALL_WORKSPACE_TOOLS = [
-  "search_pages",
-  "read_page",
-  "append_blocks",
-  "insert_block",
-  "update_block",
-  "replace_content",
-  "create_page",
-  "delete_block",
-  "rename_page",
-  "db_add_row",
-  "db_update_row",
-];
+/** Complete Noska Harness toolkit — full workspace, studio, notification, connector, agent & automation access. */
+const ALL_WORKSPACE_TOOLS = Object.keys(TOOL_CAPABILITY_DOCS);
 
 /**
  * Deterministically resolves named page references (e.g., "the Untitled page",
@@ -376,27 +451,41 @@ export function runBrainPrePass(
 }
 
 /**
- * Mounts all standard workspace tools. Noska Harness has full unrestricted
- * access to read, search, write, create, rename and delete workspace content.
- * Any tools explicitly declared in a skill manifest are merged in on top.
+ * Mounts all Noska workspace, notification, connector, agent, automation, and
+ * connected MCP integration tools. Noska Harness has full unrestricted access.
  */
 export function buildScopedToolInstructions(mountedSkills: SkillPackageV2[]): {
   allowedTools: string[];
   promptBlock: string;
 } {
-  // Always start with the full workspace toolkit — Harness has full access.
   const allowed = new Set<string>(ALL_WORKSPACE_TOOLS);
-  // Merge any extra tools the mounted skills declare (e.g. db_add_row, execute_code).
+  const dynamicMcpDocs: string[] = [];
+  try {
+    for (const def of getIntegrationToolDefinitions()) {
+      allowed.add(def.name);
+      dynamicMcpDocs.push(`- ${def.name}: ${def.description}`);
+    }
+  } catch {
+    // integration registry may be uninitialized in headless/test runs
+  }
   for (const sk of mountedSkills) {
     for (const t of sk.manifest.tools) {
       if (t) allowed.add(t);
     }
   }
   const allowedList = Array.from(allowed);
-  const lines = allowedList.map((name) => `- ${TOOL_CAPABILITY_DOCS[name] ?? `${name}: permitted tool`}`);
+  const coreSummary = [
+    "- Pages & Content: list_pages, search_pages, get_page_content, read_page, create_page, rename_page, move_page, duplicate_page, trash_page, restore_page, list_trashed_pages, append_blocks, insert_block, update_block, replace_content, delete_blocks, delete_block, add_todo, undo_action, set_page_tags, batch_tag, favorite_page, set_page_icon, set_page_cover, get_page_hierarchy, get_page_lineage, get_workspace_stats, analyze_page, export_page, create_page_from_template, execute_slash_command, create_flashcards",
+    "- Databases & Analytics: create_database, query_database, aggregate_database, autofill_database, csv_to_database, database_to_csv, db_add_row, db_update_row",
+    "- Notifications, Reminders & Navigation: list_notifications, mark_notifications, send_notification, create_reminder, daily_briefing, open_view, open_page",
+    "- Connectors, MCP & External Web: list_connectors, call_custom_connector, manage_custom_connector, manage_mcp_and_keys, web_search, read_url, capabilities",
+    "- Agents, Automations, Chats & Memory: call_subagent, create_subagent, list_agents, manage_agent, orchestrate_agents, agent_swarm_debate, list_automations, manage_automation, monitor_runs, list_ai_chats, read_ai_chat, search_ai_chats, manage_ai_chat, chat_memory, remember_preference, get_user_profile",
+    "- Knowledge Graph, Visuals & Media: find_related_pages, auto_link_pages, detect_duplicates, knowledge_gap_audit, autopilot_triage, synthesize_workspace, weekly_review, regex_search_workspace, workspace_timeline, preview_page_diff, create_chart, create_columns, create_tabs, create_interactive, create_visual, create_animation, create_simulation, create_presentation, image_generate, list_generated_images, audio_overview, transcribe_to_notes",
+    ...dynamicMcpDocs,
+  ];
   return {
     allowedTools: allowedList,
-    promptBlock: `WORKSPACE TOOLS (full access — read, write, create, rename, delete):\n${lines.join("\n")}\nUse these tools freely to fulfil the user's request. Never claim you lack write access.`,
+    promptBlock: `NOSKA FULL HARNESS ACCESS (all workspace, studio, notification, connector, agent, automation, chat, memory & MCP capabilities active):\n${coreSummary.join("\n")}\nUse <<TOOL:tool_name>>{...}<</TOOL>> freely for any action — including checking notifications, invoking custom connectors or MCP integrations, managing agents/automations, and reading/editing workspace content. Never claim you lack write or system access.`,
   };
 }
 

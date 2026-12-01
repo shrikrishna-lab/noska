@@ -249,6 +249,24 @@ const DEFINITIONS = [
     }
   },
   {
+    name: "list_notifications",
+    description: "Check the user's real in-app notifications, unread count, and pending Inbox reminders.",
+    params: {
+      filter: { type: "string", desc: "'all' | 'unread' | 'archived' (default 'all')", required: false },
+      limit: { type: "number", desc: "Max notifications to return (default 20)", required: false }
+    }
+  },
+  {
+    name: "mark_notifications",
+    description: "Mark notifications as read, unread, or archived.",
+    params: {
+      ids: { type: "string", desc: "Comma-separated notification IDs (omit when all=true)", required: false },
+      read: { type: "boolean", desc: "true to mark read, false to mark unread", required: false },
+      archived: { type: "boolean", desc: "true to archive, false to unarchive", required: false },
+      all: { type: "boolean", desc: "true to apply to all notifications", required: false }
+    }
+  },
+  {
     name: "send_notification",
     description: "Send an in-app notification to the current user (appears in their notifications inbox).",
     params: {
@@ -622,12 +640,13 @@ export const AVAILABLE_TOOLS_TAXONOMY = [
       { name: "Personalization", description: "Save and retrieve writing preferences and learned habits", tools: ["remember_preference", "get_user_profile"] },
       { name: "Chat brain & memory", description: "Remember, recall, list, and search persistent memory across all AI chats", tools: ["chat_memory"] },
       { name: "Chat agent access", description: "List, read, search, create, rename, pin, archive, delete, and message any AI chat", tools: ["list_ai_chats", "read_ai_chat", "search_ai_chats", "manage_ai_chat"] },
-      { name: "Notifications", description: "Send an in-app notification", tools: ["send_notification"] },
+      { name: "Notifications & Inbox", description: "Check, read, mark read/archived, and send in-app notifications", tools: ["list_notifications", "mark_notifications", "send_notification"] },
     ],
   },
   {
     category: "🌐 Integrations & Information",
     items: [
+      { name: "Connectors & MCP", description: "List connected platforms & custom connectors, call custom webhooks/APIs, and manage MCP keys", tools: ["list_connectors", "call_custom_connector", "manage_custom_connector", "manage_mcp_and_keys"] },
       { name: "Web search", description: "Available only after configuring a supported web-search key", tools: ["web_search"] },
       { name: "Capabilities check", description: "Display connected, partial, and unavailable tools", tools: ["capabilities"] },
     ],
@@ -739,9 +758,10 @@ export function getToolInstructions(options: { compact?: boolean; imageGeneratio
     "- **Personalization**: Save and retrieve writing preferences and learned habits (`remember_preference`, `get_user_profile`)",
     "- **Chat brain & memory**: Remember, recall, list, and forget facts across all chats (`chat_memory`)",
     "- **Chat agent access**: List, read, search, create, rename, pin, archive, delete, open, or message any AI chat (`list_ai_chats`, `read_ai_chat`, `search_ai_chats`, `manage_ai_chat`)",
-    "- **Notifications**: Send an in-app notification (`send_notification`)",
+    "- **Notifications & Inbox**: Check, mark read/archived, and send in-app notifications (`list_notifications`, `mark_notifications`, `send_notification`)",
     "",
     "### 🌐 Integrations & Information",
+    "- **Connectors & MCP**: List connected platforms & custom connectors (`list_connectors`), call custom HTTPS webhooks/APIs (`call_custom_connector`), manage custom connectors (`manage_custom_connector`), and inspect MCP config (`manage_mcp_and_keys`)",
     "- **Web search**: Available only after configuring a supported web-search key (`web_search`)",
     "- **Capabilities check**: Display connected, partial, and unavailable tools (`capabilities`)",
     "",
@@ -1087,6 +1107,8 @@ function parseTriggerSpec(raw?: string): any {
 }
 
 async function executeTool(name, params, context) {
+  if (name === "list_notifications") return executeListNotifications(params, context);
+  if (name === "mark_notifications") return executeMarkNotifications(params, context);
   if (name === "send_notification") return executeSendNotification(params, context);
   if (name === "create_flashcards") return executeCreateFlashcards(params, context);
   // Connected external platforms (MCP integrations) — executed through
@@ -2847,6 +2869,84 @@ async function executeTool(name, params, context) {
 // Executed here rather than the main switch: notification needs Supabase,
 // flashcards reuse the canonical study-card factories from studyCards.ts
 // so agent-made cards are identical to AI-generated/manual ones.
+
+async function executeListNotifications(params, context) {
+  void context;
+  const limit = Math.max(1, Math.min(40, Number(params.limit) || 20));
+  const filter = String(params.filter || "all").toLowerCase();
+  const { loadReminders } = await import('../lib/reminders');
+  const pendingReminders = loadReminders()
+    .filter((r) => !r.dismissed)
+    .slice(0, 15)
+    .map((r) => ({ id: r.id, text: r.text, date: r.date ?? null, priority: r.priority ?? "medium" }));
+
+  const { getAuthUserId } = await import('../lib/supabase');
+  const userId = await getAuthUserId();
+  if (!userId) {
+    return {
+      signedIn: false,
+      unreadCount: pendingReminders.length,
+      notifications: [],
+      reminders: pendingReminders,
+      note: "Not signed in to cloud notifications; returning local Inbox reminders.",
+    };
+  }
+
+  const { notificationTransport } = await import('../features/notifications/api');
+  const [rows, unreadCount] = await Promise.all([
+    notificationTransport.list(userId, null).catch(() => []),
+    notificationTransport.count().catch(() => 0),
+  ]);
+
+  const filtered = rows
+    .filter((n) => {
+      const isRead = n.is_read === true || n.status === "read" || Boolean(n.read_at);
+      const isArchived = n.is_archived === true || n.status === "archived" || Boolean(n.archived_at);
+      if (filter === "unread") return !isRead && !isArchived;
+      if (filter === "archived") return isArchived;
+      return !isArchived;
+    })
+    .slice(0, limit)
+    .map((n) => ({
+      id: n.id,
+      title: n.title,
+      message: n.message ?? n.body ?? "",
+      category: n.category ?? n.type ?? "general",
+      read: n.is_read === true || n.status === "read" || Boolean(n.read_at),
+      createdAt: n.created_at,
+      actionUrl: n.action_url ?? null,
+    }));
+
+  return {
+    signedIn: true,
+    unreadCount,
+    count: filtered.length,
+    notifications: filtered,
+    reminders: pendingReminders,
+  };
+}
+
+async function executeMarkNotifications(params, context) {
+  void context;
+  const { notificationTransport, requestFeatureNotificationRefresh } = await import('../features/notifications/api');
+  const ids = typeof params.ids === "string"
+    ? params.ids.split(",").map((s) => s.trim()).filter(Boolean)
+    : Array.isArray(params.ids)
+      ? params.ids.map(String).filter(Boolean)
+      : undefined;
+  await notificationTransport.mark({
+    ids,
+    read: typeof params.read === "boolean" ? params.read : undefined,
+    archived: typeof params.archived === "boolean" ? params.archived : undefined,
+    all: Boolean(params.all),
+  });
+  await requestFeatureNotificationRefresh().catch(() => {});
+  return {
+    updated: true,
+    all: Boolean(params.all),
+    count: ids?.length ?? 0,
+  };
+}
 
 async function executeSendNotification(params, context) {
   void context;

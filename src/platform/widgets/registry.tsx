@@ -55,8 +55,6 @@ import {
   WorkspaceKpiWidget,
   TaskVelocityChartWidget,
   ProjectDistributionDonutWidget,
-  WeatherWidget,
-  DailyQuoteWidget,
   QuickCalculatorWidget,
 } from "./widgets/analytics";
 import {
@@ -68,6 +66,19 @@ import {
   ExternalEmbedWidget,
 } from "./widgets/connected";
 import { ActionButtonsWidget } from "./widgets/automation";
+import {
+  QuickCaptureWidget,
+  DatabaseSummaryWidget,
+  WritingStatsWidget,
+  CountdownWidget,
+  COUNTDOWN_CONFIG_SCHEMA,
+} from "./widgets/noskaNative";
+import { CustomWidgetRenderer } from "./widgets/CustomWidgetRenderer";
+import {
+  customWidgetRegistryId,
+  readCachedCustomWidgets,
+  type CustomWidgetRecord,
+} from "./customWidgets";
 
 export const WIDGET_CATEGORIES: WidgetCategory[] = [
   "productivity",
@@ -370,28 +381,6 @@ const DEFINITIONS: WidgetDefinition[] = [
     component: ProjectDistributionDonutWidget,
   },
   {
-    id: "weather",
-    name: "Live Weather",
-    description: "Local temperature, forecast and atmospheric conditions.",
-    category: "analytics",
-    widgetClass: "native",
-    supportedSizes: ["small", "medium", "large"],
-    defaultSize: "small",
-    enabledByDefault: false,
-    component: WeatherWidget,
-  },
-  {
-    id: "daily-quote",
-    name: "Daily Motivation",
-    description: "Handpicked philosophical quote with one-click copy.",
-    category: "analytics",
-    widgetClass: "native",
-    supportedSizes: ["small", "medium", "large"],
-    defaultSize: "small",
-    enabledByDefault: false,
-    component: DailyQuoteWidget,
-  },
-  {
     id: "quick-calculator",
     name: "Quick Calculator",
     description: "Interactive arithmetic calculator with instantaneous evaluation.",
@@ -401,6 +390,67 @@ const DEFINITIONS: WidgetDefinition[] = [
     defaultSize: "small",
     enabledByDefault: false,
     component: QuickCalculatorWidget,
+  },
+  {
+    id: "quick-capture",
+    name: "Quick Capture",
+    description: "Zero-friction inbox to capture quick notes or tasks anytime.",
+    category: "productivity",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium"],
+    defaultSize: "medium",
+    enabledByDefault: false,
+    explain: {
+      dataSource: "Local quick-capture queue synced with workspace creation actions",
+      formula: "Captures stored locally until promoted to a page or task",
+    },
+    component: QuickCaptureWidget,
+  },
+  {
+    id: "database-summary",
+    name: "Database Summary",
+    description: "Row counts and completion progress across your inline databases.",
+    category: "analytics",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium", "large"],
+    defaultSize: "medium",
+    enabledByDefault: false,
+    explain: {
+      dataSource: "Inline database blocks across your non-trashed pages",
+      formula: "Total rows and completed status rows per database",
+    },
+    component: DatabaseSummaryWidget,
+  },
+  {
+    id: "writing-stats",
+    name: "Writing & Word Count",
+    description: "Total word count, reading time, and top documents across your workspace.",
+    category: "analytics",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium"],
+    defaultSize: "small",
+    enabledByDefault: false,
+    explain: {
+      dataSource: "Text blocks across all non-trashed pages",
+      formula: "Sum of whitespace-delimited words; reading time ≈ words ÷ 200 wpm",
+    },
+    component: WritingStatsWidget,
+  },
+  {
+    id: "countdown",
+    name: "Countdown",
+    description: "Live countdown to your next due task or a custom milestone date.",
+    category: "productivity",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium"],
+    defaultSize: "small",
+    configSchema: COUNTDOWN_CONFIG_SCHEMA,
+    enabledByDefault: false,
+    explain: {
+      dataSource: "Configured milestone date or nearest open task due date",
+      formula: "Remaining days and hours from current clock to target timestamp",
+    },
+    component: CountdownWidget,
   },
 
   // ── Connected Provider Widgets ──
@@ -692,10 +742,56 @@ export const WIDGET_REGISTRY: Map<string, WidgetDefinition> = new Map(
   DEFINITIONS.map((def) => [def.id, def]),
 );
 
+const CUSTOM_REGISTRY: Map<string, WidgetDefinition> = new Map();
+
+export function toCustomWidgetDefinition(record: CustomWidgetRecord): WidgetDefinition {
+  const regId = customWidgetRegistryId(record.id);
+  const Component: React.ComponentType<import("./types").WidgetProps> = (props) => (
+    <CustomWidgetRenderer {...props} definition={record} />
+  );
+  return {
+    id: regId,
+    name: record.name,
+    description: record.description || `Custom ${record.visualization} from ${record.data_source}`,
+    category: "productivity",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium", "large", "wide"],
+    defaultSize: record.default_size,
+    defaultConfig: record.config as Record<string, unknown>,
+    enabledByDefault: false,
+    explain: {
+      dataSource: `Custom widget (${record.data_source})`,
+      formula: `Declarative ${record.visualization} view over live ${record.data_source}`,
+    },
+    component: Component,
+  };
+}
+
+export function registerCustomWidgets(records: CustomWidgetRecord[]): void {
+  CUSTOM_REGISTRY.clear();
+  for (const record of records) {
+    const def = toCustomWidgetDefinition(record);
+    CUSTOM_REGISTRY.set(def.id, def);
+  }
+}
+
+export function upsertCustomWidgetInRegistry(record: CustomWidgetRecord): WidgetDefinition {
+  const def = toCustomWidgetDefinition(record);
+  CUSTOM_REGISTRY.set(def.id, def);
+  return def;
+}
+
+export function unregisterCustomWidget(id: string): void {
+  CUSTOM_REGISTRY.delete(customWidgetRegistryId(id));
+}
+
+// Seed from localStorage cache immediately so cold-start layouts resolve custom widgets.
+registerCustomWidgets(readCachedCustomWidgets());
+
 export function getWidgetDefinition(id: string): WidgetDefinition | undefined {
-  return WIDGET_REGISTRY.get(id);
+  return WIDGET_REGISTRY.get(id) ?? CUSTOM_REGISTRY.get(id);
 }
 
 export function getAllWidgetDefinitions(): WidgetDefinition[] {
-  return DEFINITIONS;
+  return [...CUSTOM_REGISTRY.values(), ...DEFINITIONS];
 }

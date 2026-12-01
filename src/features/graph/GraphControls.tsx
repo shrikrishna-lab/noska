@@ -1,106 +1,95 @@
 import React from "react";
-import { 
-  ZoomIn, 
-  ZoomOut, 
-  Maximize, 
-  Crosshair, 
-  Sparkles, 
-  Type, 
-  Play, 
-  Pause, 
-  Download, 
-  Circle,
-  SlidersHorizontal
-} from "lucide-react";
-import GraphLayoutMenu from "./GraphLayoutMenu";
+import { Globe, Focus, Clock, LayoutTemplate, RotateCcw, Maximize } from "lucide-react";
 
 interface GraphControlsProps {
-  onZoomIn: () => void;
-  onZoomOut: () => void;
+  scope: "global" | "local";
+  onToggleScope: (scope: "global" | "local") => void;
+  timeTravelActive: boolean;
+  onToggleTimeTravel: () => void;
+  selectedCount: number;
+  onSendToCanvas: () => void;
+  onResetLayout: () => void;
   onFitGraph: () => void;
-  onCenterGraph: () => void;
-  onAutoArrange: () => void;
-  showLabels: boolean;
-  onToggleLabels: () => void;
-  animated: boolean;
-  onToggleAnimation: () => void;
-  onExport: () => void;
-  activeLayout: string;
-  onApplyLayout: (layoutId: string) => void;
-  sizeByConnections: boolean;
-  onToggleSizeByConnections: () => void;
 }
 
 export default function GraphControls({
-  onZoomIn,
-  onZoomOut,
+  scope,
+  onToggleScope,
+  timeTravelActive,
+  onToggleTimeTravel,
+  selectedCount,
+  onSendToCanvas,
+  onResetLayout,
   onFitGraph,
-  onCenterGraph,
-  onAutoArrange,
-  showLabels,
-  onToggleLabels,
-  animated,
-  onToggleAnimation,
-  onExport,
-  activeLayout,
-  onApplyLayout,
-  sizeByConnections,
-  onToggleSizeByConnections
 }: GraphControlsProps) {
-  const buttons = [
-    { icon: <ZoomIn size={13.5} strokeWidth={2} />, label: "Zoom In", onClick: onZoomIn },
-    { icon: <ZoomOut size={13.5} strokeWidth={2} />, label: "Zoom Out", onClick: onZoomOut },
-    { icon: <Maximize size={13.5} strokeWidth={2} />, label: "Fit View", onClick: onFitGraph },
-    { icon: <Crosshair size={13.5} strokeWidth={2} />, label: "Center Graph", onClick: onCenterGraph },
-    { 
-      icon: <Sparkles size={13.5} strokeWidth={2} className="text-amber-500" />, 
-      label: "Auto Arrange (Force Physics)", 
-      onClick: onAutoArrange 
-    },
-    { 
-      icon: <Type size={13.5} strokeWidth={2} />, 
-      label: showLabels ? "Hide Labels" : "Show Labels", 
-      onClick: onToggleLabels, 
-      active: showLabels 
-    },
-    { 
-      icon: <Circle size={13.5} strokeWidth={2} />, 
-      label: sizeByConnections ? "Uniform Node Size" : "Scale by Connections", 
-      onClick: onToggleSizeByConnections, 
-      active: sizeByConnections 
-    },
-    { 
-      icon: animated ? <Pause size={13.5} strokeWidth={2} /> : <Play size={13.5} strokeWidth={2} />, 
-      label: animated ? "Pause Animation" : "Play Animation", 
-      onClick: onToggleAnimation, 
-      active: animated 
-    },
-    { icon: <Download size={13.5} strokeWidth={2} />, label: "Export JSON", onClick: onExport }
-  ];
-
   return (
-    <div className="flex items-center gap-0.5 h-9 px-2 rounded-full bg-background/85 backdrop-blur-xl border border-border/60 shadow-[0_6px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] select-none">
-      <GraphLayoutMenu activeLayout={activeLayout} onApply={onApplyLayout} />
-      <div className="w-px h-3.5 bg-border mx-1 shrink-0" />
-      {buttons.map((btn, index) => (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="flex items-center p-0.5 rounded-full bg-background/90 backdrop-blur-xl border border-border/70 shadow-sm">
         <button
-          key={index}
           type="button"
-          onClick={btn.onClick}
-          title={btn.label}
-          aria-label={btn.label}
-          className={`relative group flex items-center justify-center w-7 h-7 rounded-full transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            btn.active
-              ? "bg-foreground text-background shadow-2xs font-semibold"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          onClick={() => onToggleScope("global")}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+            scope === "global" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          {btn.icon}
-          <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2 py-1 rounded-md bg-foreground text-background text-[10.5px] font-medium opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg z-50">
-            {btn.label}
-          </span>
+          <Globe size={12} />
+          <span>Global</span>
         </button>
-      ))}
+        <button
+          type="button"
+          onClick={() => onToggleScope("local")}
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+            scope === "local" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Focus size={12} />
+          <span>Local</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={onToggleTimeTravel}
+        title="Time-travel version history"
+        className={`flex items-center gap-1 h-8 px-2.5 rounded-full border text-xs font-medium transition cursor-pointer ${
+          timeTravelActive
+            ? "bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300"
+            : "bg-background/90 border-border/70 text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        <Clock size={12} />
+        <span className="hidden md:inline">Time Travel</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onSendToCanvas}
+        title="Send selected (or visible) nodes to Infinite Canvas"
+        className="flex items-center gap-1 h-8 px-2.5 rounded-full bg-background/90 border border-border/70 text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer"
+      >
+        <LayoutTemplate size={12} />
+        <span className="hidden md:inline">
+          {selectedCount > 0 ? `To Canvas (${selectedCount})` : "To Canvas"}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onResetLayout}
+        title="Reset layout"
+        className="h-8 w-8 rounded-full bg-background/90 border border-border/70 flex items-center justify-center text-muted-foreground hover:text-foreground transition cursor-pointer"
+      >
+        <RotateCcw size={12} />
+      </button>
+
+      <button
+        type="button"
+        onClick={onFitGraph}
+        title="Fit graph"
+        className="h-8 w-8 rounded-full bg-background/90 border border-border/70 flex items-center justify-center text-muted-foreground hover:text-foreground transition cursor-pointer"
+      >
+        <Maximize size={12} />
+      </button>
     </div>
   );
 }

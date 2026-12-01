@@ -110,30 +110,6 @@ async function handleEvent(eventType: string, payload: Record<string, Record<str
   switch (eventType) {
     case "payment.captured":
     case "order.paid": {
-      // Top-up orders grant credits (idempotent on status)
-      if (orderId) {
-        const { data: tp } = await db().from("billing_topup_purchases").select("id,user_id,status,product:billing_topup_products(credits,expiry_days)").eq("provider_order_id", orderId).maybeSingle();
-        const t = tp as { id: string; user_id: string; status: string; product?: { credits: number; expiry_days: number } | null } | null;
-        if (t && t.status !== "granted") {
-          const credits = Number(t.product?.credits ?? 0);
-          await db().from("billing_topup_purchases").update({
-            provider_payment_id: paymentId, credits_granted: credits, credits_used: 0,
-            status: "granted", expires_at: new Date(Date.now() + Number(t.product?.expiry_days ?? 30) * 86400000).toISOString(),
-            updated_at: new Date().toISOString(),
-          }).eq("id", t.id);
-          if (paymentId) {
-            await db().from("billing_payments").upsert({
-              user_id: t.user_id, subscription_id: null, provider_payment_id: paymentId,
-              provider_order_id: orderId, amount: Number(pay.amount ?? 0) / 100,
-              currency: String(pay.currency ?? "INR"), status: "captured",
-              payment_method: String(pay.method ?? "razorpay"), paid_at: new Date().toISOString(),
-            }, { onConflict: "provider_payment_id" });
-          }
-          blog("topup_granted", { via: "webhook" });
-          break;
-        }
-        if (t) break; // already granted → acknowledge
-      }
       const target = await findSubByProvider(providerSubId, orderId);
       if (!target) return; // unknown subscription (e.g. non-billing payment) — acknowledge
       if (paymentId) {
@@ -336,24 +312,6 @@ async function fulfillStripeCheckout(obj: Record<string, unknown>): Promise<void
       const pi = String(obj.payment_intent ?? "");
       const amount = Number((obj.amount_total as number | undefined) ?? 0) / 100;
       const currency = String((obj.currency as string | undefined) ?? "usd").toUpperCase();
-      // Top-up?
-      if (meta.topup_id) {
-        const { data: tp } = await db().from("billing_topup_purchases").select("id,user_id,status,product:billing_topup_products(credits,expiry_days)").eq("id", meta.topup_id).maybeSingle();
-        const t = tp as { id: string; user_id: string; status: string; product?: { credits: number; expiry_days: number } | null } | null;
-        if (t && t.status !== "granted") {
-          await db().from("billing_topup_purchases").update({
-            provider_payment_id: pi || sessionId, credits_granted: Number(t.product?.credits ?? 0), credits_used: 0,
-            status: "granted", expires_at: new Date(Date.now() + Number(t.product?.expiry_days ?? 30) * 86400000).toISOString(),
-            updated_at: new Date().toISOString(),
-          }).eq("id", t.id);
-          await db().from("billing_payments").upsert({
-            user_id: t.user_id, subscription_id: null, provider_payment_id: pi || sessionId,
-            provider_order_id: sessionId, amount, currency, status: "captured",
-            payment_method: "stripe", paid_at: new Date().toISOString(),
-          }, { onConflict: "provider_payment_id" });
-        }
-        break;
-      }
       const target = meta.subscription_id
         ? ((await db().from("billing_subscriptions").select("id,user_id,status").eq("id", meta.subscription_id).maybeSingle()).data as { id: string; user_id: string; status: string } | null)
         : await stripeSubBySession(sessionId);

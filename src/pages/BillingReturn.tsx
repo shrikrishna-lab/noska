@@ -14,16 +14,14 @@ export default function BillingReturn() {
   async function confirm() {
     const sessionId = params.get("session_id") ?? "";
     const subscriptionId = params.get("subscription_id") ?? undefined;
-    const topupId = params.get("topup_id") ?? undefined;
-    if (!sessionId || (!subscriptionId && !topupId)) {
+    if (!sessionId || !subscriptionId) {
       setState("error");
       setMsg("Missing payment reference.");
       return;
     }
     try {
-      const r = await verifyPayment({ stripe_session_id: sessionId, subscription_id: subscriptionId, topup_id: topupId });
-      if (r.mode === "topup") setMsg(`Payment confirmed — +${r.credits ?? ""} AI credits added!`);
-      else setMsg("Payment confirmed — welcome to your plan!");
+      await verifyPayment({ stripe_session_id: sessionId, subscription_id: subscriptionId });
+      setMsg("Payment confirmed — welcome to your plan!");
       notifyBillingChanged();
       setState("done");
     } catch (e) {

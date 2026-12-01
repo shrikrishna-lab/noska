@@ -1,5 +1,5 @@
 // User admin profile → Subscription section (§47): live billing subscription,
-// payments, overrides + support actions (grant credits, extend trial, cancel at period end).
+// payments, overrides + support actions (extend trial, cancel at period end).
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { CreditCard } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   useUserBillingSubs, useUserBillingPayments, useUserBillingOverrides, useUserBillingCustomer,
-  useCreateOverride, useAdminCancelSubscription, stripeDashboardUrl,
+  useAdminCancelSubscription, stripeDashboardUrl,
 } from "@/lib/billing-queries";
 import { supabase, getAdminToken } from "@/lib/supabase";
 
@@ -18,9 +18,7 @@ export function UserBillingSection({ clerkUserId }: { clerkUserId?: string }) {
   const pays = useUserBillingPayments(clerkUserId);
   const ovs = useUserBillingOverrides(clerkUserId);
   const cust = useUserBillingCustomer(clerkUserId);
-  const grant = useCreateOverride();
   const cancel = useAdminCancelSubscription();
-  const [credits, setCredits] = useState("1000");
   const [reason, setReason] = useState("");
 
   if (!clerkUserId) return null;
@@ -28,14 +26,6 @@ export function UserBillingSection({ clerkUserId }: { clerkUserId?: string }) {
   const stripeCusId = (cust.data ?? []).find((c) => c.provider_customer_id)?.provider_customer_id ?? null;
   const stripeCusUrl = stripeDashboardUrl("customers", stripeCusId);
   const stripeSubUrl = active?.provider === "stripe" ? stripeDashboardUrl("subscriptions", active.provider_subscription_id) : null;
-
-  async function grantCredits() {
-    if (!reason.trim()) { toast.error("Reason required"); return; }
-    try {
-      await grant.mutateAsync({ user_id: clerkUserId!, feature_key: "monthly_ai_credits", limit_value: Number(credits) || 1000, expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), reason: reason.trim() });
-      toast.success("Credits granted (30-day override)");
-    } catch { toast.error("Grant failed"); }
-  }
 
   async function extendTrial() {
     if (!active) { toast.error("No active subscription"); return; }
@@ -94,9 +84,7 @@ export function UserBillingSection({ clerkUserId }: { clerkUserId?: string }) {
         </div>
 
         <div className="flex flex-wrap gap-2 border-t pt-3">
-          <Input className="w-28" value={credits} onChange={(e) => setCredits(e.target.value)} placeholder="Credits" />
-          <Input className="w-48" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required)" />
-          <Button size="sm" onClick={grantCredits}>Grant credits</Button>
+          <Input className="w-48" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (required for cancel)" />
           <Button size="sm" variant="outline" onClick={extendTrial}>Extend trial 7d</Button>
           {active && (
             <Button size="sm" variant="destructive" disabled={!reason.trim()} onClick={async () => {

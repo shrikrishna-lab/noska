@@ -58,6 +58,9 @@ Query-string token passing (`?key=...`) is disabled for security; always use the
 - **Databases & Rows**: `create-database`, `query-database`, `add-row`, `update-row`, `delete-row`
 - **Tasks & Reviews**: `list-tasks`, `create-task`, `update-task`, `list-reviews`, `rate-review`
 - **Workspaces & Templates**: `list-workspaces`, `list-templates`, `instantiate-template`
+- **Widgets (MCP 2.0)**: `list-widget-catalog`, `list-custom-widgets`, `create-custom-widget`, `update-custom-widget`, `delete-custom-widget`, `get-widget-layout`, `set-widget-layout` (scopes: `widgets:read`, `widgets:write`)
+- **Schedules (MCP 2.0)**: `list-schedules`, `create-schedule`, `update-schedule`, `delete-schedule` (scopes: `schedules:read`, `schedules:write`)
+- **Agents (MCP 2.0)**: `list-agents`, `get-agent`, `get-agent-status`, `create-agent`, `update-agent`, `configure-agent`, `archive-agent`, `run-agent`, `list-agent-runs`, `inspect-agent-run` (scopes: `agents:read`, `agents:write`, `agents:run`)
 
 ---
 

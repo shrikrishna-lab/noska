@@ -23,8 +23,8 @@ Settings → Billing → usage meters. The Pricing page lists every plan's
 allowance. If a number below ever disagrees with those screens, the screens
 win.
 
-Paid tiers generally unlock, in addition to more workspaces: higher AI
-credit pools, more storage, more members per workspace, and priority
+Paid tiers generally unlock, in addition to more workspaces: more storage,
+more members per workspace, custom agents, MCP access, and priority
 support — see the Pricing page for the current per-plan breakdown.
 
 ## What happens at the limit

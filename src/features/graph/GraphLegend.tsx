@@ -1,65 +1,74 @@
-import React from "react";
-import { Activity } from "lucide-react";
+import React, { useState } from "react";
+import { Check, Pencil } from "lucide-react";
+import type { GraphGroupRule } from "./graphModel";
 
-export const CLUSTERS = {
-  programming: { name: "Programming", color: "#3b82f6", bgClass: "bg-blue-500", borderClass: "border-blue-500", textClass: "text-blue-400" },
-  ai: { name: "Artificial Intelligence", color: "#a855f7", bgClass: "bg-purple-500", borderClass: "border-purple-500", textClass: "text-purple-400" },
-  business: { name: "Business", color: "#f97316", bgClass: "bg-orange-500", borderClass: "border-orange-500", textClass: "text-orange-400" },
-  study: { name: "Study & Tasks", color: "#22c55e", bgClass: "bg-green-500", borderClass: "border-green-500", textClass: "text-green-400" },
-  other: { name: "General Notes", color: "#9ca3af", bgClass: "bg-gray-400", borderClass: "border-gray-400", textClass: "text-gray-400" }
-};
-
-export function getPageCluster(page) {
-  if (!page || !page.tags) return CLUSTERS.other;
-  
-  const tagsLower = page.tags.map(t => t.toLowerCase());
-  
-  if (tagsLower.includes("programming") || tagsLower.includes("code") || tagsLower.includes("dev")) {
-    return CLUSTERS.programming;
-  }
-  if (tagsLower.includes("ai") || tagsLower.includes("artificial intelligence") || tagsLower.includes("neural")) {
-    return CLUSTERS.ai;
-  }
-  if (tagsLower.includes("business") || tagsLower.includes("finance") || tagsLower.includes("marketing")) {
-    return CLUSTERS.business;
-  }
-  if (tagsLower.includes("study") || tagsLower.includes("tasks") || tagsLower.includes("today") || tagsLower.includes("tasks")) {
-    return CLUSTERS.study;
-  }
-  
-  return CLUSTERS.other;
+interface GraphLegendProps {
+  groups: GraphGroupRule[];
+  clusters: Array<{ id: string; name: string; color: string; count: number }>;
+  onRenameCluster: (clusterId: string, name: string) => void;
 }
 
-export default function GraphLegend() {
+export default function GraphLegend({ groups, clusters, onRenameCluster }: GraphLegendProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+
+  if (groups.length === 0 && clusters.length === 0) return null;
+
   return (
-    <div className="absolute bottom-4 left-4 z-20 pointer-events-none select-none">
-      <div className="rounded-xl bg-[var(--elevated)]/80 backdrop-blur-md border border-[var(--border-strong)] p-3.5 text-[10px] text-[var(--secondary)] flex flex-col gap-2 shadow-lg w-[190px] transition-all">
-        <div className="font-bold text-[var(--text)] uppercase tracking-wider mb-1 flex items-center gap-1.5">
-          <Activity size={12} className="text-[var(--accent)]" /> Knowledge Clusters
-        </div>
-        
-        {/* Cluster Labels */}
-        <div className="flex flex-col gap-1.5 border-b border-[var(--border)] pb-2 mb-1.5">
-          {Object.entries(CLUSTERS).map(([key, value]) => (
-            <div key={key} className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full inline-block`} style={{ backgroundColor: value.color }} />
-              <span className="text-[var(--secondary)] font-medium">{value.name}</span>
+    <div className="hidden md:flex absolute bottom-16 left-4 z-20 flex-col gap-1.5 rounded-xl border border-border/70 bg-background/85 backdrop-blur-md p-3 text-[11px] shadow-md max-w-[210px]">
+      {groups.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Groups</div>
+          {groups.map((g) => (
+            <div key={g.id} className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
+              <span className="truncate text-foreground">{g.label || g.query}</span>
             </div>
           ))}
         </div>
+      )}
 
-        {/* Link Types */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <span className="w-4 h-[2px] bg-[var(--accent)] rounded-full inline-block" />
-            <span className="text-[var(--secondary)] font-medium">Hierarchy Link</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-4 h-[2px] border-t border-dashed border-[var(--secondary)]/60 inline-block" />
-            <span className="text-[var(--muted)] font-medium">Shared Tag Link</span>
-          </div>
+      {clusters.length > 0 && (
+        <div className={groups.length > 0 ? "pt-1.5 border-t border-border/60 space-y-1" : "space-y-1"}>
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Clusters</div>
+          {clusters.slice(0, 6).map((c) => (
+            <div key={c.id} className="flex items-center gap-1.5 group">
+              <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+              {editingId === c.id ? (
+                <form
+                  className="flex items-center gap-1 flex-1 min-w-0"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (draft.trim()) onRenameCluster(c.id, draft.trim());
+                    setEditingId(null);
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    className="w-full rounded bg-muted px-1 py-0.5 text-[11px] text-foreground outline-none"
+                  />
+                  <button type="submit" className="text-emerald-600 cursor-pointer"><Check size={11} /></button>
+                </form>
+              ) : (
+                <>
+                  <span className="truncate text-foreground flex-1">{c.name}</span>
+                  <span className="text-[10px] text-muted-foreground tabular-nums">{c.count}</span>
+                  <button
+                    type="button"
+                    onClick={() => { setEditingId(c.id); setDraft(c.name); }}
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground cursor-pointer"
+                    title="Rename cluster"
+                  >
+                    <Pencil size={10} />
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
         </div>
-      </div>
+      )}
     </div>
   );
 }

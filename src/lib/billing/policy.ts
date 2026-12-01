@@ -88,25 +88,6 @@ export function pickRegionalPrice<T extends { country_code: string | null }>(row
   return rows[0];
 }
 
-/** FIFO top-up allocation. Mirrors allocateTopupConsume: consumes oldest grants first. */
-export function allocateTopup(pool: Array<{ id: string; remaining: number }>, amount: number): { allocations: Array<{ id: string; take: number }>; remainder: number } {
-  let left = amount;
-  const allocations: Array<{ id: string; take: number }> = [];
-  for (const g of pool) {
-    if (left <= 0) break;
-    const take = Math.min(g.remaining, left);
-    if (take > 0) allocations.push({ id: g.id, take });
-    left -= take;
-  }
-  return { allocations, remainder: left };
-}
-
-/** Credit ledger: remaining = plan + bonus − used (null when plan is unlimited). */
-export function creditRemaining(plan: number | null | undefined, bonus: number, used: number): number | null {
-  if (isUnlimited(plan)) return null;
-  return Math.max(Number(plan) + bonus - used, 0);
-}
-
 export interface CouponState {
   is_active: boolean;
   valid_from?: string | null;

@@ -259,9 +259,8 @@ export interface UserSessionRow {
 export function useUserSessions(clerkId: string | undefined) {
   return useQuery({
     queryKey: ["admin", "users", "detail", clerkId, "sessions"],
-    queryFn: () => adminSelect<UserSessionRow>("collaboration_sessions", "*", { eq: ["user_id", clerkId ?? ""], order: "updated_at desc", limit: 50 }),
+    queryFn: async () => [] as UserSessionRow[],
     enabled: !!clerkId,
-    refetchInterval: 30000,
   });
 }
 
@@ -1204,19 +1203,7 @@ export function useDeleteWebhookEndpoint() {
 export function useActiveCollabSessions() {
   return useQuery({
     queryKey: ["admin", "collab-sessions"],
-    queryFn: async () => {
-      if (!SUPABASE_ENABLED || !supabase) return [];
-      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-      const { data, error } = await supabase
-        .rpc("admin_select", {
-          p_session_token: token(), p_table: "collaboration_sessions",
-          p_select: "id, page_id, user_name, user_color, status, current_block_id, last_activity",
-          p_order_col: "last_activity", p_order_dir: "desc",
-        });
-      if (error) throw error;
-      return ((data ?? []) as Array<Record<string, unknown>>)
-        .filter((r) => r.last_activity && String(r.last_activity) >= fiveMinutesAgo);
-    },
+    queryFn: async () => [] as Array<Record<string, unknown>>,
     refetchInterval: 15000,
   });
 }

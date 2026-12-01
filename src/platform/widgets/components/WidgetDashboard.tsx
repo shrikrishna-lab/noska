@@ -28,8 +28,10 @@ import { WidgetPicker } from "./WidgetPicker";
 import { WidgetConfigSheet } from "./WidgetConfigSheet";
 import { WidgetExplainModal, type MetricExplainData } from "./WidgetExplainModal";
 import { AIDashboardModal } from "./AIDashboardModal";
+import { CustomWidgetBuilderModal } from "./CustomWidgetBuilderModal";
 import { GlobalFilterProvider, useGlobalFilters } from "../data/globalFilters";
-import { getWidgetDefinition } from "../registry";
+import { getWidgetDefinition, registerCustomWidgets } from "../registry";
+import { customWidgetRegistryId, fetchUserWidgets } from "../customWidgets";
 import { ProviderSyncManager } from "../providers/syncManager";
 import type { WidgetInstance, WidgetRuntimeContext } from "../types";
 import type { Page } from "../../../lib/supabaseService";
@@ -164,15 +166,27 @@ function DashboardBody({ ctx }: { ctx: WidgetRuntimeContext }) {
   const { filters } = useGlobalFilters();
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [customBuilderOpen, setCustomBuilderOpen] = useState(false);
+  const [customVersion, setCustomVersion] = useState(0);
   const [centerOpen, setCenterOpen] = useState(false);
   const [aiDashboardOpen, setAiDashboardOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [configuring, setConfiguring] = useState<{ instanceId: string; config: Record<string, unknown> } | null>(null);
   const [explaining, setExplaining] = useState<MetricExplainData | null>(null);
 
+  React.useEffect(() => {
+    let active = true;
+    void fetchUserWidgets().then((rows) => {
+      if (!active) return;
+      registerCustomWidgets(rows);
+      setCustomVersion((v) => v + 1);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const visible = useMemo(
     () => layout.widgets.filter((w) => isAvailable(w.widgetId)),
-    [layout.widgets, isAvailable],
+    [layout.widgets, isAvailable, customVersion],
   );
 
   const configuringDef = configuring
@@ -361,6 +375,17 @@ function DashboardBody({ ctx }: { ctx: WidgetRuntimeContext }) {
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         onOpenAIDashboard={() => setAiDashboardOpen(true)}
+        onOpenCustomBuilder={() => setCustomBuilderOpen(true)}
+      />
+      <CustomWidgetBuilderModal
+        open={customBuilderOpen}
+        onClose={() => setCustomBuilderOpen(false)}
+        ctx={ctx}
+        onCreated={(created) => {
+          setCustomVersion((v) => v + 1);
+          addWidget(customWidgetRegistryId(created.id));
+          ctx.actions.onToast?.(`Created custom widget "${created.name}"`);
+        }}
       />
       <AIDashboardModal
         open={aiDashboardOpen}

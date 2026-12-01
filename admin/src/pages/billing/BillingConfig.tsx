@@ -136,7 +136,7 @@ function RegionalPricingCard({ reason }: { reason: string }) {
       <CardContent className="space-y-3">
         <p className="text-xs text-muted-foreground">
           Same plans, localized prices. Checkout picks the row matching the customer's billing country,
-          else the plan's base currency. AI credit amounts live on each plan (Plans & Features).
+          else the plan's base currency. Feature limits live on each plan (Plans & Features).
         </p>
         {(prices.data ?? []).map((r) => {
           const pname = (plans.data ?? []).find((p) => p.id === r.plan_id)?.name ?? r.plan_id.slice(0, 8);

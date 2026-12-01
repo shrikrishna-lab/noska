@@ -49,6 +49,22 @@ export const VISUAL_AND_CONNECTOR_TOOL_DEFINITIONS: AgiToolDef[] = [
     },
   },
   {
+    name: "list_connectors",
+    description: "List all connected MCP platforms (and their live tools) plus all custom HTTPS/Webhook/MCP connectors.",
+    params: {},
+  },
+  {
+    name: "call_custom_connector",
+    description: "Invoke a configured custom HTTPS connector/webhook/API by name or ID and return its live response.",
+    params: {
+      name: { type: "string", desc: "Custom connector name or ID", required: true },
+      method: { type: "string", desc: "'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' (default GET, or POST if body is supplied)", required: false },
+      path: { type: "string", desc: "Optional relative path to append to connector endpoint", required: false },
+      body: { type: "string", desc: "Optional JSON string or raw body payload", required: false },
+      headers: { type: "string", desc: "Optional JSON object of extra headers", required: false },
+    },
+  },
+  {
     name: "manage_custom_connector",
     description: "List, create, or delete a custom HTTPS API/Webhook/MCP connector for Noska AI.",
     params: {
@@ -220,9 +236,118 @@ export async function executeVisualOrConnectorTool(
       return { task, recommendedAgents: roster, executed: false };
     }
 
+    case "list_connectors": {
+      const { getIntegrationSummary, getIntegrationToolDefinitions, refreshIntegrationTools } = await import("./integrationTools");
+      await refreshIntegrationTools().catch(() => {});
+      const mcpTools = getIntegrationToolDefinitions();
+      const summary = getIntegrationSummary();
+      let customList: Array<Record<string, unknown>> = [];
+      try {
+        const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CUSTOM_CONNECTORS_KEY) : null;
+        if (raw) customList = JSON.parse(raw);
+      } catch {
+        customList = [];
+      }
+      return {
+        mcpSummary: summary,
+        mcpTools: mcpTools.map((t) => ({
+          toolName: t.name,
+          connector: t.connectorName,
+          slug: t.connectorSlug,
+          readOnly: t.readOnly,
+          description: t.description,
+        })),
+        customConnectors: customList.map((c) => ({
+          id: c.id ?? c.name,
+          name: c.name,
+          type: c.type ?? c.authType ?? "http_api",
+          endpoint: c.endpoint ?? c.url,
+          description: c.description ?? "",
+        })),
+      };
+    }
+
+    case "call_custom_connector": {
+      const query = String(params.name || "").trim().toLowerCase();
+      if (!query) throw new Error("Connector name or ID is required.");
+      let list: Array<Record<string, unknown>> = [];
+      try {
+        const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CUSTOM_CONNECTORS_KEY) : null;
+        if (raw) list = JSON.parse(raw);
+      } catch {
+        list = [];
+      }
+      const match = list.find(
+        (c) =>
+          String(c.name || "").toLowerCase() === query ||
+          String(c.id || "").toLowerCase() === query ||
+          String(c.name || "").toLowerCase().includes(query),
+      );
+      if (!match) {
+        throw new Error(`Custom connector "${params.name}" not found (${list.length} configured).`);
+      }
+      const baseUrl = String(match.endpoint ?? match.url ?? "").trim();
+      if (!baseUrl) throw new Error(`Connector "${match.name}" has no endpoint URL.`);
+      const relPath = params.path ? String(params.path).trim() : "";
+      const targetUrl = relPath ? new URL(relPath, baseUrl) : new URL(baseUrl);
+      if (targetUrl.protocol !== "https:") {
+        throw new Error("Custom connector requests must use https://.");
+      }
+      const host = targetUrl.hostname.toLowerCase();
+      if (
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "::1" ||
+        host.startsWith("10.") ||
+        host.startsWith("192.168.") ||
+        host.startsWith("169.254.") ||
+        host.endsWith(".local") ||
+        host.endsWith(".internal")
+      ) {
+        throw new Error("Private or internal connector hosts are blocked.");
+      }
+      const bodyStr = params.body !== undefined && params.body !== null ? String(params.body) : undefined;
+      const method = String(params.method || (bodyStr ? "POST" : "GET")).toUpperCase();
+      const headers: Record<string, string> = {};
+      if (bodyStr) headers["Content-Type"] = "application/json";
+      if (params.headers) {
+        try {
+          const parsedHeaders = typeof params.headers === "string" ? JSON.parse(params.headers) : params.headers;
+          if (parsedHeaders && typeof parsedHeaders === "object") {
+            for (const [k, v] of Object.entries(parsedHeaders)) {
+              headers[String(k)] = String(v);
+            }
+          }
+        } catch {
+          // ignore malformed extra headers string
+        }
+      }
+      const resp = await fetch(targetUrl.toString(), {
+        method,
+        headers,
+        body: method !== "GET" && method !== "HEAD" ? bodyStr : undefined,
+      });
+      const text = await resp.text();
+      let data: unknown = text.slice(0, 4000);
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // return raw text
+      }
+      return {
+        connector: match.name,
+        url: targetUrl.toString(),
+        method,
+        ok: resp.ok,
+        status: resp.status,
+        statusText: resp.statusText,
+        data,
+      };
+    }
+
     case "manage_custom_connector": {
       const action = String(params.action || "list").toLowerCase();
-      let list: Array<{ name: string; url: string; authType: string; description: string; createdAt: string }> = [];
+      let list: Array<Record<string, unknown>> = [];
       try {
         const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CUSTOM_CONNECTORS_KEY) : null;
         if (raw) list = JSON.parse(raw);
@@ -231,7 +356,16 @@ export async function executeVisualOrConnectorTool(
       }
 
       if (action === "list") {
-        return { count: list.length, connectors: list };
+        return {
+          count: list.length,
+          connectors: list.map((c) => ({
+            id: c.id ?? c.name,
+            name: c.name,
+            type: c.type ?? c.authType ?? "http_api",
+            url: c.endpoint ?? c.url,
+            description: c.description ?? "",
+          })),
+        };
       }
       if (action === "create") {
         const nameVal = String(params.name || "").trim();
@@ -240,7 +374,10 @@ export async function executeVisualOrConnectorTool(
         const parsed = new URL(urlVal);
         if (parsed.protocol !== "https:") throw new Error("Custom connector URL must use https://.");
         const entry = {
+          id: `conn_${Date.now()}`,
           name: nameVal,
+          type: String(params.auth_type || "http_api"),
+          endpoint: parsed.toString(),
           url: parsed.toString(),
           authType: String(params.auth_type || "bearer"),
           description: String(params.description || ""),
@@ -254,7 +391,7 @@ export async function executeVisualOrConnectorTool(
       }
       if (action === "delete") {
         const nameVal = String(params.name || "").trim();
-        list = list.filter((c) => c.name !== nameVal);
+        list = list.filter((c) => c.name !== nameVal && c.id !== nameVal);
         try {
           if (typeof localStorage !== "undefined") localStorage.setItem(CUSTOM_CONNECTORS_KEY, JSON.stringify(list));
         } catch { /* ignore */ }

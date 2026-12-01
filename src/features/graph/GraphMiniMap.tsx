@@ -1,169 +1,118 @@
-import React, { useRef, useEffect } from "react";
-import { Maximize2, Minimize2, Move } from "lucide-react";
-import { getPageCluster } from "./GraphLegend";
+import React, { useEffect, useRef } from "react";
+import type { GraphNodeModel } from "./graphModel";
+import type { SpatialForceSimulation } from "./graphPhysics";
+
+interface GraphMiniMapProps {
+  nodes: GraphNodeModel[];
+  simulation: SpatialForceSimulation;
+  pan: { x: number; y: number };
+  scale: number;
+  containerWidth: number;
+  containerHeight: number;
+  darkMode: boolean;
+  onPanChange: (pan: { x: number; y: number }) => void;
+}
 
 export default function GraphMiniMap({
-  pages,
-  nodePositions,
+  nodes,
+  simulation,
   pan,
   scale,
   containerWidth,
   containerHeight,
+  darkMode,
   onPanChange,
-  onResetView,
-  onFitGraph
-}) {
-  const minimapRef = useRef(null);
-  const isDragging = useRef(false);
-  const dragStart = useRef({ x: 0, y: 0 });
-  const panStart = useRef({ x: 0, y: 0 });
-
-  // Map settings
-  const mapWidth = 180;
-  const mapHeight = 135;
-  const canvasWidth = 2000;
-  const canvasHeight = 1500;
-
-  const scaleX = mapWidth / canvasWidth;
-  const scaleY = mapHeight / canvasHeight;
-
-  const visiblePages = pages.filter((p) => !p.trashed);
-
-  // Compute viewport rectangle bounds on the minimap
-  const viewX = (-pan.x / scale) * scaleX;
-  const viewY = (-pan.y / scale) * scaleY;
-  const viewW = (containerWidth / scale) * scaleX;
-  const viewH = (containerHeight / scale) * scaleY;
-
-  // Clamped bounds for drawing the viewport rectangle inside the minimap
-  const rectLeft = Math.max(0, Math.min(mapWidth, viewX));
-  const rectTop = Math.max(0, Math.min(mapHeight, viewY));
-  const rectWidth = Math.max(10, Math.min(mapWidth - rectLeft, viewW));
-  const rectHeight = Math.max(8, Math.min(mapHeight - rectTop, viewH));
-
-  // Map Click navigation
-  const handleMapClick = (e) => {
-    if (isDragging.current) return;
-    if (!minimapRef.current) return;
-    
-    const rect = minimapRef.current.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-
-    // Center on this canvas point
-    const cx = mx / scaleX;
-    const cy = my / scaleY;
-
-    const targetPanX = containerWidth / 2 - cx * scale;
-    const targetPanY = containerHeight / 2 - cy * scale;
-
-    onPanChange({ x: targetPanX, y: targetPanY });
-  };
-
-  // Viewport dragging
-  const handleMouseDown = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    isDragging.current = true;
-    dragStart.current = { x: e.clientX, y: e.clientY };
-    panStart.current = { ...pan };
-  };
+}: GraphMiniMapProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const boundsRef = useRef({ minX: -400, minY: -300, maxX: 400, maxY: 300, s: 1, ox: 0, oy: 0 });
 
   useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (!isDragging.current) return;
-      const dx = e.clientX - dragStart.current.x;
-      const dy = e.clientY - dragStart.current.y;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-      // Translate map delta back to canvas space delta
-      const canvasDx = (dx / scaleX) * scale;
-      const canvasDy = (dy / scaleY) * scale;
+    const W = 148;
+    const H = 96;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
 
-      onPanChange({
-        x: panStart.current.x - canvasDx,
-        y: panStart.current.y - canvasDy
-      });
+    let raf = 0;
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of nodes) {
+        const sim = simulation.getNode(n.id);
+        if (!sim) continue;
+        if (sim.x < minX) minX = sim.x;
+        if (sim.y < minY) minY = sim.y;
+        if (sim.x > maxX) maxX = sim.x;
+        if (sim.y > maxY) maxY = sim.y;
+      }
+      if (!Number.isFinite(minX)) {
+        minX = -300; minY = -200; maxX = 300; maxY = 200;
+      }
+      const pad = 60;
+      minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+      const bw = Math.max(100, maxX - minX);
+      const bh = Math.max(100, maxY - minY);
+      const s = Math.min((W - 12) / bw, (H - 12) / bh);
+      const ox = (W - bw * s) / 2 - minX * s;
+      const oy = (H - bh * s) / 2 - minY * s;
+      boundsRef.current = { minX, minY, maxX, maxY, s, ox, oy };
+
+      for (const n of nodes) {
+        const sim = simulation.getNode(n.id);
+        if (!sim) continue;
+        ctx.beginPath();
+        ctx.arc(sim.x * s + ox, sim.y * s + oy, 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = n.isLocked ? "#64748b" : n.color;
+        ctx.fill();
+      }
+
+      // Viewport rectangle
+      const vx = (-pan.x / scale) * s + ox;
+      const vy = (-pan.y / scale) * s + oy;
+      const vw = (containerWidth / scale) * s;
+      const vh = (containerHeight / scale) * s;
+      ctx.strokeStyle = darkMode ? "rgba(167, 139, 250, 0.8)" : "rgba(109, 40, 217, 0.8)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(vx, vy, vw, vh);
+
+      if (simulation.isActive()) {
+        raf = requestAnimationFrame(draw);
+      }
     };
 
-    const handleMouseUp = () => {
-      isDragging.current = false;
-    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [nodes, simulation, pan, scale, containerWidth, containerHeight, darkMode]);
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [scale, onPanChange, scaleX, scaleY]);
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const { s, ox, oy } = boundsRef.current;
+    const wx = (mx - ox) / s;
+    const wy = (my - oy) / s;
+    onPanChange({
+      x: containerWidth / 2 - wx * scale,
+      y: containerHeight / 2 - wy * scale,
+    });
+  };
 
   return (
-    <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-2 select-none">
-      {/* Figma Mini Map Viewbox */}
-      <div 
-        ref={minimapRef}
-        onClick={handleMapClick}
-        style={{ width: mapWidth, height: mapHeight }}
-        className="relative border border-[var(--border-strong)] rounded-xl bg-[var(--elevated)]/90 backdrop-blur-md overflow-hidden cursor-crosshair shadow-2xl"
-      >
-        {/* Node dots preview */}
-        {visiblePages.map((page) => {
-          const pos = nodePositions[page.id] || { x: 500, y: 350 };
-          const dotX = pos.x * scaleX;
-          const dotY = pos.y * scaleY;
-          const cluster = getPageCluster(page);
-
-          if (dotX < 0 || dotX > mapWidth || dotY < 0 || dotY > mapHeight) return null;
-
-          return (
-            <div
-              key={page.id}
-              style={{
-                left: dotX,
-                top: dotY,
-                backgroundColor: cluster.color,
-              }}
-              className="absolute w-1.5 h-1.5 rounded-full -translate-x-1/2 -translate-y-1/2 shadow-[0_0_2px_rgba(0,0,0,0.5)] transition-all"
-            />
-          );
-        })}
-
-        {/* Viewport tracking frame */}
-        <div
-          onMouseDown={handleMouseDown}
-          style={{
-            left: rectLeft,
-            top: rectTop,
-            width: rectWidth,
-            height: rectHeight,
-          }}
-          className="absolute border border-[var(--accent)] bg-[var(--accent-soft)]/20 cursor-move transition-all flex items-center justify-center group"
-        >
-          <Move size={8} className="text-[var(--accent)] opacity-0 group-hover:opacity-100 transition-opacity" />
-        </div>
-      </div>
-
-      {/* MiniMap Controls Panel */}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--elevated)]/90 backdrop-blur-sm text-[10px] text-[var(--secondary)] font-semibold shadow-md">
-        <span>Zoom: {Math.round(scale * 100)}%</span>
-        
-        <div className="flex items-center gap-1">
-          <button 
-            onClick={onFitGraph}
-            title="Fit Map View"
-            className="hover:text-[var(--text)] transition-colors p-0.5 cursor-pointer"
-          >
-            <Maximize2 size={10} />
-          </button>
-          <button 
-            onClick={onResetView}
-            title="Reset Pan & Zoom"
-            className="hover:text-[var(--text)] transition-colors p-0.5 cursor-pointer border-l border-[var(--border)] pl-1"
-          >
-            <Minimize2 size={10} />
-          </button>
-        </div>
-      </div>
+    <div className="hidden sm:block absolute bottom-4 right-4 z-20 rounded-xl border border-border/70 bg-background/85 backdrop-blur-md p-1.5 shadow-lg">
+      <canvas
+        ref={canvasRef}
+        onClick={handleClick}
+        style={{ width: 148, height: 96 }}
+        className="block cursor-pointer rounded-lg"
+        title="Click to pan"
+      />
     </div>
   );
 }

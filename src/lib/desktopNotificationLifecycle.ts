@@ -45,15 +45,17 @@ export const DESKTOP_NATIVE_EVENTS = {
   preferences: "desktop://preferences-changed",
   action: "desktop://action",
   error: "desktop://error",
+  notificationClicked: "desktop://notification-clicked",
 } as const;
 
 export function getDesktopNotificationCapabilities() {
   const available = isDesktop();
+  const platform = getDesktopPlatform();
   return {
     available,
-    platform: getDesktopPlatform(),
+    platform,
     nativeNotifications: available,
-    notificationClickCallbacks: false,
+    notificationClickCallbacks: available && platform === "windows",
     notificationActions: false,
     notificationDeliveryConfirmation: false,
     autostart: available,
@@ -127,6 +129,12 @@ export function initializeDesktopNotificationLifecycle(): () => void {
         if (current.disposed) return;
         await register<string>(DESKTOP_NATIVE_EVENTS.error, (message) => {
           dispatch(DESKTOP_LIFECYCLE_ERROR_EVENT, { message });
+        });
+        if (current.disposed) return;
+        await register<string>(DESKTOP_NATIVE_EVENTS.notificationClicked, (notificationId) => {
+          if (typeof notificationId === "string" && notificationId) {
+            dispatch("noska:notification-open", { notificationId });
+          }
         });
         if (current.disposed) return;
         const revision = preferenceRevision;

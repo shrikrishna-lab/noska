@@ -1,7 +1,7 @@
 // GET /billing-entitlements — centralized entitlement snapshot (§6).
 // Auth: gateway-verified JWT (Clerk sub or GoTrue). No secrets. Cached 30s client-side.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { db, cors, json, requireBillingUser, toErrorBody, blog, processDueSchedule, activeTopups, currencyForCountry } from "../_shared/billing/helpers.ts";
+import { db, cors, json, requireBillingUser, toErrorBody, blog, processDueSchedule, currencyForCountry } from "../_shared/billing/helpers.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
@@ -44,7 +44,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const features: Record<string, boolean> = {};
     const limits: Record<string, number | null> = {};
     for (const f of (planFeatures ?? []) as Array<{ feature_key: string; enabled: boolean; limit_value: number | null }>) {
-      if (/^(max_|monthly_|daily_)/.test(f.feature_key) || /_(mb|credits|requests|members|calls|agents|automations|widgets|databases|pages|workspaces)$/.test(f.feature_key)) {
+      if (/^(max_|monthly_|daily_)/.test(f.feature_key) || /_(mb|requests|members|calls|agents|automations|widgets|databases|pages|workspaces)$/.test(f.feature_key)) {
         limits[f.feature_key] = f.limit_value;
       } else {
         features[f.feature_key] = Boolean(f.enabled);
@@ -83,22 +83,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       remaining[k] = Math.max(Number(lim) - (usage[usedKey] ?? 0), 0);
     }
 
-    // Credit ledger breakdown (§10): plan pool + promotional top-up pool.
-    // remaining_credits = plan_credits + bonus_credits - used_credits (null when unlimited).
-    const planCredits = limits["monthly_ai_credits"] ?? null;
-    const grants = await activeTopups(user.sub);
-    const bonusCredits = grants.reduce((a, g) => a + g.remaining, 0);
-    const usedCredits = usage["monthly_ai_credits"] ?? 0;
-    const credits = {
-      plan_credits: planCredits,
-      bonus_credits: bonusCredits,
-      used_credits: usedCredits,
-      remaining_credits: planCredits === null || planCredits === undefined
-        ? null
-        : Math.max(Number(planCredits) + bonusCredits - usedCredits, 0),
-      topups: grants.map((g) => ({ remaining: g.remaining, expires_at: g.expires_at })),
-    };
-
     void workspaceId;
     // Customer billing profile → display currency (user-set country, else USD).
     const { data: custRows } = await db().from("billing_customers").select("billing_country").eq("user_id", user.sub).limit(5);
@@ -107,7 +91,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     blog("entitlement_resolved", { plan: (plan as { slug: string }).slug, status: active ? String(active.status) : "none" });
     return json(req, 200, {
       plan: { id: (plan as { id: string }).id, name: (plan as { name: string }).name, slug: (plan as { slug: string }).slug },
-      features, limits, usage, remaining, credits, customer,
+      features, limits, usage, remaining, customer,
       subscription: active ? {
         id: active.id, status: active.status, billing_cycle: active.billing_cycle,
         current_period_end: active.current_period_end, cancel_at_period_end: active.cancel_at_period_end,

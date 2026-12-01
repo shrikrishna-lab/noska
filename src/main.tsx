@@ -11,6 +11,7 @@ import { initSentry, Sentry } from "./lib/sentry";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile } from "./platform";
 import DesktopShell from "./components/desktop/DesktopShell";
+import { lazyWithRetry } from "./lib/lazyWithRetry";
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import "@astryxdesign/theme-neutral/theme.css";
@@ -19,10 +20,10 @@ import "./index.css";
 const DesktopBridge = lazy(() => import("./lib/desktop/DesktopBridge"));
 const MobileBridge = lazy(() => import("./platform/mobile/MobileBridge"));
 const UpdatePrompt = lazy(() => import("./components/desktop/UpdatePrompt"));
-const MarketingShell = lazy(() => import("./components/MarketingShell"));
-const LoginRoute = lazy(() => import("./components/LoginRoute"));
-const ProductApp = lazy(() => import("./components/ProductApp"));
-const ControlCenter = lazy(() => import("./ControlCenter"));
+const MarketingShell = lazyWithRetry(() => import("./components/MarketingShell"));
+const LoginRoute = lazyWithRetry(() => import("./components/LoginRoute"));
+const ProductApp = lazyWithRetry(() => import("./components/ProductApp"));
+const ControlCenter = lazyWithRetry(() => import("./ControlCenter"));
 
 // Global bridge: upgrade-required → toast (the settings modal and AIPanel
 // also surface their own upgrade UI; this guarantees feedback everywhere).
@@ -68,6 +69,7 @@ const McpLanding = lazy(() => import("./pages/marketing/McpLanding"));
 const ApiKeysLanding = lazy(() => import("./pages/marketing/ApiKeysLanding"));
 const AuthCallbackScreen = lazy(() => import("./components/auth/AuthCallbackScreen").then(m => ({ default: m.AuthCallbackScreen })));
 const InvitePage = lazy(() => import("./pages/invite/InvitePage").then(m => ({ default: m.InvitePage })));
+const AcceptInvitePage = lazyWithRetry(() => import("./pages/AcceptInvitePage"));
 const EnterCodePage = lazy(() => import("./pages/invite/EnterCodePage").then(m => ({ default: m.EnterCodePage })));
 const DesktopAuthPage = lazy(() => import("./pages/DesktopAuthPage"));
 const InfoCardDemo = lazy(() => import("./components/ui/info-card-demo"));
@@ -171,6 +173,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/mcp" element={<MarketingShell><McpLanding /></MarketingShell>} />
           <Route path="/api-keys" element={<MarketingShell><ApiKeysLanding /></MarketingShell>} />
           <Route path="/invite/:code" element={<InvitePage />} />
+          <Route path="/accept-invite" element={<Suspense fallback={<RouteFallback />}><AcceptInvitePage /></Suspense>} />
           <Route path="/code" element={<EnterCodePage />} />
           <Route path="/sso-callback" element={<AuthCallbackScreen />} />
           <Route path="/desktop-auth" element={<DesktopAuthPage />} />

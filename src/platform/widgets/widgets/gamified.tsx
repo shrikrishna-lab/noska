@@ -67,20 +67,52 @@ function writeJson<T>(key: string, value: T): void {
   }
 }
 
+function localDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function readString(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeString(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode */
+  }
+}
+
 // ── 1. Streak Tracker (Noska 3D Flame & Confetti) ─────────────────────────────
 
 export function StreakTrackerWidget({ size }: WidgetProps) {
-  const [streak, setStreak] = useState(() => readNum("noska_streak_days", 0));
-  const [doneToday, setDoneToday] = useState(() => readNum("noska_streak_done_today", 0) === 1);
+  const today = localDateKey();
+  const yesterday = localDateKey(new Date(Date.now() - 86_400_000));
+  const [streak, setStreak] = useState(() => {
+    const lastDate = readString("noska_streak_last_date");
+    const saved = readNum("noska_streak_days", 0);
+    if (!lastDate) return 0;
+    return lastDate === today || lastDate === yesterday ? saved : 0;
+  });
+  const [doneToday, setDoneToday] = useState(() => readString("noska_streak_last_date") === today);
   const [showBurst, setShowBurst] = useState(false);
 
   const checkIn = () => {
     if (doneToday) return;
-    const next = streak + 1;
+    const lastDate = readString("noska_streak_last_date");
+    const next = lastDate === yesterday ? streak + 1 : 1;
     setStreak(next);
     setDoneToday(true);
     writeNum("noska_streak_days", next);
     writeNum("noska_streak_done_today", 1);
+    writeString("noska_streak_last_date", today);
     setShowBurst(true);
     setTimeout(() => setShowBurst(false), 2400);
   };

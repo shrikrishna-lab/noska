@@ -1,4 +1,5 @@
-import { isDesktop, isNativeApp } from '../../lib/desktop/platform';
+import { invoke } from '@tauri-apps/api/core';
+import { getDesktopPlatform, isDesktop, isNativeApp } from '../../lib/desktop/platform';
 import { notificationClient } from './api';
 import { getDesktopPreferences } from '../../lib/desktopNotificationLifecycle';
 import type { NotificationPreferences, NotificationRecord } from './types';
@@ -6,7 +7,7 @@ export interface DeliveryCapability { channel: 'desktop' | 'push' | 'email' | 'm
 export const deliveryCapabilities = (): DeliveryCapability[] => [
   { channel: 'desktop', available: isDesktop(), limitation: 'Desktop notifications require Noska to be running, including in the tray.' },
   { channel: 'push', available: !isNativeApp() && typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && Boolean(import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY), limitation: 'Requires browser permission and a configured server push worker.' },
-  { channel: 'email', available: false, limitation: 'Email delivery is not available yet.' },
+  { channel: 'email', available: true, limitation: 'Sends email only for required activity (mentions, replies, comments, invites, assignments).' },
   { channel: 'mobile', available: false, limitation: 'Native mobile push is not available yet.' },
 ];
 export async function requestDesktopPermission() {
@@ -33,7 +34,23 @@ export async function deliverDesktop(row: NotificationRecord, preferences: Notif
   if (!await plugin.isPermissionGranted() || !stillCurrent()) return;
   const desktop = await getDesktopPreferences();
   if (!desktop || desktop.notificationsPaused || !stillCurrent()) return;
-  plugin.sendNotification({ title: preferences.desktop_preview ? row.title : 'Noska', body: preferences.desktop_preview ? row.body || row.message || '' : 'You have a new notification', extra: { notificationId: row.id }, silent: !preferences.desktop_sound });
+  const title = preferences.desktop_preview ? row.title : 'Noska';
+  const body = preferences.desktop_preview ? row.body || row.message || '' : 'You have a new notification';
+  const silent = !preferences.desktop_sound;
+  if (getDesktopPlatform() === 'windows') {
+    try {
+      const handled = await invoke<boolean>('send_desktop_notification', {
+        title,
+        body,
+        notificationId: row.id,
+        silent,
+      });
+      if (handled) return;
+    } catch {
+      // Fallback to tauri-plugin-notification if native WinRT toast fails
+    }
+  }
+  plugin.sendNotification({ title, body, extra: { notificationId: row.id }, silent });
 }
 export function validatePushSubscription(subscription: PushSubscriptionJSON) {
   const endpoint = subscription.endpoint;

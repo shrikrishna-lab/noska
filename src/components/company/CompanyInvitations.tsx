@@ -4,6 +4,7 @@ import { Mail, Clock, X, RefreshCw, Loader2, Search, CheckCircle, Ban, AlertCirc
 import { useCompany } from "../../contexts/CompanyContext"
 import {
   revokeInvitation,
+  resendInvitation,
   inviteToCompany,
   type CompanyInvitation,
 } from "../../lib/company"
@@ -187,6 +188,16 @@ export function CompanyInvitations() {
                     </div>
                   </div>
                   <span className={`text-[10px] font-medium ${config.color} shrink-0`}>{config.label}</span>
+                  <button
+                    onClick={async () => {
+                      await resendInvitation(inv.id)
+                      refreshInvitations()
+                    }}
+                    className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] transition-all cursor-pointer shrink-0"
+                    title="Resend invitation"
+                  >
+                    <RefreshCw size={11} />
+                  </button>
                   <button
                     onClick={() => handleRevoke(inv.id)}
                     className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded hover:bg-red-500/10 flex items-center justify-center text-[var(--muted)] hover:text-red-500 transition-all cursor-pointer shrink-0"

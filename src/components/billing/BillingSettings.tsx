@@ -1,4 +1,4 @@
-// BillingSettings: current plan, renewal, actions, usage, credits, top-ups, invoices, payments (§18/§22).
+// BillingSettings: current plan, renewal, actions, usage, invoices, payments (§18/§22).
 // Payment states (§53) rendered as friendly statuses — never raw provider codes.
 import React, { useEffect, useState } from "react";
 import { useEntitlements, notifyBillingChanged } from "@/hooks/billing/useEntitlements";
@@ -7,8 +7,6 @@ import type { InvoiceRow, PaymentRow } from "@/lib/billing/types";
 import { billingMessage } from "@/lib/billing/errors";
 import { UsageMeters } from "./UsageMeters";
 import { PricingCards } from "./PricingCards";
-// CreditBalance + TopupCards intentionally unmounted: Noska is BYOK, so AI
-// credits buy no consumable metering. Re-mount when credits back real usage.
 import { PlanBadge } from "./PlanBadge";
 
 const COUNTRIES: Array<{ code: string; label: string }> = [
@@ -100,10 +98,53 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
 
   const sub = data.subscription;
   const failed = payments.filter((p) => p.status === "failed").slice(0, 3);
+  const openDues = invoices.filter((i) => ["open", "past_due", "uncollectible"].includes((i.status ?? "").toLowerCase()));
+  const totalDue = openDues.reduce((sum, i) => sum + Number(i.total ?? 0), 0);
   const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
   return (
     <div className="space-y-6">
+      {(openDues.length > 0 || sub.status === "past_due" || sub.status === "unpaid") && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-700/60 dark:bg-amber-950/30">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-semibold text-amber-900 dark:text-amber-200">
+                {openDues.length > 0
+                  ? `Amount due: ${formatMoney(totalDue, openDues[0].currency)}`
+                  : "Payment due to keep your plan active"}
+              </div>
+              <div className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                {openDues.length > 0
+                  ? openDues
+                      .map((i) => `${i.invoice_number ?? "Invoice"} (${formatMoney(i.total, i.currency)}${i.issued_at ? ` · issued ${fmtDate(i.issued_at)}` : ""})`)
+                      .join(", ")
+                  : "Your subscription has an unpaid balance."}
+                {sub.grace_period_until ? ` · Grace period ends ${fmtDate(sub.grace_period_until)}.` : ""}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {openDues[0]?.invoice_url ? (
+                <a
+                  href={openDues[0].invoice_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-800 dark:bg-amber-300 dark:text-black"
+                >
+                  Pay now
+                </a>
+              ) : (
+                <button
+                  disabled={busy}
+                  onClick={openPortal}
+                  className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-50 dark:bg-amber-300 dark:text-black"
+                >
+                  Pay now
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {failed.length > 0 && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm dark:border-red-900 dark:bg-red-950/30">
           <div className="font-semibold text-red-700 dark:text-red-300">Payment failed</div>
@@ -152,6 +193,25 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
                 Payment method
               </button>
             )}
+            <button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setMsg(null);
+                try {
+                  await refresh();
+                  notifyBillingChanged();
+                  setMsg("Subscription status synced.");
+                } catch (e) {
+                  setMsg(billingMessage(e));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="rounded-full border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white"
+            >
+              Sync status
+            </button>
           </div>
         </div>
         {showPlans && (
@@ -208,9 +268,19 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
         ) : (
           <div className="divide-y divide-neutral-100 text-sm dark:divide-white/5">
             {invoices.map((i) => (
-              <div key={i.id} className="flex items-center justify-between py-2">
-                <div><span className="font-medium dark:text-white">{i.invoice_number ?? "Invoice"}</span>{" "}<span className="text-neutral-500">{fmtDate(i.issued_at)} · {STATUS_LABEL[i.status] ?? i.status}</span></div>
-                <div className="font-medium dark:text-white">{formatMoney(i.total, i.currency)}</div>
+              <div key={i.id} className="flex items-center justify-between py-2 gap-3">
+                <div>
+                  <span className="font-medium dark:text-white">{i.invoice_number ?? "Invoice"}</span>{" "}
+                  <span className="text-neutral-500">{fmtDate(i.issued_at)} · {STATUS_LABEL[i.status] ?? i.status}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {i.invoice_url && (
+                    <a href={i.invoice_url} target="_blank" rel="noreferrer" className="text-xs underline text-neutral-600 hover:text-black dark:text-neutral-400 dark:hover:text-white">
+                      View
+                    </a>
+                  )}
+                  <div className="font-medium dark:text-white">{formatMoney(i.total, i.currency)}</div>
+                </div>
               </div>
             ))}
           </div>

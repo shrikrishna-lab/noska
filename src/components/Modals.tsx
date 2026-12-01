@@ -98,7 +98,7 @@ import {
   type ProfileCardGradient,
 } from "../lib/profileCardGradient";
 import {
-  sendPageInvite, fetchSentPageInvites, withdrawPageInvite, type PageInviteRole,
+  sendPageInvite, sendPageInviteByEmail, fetchSentPageInvites, withdrawPageInvite, type PageInviteRole,
   isUsernameAvailable, isValidUsernameFormat, normalizeUsername, setUsername,
   fetchUserProfile, updateUserProfile, detectLocationFromIp,
   uploadImage, ensureImagesBucket, searchUsersByUsername, preloadUserDirectory, searchUsersInMemory, type UserSearchResult
@@ -1203,7 +1203,7 @@ export function SettingsModal({
                       "noska_memory",
                       "noska_user_profile",
                       "noska_inbox_reminders",
-                      "noska-graph-positions",
+                      "noska_graph_state_v2:default",
                       "pages",
                       "aiChats",
                       "activeChatId",
@@ -1484,7 +1484,13 @@ export function SettingsModal({
                               }
                             } catch (err) {
                               setUpdateState("error");
-                              setUpdateError(err instanceof Error ? err.message : "Update check failed.");
+                              setUpdateError(
+                                err instanceof Error
+                                  ? err.message
+                                  : typeof err === "string" && err
+                                    ? err
+                                    : "Update check failed.",
+                              );
                             }
                           }}
                           className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] disabled:opacity-50 text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
@@ -2326,6 +2332,15 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
     setSending(true);
     setInviteError(null);
     try {
+      if (!userToInvite && handle.includes("@")) {
+        const res = await sendPageInviteByEmail(page.id, handle, access);
+        setUsernameInput("");
+        setSelectedUser(null);
+        setShowSuggestions(false);
+        onToast?.(res.resent ? `Resent invite email to ${handle}` : `Sent invite email to ${handle}`);
+        await loadSentInvites();
+        return;
+      }
       await sendPageInvite({
         pageId: page.id,
         pageTitle: page.title || "Untitled",

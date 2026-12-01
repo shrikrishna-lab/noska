@@ -236,38 +236,6 @@ export async function processDueSchedule(): Promise<void> {
   } catch { /* best-effort; next call retries */ }
 }
 
-// ── Active top-up pool (FIFO) for credit accounting ───────────────────────
-export interface TopupGrant { id: string; remaining: number; expires_at: string | null }
-export async function activeTopups(userId: string): Promise<TopupGrant[]> {
-  const { data } = await db().from("billing_topup_purchases").select("id,credits_granted,credits_used,expires_at")
-    .eq("user_id", userId).eq("status", "granted")
-    .or("expires_at.is.null,expires_at.gt." + new Date().toISOString())
-    .order("created_at", { ascending: true });
-  return ((data ?? []) as Array<{ id: string; credits_granted: number; credits_used: number; expires_at: string | null }>)
-    .map((t) => ({ id: t.id, remaining: Math.max(Number(t.credits_granted ?? 0) - Number(t.credits_used ?? 0), 0), expires_at: t.expires_at }))
-    .filter((t) => t.remaining > 0);
-}
-
-/** Allocate consumption from top-ups first (FIFO); returns remainder for the plan pool. */
-export async function allocateTopupConsume(userId: string, amount: number): Promise<number> {
-  let left = amount;
-  const grants = await activeTopups(userId);
-  for (const g of grants) {
-    if (left <= 0) break;
-    const take = Math.min(g.remaining, left);
-    await db().from("billing_topup_purchases").update({
-      credits_used: (await currentTopupUsed(g.id)) + take, updated_at: new Date().toISOString(),
-    }).eq("id", g.id);
-    left -= take;
-  }
-  return left;
-}
-
-async function currentTopupUsed(id: string): Promise<number> {
-  const { data } = await db().from("billing_topup_purchases").select("credits_used").eq("id", id).maybeSingle();
-  return Number((data as { credits_used?: number } | null)?.credits_used ?? 0);
-}
-
 // ── Trial eligibility (§15): one trial per user+plan ─────────────────────
 export async function trialEligible(userId: string, planId: string, trialDays: number): Promise<boolean> {
   if (!trialDays || trialDays <= 0) return false;

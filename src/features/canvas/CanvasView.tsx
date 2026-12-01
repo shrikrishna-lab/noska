@@ -17,11 +17,8 @@ import {
   ChevronRight
 } from "lucide-react";
 import { usePresence } from "../../hooks/usePresence";
-import { useCursor } from "../../hooks/useCursor";
 import { usePageIsShared } from "../collab/hooks";
 import CollabPresenceBar from "../../components/collab/CollabPresenceBar";
-import CollabCursorLayer from "../../components/collab/CollabCursorLayer";
-import CanvasCollabLayer from "./CanvasCollabLayer";
 import CanvasToolbar from "./CanvasToolbar";
 import CanvasElement from "./CanvasElement";
 import CanvasConnectors from "./CanvasConnectors";
@@ -154,12 +151,11 @@ export default function CanvasView({ page, onBlockPatch, onAddBlock }: CanvasVie
   const redoStack = useRef<Array<{ positions: Record<string, { x: number; y: number }>; data: CanvasData }>>([]);
   const [, forceUndoRender] = useState(0);
 
-  // Privacy gate: presence/cursors only broadcast on shared pages
+  // Privacy gate: presence only broadcasts on shared pages
   const sharedViaPermissions = usePageIsShared(page?.id ?? null);
   const canvasPage = page as { sharedRole?: string; visibility?: string } | undefined;
   const pageIsShared = !!canvasPage?.sharedRole || canvasPage?.visibility === "public" || sharedViaPermissions;
   const { users, ownStatus, setStatus } = usePresence(pageIsShared ? page?.id : null);
-  const { cursors, handleMouseMove: handleCursorMove } = useCursor(pageIsShared ? page?.id : null, { enabled: pageIsShared });
 
   // ── Load / init ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -436,8 +432,6 @@ export default function CanvasView({ page, onBlockPatch, onAddBlock }: CanvasVie
   };
 
   const handleBgPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    handleCursorMove?.(e as any);
-
     if (draftConnector) {
       const c = screenToCanvas(e.clientX, e.clientY);
       setDraftConnector((d) => (d ? { ...d, x: c.x, y: c.y } : d));
@@ -854,9 +848,6 @@ export default function CanvasView({ page, onBlockPatch, onAddBlock }: CanvasVie
       className="relative flex-1 overflow-hidden select-none bg-[#faf7f2] dark:bg-[#1a1714] border-t border-[var(--border)] outline-none"
       style={{ cursor: cursorStyle }}
     >
-      <CollabCursorLayer cursors={cursors} containerRef={canvasRef} />
-      <CanvasCollabLayer cursors={cursors} />
-
       {/* Board Onboarding Checklist Bar */}
       <CanvasChecklistBar
         checklist={boardChecklist}

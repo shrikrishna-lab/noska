@@ -11,4 +11,3 @@ export * from './offlineHooks';
 export * from './ai';
 export * from './performance';
 export { CollabPanel } from './CollabPanel';
-export { CursorOverlay } from './CursorOverlay';

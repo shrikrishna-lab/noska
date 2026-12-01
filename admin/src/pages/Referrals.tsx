@@ -238,13 +238,12 @@ export function Referrals() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
               { label: "Referrers", value: uniqueReferrers, highlight: false },
               { label: "Total Referrals", value: totalRefs, highlight: false },
               { label: "Active Refs", value: activeRefs, highlight: false },
               { label: "Total XP", value: totalXP.toLocaleString(), highlight: false },
-              { label: "AI Credits", value: totalCredits.toLocaleString(), highlight: false },
               { label: "Rewards Earned", value: totalRewards, highlight: true },
             ].map((k) => (
               <div

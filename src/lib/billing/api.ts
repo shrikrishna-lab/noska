@@ -1,7 +1,7 @@
 // Noska Billing API client — thin fetch layer over Edge Functions.
 // All pricing/coupon/entitlement decisions happen server-side.
 import { currentAccessToken } from "../supabase";
-import type { BillingPlan, EntitlementSnapshot, InvoiceRow, PaymentRow, TopupProduct } from "./types";
+import type { BillingPlan, EntitlementSnapshot, InvoiceRow, PaymentRow } from "./types";
 
 const BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 
@@ -225,7 +225,7 @@ export async function fetchEntitlements(workspaceId?: string): Promise<Entitleme
 }
 
 export interface CheckoutResult {
-  mode: "order" | "trial" | "topup" | "stripe_session";
+  mode: "order" | "trial" | "stripe_session";
   provider?: "stripe" | "razorpay";
   order_id?: string;
   session_id?: string;
@@ -235,8 +235,6 @@ export interface CheckoutResult {
   currency?: string;
   key_id?: string;
   subscription_id?: string;
-  topup_id?: string;
-  product?: { slug: string; name: string; credits?: number };
   plan?: { slug: string; name: string };
   base_amount?: number;
   discount?: number;
@@ -265,40 +263,13 @@ export async function startCheckout(input: {
   });
 }
 
-export async function startTopup(product_slug: string, opts?: { currency?: string; provider?: "stripe" | "razorpay" }): Promise<CheckoutResult> {
-  return callFn<CheckoutResult>("billing-checkout", {
-    method: "POST",
-    body: JSON.stringify({
-      product_slug,
-      provider: "stripe",
-      app_origin: typeof window !== "undefined" ? window.location.origin : undefined,
-      ...opts,
-    }),
-  });
-}
-
-export async function fetchTopupProducts(displayCurrency?: string): Promise<TopupProduct[]> {
-  const { supabase } = await import("../supabase");
-  const sb = supabase as unknown as { from(t: string): any };
-  const { data, error } = await sb.from("billing_topup_products").select("*").eq("is_active", true).order("display_order", { ascending: true });
-  if (error) throw error;
-  const all = (data ?? []) as unknown as TopupProduct[];
-  const cur = (displayCurrency ?? "").toUpperCase();
-  if (!cur) return all;
-  const exact = all.filter((p) => p.currency === cur);
-  if (exact.length) return exact;
-  const usd = all.filter((p) => p.currency === "USD");
-  return usd.length ? usd : all;
-}
-
 export async function verifyPayment(input: {
   razorpay_order_id?: string;
   razorpay_payment_id?: string;
   razorpay_signature?: string;
   stripe_session_id?: string;
   subscription_id?: string;
-  topup_id?: string;
-}): Promise<{ ok: boolean; status?: string; mode?: string; credits?: number; duplicate?: boolean }> {
+}): Promise<{ ok: boolean; status?: string; mode?: string; duplicate?: boolean }> {
   return callFn("billing-verify", { method: "POST", body: JSON.stringify(input) });
 }
 

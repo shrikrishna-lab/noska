@@ -35,9 +35,9 @@ import {
   type UserAiChatRow,
 } from "@/lib/queries";
 import {
-  useBillingPlans, useTopupProducts, useAdminGrantSubscription, useUserBillingSubs,
-  useCreateOverride, useGrantTopupCredits,
-  type BillingPlanRow, type TopupProductRow,
+  useBillingPlans, useAdminGrantSubscription, useUserBillingSubs,
+  useCreateOverride,
+  type BillingPlanRow,
 } from "@/lib/billing-queries";
 import { useAuth } from "@/lib/auth";
 import { hasRole, ROLE_LABELS } from "@/lib/rbac";
@@ -2194,19 +2194,15 @@ function ActivityLog({ clerkId, pages }: { clerkId: string | undefined; pages: A
 
 function GrantBenefitsCard({ profile }: { profile: { id: string; user_id?: string | null; user_name: string | null; email: string | null; bypass_waitlist?: boolean | null } | null }) {
   const { data: plans, isLoading: plansLoading } = useBillingPlans();
-  const { data: topups, isLoading: topupsLoading } = useTopupProducts();
   const grantSub = useAdminGrantSubscription();
-  const grantCredits = useGrantTopupCredits();
   const createOverride = useCreateOverride();
   const setBypass = useSetBypassWaitlist();
 
   const [openSub, setOpenSub] = useState(false);
-  const [openCredits, setOpenCredits] = useState(false);
   const [openOverride, setOpenOverride] = useState(false);
   const [openBypass, setOpenBypass] = useState(false);
 
   const [subForm, setSubForm] = useState({ plan_id: "", status: "active", amount: "", currency: "usd" });
-  const [creditsForm, setCreditsForm] = useState({ product_id: "", quantity: "1" });
   const [overrideForm, setOverrideForm] = useState({ feature_key: "", enabled: true, limit_value: "", expires_days: "30" });
   const [bypassVal, setBypassVal] = useState(Boolean(profile?.bypass_waitlist));
 
@@ -2227,21 +2223,6 @@ function GrantBenefitsCard({ profile }: { profile: { id: string; user_id?: strin
       setOpenSub(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to grant subscription");
-    }
-  };
-
-  const handleGrantCredits = async () => {
-    try {
-      await grantCredits.mutateAsync({
-        user_id: targetUserId,
-        product_id: creditsForm.product_id,
-        quantity: Number(creditsForm.quantity),
-        reason: `Admin granted credits to ${profile.email || profile.user_name || "user"}`,
-      });
-      toast.success("Credits granted");
-      setOpenCredits(false);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to grant credits");
     }
   };
 
@@ -2294,9 +2275,8 @@ function GrantBenefitsCard({ profile }: { profile: { id: string; user_id?: strin
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {benefit("Subscription", "Grant a paid plan", CreditCard, () => setOpenSub(true), "bg-primary/5 text-primary border-primary/20")}
-          {benefit("Credits", "Add account credits", Gift, () => setOpenCredits(true), "bg-emerald-500/10 text-emerald-500 border-emerald-500/20")}
           {benefit("Override", "Feature access override", Shield, () => setOpenOverride(true), "bg-violet-500/10 text-violet-500 border-violet-500/20")}
           {benefit("Waitlist", "Skip the waitlist", Zap, () => setOpenBypass(true), "bg-amber-500/10 text-amber-500 border-amber-500/20")}
         </div>
@@ -2361,47 +2341,6 @@ function GrantBenefitsCard({ profile }: { profile: { id: string; user_id?: strin
               <Button variant="outline" size="sm" onClick={() => setOpenSub(false)}>Cancel</Button>
               <Button size="sm" onClick={handleGrantSub} disabled={grantSub.isPending || !subForm.plan_id}>
                 {grantSub.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Grant
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Grant Credits Dialog */}
-        <Dialog open={openCredits} onOpenChange={setOpenCredits}>
-          <DialogContent className="sm:max-w-[380px]">
-            <DialogHeader>
-              <DialogTitle>Grant Credits</DialogTitle>
-              <DialogDescription>Add account credits to {profile.user_name || profile.email || "this user"}.</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Product</Label>
-                <Select value={creditsForm.product_id} onValueChange={(v) => setCreditsForm((f) => ({ ...f, product_id: v }))}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Select product" /></SelectTrigger>
-                  <SelectContent>
-                    {!topupsLoading && topups && topups.length > 0 ? (
-                      (topups as TopupProductRow[]).map((t) => <SelectItem key={t.id} value={t.id}>{t.name} ({t.credits} credits)</SelectItem>)
-                    ) : (
-                      <div className="px-2 py-1.5 text-xs text-muted-foreground">No products available</div>
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Quantity</Label>
-                <Input
-                  type="number"
-                  value={creditsForm.quantity}
-                  onChange={(e) => setCreditsForm((f) => ({ ...f, quantity: e.target.value }))}
-                  placeholder="1"
-                  className="h-9"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-4">
-              <Button variant="outline" size="sm" onClick={() => setOpenCredits(false)}>Cancel</Button>
-              <Button size="sm" onClick={handleGrantCredits} disabled={grantCredits.isPending || !creditsForm.product_id}>
-                {grantCredits.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Grant
               </Button>
             </div>
           </DialogContent>

@@ -1784,6 +1784,105 @@ export async function withdrawPageInvite(inviteId: string, inviterUserId: string
   if (error) throw error;
 }
 
+type InviteRpcFn = <T>(fn: string, args?: Record<string, unknown>) => Promise<{ data: T | null; error: { message?: string } | null }>;
+
+export interface InvitePreview {
+  valid: boolean;
+  kind?: "page" | "org";
+  status: string;
+  expired?: boolean;
+  expires_at?: string;
+  target_id?: string;
+  target_name?: string;
+  role?: string;
+  inviter_name?: string;
+  email?: string | null;
+}
+
+export async function sendPageInviteByEmail(
+  pageId: string,
+  email: string,
+  role: PageInviteRole = "editor",
+): Promise<{ id: string; invite_token: string; expires_at: string; page_title: string; resent: boolean }> {
+  const rpcCall = supabase.rpc as unknown as InviteRpcFn;
+  const { data, error } = await rpcCall<{ id: string; invite_token: string; expires_at: string; page_title: string; resent: boolean }>(
+    "invite_to_page_by_email",
+    { p_page_id: pageId, p_email: email.trim(), p_role: role },
+  );
+  if (error || !data) throw new Error(error?.message || "Failed to send page invite.");
+  try {
+    await supabase.functions.invoke("invite-notify", {
+      body: {
+        kind: "page",
+        invite_token: data.invite_token,
+        recipient_email: email.trim(),
+        target_name: data.page_title,
+        role,
+      },
+    });
+  } catch {
+    // Email delivery is best-effort; the DB invite is already saved.
+  }
+  return data;
+}
+
+export async function resendPageInvite(inviteId: string): Promise<void> {
+  const rpcCall = supabase.rpc as unknown as InviteRpcFn;
+  const { data, error } = await rpcCall<{ id: string; invite_token: string; email?: string; page_title?: string }>(
+    "resend_page_invite",
+    { p_invite_id: inviteId },
+  );
+  if (error || !data) throw new Error(error?.message || "Failed to resend invite.");
+  if (data.email && data.invite_token) {
+    try {
+      await supabase.functions.invoke("invite-notify", {
+        body: {
+          kind: "page",
+          invite_token: data.invite_token,
+          recipient_email: data.email,
+          target_name: data.page_title || "Page",
+        },
+      });
+    } catch {
+      // Best-effort email resend
+    }
+  }
+}
+
+export async function revokePageInvite(inviteId: string): Promise<boolean> {
+  const rpcCall = supabase.rpc as unknown as InviteRpcFn;
+  const { data, error } = await rpcCall<boolean>("revoke_page_invite", { p_invite_id: inviteId });
+  if (error) throw new Error(error.message || "Failed to revoke invite.");
+  return Boolean(data);
+}
+
+export async function getInvitePreview(token: string, kind: "page" | "org" = "page"): Promise<InvitePreview> {
+  const rpcCall = supabase.rpc as unknown as InviteRpcFn;
+  const { data, error } = await rpcCall<InvitePreview>("get_invite_preview", { p_token: token, p_kind: kind });
+  if (error || !data) return { valid: false, status: "not_found" };
+  return data;
+}
+
+export async function acceptInviteByToken(
+  token: string,
+  kind: "page" | "org" = "page",
+): Promise<{ ok: boolean; kind: "page" | "org"; target_id: string; role?: string }> {
+  const rpcCall = supabase.rpc as unknown as InviteRpcFn;
+  const { data, error } = await rpcCall<{ ok: boolean; kind: "page" | "org"; target_id: string; role?: string }>(
+    "accept_invite_by_token",
+    { p_token: token, p_kind: kind },
+  );
+  if (error || !data) throw new Error(error?.message || "Could not accept invitation.");
+  return data;
+}
+
+export async function autoAcceptPendingInvites(): Promise<number> {
+  const rpcCall = supabase.rpc as unknown as InviteRpcFn;
+  const { data, error } = await rpcCall<number>("auto_accept_pending_invites");
+  if (error || typeof data !== "number") return 0;
+  return data;
+}
+
 /** Pages shared with `userId` — i.e. rows in `page_permissions` granting
  * them access to a page they don't own. Distinct from `fetchPages`
  * (owner-scoped) since shared pages must NOT be swept into the normal

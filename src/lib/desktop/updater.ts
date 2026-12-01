@@ -68,6 +68,12 @@ export async function checkForUpdate(options: CheckForUpdateOptions = {}): Promi
   let update: RawUpdate | null;
   try {
     update = await Promise.race([runCheck(), timeoutPromise]);
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err ?? "Update check failed.");
+    if (/404|not found|valid release json/i.test(raw)) {
+      throw new Error("No update release manifest published yet for this channel.");
+    }
+    throw err instanceof Error ? err : new Error(raw || "Update check failed.");
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }

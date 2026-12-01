@@ -902,7 +902,7 @@ export default function SupportTicketsView({ onToast }: { onToast?: (m: string) 
 
           <div className="max-w-md">
             <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-              Support Connectivity Notice
+              {error.includes("signed out") ? "Sign in to view your tickets" : "Support Connectivity Notice"}
             </h3>
             <p className="mt-1 text-xs text-neutral-600 dark:text-[#A0A4B8] leading-relaxed">
               {offline

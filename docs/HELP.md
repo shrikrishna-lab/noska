@@ -477,7 +477,7 @@ Users can create custom templates.
 
 Architecture supports future:
 - Presence indicators
-- Live cursors
+- Real-time online roster (Supabase Presence) and activity log (`audit_events`)
 - Realtime editing
 - Comments + mentions
 - Notifications

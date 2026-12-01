@@ -1122,7 +1122,6 @@ export function Dashboard() {
   useRealtimeInvalidate(["admin", "users", "count"], "user_profiles");
   useRealtimeInvalidate(["admin", "pages", "count"], "pages");
   useRealtimeInvalidate(["admin", "audit"], "audit_events");
-  useRealtimeInvalidate(["admin", "collab-sessions"], "collaboration_sessions");
   useRealtimeInvalidate(["admin", "waitlist"], "waitlist_entries");
   useRealtimeInvalidate(["admin", "campaigns"], "email_campaigns");
   useRealtimeInvalidate(["admin", "feedback"], "feedback");

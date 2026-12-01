@@ -1,7 +1,6 @@
 // POST /billing-checkout — provider-abstracted checkout (Stripe primary, Razorpay supported).
 // Plan body: { plan_slug, billing_cycle, coupon_code?, seats?, currency?, provider? }
-// Top-up body: { product_slug, currency?, provider? }
-// Server-validates plan/product, coupon, trial eligibility; server-calculates price,
+// Server-validates plan, coupon, trial eligibility; server-calculates price,
 // tax, seats. NEVER grants access — only billing-verify / webhooks activate.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit, razorpayConfigured, rzpRequest, stripeConfigured, stripeRequest, currencyForCountry, trialEligible, getTaxRate, applyTax, queueBillingEmail, billingEmailHtml } from "../_shared/billing/helpers.ts";
@@ -21,9 +20,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (!rateLimit("checkout:" + user.sub, 10)) return json(req, 429, { code: "RATE_LIMITED", message: "Too many checkout attempts. Try again shortly." });
     const body = await req.json().catch(() => ({}));
     const provider = pickProvider(body);
-    if (typeof body.product_slug === "string" && body.product_slug.trim()) {
-      return await checkoutTopup(req, user, body, provider, originOf(body));
-    }
     return await checkoutPlan(req, user, body, provider, originOf(body));
   } catch (e) {
     const { status, body } = toErrorBody(e);
@@ -326,94 +322,5 @@ async function ensureStripeCustomer(userId: string, email: string | null): Promi
     }
   } catch { /* fall back to customer_email on the session */ }
   return null;
-}
-
-// ── Top-up purchase: shared pricing, provider branch at the end ──────────
-async function checkoutTopup(req: Request, user: { sub: string; email?: string }, body: Record<string, unknown>, provider: Provider, origin: string): Promise<Response> {
-  const slug = String(body.product_slug).trim();
-  const wantCurrency = typeof body.currency === "string" && body.currency.trim() ? body.currency.trim().toUpperCase() : null;
-  const { data: profile } = await db().from("user_profiles").select("email,user_name").eq("user_id", user.sub).maybeSingle();
-  const email = user.email ?? (profile as { email?: string } | null)?.email ?? null;
-  const { data: custRows2 } = await db().from("billing_customers").select("billing_country").eq("user_id", user.sub).limit(5);
-  const country = (((custRows2 ?? []) as Array<{ billing_country?: string }>).find((r) => r.billing_country)?.billing_country) ?? null;
-
-  // Currency-aware product: exact slug, else same-credit pack in requested/country currency, else USD, else base.
-  const { data: all } = await db().from("billing_topup_products").select("*").eq("is_active", true);
-  const products = (all ?? []) as Array<{ id: string; name: string; slug: string; credits: number; price: number; currency: string; expiry_days: number }>;
-  let prod = products.find((x) => x.slug === slug) ?? null;
-  if (prod && wantCurrency && prod.currency !== wantCurrency) {
-    prod = products.find((x) => x.credits === prod!.credits && x.currency === wantCurrency) ?? prod;
-  }
-  if (!prod) return json(req, 404, { code: "PLAN_NOT_FOUND", message: "This credit pack is not available." });
-  if (!wantCurrency && country) {
-    const local = products.find((x) => x.credits === prod!.credits && x.currency === currencyForCountry(country));
-    if (local) prod = local;
-  }
-  if (!wantCurrency && !country) {
-    const usd = products.find((x) => x.credits === prod!.credits && x.currency === "USD");
-    if (usd && prod.currency !== "USD") prod = usd;
-  }
-  const taxInfo = await getTaxRate(country);
-  const { tax, total } = applyTax(Number(prod.price ?? 0), taxInfo.rate);
-
-  if (provider === "stripe") {
-    if (!stripeConfigured()) return json(req, 503, { code: "PAYMENT_PROVIDER_NOT_CONFIGURED", message: "Online payments are not configured yet. Contact support." });
-    const { data: created } = await db().from("billing_topup_purchases").insert({
-      user_id: user.sub, product_id: prod.id, credits_granted: 0, status: "pending",
-    }).select("id").single();
-    const topupId = (created as { id: string } | null)?.id ?? "";
-    const params: Record<string, string> = {
-      mode: "payment",
-      "success_url": `${origin}/billing/return?session_id={CHECKOUT_SESSION_ID}&topup_id=${topupId}`,
-      "cancel_url": `${origin}/pricing?cancelled=1`,
-      "line_items[0][price_data][currency]": prod.currency.toLowerCase(),
-      "line_items[0][price_data][unit_amount]": String(Math.round(total * (prod.currency === "JPY" ? 1 : 100))),
-      "line_items[0][price_data][product_data][name]": `Noska AI credits — ${prod.name}`,
-      "line_items[0][quantity]": "1",
-      "metadata[user_id]": user.sub,
-      "metadata[topup_id]": topupId,
-      "metadata[product_slug]": prod.slug,
-    };
-    if (email) params["customer_email"] = email;
-    const sess = await stripeRequest("POST", "/checkout/sessions", params);
-    if (!sess.ok) return json(req, 502, { code: "CHECKOUT_FAILED", message: "Could not initiate payment. Try again." });
-    const sdata = sess.data as { id: string; url: string };
-    await db().from("billing_topup_purchases").update({ provider_order_id: sdata.id }).eq("id", topupId);
-    blog("checkout_completed", { mode: "topup_stripe", session: sdata.id });
-    return json(req, 200, {
-      mode: "stripe_session", provider: "stripe", session_id: sdata.id, session_url: sdata.url,
-      amount: total, currency: prod.currency, topup_id: topupId,
-      product: { slug: prod.slug, name: prod.name, credits: prod.credits }, tax, email: email ?? undefined,
-    });
-  }
-
-  if (!razorpayConfigured()) return json(req, 503, { code: "PAYMENT_PROVIDER_NOT_CONFIGURED", message: "Online payments are not configured yet. Contact support." });
-  const amountMinor = Math.round(total * 100);
-  const receipt = `noska_topup_${prod.slug}_${Date.now().toString(36)}`;
-  const orderRes = await rzpRequest("POST", "/orders", {
-    amount: amountMinor, currency: prod.currency || "INR", receipt,
-    notes: { topup_slug: prod.slug, user_id: user.sub },
-  });
-  if (!orderRes.ok) {
-    blog("checkout_failed", { reason: "topup_order_create_failed" });
-    return json(req, 502, { code: "CHECKOUT_FAILED", message: "Could not initiate payment. Try again." });
-  }
-  const order = orderRes.data as { id: string };
-  const { data: created } = await db().from("billing_topup_purchases").insert({
-    user_id: user.sub, product_id: prod.id, provider_order_id: order.id,
-    credits_granted: 0, status: "pending",
-  }).select("id").single();
-  await db().from("billing_payments").insert({
-    user_id: user.sub, subscription_id: null, provider_order_id: order.id,
-    amount: total, currency: prod.currency || "INR", status: "pending", payment_method: "razorpay",
-  });
-  blog("checkout_completed", { mode: "topup", order_id: order.id });
-  return json(req, 200, {
-    mode: "topup", provider: "razorpay", order_id: order.id, amount: total, amount_minor: amountMinor,
-    currency: prod.currency || "INR", key_id: Deno.env.get("RAZORPAY_KEY_ID") ?? "",
-    topup_id: (created as { id: string } | null)?.id,
-    product: { slug: prod.slug, name: prod.name, credits: prod.credits },
-    tax, email: email ?? undefined,
-  });
 }
 

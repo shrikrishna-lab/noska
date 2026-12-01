@@ -15,30 +15,12 @@ export interface BillingPlan {
   metadata?: { per_seat?: boolean; custom_pricing?: boolean; tagline?: string } | null;
 }
 
-export interface TopupProduct {
-  id: string;
-  name: string;
-  slug: string;
-  credits: number;
-  price: number;
-  currency: string;
-  expiry_days: number;
-  metadata?: { tagline?: string } | null;
-}
-
 export interface EntitlementSnapshot {
   plan: { id: string; name: string; slug: string };
   features: Record<string, boolean>;
   limits: Record<string, number | null>;
   usage: Record<string, number>;
   remaining: Record<string, number>;
-  credits?: {
-    plan_credits: number | null;
-    bonus_credits: number;
-    used_credits: number;
-    remaining_credits: number | null;
-    topups: Array<{ remaining: number; expires_at: string | null }>;
-  };
   subscription: {
     id?: string;
     status: string;

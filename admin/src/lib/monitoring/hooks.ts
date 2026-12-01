@@ -249,13 +249,19 @@ export function usePerformanceMetrics() {
           out.pageviews24h = (s.topPages ?? []).reduce((sum, p) => sum + p.views, 0);
         }),
         (async () => {
-          const rows = await adminSelect("collaboration_sessions", "last_activity", { p_limit: 500 }).catch(() => null);
+          const rows = await adminSelect("audit_events", "created_at,user_id", { p_order_col: "created_at", p_order_dir: "desc", p_limit: 500 }).catch(() => null);
           if (!rows) return;
           const since = Date.now() - 300000;
-          out.realtimeConnections = rows.filter((r) => {
-            const t = new Date(String(r.last_activity ?? "")).getTime();
-            return Number.isFinite(t) && t >= since;
-          }).length;
+          const activeUsers = new Set(
+            rows
+              .filter((r) => {
+                const t = new Date(String(r.created_at ?? "")).getTime();
+                return Number.isFinite(t) && t >= since;
+              })
+              .map((r) => String(r.user_id ?? ""))
+              .filter(Boolean),
+          );
+          out.realtimeConnections = activeUsers.size;
         })(),
         (async () => {
           const rows = await adminSelect("page_versions", "created_at", { p_order_col: "created_at", p_order_dir: "desc", p_limit: 2000 }).catch(() => null);

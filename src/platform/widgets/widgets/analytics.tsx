@@ -4,7 +4,7 @@
  * metric here is derived from live page data (ctx) — never fabricated.
  */
 import React, { useMemo, useState } from "react";
-import { CheckCircle2, Sun, Quote, Copy } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { ChartPrimitive } from "../primitives/ChartPrimitive";
 import { MetricPrimitive } from "../primitives/MetricPrimitive";
 import { WidgetEmpty } from "../components/WidgetFrame";
@@ -123,51 +123,7 @@ export function ProjectDistributionDonutWidget({ size, ctx }: WidgetProps) {
 // No weather provider is connected yet — show an honest empty state instead
 // of invented conditions.
 
-export function WeatherWidget(_props: WidgetProps) {
-  return (
-    <WidgetEmpty
-      icon={<Sun size={18} className="text-amber-500" />}
-      title="Weather isn't connected"
-      hint="Connect a weather source to see live local conditions here."
-    />
-  );
-}
-
-// ── 5. Daily Quote Widget ───────────────────────────────────────────────────
-
-export function DailyQuoteWidget({ size, ctx }: WidgetProps) {
-  const [copied, setCopied] = useState(false);
-  const quote = "The secret of getting ahead is getting started. The secret of getting started is breaking complex overwhelming tasks into small manageable tasks.";
-  const author = "Mark Twain";
-
-  const handleCopy = () => {
-    navigator.clipboard?.writeText(`"${quote}" — ${author}`);
-    setCopied(true);
-    ctx.actions.onToast?.("Quote copied to clipboard!");
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <div className="flex h-full w-full flex-col justify-between p-3 select-none font-sans group">
-      <div className="flex items-center justify-between text-neutral-400 pb-1">
-        <Quote size={13} className="text-amber-500" />
-        <button onClick={handleCopy} className="opacity-0 group-hover:opacity-100 transition p-0.5 rounded text-neutral-400 hover:text-neutral-700">
-          <Copy size={11} />
-        </button>
-      </div>
-
-      <p className="text-xs text-neutral-700 dark:text-neutral-300 font-serif italic leading-relaxed my-auto line-clamp-3">
-        "{quote}"
-      </p>
-
-      <div className="text-[10.5px] font-bold text-neutral-500 dark:text-neutral-400 text-right pt-1">
-        — {author}
-      </div>
-    </div>
-  );
-}
-
-// ── 6. Quick Calculator Widget ──────────────────────────────────────────────
+// ── 4. Quick Calculator Widget ──────────────────────────────────────────────
 
 export function QuickCalculatorWidget({ size }: WidgetProps) {
   const [display, setDisplay] = useState("0");
