@@ -59,6 +59,8 @@ jobs:
           SUFFIX="${SUFFIX//[^a-zA-Z0-9]/}"
           [ -z "$SUFFIX" ] && SUFFIX="dev"
           BASE_VERSION=$(node -e "console.log(require('./src-tauri/tauri.conf.json').version.split('-')[0])")
+          MSI_PRE=$(( (${{ github.run_number }} % 65000) + 1 ))
+          BUNDLE_VERSION="${BASE_VERSION}-${MSI_PRE}"
           PREVIEW_VERSION="${BASE_VERSION}-${SUFFIX}.${{ github.run_number }}"
           node -e "
             const fs = require('fs');
@@ -69,7 +71,8 @@ jobs:
             let cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8');
             cargo = cargo.replace(/^version\s*=\s*\"[^\"]+\"/m, 'version = \"' + v + '\"');
             fs.writeFileSync('src-tauri/Cargo.toml', cargo);
-          " "$PREVIEW_VERSION"
+          " "$BUNDLE_VERSION"
+          echo "bundle_version=$BUNDLE_VERSION" >> "$GITHUB_OUTPUT"
           echo "preview_version=$PREVIEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=desktop-v$PREVIEW_VERSION" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
