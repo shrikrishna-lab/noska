@@ -35,6 +35,7 @@ import { PageIcon } from "./PageIcon";
 import { ForkedBadge } from "./share/ForkedBadge";
 import { usePageIsShared } from "../features/collab/hooks";
 import { useCalendarSync, useCalendarTopbarSetting } from "../lib/calendarSync";
+import { useSidebarCustomization } from "../features/customization/sidebarCustomization";
 
 interface TopbarProps {
   page: Page;
@@ -157,6 +158,8 @@ const Topbar = memo(function Topbar({
 
   const [visOpen, setVisOpen] = useState(false);
   const [hoveredMode, setHoveredMode] = useState<string | null>(null);
+  const { config: sidebarConfig } = useSidebarCustomization();
+  const isNotionMinimal = sidebarConfig.themePreset === "notion-minimal";
   const visibility = page.visibility || "private";
   const isOwner = !page.sharedRole;
   const sharedViaPerms = usePageIsShared(page?.id ?? null);
@@ -185,7 +188,13 @@ const Topbar = memo(function Topbar({
         : "Copy link — others will need to request access";
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-[var(--border)] bg-[var(--bg)] px-3">
+    <header
+      className={`flex h-11 shrink-0 items-center gap-1 border-b px-3 transition-colors ${
+        isNotionMinimal
+          ? "border-black/[0.07] dark:border-white/[0.07] bg-white dark:bg-[#191919]"
+          : "border-[var(--border)] bg-[var(--bg)]"
+      }`}
+    >
       <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-[var(--text-secondary)]">
         <PageIcon icon={page.icon} size={15} fallback={<span className="text-[13px] leading-none">📄</span>} />
         <div className="min-w-0 max-w-[200px] xs:max-w-[280px] sm:max-w-[380px] md:max-w-[500px]">
@@ -219,11 +228,15 @@ const Topbar = memo(function Topbar({
             transition={SPRING_TRANSITION}
             className="flex items-center gap-2 mr-3"
           >
-            {/* Apple-grade Segmented Mode Switcher */}
+            {/* Segmented Mode Switcher */}
             <motion.div
               layout
               transition={SPRING_TRANSITION}
-              className="flex items-center gap-0.5 rounded-xl bg-[var(--surface-2)]/60 dark:bg-white/[0.04] p-0.5 border border-black/[0.06] dark:border-white/[0.08] select-none relative h-7 shrink-0 shadow-2xs backdrop-blur-xs"
+              className={`flex items-center gap-0.5 p-0.5 select-none relative h-7 shrink-0 ${
+                isNotionMinimal
+                  ? "rounded-lg bg-black/[0.04] dark:bg-white/[0.05] border border-transparent"
+                  : "rounded-xl bg-[var(--surface-2)]/60 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs backdrop-blur-xs"
+              }`}
             >
               {PAGE_MODES.map(({ id, label, icon: Icon }) => {
                 const active = pageMode === id;

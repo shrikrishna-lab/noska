@@ -12,6 +12,7 @@ const TabHoverPreview = React.lazy(() => import("./TabHoverPreview"));
 import { usePresence } from "../../hooks/usePresence";
 import CollabPresenceBar from "../collab/CollabPresenceBar";
 import { HoverMarqueeText } from "../ui/HoverMarqueeText";
+import { useSidebarCustomization } from "../../features/customization/sidebarCustomization";
 
 interface WorkspaceTabBarProps {
   pages: Page[];
@@ -287,9 +288,16 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
     return m.title.toLowerCase().includes(overflowSearch.trim().toLowerCase());
   });
 
+  const { config: sidebarConfig } = useSidebarCustomization();
+  const isNotionMinimal = sidebarConfig.themePreset === "notion-minimal";
+
   return (
     <div
-      className="group/tabbar relative flex h-[44px] w-full select-none items-end border-b border-[var(--border)] bg-[var(--surface-2)] px-3 pt-3.5 overflow-hidden z-20 text-[12px] transition-colors"
+      className={`group/tabbar relative flex w-full select-none items-end border-b px-3 overflow-hidden z-20 text-[12px] transition-colors ${
+        isNotionMinimal
+          ? "h-[38px] pt-1.5 border-black/[0.08] dark:border-white/[0.07] bg-[#F7F7F5] dark:bg-[#202020]"
+          : "h-[44px] pt-3.5 border-[var(--border)] bg-[var(--surface-2)]"
+      }`}
       onWheel={handleWheel}
     >
       {/* Scrollable Tabs Container */}
