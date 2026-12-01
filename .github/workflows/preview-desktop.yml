@@ -99,7 +99,7 @@ jobs:
           VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
           VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
-        run: npx tauri build --bundles msi,nsis
+        run: npx tauri build --bundles msi,nsis --features tauri/devtools
 
       - name: Collect installers (exclude latest.json)
         shell: bash
