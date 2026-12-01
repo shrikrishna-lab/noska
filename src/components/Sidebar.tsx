@@ -107,6 +107,7 @@ import { PageIcon } from "./PageIcon";
 import { HoverMarqueeText } from "./ui/HoverMarqueeText";
 
 import type { Page } from "../lib/supabaseService";
+import { supabase } from "../lib/supabase";
 import TeamSwitcher from "./teams/TeamSwitcher";
 import { CompanySwitcher } from "./company/CompanySwitcher";
 import { JoinCompanyModal } from "./company/JoinCompanyModal";
@@ -357,12 +358,59 @@ const Sidebar = memo(function Sidebar({
     .slice(0, 5),
     [pages]);
 
-  const rootPageIds = useMemo(() => pages.filter(p => !p.parentId).map(p => p.id), [pages]);
+  const [sharedOutIds, setSharedOutIds] = useState<Set<string>>(new Set());
 
-  // Shared pages are flat from the reader's point of view — the owner owns the
-  // hierarchy, so nesting is not ours to render or reorder here.
-  const sharedRootIds = useMemo(
-    () => sharedPages.filter(p => !p.trashed && !p.hiddenFromRecents).map(p => p.id),
+  useEffect(() => {
+    let active = true;
+    const ownedIds = pages.filter(p => !p.trashed).map(p => p.id);
+    const refreshSharedOut = async () => {
+      if (ownedIds.length === 0) {
+        if (active) setSharedOutIds(new Set());
+        return;
+      }
+      try {
+        const [{ data: perms }, { data: invs }] = await Promise.all([
+          supabase.from("page_permissions").select("page_id").in("page_id", ownedIds.slice(0, 150)),
+          supabase.from("page_invites").select("page_id").in("page_id", ownedIds.slice(0, 150)).in("status", ["pending", "accepted"]),
+        ]);
+        if (!active) return;
+        const next = new Set<string>();
+        for (const r of perms ?? []) if (r?.page_id) next.add(r.page_id);
+        for (const r of invs ?? []) if (r?.page_id) next.add(r.page_id);
+        setSharedOutIds(next);
+      } catch { /* non-fatal */ }
+    };
+    void refreshSharedOut();
+    window.addEventListener("noska:shared-pages-changed", refreshSharedOut);
+    return () => {
+      active = false;
+      window.removeEventListener("noska:shared-pages-changed", refreshSharedOut);
+    };
+  }, [pages]);
+
+  // Private Documents: owned pages that are neither published to web nor shared with collaborators
+  const rootPageIds = useMemo(
+    () => pages.filter(p => !p.parentId && p.visibility !== "public" && !sharedOutIds.has(p.id)).map(p => p.id),
+    [pages, sharedOutIds],
+  );
+
+  // Owned pages shared privately (invited collaborators) vs published to web
+  const ownedPrivateShareIds = useMemo(
+    () => pages.filter(p => !p.parentId && !p.trashed && p.visibility !== "public" && sharedOutIds.has(p.id)).map(p => p.id),
+    [pages, sharedOutIds],
+  );
+  const ownedPublicWebIds = useMemo(
+    () => pages.filter(p => !p.parentId && !p.trashed && p.visibility === "public").map(p => p.id),
+    [pages],
+  );
+
+  // Incoming shared pages split into Private Shares vs Public Web
+  const incomingPrivateShareIds = useMemo(
+    () => sharedPages.filter(p => !p.trashed && !p.hiddenFromRecents && p.visibility !== "public").map(p => p.id),
+    [sharedPages],
+  );
+  const incomingPublicWebIds = useMemo(
+    () => sharedPages.filter(p => !p.trashed && !p.hiddenFromRecents && p.visibility === "public").map(p => p.id),
     [sharedPages],
   );
 
@@ -871,18 +919,21 @@ const Sidebar = memo(function Sidebar({
             </NoskaSection>
           </div>
         );
-      case "sharedSpace":
+      case "sharedSpace": {
+        const privateShareIds = [...ownedPrivateShareIds, ...incomingPrivateShareIds];
+        const publicWebIds = [...ownedPublicWebIds, ...incomingPublicWebIds];
+        const allSharedPool = [...pages, ...sharedPages];
         return (
           <div key="sharedSpace">
             <NoskaSection title="Shared Space" defaultExpanded={true}>
-              {sharedRootIds.length > 0 && (
+              {privateShareIds.length > 0 && (
                 <div className="mb-1">
                   <div className="px-2 pb-0.5 pt-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                    Shared with you
+                    Private Shares
                   </div>
                   <PageTree
-                    content={sharedRootIds}
-                    allBlocks={sharedPages}
+                    content={privateShareIds}
+                    allBlocks={allSharedPool}
                     activeId={activeId}
                     collapsedPages={collapsedPages}
                     onToggleCollapse={onToggleCollapse}
@@ -892,7 +943,26 @@ const Sidebar = memo(function Sidebar({
                     onRemoveFromRecents={onRemoveFromRecents}
                     onCopyLink={onCopyLink}
                     onToast={onToast}
-                    emptyMessage="No pages shared with you yet"
+                  />
+                </div>
+              )}
+              {publicWebIds.length > 0 && (
+                <div className="mb-1">
+                  <div className="px-2 pb-0.5 pt-1 text-[9px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+                    Public Web
+                  </div>
+                  <PageTree
+                    content={publicWebIds}
+                    allBlocks={allSharedPool}
+                    activeId={activeId}
+                    collapsedPages={collapsedPages}
+                    onToggleCollapse={onToggleCollapse}
+                    onSelect={onSelect}
+                    onPatchPage={onPatchPage}
+                    onRenamePage={onRenamePage}
+                    onRemoveFromRecents={onRemoveFromRecents}
+                    onCopyLink={onCopyLink}
+                    onToast={onToast}
                   />
                 </div>
               )}
@@ -916,6 +986,7 @@ const Sidebar = memo(function Sidebar({
             </NoskaSection>
           </div>
         );
+      }
       case "intelligence":
         return (
           <div key="intelligence">

@@ -56,7 +56,7 @@ import {
   Quote, MessageSquare, Clipboard, MoreHorizontal, Image, Link, Table2, Columns3, Edit3, Database, Plus,
   Search, X, GripVertical, Maximize2, Mic, Loader2, Play, Bold, Italic, Underline, SlidersHorizontal, Highlighter,
   Smile, MessageCircle, Settings2, Sparkles, Code, Star, Heart, ThumbsUp, Flag, Bell, Bookmark, Lightbulb,
-  Target, Zap, Check, Clock, AlertCircle, HelpCircle, Info, Calendar, Hash, FileDown, Upload, Globe, BarChart3, History, Move, Eye, FileEdit, Palette, Trash2, ExternalLink, Menu
+  Target, Zap, Check, Clock, AlertCircle, HelpCircle, Info, Calendar, Hash, FileDown, Upload, Globe, BarChart3, History, Move, Eye, FileEdit, Palette, Trash2, ExternalLink, Menu, Users
 } from "lucide-react";
 import { AnimatedSparkle } from "./ui/icons";
 import { IconButton, FloatingMenu, useOutsideDismiss, TextArea } from "./ui";
@@ -1143,18 +1143,20 @@ export default function Editor({
               read-only is a permission outcome and must not be dressed up as
               a lock, so the two badges stay mutually exclusive. */}
           {page.isLocked && (
-            <span className="flex items-center gap-1 rounded-md bg-[var(--danger)]/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--danger)] shrink-0">
-              🔒 Locked
+            <span className="inline-flex items-center gap-1 rounded-md bg-red-500/10 border border-red-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400 shrink-0">
+              Locked
             </span>
           )}
           {!page.isLocked && effectiveReadOnly && (
-            <span className="flex items-center gap-1 rounded-md bg-[var(--accent)]/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--accent)] shrink-0">
-              👁 View only
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/[0.06] dark:bg-white/[0.09] border border-slate-900/10 dark:border-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200 shrink-0">
+              <Eye size={11} className="opacity-80" />
+              <span>View only</span>
             </span>
           )}
           {page.sharedRole && (
-            <span className="flex items-center gap-1 rounded-md bg-[var(--accent)]/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--accent)] shrink-0" title="Shared with you — you are not the owner of this page">
-              🤝 Shared {page.sharedRole === "editor" ? "· can edit" : page.sharedRole === "commenter" ? "· can comment" : "· view only"}
+            <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/10 dark:bg-blue-400/10 border border-blue-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300 shrink-0" title="Shared with you — you are not the owner of this page">
+              <Users size={11} className="opacity-85" />
+              <span>Shared {page.sharedRole === "editor" ? "· can edit" : page.sharedRole === "commenter" ? "· can comment" : "· view only"}</span>
             </span>
           )}
         </div>

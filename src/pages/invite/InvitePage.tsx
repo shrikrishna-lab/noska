@@ -95,10 +95,7 @@ export function InvitePage() {
         await authenticateWithRedirect({ strategy, redirectUrl, redirectUrlComplete: `${appOrigin}/login` });
         return;
       }
-      await clerk.redirectToSignIn({
-        signInForceRedirectUrl: `${appOrigin}/login`,
-        signInFallbackRedirectUrl: `${appOrigin}/login`,
-      });
+      throw new Error("Could not start OAuth sign-in. Please try again.");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to sign up. Please try again.");
       setLoadingProvider(null);

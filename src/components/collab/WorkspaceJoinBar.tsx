@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { realtimeCollab } from '../../lib/realtimeCollab';
 import { fetchPageCollaborators } from '../../lib/share/access';
-import { Lock, Radio, Users } from 'lucide-react';
+import { Lock, Users, ScrollText } from 'lucide-react';
+import PageActivityLogModal from './PageActivityLogModal';
 
 interface WorkspaceJoinBarProps {
   onOpenSettings?: () => void;
@@ -136,136 +137,84 @@ export default function WorkspaceJoinBar({
       ? `invitee-${joined}-${peersOnline}`
       : `owner-${joined}-${peersOnline}-${isPageShared}`;
 
+  const [logOpen, setLogOpen] = useState(false);
+
   return (
-    <motion.button
-      layout
-      transition={SPRING_PILL}
-      onClick={handleToggle}
-      whileHover={{ scale: 1.03, y: -0.5 }}
-      whileTap={{ scale: 0.94 }}
-      animate={
-        isPrivate && shakeKey > 0
-          ? { x: [0, -5, 5, -4, 4, -2, 2, 0] }
-          : { x: 0 }
-      }
-      className={`group relative overflow-hidden flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs shadow-2xs select-none cursor-pointer transition-colors duration-200 ${
-        isPrivate
-          ? "border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] text-slate-400 dark:text-slate-500 hover:border-black/15 dark:hover:border-white/15 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
-          : isInvitee
-            ? "bg-blue-500/[0.06] dark:bg-blue-400/[0.09] border-blue-500/20 dark:border-blue-400/25 text-blue-700 dark:text-blue-300 hover:bg-blue-500/[0.12] dark:hover:bg-blue-400/[0.15] shadow-[0_2px_10px_-2px_rgba(59,130,246,0.15)]"
-            : joined
-              ? "bg-emerald-500/[0.07] dark:bg-emerald-400/[0.09] border-emerald-500/25 dark:border-emerald-400/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/[0.12] dark:hover:bg-emerald-400/[0.14] shadow-[0_2px_12px_-2px_rgba(16,185,129,0.2)]"
-              : "bg-black/[0.025] dark:bg-white/[0.03] border-black/[0.06] dark:border-white/[0.08] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
-      }`}
-      title={tooltip}
-    >
-      {/* Shockwave expanding ring on toggle */}
-      <AnimatePresence>
-        {shockwaveKey > 0 && (
-          <motion.span
-            key={`shockwave-${shockwaveKey}`}
-            initial={{ scale: 0.3, opacity: 0.8 }}
-            animate={{ scale: 2.4, opacity: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-            className={`absolute inset-0 rounded-full pointer-events-none ${
-              joined ? "bg-emerald-400/30" : "bg-slate-400/20"
-            }`}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Signal Status Indicator */}
-      <div className="relative flex h-2.5 w-2.5 items-center justify-center shrink-0">
+    <div className="flex items-center gap-1.5">
+      <motion.button
+        type="button"
+        layout
+        transition={SPRING_PILL}
+        onClick={handleToggle}
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.96 }}
+        animate={
+          isPrivate && shakeKey > 0
+            ? { x: [0, -5, 5, -4, 4, -2, 2, 0] }
+            : { x: 0 }
+        }
+        className={`group relative overflow-hidden flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11.5px] select-none cursor-pointer transition-colors duration-150 ${
+          isPrivate
+            ? "border-black/[0.07] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200"
+            : isInvitee
+              ? "bg-blue-500/[0.08] border-blue-500/20 text-blue-700 dark:text-blue-300 hover:bg-blue-500/[0.13]"
+              : joined
+                ? "bg-emerald-500/[0.08] border-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/[0.13]"
+                : "border-black/[0.07] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
+        }`}
+        title={tooltip}
+      >
+        <span
+          className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+            isPrivate
+              ? "bg-neutral-400"
+              : isInvitee
+                ? "bg-blue-500"
+                : joined
+                  ? "bg-emerald-500"
+                  : "bg-neutral-400"
+          }`}
+        />
         {isPrivate ? (
-          <motion.div
-            key="lock-icon"
-            initial={{ scale: 0.7, opacity: 0, rotate: -20 }}
-            animate={{ scale: 1, opacity: 0.8, rotate: 0 }}
-            transition={SPRING_PILL}
-          >
-            <Lock size={11} className="text-slate-400 dark:text-slate-500" />
-          </motion.div>
-        ) : joined || (isInvitee && peersOnline > 0) ? (
-          <>
-            {/* Smooth Breathing Aura */}
-            <motion.span
-              animate={{
-                scale: [1, 1.8, 2.3],
-                opacity: [0.65, 0.3, 0],
-              }}
-              transition={{
-                duration: 2,
-                repeat: Infinity,
-                ease: "easeOut",
-              }}
-              className={`absolute inline-flex h-full w-full rounded-full ${
-                isInvitee ? "bg-blue-500" : "bg-emerald-500"
-              }`}
-            />
-            {/* Core glowing dot */}
-            <motion.span
-              layoutId="collab-dot-core"
-              transition={SPRING_PILL}
-              className={`relative inline-flex rounded-full h-2 w-2 shadow-xs ${
-                isInvitee
-                  ? "bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]"
-                  : "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
-              }`}
-            />
-          </>
+          <Lock size={11} className="opacity-70 shrink-0" />
         ) : (
-          <motion.span
-            layoutId="collab-dot-core"
-            transition={SPRING_PILL}
-            className="relative inline-flex rounded-full h-2 w-2 bg-slate-400 dark:bg-slate-500 opacity-60"
-          />
+          <Users size={11} className="opacity-75 shrink-0" />
         )}
-      </div>
+        <span className="font-medium tracking-tight whitespace-nowrap">
+          {isPrivate
+            ? "Only you"
+            : isInvitee
+              ? `Shared${liveLabel ? ` · ${liveLabel}` : ""}`
+              : peersOnline > 0
+                ? `Collab · ${peersOnline} online`
+                : isPageShared
+                  ? `Collab${joined ? " · live" : ""}${collaboratorCount ? ` · ${collaboratorCount}` : ""}`
+                  : joined
+                    ? "Collab · live"
+                    : "Collab"}
+        </span>
+      </motion.button>
 
-      {/* Dynamic Animated Label Morph */}
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={statusKey}
-          initial={{ opacity: 0, y: -7, filter: "blur(2px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: 7, filter: "blur(2px)" }}
-          transition={{ type: "spring", stiffness: 500, damping: 32 }}
-          className="font-medium text-[11.5px] tracking-tight whitespace-nowrap flex items-center gap-1.5"
+      {pageId && !isPrivate && (
+        <button
+          type="button"
+          onClick={() => setLogOpen(true)}
+          title="Activity & Access Log"
+          aria-label="Open activity and access log"
+          className="grid h-7 w-7 place-items-center rounded-lg border border-black/[0.07] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-white/[0.08] transition cursor-pointer"
         >
-          {isPrivate ? (
-            <span>Only you · Share to collaborate</span>
-          ) : isInvitee ? (
-            <>
-              <span>Shared</span>
-              {liveLabel && (
-                <span className="font-normal opacity-75 text-[10.5px]">· {liveLabel}</span>
-              )}
-            </>
-          ) : peersOnline > 0 ? (
-            <>
-              <Users size={11} className="opacity-75 shrink-0" />
-              <span>Collab · {peersOnline} online</span>
-            </>
-          ) : isPageShared ? (
-            <>
-              {joined
-                ? <Radio size={11} className="opacity-75 shrink-0 animate-pulse" />
-                : <Users size={11} className="opacity-75 shrink-0" />}
-              <span>Collab{joined ? " · live" : ""}</span>
-              {collaboratorCount !== null && collaboratorCount > 0 && (
-                <span className="font-normal opacity-75 text-[10.5px]">
-                  · {collaboratorCount} other{collaboratorCount > 1 ? "s" : ""}
-                </span>
-              )}
-            </>
-          ) : joined ? (
-            <span>Collab · on</span>
-          ) : (
-            <span>Collab</span>
-          )}
-        </motion.span>
-      </AnimatePresence>
-    </motion.button>
+          <ScrollText size={13} />
+        </button>
+      )}
+
+      {logOpen && pageId && (
+        <PageActivityLogModal
+          pageId={pageId}
+          isOwner={!sharedRole}
+          onClose={() => setLogOpen(false)}
+          onToast={onToast}
+        />
+      )}
+    </div>
   );
 }

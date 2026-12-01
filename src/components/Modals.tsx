@@ -2050,6 +2050,37 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
   const [searched, setSearched] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserSearchResult | null>(null);
+  const [publishStats, setPublishStats] = useState<{ views: number; forks: number; forkers: Array<{ user_name: string; created_at: string }> }>({ views: 0, forks: 0, forkers: [] });
+
+  React.useEffect(() => {
+    if (tab !== "publish" || !page?.id) return;
+    let active = true;
+    import("../lib/supabase").then(async ({ supabase }) => {
+      try {
+        const sb = supabase as unknown as { from(t: string): any };
+        const { data } = await sb
+          .from("collab_activity")
+          .select("action,user_name,created_at")
+          .eq("page_id", page.id)
+          .in("action", ["view", "fork", "viewed", "forked"])
+          .order("created_at", { ascending: false })
+          .limit(200);
+        if (!active || !Array.isArray(data)) return;
+        const rows = data as Array<{ action?: string; user_name?: string; created_at?: string }>;
+        const views = rows.filter((r) => /view/.test(String(r.action))).length;
+        const forkRows = rows.filter((r) => /fork/.test(String(r.action)));
+        setPublishStats({
+          views,
+          forks: forkRows.length,
+          forkers: forkRows.slice(0, 5).map((r) => ({
+            user_name: String(r.user_name || "Workspace user"),
+            created_at: String(r.created_at || new Date().toISOString()),
+          })),
+        });
+      } catch { /* non-fatal */ }
+    });
+    return () => { active = false; };
+  }, [tab, page?.id]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -2841,51 +2872,144 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
             </div>
           </div>
         ) : (
-          <div className="mt-6 p-6 space-y-4 text-center rounded-2xl bg-neutral-50/50 dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/10">
-            <div className="h-12 w-12 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-[#a8824b] flex items-center justify-center mx-auto shadow-2xs">
-              <Globe size={22} />
+          <div className="mt-5 p-5 space-y-4 rounded-2xl bg-neutral-50/50 dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/10">
+            <div className="flex items-start gap-3">
+              <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border ${page.visibility === "public" ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400" : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/40 text-[#a8824b]"}`}>
+                <Globe size={19} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-neutral-900 dark:text-white">
+                  {page.visibility === "public" ? "Published to Web" : "Publish this page to the web"}
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 leading-relaxed">
+                  {page.visibility === "public"
+                    ? "Live on the web. Manage reader permissions, forks, and popularity below."
+                    : "Anyone signed in will be able to read and explore this page."}
+                </p>
+              </div>
             </div>
-            <div>
-              <div className="text-sm font-semibold text-neutral-900 dark:text-white">Publish this page to the web</div>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-xs mx-auto leading-relaxed">
-                Anyone signed in will be able to read and explore this page. They cannot edit it.
-              </p>
-            </div>
+
             {page.visibility === "public" && (
-              <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                This page is already published.
-              </p>
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
+                    <div className="text-[10.5px] font-medium uppercase tracking-wider text-neutral-400">Views</div>
+                    <div className="mt-1 text-xl font-bold text-neutral-900 dark:text-white tabular-nums">{publishStats.views}</div>
+                  </div>
+                  <div className="rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] p-3">
+                    <div className="text-[10.5px] font-medium uppercase tracking-wider text-neutral-400">Forks</div>
+                    <div className="mt-1 text-xl font-bold text-neutral-900 dark:text-white tabular-nums">{publishStats.forks}</div>
+                  </div>
+                </div>
+
+                {publishStats.forkers.length > 0 && (
+                  <div className="rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] p-3 space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-neutral-400">Recent Forks</div>
+                    {publishStats.forkers.map((f, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-neutral-800 dark:text-neutral-200">{f.user_name}</span>
+                        <span className="text-[10.5px] text-neutral-400">{new Date(f.created_at).toLocaleDateString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between rounded-xl border border-black/[0.06] dark:border-white/10 bg-white dark:bg-white/[0.03] px-3 py-2.5 text-xs">
+                  <div>
+                    <div className="font-medium text-neutral-900 dark:text-white">Allow readers to fork</div>
+                    <div className="text-[11px] text-neutral-500">Readers can duplicate a copy into their workspace</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={accessBusy || locked}
+                    onClick={async () => {
+                      const nextMode: LinkAccess = linkAccess === "fork" ? "view" : "fork";
+                      setAccessBusy(true);
+                      try {
+                        const { supabase } = await import("../lib/supabase");
+                        const { error } = await supabase.from("pages").update({ link_access: nextMode } as never).eq("id", page.id);
+                        if (error) throw new Error(error.message);
+                        setLinkAccess(nextMode);
+                        onToast?.(nextMode === "fork" ? "Forking enabled for readers" : "Switched to read-only");
+                      } catch (err) {
+                        setAccessError(err instanceof Error ? err.message : "Could not update fork setting.");
+                      } finally {
+                        setAccessBusy(false);
+                      }
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      linkAccess === "fork"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                        : "bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300"
+                    }`}
+                  >
+                    {linkAccess === "fork" ? "Forking On" : "View Only"}
+                  </button>
+                </div>
+              </>
             )}
-            <button
-              onClick={async () => {
-                if (locked) return;
-                setAccessBusy(true);
-                setAccessError(null);
-                try {
-                  const { supabase } = await import("../lib/supabase");
-                  const { error } = await supabase
-                    .from("pages")
-                    .update({ visibility: "public" } as never)
-                    .eq("id", page.id);
-                  if (error) throw new Error(error.message);
-                  // Mirror it locally: the fork option is gated on published
-                  // state, so a stale `page.visibility` would leave the owner
-                  // staring at "publish first" after they just published.
-                  onVisibilityChange?.(page.id, "public");
-                  onToast?.("Page published to web");
-                } catch (err) {
-                  setAccessError(err instanceof Error ? err.message : "Could not publish this page.");
-                } finally {
-                  setAccessBusy(false);
-                }
-                copyLink();
-              }}
-              disabled={accessBusy || locked}
-              className="w-full py-2.5 rounded-xl bg-[#E3CFB3] hover:bg-[#d8c2a2] text-neutral-900 text-xs font-semibold shadow-2xs flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-60"
-            >
-              <Globe size={14} />
-              <span>Publish to web & Copy URL</span>
-            </button>
+
+            <div className="flex gap-2">
+              <button
+                onClick={async () => {
+                  if (locked) return;
+                  if (page.visibility === "public") {
+                    copyLink();
+                    return;
+                  }
+                  setAccessBusy(true);
+                  setAccessError(null);
+                  try {
+                    const { supabase } = await import("../lib/supabase");
+                    const { error } = await supabase
+                      .from("pages")
+                      .update({ visibility: "public" } as never)
+                      .eq("id", page.id);
+                    if (error) throw new Error(error.message);
+                    onVisibilityChange?.(page.id, "public");
+                    window.dispatchEvent(new CustomEvent("noska:shared-pages-changed"));
+                    onToast?.("Page published to web");
+                    copyLink();
+                  } catch (err) {
+                    setAccessError(err instanceof Error ? err.message : "Could not publish this page.");
+                  } finally {
+                    setAccessBusy(false);
+                  }
+                }}
+                disabled={accessBusy || locked}
+                className="flex-1 py-2.5 rounded-xl bg-[#E3CFB3] hover:bg-[#d8c2a2] text-neutral-900 text-xs font-semibold shadow-2xs flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer disabled:opacity-60"
+              >
+                <Globe size={14} />
+                <span>{page.visibility === "public" ? "Copy Public URL" : "Publish to web & Copy URL"}</span>
+              </button>
+              {page.visibility === "public" && (
+                <button
+                  onClick={async () => {
+                    if (locked) return;
+                    setAccessBusy(true);
+                    try {
+                      const { supabase } = await import("../lib/supabase");
+                      const { error } = await supabase
+                        .from("pages")
+                        .update({ visibility: "private" } as never)
+                        .eq("id", page.id);
+                      if (error) throw new Error(error.message);
+                      onVisibilityChange?.(page.id, "private");
+                      window.dispatchEvent(new CustomEvent("noska:shared-pages-changed"));
+                      onToast?.("Unpublished from web");
+                    } catch (err) {
+                      setAccessError(err instanceof Error ? err.message : "Could not unpublish.");
+                    } finally {
+                      setAccessBusy(false);
+                    }
+                  }}
+                  disabled={accessBusy || locked}
+                  className="px-4 py-2.5 rounded-xl border border-red-500/25 bg-red-500/5 hover:bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+                >
+                  Unpublish
+                </button>
+              )}
+            </div>
           </div>
         )}
       </motion.div>
