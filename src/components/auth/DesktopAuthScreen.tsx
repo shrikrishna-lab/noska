@@ -21,6 +21,7 @@ import {
 } from "../../lib/desktop/browserAuth";
 import { devSignInLocal, isDevBypassAvailable } from "../../lib/devAuth";
 import { openExternal } from "../../lib/desktop/links";
+import AsciiBrushField from "./AsciiBrushField";
 
 const TERMS_URL = "https://www.noska.me/terms";
 const PRIVACY_URL = "https://www.noska.me/privacy";
@@ -190,6 +191,16 @@ export default function DesktopAuthScreen() {
 
   return (
     <div className="relative min-h-screen flex items-center justify-center bg-[#f4f5f7] px-6 select-none overflow-hidden">
+      {/* Interactive ASCII brushfield background */}
+      <AsciiBrushField
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        ink="#475569"
+        opacity={0.38}
+        font={{ fontSize: "13px", letterSpacing: "0.04em", lineHeight: "1.15em" }}
+        brush={{ radius: 56, strength: 0.55, fade: 0.42 }}
+        idle={{ on: true, radius: 72, strength: 0.34, speed: 1 }}
+      />
+
       {/* Architectural diagonal hairlines (inspired by clean geometric grid) */}
       <svg
         aria-hidden
