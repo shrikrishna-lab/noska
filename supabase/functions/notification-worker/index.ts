@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { allowedPushEndpoint, authorizedWorker } from "../_shared/notifications/security.ts";
+import { renderEmailShell, escEmail } from "../_shared/email/system.ts";
 
 interface Delivery {
   id: string;
@@ -106,12 +107,17 @@ Deno.serve(async (request: Request) => {
                 to: [recipientEmail],
                 subject: title,
                 text: `${title}\n\n${body}\n\nOpen in Noska: ${targetUrl}`,
-                html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111;background:#fff;">
-  <p style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#737373;margin:0 0 12px;">Noska</p>
-  <h2 style="font-size:18px;font-weight:600;margin:0 0 8px;">${escapeHtml(title)}</h2>
-  <p style="font-size:14px;line-height:1.55;color:#404040;margin:0 0 20px;">${escapeHtml(body)}</p>
-  <a href="${escapeHtml(targetUrl)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#111;color:#fff;text-decoration:none;font-size:13px;font-weight:500;">Open in Noska</a>
-</div>`,
+                html: renderEmailShell({
+                  preview: body,
+                  eyebrow: "Notification",
+                  headline: title,
+                  bodyHtml: `<p style="margin:0 0 14px 0;">${escEmail(body)}</p>`,
+                  ctaLabel: "Open in Noska",
+                  ctaUrl: targetUrl,
+                  footerReason: "You're receiving this notification from your Noska workspace.",
+                  footerLinkLabel: "Manage notifications",
+                  footerLinkUrl: `${appOrigin}/settings`,
+                }),
               }),
             });
             if (!emailRes.ok) {

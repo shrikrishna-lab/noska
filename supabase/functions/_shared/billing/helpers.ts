@@ -146,6 +146,8 @@ export async function webhookSignatureValid(rawBody: string, signature: string):
   return timingSafeEqual(expected, signature);
 }
 
+import { renderEmailShell, renderDataRows, renderLineItems, escEmail, type LineItemRow, type DataRowItem } from "../email/system.ts";
+
 // ── Billing emails (§43): fire-and-forget integration with the existing
 // email_queue (consumed by trigger/jobs/email-queue). Never blocks transactions. ──
 export function queueBillingEmail(to: string | null | undefined, subject: string, html: string): void {
@@ -157,8 +159,37 @@ export function queueBillingEmail(to: string | null | undefined, subject: string
   } catch { /* email must never break billing */ }
 }
 
-export function billingEmailHtml(title: string, lines: string[]): string {
-  return `<div style="font-family:sans-serif;max-width:560px"><h2>${title}</h2>${lines.map((l) => `<p>${l}</p>`).join("")}<p style="color:#888;font-size:12px">Noska billing notification. Manage your subscription in Settings → Billing.</p></div>`;
+export interface BillingEmailOptions {
+  items?: LineItemRow[];
+  total?: string;
+  paymentMethod?: string;
+  nextBillingDate?: string;
+  rows?: DataRowItem[];
+  ctaLabel?: string;
+  ctaUrl?: string;
+}
+
+export function billingEmailHtml(title: string, lines: string[], opts?: BillingEmailOptions): string {
+  const paragraphs = lines.map((l) => `<p style="margin:0 0 12px 0;">${escEmail(l)}</p>`).join("");
+  const rows: DataRowItem[] = [...(opts?.rows ?? [])];
+  if (opts?.paymentMethod) rows.push({ label: "Payment method", value: opts.paymentMethod });
+  if (opts?.nextBillingDate) rows.push({ label: "Next billing date", value: opts.nextBillingDate });
+  const rowsHtml = rows.length > 0 ? renderDataRows(rows) : "";
+  const itemsHtml = opts?.items && opts.items.length > 0 && opts.total
+    ? renderLineItems(opts.items, opts.total)
+    : "";
+
+  return renderEmailShell({
+    preview: `${title} — Noska billing`,
+    eyebrow: "Billing",
+    headline: title,
+    bodyHtml: `${paragraphs}${itemsHtml}${rowsHtml}`,
+    ctaLabel: opts?.ctaLabel ?? "Manage subscription",
+    ctaUrl: opts?.ctaUrl ?? "https://www.noska.me/settings?tab=billing",
+    footerReason: "You're receiving this billing notice for your Noska subscription.",
+    footerLinkLabel: "Manage billing",
+    footerLinkUrl: "https://www.noska.me/settings?tab=billing",
+  });
 }
 // ── Subscription state machine (mirrors billing_transition RPC) ──────────
 const TRANSITIONS: Record<string, string[]> = {

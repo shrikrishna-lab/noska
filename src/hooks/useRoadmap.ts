@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabaseAnon } from '../lib/supabase';
+import { renderEmailShell, escEmail } from '../../supabase/functions/_shared/email/system';
 
 export interface RoadmapItem {
   id: string;
@@ -89,7 +90,18 @@ export function useRoadmap() {
         .insert({
           recipient: data.email,
           subject: 'We received your feature request!',
-          html_content: `<p>Hi ${data.user_name},</p><p>Thank you for your feature suggestion! Our team will review it and consider it for our roadmap.</p><p>Your idea:</p><blockquote>${data.message}</blockquote><p>— The Noska Team</p>`,
+          html_content: renderEmailShell({
+            preview: 'Your feature request has been received.',
+            eyebrow: 'Roadmap',
+            headline: 'Feature request received',
+            bodyHtml: `<p style="margin:0 0 14px 0;">Hi ${escEmail(data.user_name)}, thank you for sharing your suggestion. Our product team reviews every request for the roadmap.</p>
+              <div class="noska-surface-alt" style="margin:16px 0;padding:14px 16px;border-left:3px solid #111110;background-color:#faf9f5;border-radius:0 10px 10px 0;font-size:14px;line-height:1.6;">
+                ${escEmail(data.message)}
+              </div>`,
+            ctaLabel: 'View roadmap',
+            ctaUrl: 'https://www.noska.me/roadmap',
+            footerReason: 'You submitted a feature request on the Noska roadmap.',
+          }),
           status: 'pending',
         } as never);
 
@@ -129,7 +141,15 @@ export function useRoadmap() {
         .insert({
           recipient: email,
           subject: 'You\'re subscribed to Noska updates!',
-          html_content: `<p>Hi ${displayName},</p><p>You've subscribed to receive updates about new Noska features and releases. We'll keep you posted on everything new and exciting.</p><p>— The Noska Team</p>`,
+          html_content: renderEmailShell({
+            preview: 'Subscribed to Noska product updates.',
+            eyebrow: 'Updates',
+            headline: 'You are subscribed to Noska updates',
+            bodyHtml: `<p style="margin:0 0 14px 0;">Hi ${escEmail(displayName)}, you will receive release notes and roadmap updates from Noska.</p>`,
+            ctaLabel: 'Explore roadmap',
+            ctaUrl: 'https://www.noska.me/roadmap',
+            footerReason: 'You subscribed from the Noska roadmap page.',
+          }),
           status: 'pending',
         } as never);
 

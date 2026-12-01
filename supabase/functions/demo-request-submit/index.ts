@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "jsr:@supabase/supabase-js"
+import { renderEmailShell, renderDataRows } from "../_shared/email/system.ts"
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
@@ -21,18 +22,23 @@ const corsHeaders = {
 async function sendNotification(name: string, email: string, company: string, employees: string, message: string | null) {
   if (!RESEND_API_KEY) return
 
-  const html = `<div style="font-family: system-ui, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px;">
-    <h2 style="margin-top: 0; color: #7c3aed;">New Demo Request</h2>
-    <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
-      <tr><td style="padding: 8px 0; color: #6b7280;">Name</td><td style="padding: 8px 0;"><strong>${name}</strong></td></tr>
-      <tr><td style="padding: 8px 0; color: #6b7280;">Email</td><td style="padding: 8px 0;"><strong>${email}</strong></td></tr>
-      <tr><td style="padding: 8px 0; color: #6b7280;">Company</td><td style="padding: 8px 0;"><strong>${company}</strong></td></tr>
-      <tr><td style="padding: 8px 0; color: #6b7280;">Size</td><td style="padding: 8px 0;"><strong>${employees} employees</strong></td></tr>
-      ${message ? `<tr><td style="padding: 8px 0; color: #6b7280;">Message</td><td style="padding: 8px 0;"><strong>${message}</strong></td></tr>` : ""}
-    </table>
-    <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-    <p style="color: #6b7280; font-size: 13px;">View in admin: <a href="https://noska.me/control/demo-requests" style="color: #7c3aed;">noska.me/control/demo-requests</a></p>
-  </div>`
+  const rows = [
+    { label: "Name", value: name },
+    { label: "Email", value: email },
+    { label: "Company", value: company },
+    { label: "Team size", value: `${employees} employees` },
+    ...(message ? [{ label: "Message", value: message }] : []),
+  ]
+  const html = renderEmailShell({
+    preview: `Demo request from ${name} (${company})`,
+    eyebrow: "Demo request",
+    headline: `New demo request from ${company}`,
+    bodyHtml: renderDataRows(rows),
+    ctaLabel: "View in admin",
+    ctaUrl: "https://www.noska.me/control/demo-requests",
+    footerReason: "Internal admin alert for incoming demo requests.",
+  })
+  const text = `New demo request\nName: ${name}\nEmail: ${email}\nCompany: ${company}\nSize: ${employees}\n${message ? `Message: ${message}\n` : ""}\nView: https://www.noska.me/control/demo-requests`
 
   try {
     await fetch("https://api.resend.com/emails", {
@@ -46,6 +52,7 @@ async function sendNotification(name: string, email: string, company: string, em
         to: NOTIFY_EMAIL,
         subject: `Demo Request: ${name} from ${company}`,
         html,
+        text,
       }),
     })
   } catch {}

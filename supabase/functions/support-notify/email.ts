@@ -3,6 +3,8 @@
  * from the web test suite by importing this file directly).
  */
 
+import { renderEmailShell, renderDataRows, escEmail } from "../_shared/email/system.ts";
+
 export interface TicketConfirmDetails {
   ticket_number: string;
   user_name: string;
@@ -17,42 +19,29 @@ export interface AdminReplyDetails {
   reply_excerpt: string;
 }
 
-function esc(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function shell(title: string, body: string): string {
-  return `<div style="font-family: system-ui, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
-    <h2 style="margin-top: 0; color: #17161b;">${title}</h2>
-    ${body}
-    <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-    <p style="color: #6b7280; font-size: 12px;">Noska Help Desk — replies to this email are not monitored. Reply inside your ticket thread instead.</p>
-  </div>`;
-}
-
 export function buildTicketConfirmEmail(t: TicketConfirmDetails): {
   subject: string;
   html: string;
   text: string;
 } {
   const subject = `Your Noska support ticket ${t.ticket_number} is queued`;
-  const html = shell(
-    `Ticket ${esc(t.ticket_number)} received`,
-    `<p>Hey ${esc(t.user_name)},</p>
-    <p>We've queued your request and the support team will pick it up shortly (usually within 4–24 hours).</p>
-    <p style="margin: 20px 0; padding: 12px 16px; background: #f7f5f1; border-radius: 8px;">
-      <strong>Subject:</strong> ${esc(t.subject)}<br />
-      <strong>Reference:</strong> <code>${esc(t.ticket_number)}</code>
-    </p>
-    <p>You can track progress any time with your ticket number and this email address.</p>`
-  );
+  const html = renderEmailShell({
+    preview: `Ticket ${t.ticket_number} received`,
+    eyebrow: "Support",
+    headline: `Ticket ${t.ticket_number} received`,
+    bodyHtml: `<p style="margin:0 0 14px 0;">Hi ${escEmail(t.user_name)}, we've queued your request and our support team will reply shortly.</p>
+      ${renderDataRows([
+        { label: "Reference", value: t.ticket_number },
+        { label: "Subject", value: t.subject },
+        { label: "Typical response", value: "4-24 hours" },
+      ])}`,
+    ctaLabel: "Track ticket",
+    ctaUrl: `https://www.noska.me/support?ticket=${encodeURIComponent(t.ticket_number)}`,
+    footerReason: "Noska Help Desk — replies to this email are not monitored. Reply inside your ticket thread.",
+  });
   const text =
-    `Hey ${t.user_name},\n\nWe've queued your Noska support request (${t.ticket_number}, "${t.subject}"). ` +
-    `The support team will pick it up shortly (usually within 4–24 hours).\n\n` +
+    `Hi ${t.user_name},\n\nWe've queued your Noska support request (${t.ticket_number}, "${t.subject}"). ` +
+    `The support team will pick it up shortly (usually within 4-24 hours).\n\n` +
     `— Noska Help Desk`;
   return { subject, html, text };
 }
@@ -63,15 +52,25 @@ export function buildAdminReplyEmail(t: AdminReplyDetails): {
   text: string;
 } {
   const subject = `Support replied to your ticket ${t.ticket_number}`;
-  const html = shell(
-    `New reply on ${esc(t.ticket_number)}`,
-    `<p>Hey ${esc(t.user_name)},</p>
-    <p><strong>${esc(t.admin_name)}</strong> from support replied to "${esc(t.subject)}":</p>
-    <blockquote style="margin: 16px 0; padding: 12px 16px; border-left: 3px solid #17161b; background: #f7f5f1; border-radius: 0 8px 8px 0;">${esc(t.reply_excerpt)}</blockquote>
-    <p>Open your ticket thread to read the full reply and respond.</p>`
-  );
+  const html = renderEmailShell({
+    preview: `${t.admin_name} replied on ${t.ticket_number}`,
+    eyebrow: "Support reply",
+    headline: `New reply on ${t.ticket_number}`,
+    bodyHtml: `<p style="margin:0 0 14px 0;">Hi ${escEmail(t.user_name)}, ${escEmail(t.admin_name)} from support replied to your request.</p>
+      ${renderDataRows([
+        { label: "Reference", value: t.ticket_number },
+        { label: "Subject", value: t.subject },
+        { label: "Replied by", value: t.admin_name },
+      ])}
+      <div class="noska-surface-alt" style="margin:16px 0;padding:14px 16px;border-left:3px solid #111110;background-color:#faf9f5;border-radius:0 10px 10px 0;font-size:14px;line-height:1.6;">
+        ${escEmail(t.reply_excerpt)}
+      </div>`,
+    ctaLabel: "Open ticket thread",
+    ctaUrl: `https://www.noska.me/support?ticket=${encodeURIComponent(t.ticket_number)}`,
+    footerReason: "Noska Help Desk — replies to this email are not monitored. Reply inside your ticket thread.",
+  });
   const text =
-    `Hey ${t.user_name},\n\n${t.admin_name} from support replied to "${t.subject}" (${t.ticket_number}):\n\n` +
+    `Hi ${t.user_name},\n\n${t.admin_name} from support replied to "${t.subject}" (${t.ticket_number}):\n\n` +
     `${t.reply_excerpt}\n\nOpen your ticket thread to respond.\n\n— Noska Help Desk`;
   return { subject, html, text };
 }

@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { renderEmailShell, renderDataRows, escEmail } from "../_shared/email/system.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -67,16 +68,23 @@ Deno.serve(async (req: Request) => {
   const acceptUrl = `${appOrigin}/accept-invite?token=${encodeURIComponent(token)}&kind=${kind}`;
 
   const subject = `${inviterName} invited you to ${targetName} on Noska`;
-  const text = `${inviterName} invited you (${role}) to "${targetName}" on Noska.\n\nAccept invitation: ${acceptUrl}\n\nThis invitation expires in 7 days.`;
-  const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111;background:#fff;">
-  <p style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#737373;margin:0 0 12px;">Noska</p>
-  <h2 style="font-size:18px;font-weight:600;margin:0 0 8px;">You're invited to ${escapeHtml(targetName)}</h2>
-  <p style="font-size:14px;line-height:1.55;color:#404040;margin:0 0 20px;">
-    <strong>${escapeHtml(inviterName)}</strong> invited you as <strong>${escapeHtml(role)}</strong>. Click below to accept and open it directly.
-  </p>
-  <a href="${escapeHtml(acceptUrl)}" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#111;color:#fff;text-decoration:none;font-size:13px;font-weight:500;">Accept Invitation</a>
-  <p style="font-size:12px;color:#737373;margin:20px 0 0;">This link expires in 7 days.</p>
-</div>`;
+  const text = `${inviterName} invited you (${role}) to "${targetName}" on Noska.\n\nAccept invite: ${acceptUrl}\n\nThis invitation expires in 7 days.`;
+  const html = renderEmailShell({
+    preview: `${inviterName} invited you to ${targetName}`,
+    eyebrow: kind === "org" ? "Workspace invitation" : "Page invitation",
+    headline: `${inviterName} invited you to ${targetName}`,
+    bodyHtml: `<p style="margin:0 0 14px 0;">${escEmail(inviterName)} invited you to collaborate on ${escEmail(targetName)} in Noska.</p>
+      ${renderDataRows([
+        { label: "Invited by", value: inviterName },
+        { label: kind === "org" ? "Workspace" : "Page", value: targetName },
+        { label: "Role", value: role },
+        { label: "Expires", value: "In 7 days" },
+      ])}`,
+    ctaLabel: "Accept invite",
+    ctaUrl: acceptUrl,
+    ctaNote: "You'll join once you accept. Nothing is shared until you do.",
+    footerReason: "If you weren't expecting this invitation, ignore this email — no account is created.",
+  });
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
