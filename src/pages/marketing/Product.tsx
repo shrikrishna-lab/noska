@@ -10,7 +10,7 @@ import { FaqAccordion } from './components/FaqAccordion';
 
 const PRODUCT_FAQS = [
   { q: 'Do all four views share the same data?', a: 'Docs, Wikis, Projects, and Canvas all read from the same underlying pages and blocks — switching views never duplicates or migrates data.' },
-  { q: 'Is the AI assistant included on the free plan?', a: 'Yes — bring your own API key from any of 8 supported providers, including local options like Ollama for fully offline use.' },
+  { q: 'Is the AI assistant included on the free plan?', a: 'Yes — bring your own API key from any of 12 supported providers, including local options like Ollama for fully offline use.' },
   { q: 'Can I use Canvas and Graph on mobile?', a: 'Canvas and Graph are optimized for pointer + trackpad interactions primarily; on touch devices you can pan and tap nodes, with full zoom gesture support on tablets.' },
   { q: 'Does real-time collaboration require a paid plan?', a: 'No — live presence and cursors work on every plan. Comment threads and page history retention scale with your plan tier.' },
 ];
@@ -23,7 +23,7 @@ const DB_VIEWS = [
   { icon: GalleryHorizontal, label: 'Gallery' },
   { icon: List, label: 'List' },
   { icon: GitBranch, label: 'Graph' },
-  { icon: Network, label: 'Mind map' },
+  { icon: Network, label: 'Feed & Dashboard' },
 ];
 
 const PILLARS = [
@@ -50,7 +50,7 @@ const PILLARS = [
     points: [
       'Slash commands: Type "/" to insert lists, callouts, or code blocks.',
       'Real-time collab: Edit concurrently with live cursor markers.',
-      'Export formats: Export pages cleanly to PDF, HTML, or Markdown.',
+      'Export formats: Export pages cleanly to Markdown, HTML, plain text, or JSON.',
     ],
   },
   {
@@ -112,7 +112,7 @@ export default function Product() {
             One workspace, every surface.
           </h1>
           <p className="mx-auto max-w-xl text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
-            Docs, wikis, projects, spatial canvas, and AI agents on one local-first engine.
+            Docs, wikis, projects, spatial canvas, and AI agents in one cloud-synced workspace.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
@@ -222,7 +222,7 @@ export default function Product() {
             <div>
               <h2 className="font-serif text-3xl font-normal text-[var(--text)]">Eight views, one source of truth</h2>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-                Switch between Table, Board, Calendar, Timeline, Gallery, List, Graph, and Mind map without duplicating data.
+                Switch between Table, Board, Calendar, Timeline, Gallery, List, Feed, Dashboard, and Graph without duplicating data.
               </p>
             </div>
           </div>
@@ -245,9 +245,9 @@ export default function Product() {
         <section className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-2">
             <Zap className="h-5 w-5 text-[var(--text)]" />
-            <h3 className="text-sm font-semibold text-[var(--text)]">Instant local-first speed</h3>
+            <h3 className="text-sm font-semibold text-[var(--text)]">Cloud-synced with offline read cache</h3>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Every keystroke saves locally first and syncs seamlessly when online — zero spinner lag.
+              Changes sync straight to Supabase with an offline read cache so pages stay responsive.
             </p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-2">

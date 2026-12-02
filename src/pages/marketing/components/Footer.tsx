@@ -75,7 +75,6 @@ export default function Footer() {
   const currentLanguageOption = supportedLanguages.find((l) => l.code === language) || supportedLanguages[0];
 
   const fallbackSocialLinks = [
-    { platform: 'x', url: 'https://x.com/noska_app', label: 'X (Twitter)', active: true },
     { platform: 'github', url: 'https://github.com/shrikrishna-lab/noska', label: 'GitHub', active: true },
     { platform: 'discord', url: 'https://discord.gg/noska', label: 'Discord', active: true },
     { platform: 'linkedin', url: 'https://linkedin.com/company/noska', label: 'LinkedIn', active: true },

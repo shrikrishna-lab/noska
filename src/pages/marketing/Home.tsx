@@ -33,9 +33,9 @@ const TYPEWRITER_WORDS = [
 ];
 
 const STATS = [
-  { num: 33, suffix: '', label: 'block types', sub: 'paragraphs, code, embeds, callouts, and columns' },
-  { num: 8, suffix: '', label: 'database views', sub: 'table, board, calendar, timeline, graph, and more' },
-  { num: 8, suffix: '', label: 'AI providers', sub: 'OpenAI, Anthropic, Gemini, Groq, and local models' },
+  { num: 90, suffix: '+', label: 'block types', sub: 'paragraphs, code, embeds, callouts, and columns' },
+  { num: 9, suffix: '', label: 'database views', sub: 'table, board, calendar, timeline, feed, dashboard, graph, and more' },
+  { num: 12, suffix: '', label: 'AI providers', sub: 'OpenAI, Anthropic, Gemini, Groq, DeepSeek, Mistral, and local models' },
 ];
 
 const STORY_SECTIONS = [
@@ -44,7 +44,7 @@ const STORY_SECTIONS = [
     icon: PenLine,
     eyebrow: 'Capture',
     title: 'Get the thought down before it slips away.',
-    desc: 'A blank page opens instantly. Type "/" for any of 33 block types — or just write. Nothing about capturing an idea should feel like setup.',
+    desc: 'A blank page opens instantly. Type "/" for any of 90+ block types — or just write. Nothing about capturing an idea should feel like setup.',
     tint: 'sage',
     Mockup: CaptureMockup,
   },
@@ -88,9 +88,9 @@ const CAPABILITIES = [
 
 const FAQS = [
   { q: 'Is Noska really free to start?', a: 'Yes. Create pages, organize with databases, and connect your own AI key on the Free plan — no credit card required.' },
-  { q: 'Do I need my own AI key?', a: 'Noska AI supports 8 providers out of the box, including Ollama and LM Studio for fully offline use. Your API key and prompts stay private.' },
+  { q: 'Do I need my own AI key?', a: 'Noska AI supports 12 providers out of the box, including Ollama and LM Studio for fully offline use. Your API key and prompts stay private.' },
   { q: 'What happens to my data if I lock a page?', a: 'Locked pages are encrypted client-side with Web Crypto (AES-GCM 256-bit) before anything leaves your device.' },
-  { q: 'Can I export everything back out?', a: 'Yes — every page exports cleanly to Markdown, HTML, or PDF at any time with zero lock-in.' },
+  { q: 'Can I export everything back out?', a: 'Yes — every page exports cleanly to Markdown, HTML, plain text, or JSON at any time with zero lock-in.' },
 ];
 
 export default function Home() {

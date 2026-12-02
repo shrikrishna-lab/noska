@@ -200,14 +200,15 @@ export function clientConfig(
         `curl -X POST "${url}" \\\n` +
         `  -H "Authorization: Bearer ${key ?? "nsk_…"}" \\\n` +
         `  -H "Content-Type: application/json" \\\n` +
-        `  -H "MCP-Protocol-Version: 2025-06-18" \\\n` +
-        `  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`;
+        `  -H "MCP-Protocol-Version: 2026-07-28" \\\n` +
+        `  -H "Mcp-Method: tools/list" \\\n` +
+        `  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}'`;
       return {
         id: client,
         name: "Custom agents",
         steps: [
           "Any runtime speaking JSON-RPC 2.0 over streamable HTTP works",
-          "Send MCP-Protocol-Version + Bearer key; keep the Mcp-Session-Id response header",
+          "Send MCP-Protocol-Version: 2026-07-28 + Mcp-Method + Bearer key (stateless; legacy 2025 clients use Mcp-Session-Id)",
           "Tools also accept the key as ?key= when headers are unavailable",
         ],
         copy,

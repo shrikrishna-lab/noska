@@ -32,10 +32,10 @@ import './Resources.css';
 type GuideTab = 'blocks' | 'views' | 'ai' | 'mcp' | 'security';
 
 const GUIDE_TABS: Array<{ id: GuideTab; num: string; label: string; icon: typeof Blocks }> = [
-  { id: 'blocks', num: '01', label: '33 Blocks', icon: Blocks },
+  { id: 'blocks', num: '01', label: '90+ Blocks', icon: Blocks },
   { id: 'views', num: '02', label: '8 Views', icon: LayoutGrid },
   { id: 'ai', num: '03', label: 'AI & Flow', icon: Mic },
-  { id: 'mcp', num: '04', label: '31+ Connectors', icon: Plug },
+  { id: 'mcp', num: '04', label: '17+ Connectors', icon: Plug },
   { id: 'security', num: '05', label: 'Encryption', icon: ShieldCheck },
 ];
 
@@ -54,15 +54,15 @@ const INITIAL_PLAYGROUND_BLOCKS: CanvasBlock[] = [
 
 const SLASH_PALETTE: Array<{ cmd: string; kind: CanvasBlock['kind']; text: string }> = [
   { cmd: '/todo', kind: 'todo', text: 'Ship v1.1 docs & invite teammates' },
-  { cmd: '/callout', kind: 'callout', text: 'All 31+ MCP connectors share one permission gate.' },
-  { cmd: '/code', kind: 'code', text: 'npx noska mcp connect linear --scope read' },
+  { cmd: '/callout', kind: 'callout', text: 'All MCP connectors share one permission gate.' },
+  { cmd: '/code', kind: 'code', text: 'curl -X POST https://mcp.noska.me/mcp -H "Authorization: Bearer nsk_…"' },
   { cmd: '/quote', kind: 'quote', text: 'Write once. View as table, board, or graph.' },
 ];
 
 const BLOCK_SAMPLES = [
   { cmd: '/text', name: 'Rich Text', snippet: 'Clean markdown-ready paragraphs with @page mentions and inline links.' },
   { cmd: '/table', name: 'Database Table', snippet: '| Spec | Owner | Status |\n| MCP Vault | @kai | Shipped |' },
-  { cmd: '/code', name: 'Code Block', snippet: 'const token = await noska.mcp.verify("linear");' },
+  { cmd: '/code', name: 'Code Block', snippet: 'fetch("https://mcp.noska.me/mcp", { method: "POST", headers: { Authorization: "Bearer nsk_…" } });' },
   { cmd: '/callout', name: 'Callout', snippet: 'Heads up: Client-side AES-GCM runs locally before sync.' },
   { cmd: '/toggle', name: 'Toggle List', snippet: '▸ Open Q4 Launch Checklist (6 items nested inside)' },
   { cmd: '/canvas', name: 'Spatial Canvas', snippet: 'Infinite 2D whiteboard with magnetic page connectors.' },
@@ -98,7 +98,7 @@ const LEARNING_TRACK = [
   {
     step: '01',
     title: 'Capture thoughts in one second',
-    desc: 'Open a page, type "/" for 33 block types, or hit Ctrl+Shift+V to dictate clean notes with Noska Flow.',
+    desc: 'Open a page, type "/" for 90+ block types, or hit Ctrl+Shift+V to dictate clean notes with Noska Flow.',
     action: 'Try /text or Ctrl+Shift+V',
   },
   {
@@ -136,7 +136,7 @@ const SHORTCUTS: ShortcutItem[] = [
   { id: 'redo', keys: ['Ctrl', 'Shift', 'Z'], combo: 'ctrl+shift+z', cat: 'Editing', desc: 'Redo last edit' },
   { id: 'dup', keys: ['Ctrl', 'D'], combo: 'ctrl+d', cat: 'Editing', desc: 'Duplicate current page' },
   { id: 'side', keys: ['Ctrl', '\\'], combo: 'ctrl+\\', cat: 'Navigation', desc: 'Toggle workspace sidebar' },
-  { id: 'exp', keys: ['Ctrl', 'Shift', 'E'], combo: 'ctrl+shift+e', cat: 'Editing', desc: 'Export page (MD / HTML / PDF)' },
+  { id: 'exp', keys: ['Ctrl', 'Shift', 'E'], combo: 'ctrl+shift+e', cat: 'Editing', desc: 'Export page (MD / HTML / TXT / JSON)' },
   { id: 'clip', keys: ['Ctrl', 'Shift', 'C'], combo: 'ctrl+shift+c', cat: 'Voice & AI', desc: 'Open web clipper' },
   { id: 'voice', keys: ['Ctrl', 'Shift', 'V'], combo: 'ctrl+shift+v', cat: 'Voice & AI', desc: 'Start Noska Flow voice capture' },
   { id: 'help', keys: ['?'], combo: '?', cat: 'Navigation', desc: 'Open in-app shortcut sheet' },
@@ -417,7 +417,7 @@ export default function Resources() {
                 className="res-stage-grid"
               >
                 <div className="res-stage-left">
-                  <h3>33 block types on every page</h3>
+                  <h3>90+ block types on every page</h3>
                   <p>Type <code>/</code> anywhere in the editor to drop structured blocks without leaving your keyboard.</p>
                   <div className="res-chip-list">
                     {BLOCK_SAMPLES.map((b, idx) => (
@@ -500,7 +500,7 @@ export default function Resources() {
               >
                 <div className="res-stage-left">
                   <h3>Noska Flow &amp; Bring-Your-Own-Key AI</h3>
-                  <p>Dictate messy voice notes with Flow, or summarize and draft across pages with 8 supported AI providers.</p>
+                  <p>Dictate messy voice notes with Flow, or summarize and draft across pages with 12 supported AI providers.</p>
                   <div className="res-chip-list">
                     {AI_PROVIDERS.map((p, idx) => (
                       <button
@@ -551,7 +551,7 @@ export default function Resources() {
                 className="res-stage-grid"
               >
                 <div className="res-stage-left">
-                  <h3>31+ Live Connectors &amp; MCP</h3>
+                  <h3>Live Connectors &amp; MCP</h3>
                   <p>Every connector runs through Noska&apos;s permission gate with explicit read/write scopes.</p>
                   <div className="res-chip-list" style={{ marginBottom: 14 }}>
                     {(['All', 'Workspace', 'Dev'] as const).map((cat) => (
@@ -566,7 +566,7 @@ export default function Resources() {
                     ))}
                   </div>
                   <Link to="/plugins" className="res-inline-link">
-                    Browse all 31+ connectors <ExternalLink size={13} />
+                    Browse all connectors <ExternalLink size={13} />
                   </Link>
                 </div>
                 <div className="res-stage-right">

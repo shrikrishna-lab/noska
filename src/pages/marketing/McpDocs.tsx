@@ -5,6 +5,7 @@ import {
   Database, Bot, Zap, ShieldCheck, RefreshCw, Terminal, CheckCircle2,
   AlertTriangle, Copy, Check, ChevronDown, ChevronUp, ArrowLeft,
 } from 'lucide-react';
+import { SCOPES } from '../../features/api/apiContract';
 
 /* ─── Noska MCP v6.0.0 documentation page (/docs/mcp) ─── */
 
@@ -81,7 +82,7 @@ const TOOL_GROUPS: Array<{
       { name: 'create-agent', desc: 'e.g. "Study Guardian" with instructions/model/status/triggers.', risk: 'YELLOW' },
       { name: 'update-agent', desc: 'Rename, edit instructions, enable/disable.', risk: 'YELLOW' },
       { name: 'archive-agent', desc: 'Soft-archive (pause).', risk: 'RED' },
-      { name: 'run-agent', desc: 'Returns UNSUPPORTED_CAPABILITY — execution lives in the Noska app runtime; never simulated.' },
+      { name: 'run-agent', desc: 'Trigger a server-side agent run through the Noska Agent Runtime (inspect/cancel/retry supported).', risk: 'RED' },
     ],
   },
   {
@@ -91,7 +92,7 @@ const TOOL_GROUPS: Array<{
       { name: 'create-automation', desc: 'Schedules like "weekly mon 08:00" + steps + conditions.', risk: 'YELLOW' },
       { name: 'update-automation', desc: 'Rename, reschedule, enable/disable.', risk: 'YELLOW' },
       { name: 'archive-automation', desc: 'Pause an automation.', risk: 'RED' },
-      { name: 'run-automation', desc: 'Same honest boundary as run-agent.' },
+      { name: 'run-automation', desc: 'Trigger a server-side automation run (inspect/cancel/retry supported).', risk: 'RED' },
     ],
   },
   {
@@ -171,7 +172,7 @@ export default function McpDocs() {
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Noska MCP</h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--secondary)]">
             Connect Claude Desktop, Cursor, ChatGPT connectors, Claude Code, Notion (via Noska integrations) or custom agents directly to your
-            Noska workspace. <strong className="text-[var(--text)]">~90 tools · 13 capability groups</strong> — search,
+            Noska workspace. <strong className="text-[var(--text)]">107 tools · 19 capability groups</strong> — search,
             read and write pages as markdown, run slash commands, manage tasks, databases, spaced-repetition
             learning, agents and automations. Permission-aware, verified, idempotent.
           </p>
@@ -307,7 +308,7 @@ Linux:    ~/.config/Claude/claude_desktop_config.json`}</Code>
   -H "Content-Type: application/json" \\
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 
-# expect: { "result": { "tools": [ … 47 tools … ] } }`}</Code></div>
+# expect: { "result": { "tools": [ … 107 tools … ] } }`}</Code></div>
               <p className="ml-9 mt-2 text-[12px] text-[var(--muted)]">401 → key problem · 200 with tools → you're live.</p>
             </div>
           </div>
@@ -319,11 +320,11 @@ Linux:    ~/.config/Claude/claude_desktop_config.json`}</Code>
           <Code>{`Authorization: Bearer nsk_…        # API key (preferred)
 Authorization: Bearer noska_at_…   # OAuth token (ChatGPT/Claude connectors via /oauth)
 https://mcp.noska.me/mcp?key=nsk_…   # header-less fallback`}</Code>
-          <p>OAuth discovery for connector platforms: <code className="rounded bg-[var(--surface)] px-1">/mcp/.well-known/oauth-authorization-server</code> and <code className="rounded bg-[var(--surface)] px-1">/mcp/.well-known/oauth-protected-resource</code> (RFC 8414 / RFC 9728). <code className="rounded bg-[var(--surface)] px-1">tools/list</code> only returns tools your scopes allow — read-only keys see reads only — each with <code className="rounded bg-[var(--surface)] px-1">annotations</code> so agents can gate without parsing descriptions.</p>
+          <p>OAuth discovery: <code className="rounded bg-[var(--surface)] px-1">https://mcp.noska.me/.well-known/oauth-authorization-server</code> (<code className="rounded bg-[var(--surface)] px-1">/oauth/authorize</code> &amp; <code className="rounded bg-[var(--surface)] px-1">/oauth/token</code>) and <code className="rounded bg-[var(--surface)] px-1">https://mcp.noska.me/.well-known/oauth-protected-resource</code> (RFC 8414 / RFC 9728). <code className="rounded bg-[var(--surface)] px-1">tools/list</code> only returns tools your scopes allow — read-only keys see reads only — each with <code className="rounded bg-[var(--surface)] px-1">annotations</code> so agents can gate without parsing descriptions.</p>
           <p>Keys carry fine-grained scopes enforced per tool:</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {['pages:read','pages:write','tasks:read','tasks:write','reviews:read','reviews:write','search:read','databases:read'].map((s) => (
-              <code key={s} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-center font-mono text-[11px]">{s}</code>
+            {SCOPES.map((s) => (
+              <code key={s.id} title={s.description} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-center font-mono text-[11px]">{s.id}</code>
             ))}
           </div>
           <div className="flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4">
@@ -355,7 +356,7 @@ Every write returns { id, url, … } so each step can reference the last.`}</Cod
           <p>The same pattern powers bigger asks — <em>"Build my exam-prep page under Semester 5"</em> becomes <code className="rounded bg-[var(--surface)] px-1">create-pages</code> (nested, markdown) followed by <code className="rounded bg-[var(--surface)] px-1">execute-command</code> callouts and task creation.</p>
         </Section>
 
-        <Section id="tools" kicker="Reference" title="All 47 tools by group">
+        <Section id="tools" kicker="Reference" title="Core tools by group (107 total across 19 groups)">
           <div className="!mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs">Risk badges map to the confirmation gate: <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.GREEN}`}>GREEN</span> runs freely · <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.YELLOW}`}>YELLOW</span> writes (verified) · <span className={`mx-1 rounded border px-1.5 py-0.5 text-[10px] ${RISK_STYLES.RED}`}>RED</span> destructive — refuses until you re-call with <code className="rounded bg-[var(--surface)] px-1">confirm:true</code>.</p>
             <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-white px-3 py-1.5 shrink-0 sm:w-64">
@@ -445,7 +446,7 @@ Every write returns { id, url, … } so each step can reference the last.`}</Cod
               <p className="text-[12px] leading-relaxed">Pass <code>idempotency_key</code> on mutations/workflows: retries replay the original result (<code>idempotency_replayed:true</code>) instead of duplicating.</p>
             </div>
           </div>
-          <p className="pt-1">Errors are structured and stable: <code>AUTH_REQUIRED</code> · <code>FORBIDDEN</code> · <code>NOT_FOUND</code> · <code>INVALID_ID</code> · <code>VALIDATION_ERROR</code> · <code>UNSUPPORTED_CAPABILITY</code>. Capabilities that don't exist in Noska yet (agent/automation execution happens in-app) return <code>UNSUPPORTED_CAPABILITY</code> rather than simulated success.</p>
+          <p className="pt-1">Errors are structured and stable: <code>AUTH_REQUIRED</code> · <code>FORBIDDEN</code> · <code>NOT_FOUND</code> · <code>INVALID_ID</code> · <code>VALIDATION_ERROR</code> · <code>CONFIRM_REQUIRED</code>.</p>
         </Section>
 
         <Section id="local-dev" kicker="Development" title="Local development stack">
@@ -470,7 +471,7 @@ curl -X POST http://127.0.0.1:8000/ \\
             {[
               ["401 AUTH_REQUIRED on everything", "Key missing/expired/revoked, or header malformed. Regenerate in Settings → Developer and update the client header. OAuth (noska_at_…) tokens expire — refresh via /oauth/refresh."],
               ["403 FORBIDDEN insufficient_scope", "The tool needs a scope your key doesn't have. Create a new key with that scope — scopes can't be edited after creation. Note tools/list hides tools you can't call."],
-              ["404 Session expired — re-run initialize", "Your Mcp-Session-Id lapsed (24 h TTL or server restart). Re-send initialize and use the new session id."],
+              ["404 Session expired — re-run initialize (legacy only)", "Modern 2026-07-28 clients are stateless and need no session id. Legacy 2025 clients whose Mcp-Session-Id lapsed should re-send initialize."],
               ["awaiting_confirmation", "You called a RED-risk tool. Re-send with confirm:true after user approval."],
               ["NOT_FOUND for an ID that exists", "IDs only resolve inside the key owner's workspace — cross-user access intentionally returns NOT_FOUND."],
               ["ChatGPT connector shows no tools", "Use the ?key= one-link URL (ChatGPT can't send headers), and ensure the key has the scopes you need. Check /.well-known/oauth-protected-resource is reachable."],

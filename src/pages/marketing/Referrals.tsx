@@ -63,7 +63,7 @@ const HOW_IT_WORKS = [
 const FAQS = [
   {
     q: "How do I invite someone?",
-    a: "Sign in to get your personal invite link and code. Share the link directly, or have your friend enter your code in Settings → Plans & Billing → Referrals.",
+    a: "Sign in to get your personal invite link and code. Share the link directly, or have your friend enter your code on this /referrals page (Apply an Invite Code).",
   },
   {
     q: "When do referral rewards unlock?",

@@ -685,7 +685,7 @@ export default function NoskaWispr() {
     {
       title: "Late-Night Faint Whisper",
       raw: "whispering quiet notes for tomorrow morning remember to follow up on the enterprise contract with acme corp and verify local whisper zero-cloud privacy guarantees",
-      polished: "### Morning Priority Action Items\n• Follow up on Acme Corp enterprise contract\n• Verify 100% on-device privacy guarantee (zero audio packets leave device)\n• Review whisper inference latency metrics (<180ms)",
+      polished: "### Morning Priority Action Items\n• Follow up on Acme Corp enterprise contract\n• Enable on-device Whisper mode for local transcription (cloud ElevenLabs voice is optional)\n• Review whisper inference latency metrics",
       code: "const session = await NoskaVoice.createLocalSession({\n  sensitivity: 'ultra-high',\n  ambientDampening: true,\n  whisperModel: 'on-device'\n});"
     }
   ];
@@ -789,9 +789,9 @@ export default function NoskaWispr() {
 
   const snippetPresets = [
     {
-      title: "Calendar Link",
-      trigger: "“my calendar link”",
-      expansion: "https://cal.com/noska/voice-sync",
+      title: "Support Link",
+      trigger: "“my support link”",
+      expansion: "https://noska.me/support",
       tag: "Scheduling"
     },
     {
@@ -803,7 +803,7 @@ export default function NoskaWispr() {
     {
       title: "GitHub Repo",
       trigger: "“github repo”",
-      expansion: "https://github.com/noska-lab/noska-flow-core",
+      expansion: "https://github.com/shrikrishna-lab/noska",
       tag: "Developer Link"
     },
     {

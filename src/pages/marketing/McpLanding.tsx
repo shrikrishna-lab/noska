@@ -13,14 +13,20 @@ const TOOL_GROUPS = [
   { g: 'tasks', n: 7, tools: ['list-tasks', 'create-task', 'update-task', 'complete-task', 'reopen-task', 'bulk-update-tasks', 'update-task-metadata'] },
   { g: 'learning', n: 5, tools: ['list-reviews', 'add-study-card', 'reschedule-review', 'get-study-progress', 'create-study-plan'] },
   { g: 'databases', n: 6, tools: ['list-databases', 'get-database', 'query-database', 'create-row', 'update-row', 'create-view'] },
+  { g: 'agents', n: 12, tools: ['list-agents', 'get-agent', 'create-agent', 'update-agent', 'archive-agent', 'run-agent', 'inspect-agent-run', 'cancel-agent-run', 'retry-agent-run', 'list-agent-runs', 'get-agent-status', 'configure-agent'] },
+  { g: 'automations', n: 9, tools: ['list-automations', 'create-automation', 'update-automation', 'archive-automation', 'run-automation', 'inspect-automation-run', 'cancel-automation-run', 'retry-automation-run', 'list-automation-runs'] },
+  { g: 'context', n: 2, tools: ['get-workspace-context', 'get-current-context'] },
+  { g: 'system', n: 1, tools: ['verify'] },
   { g: 'workspace', n: 8, tools: ['list-workspaces', 'get-workspace', 'create-workspace', 'update-workspace', 'archive-workspace', 'switch-workspace', 'get-current-workspace', 'get-workspace-members'] },
   { g: 'templates', n: 6, tools: ['list-templates', 'get-template', 'create-template', 'create-from-template', 'update-template', 'archive-template'] },
   { g: 'dashboards', n: 5, tools: ['list-dashboards', 'get-dashboard', 'create-dashboard', 'update-dashboard', 'archive-dashboard'] },
-  { g: 'agents', n: 10, tools: ['list-agents', 'get-agent', 'create-agent', 'update-agent', 'archive-agent', 'run-agent', 'inspect-agent-run', 'cancel-agent-run', 'retry-agent-run', 'list-agent-runs'] },
-  { g: 'automations', n: 9, tools: ['list-automations', 'create-automation', 'update-automation', 'archive-automation', 'run-automation', 'inspect-automation-run', 'cancel-automation-run', 'retry-automation-run', 'list-automation-runs'] },
   { g: 'webhooks', n: 7, tools: ['list-webhooks', 'create-webhook', 'update-webhook', 'delete-webhook', 'rotate-webhook-secret', 'test-webhook', 'list-webhook-deliveries'] },
-  { g: 'intelligence', n: 4, tools: ['summarize-page', 'extract-tasks', 'ask-noska', 'noska_execute'] },
-  { g: 'events', n: 3, tools: ['list-events', 'list-connected-accounts', 'disconnect-connected-account'] },
+  { g: 'events', n: 1, tools: ['list-events'] },
+  { g: 'connections', n: 2, tools: ['list-connected-accounts', 'disconnect-connected-account'] },
+  { g: 'intelligence', n: 3, tools: ['summarize-page', 'extract-tasks', 'ask-noska'] },
+  { g: 'execution', n: 1, tools: ['noska_execute'] },
+  { g: 'widgets', n: 7, tools: ['list-widget-catalog', 'list-custom-widgets', 'create-custom-widget', 'update-custom-widget', 'delete-custom-widget', 'get-widget-layout', 'set-widget-layout'] },
+  { g: 'schedules', n: 4, tools: ['list-schedules', 'create-schedule', 'update-schedule', 'delete-schedule'] },
 ];
 const TOTAL_TOOLS = TOOL_GROUPS.reduce((a, t) => a + t.n, 0);
 
@@ -46,7 +52,7 @@ const PLAYGROUND_PRESETS = [
   {
     name: 'create-pages',
     risk: 'YELLOW',
-    req: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'create-pages', arguments: { title: 'Sprint 14 Plan', markdown: '## Goals\n- [ ] Ship MCP v5.1' } } },
+    req: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'create-pages', arguments: { title: 'Sprint 14 Plan', markdown: '## Goals\n- [ ] Ship MCP v6.0.0' } } },
     res: { ok: true, verified: true, id: 'pg_7c4b', url: 'https://www.noska.me/app/pg_7c4b' },
   },
   {
@@ -57,8 +63,8 @@ const PLAYGROUND_PRESETS = [
   },
   {
     name: 'run-agent',
-    risk: 'YELLOW',
-    req: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'run-agent', arguments: { agent_id: 'ag_research', input: 'Summarize open blockers' } } },
+    risk: 'RED',
+    req: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'run-agent', arguments: { agent_id: 'ag_research', input: 'Summarize open blockers', confirm: true } } },
     res: { runId: 'run_8f2a', status: 'completed', verified: true, durationMs: 412 },
   },
   {
@@ -299,7 +305,7 @@ export default function McpLanding() {
                 <span className="font-mono text-[10.5px] text-[var(--text-muted)]">03 LANES</span>
                 <Layers className="h-4 w-4 text-[var(--text)]" />
               </div>
-              <h3 className="text-sm font-semibold text-[var(--text)]">3 Parallel Execution Lanes</h3>
+              <h3 className="text-sm font-semibold text-[var(--text)]">Sequential Verification Pipeline</h3>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Pages & Knowledge, Tasks & Databases, and Agents & Webhooks — all re-read from DB before returning <code className="font-mono">verified: true</code>.
               </p>
@@ -376,7 +382,7 @@ export default function McpLanding() {
                 {TOTAL_TOOLS} tools across {TOOL_GROUPS.length} capability groups
               </h2>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-                Click any tool chip to copy its name, or filter across all 13 groups.
+                Click any tool chip to copy its name, or filter across all {TOOL_GROUPS.length} groups.
               </p>
             </div>
             <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-white px-3 py-2 sm:w-64">

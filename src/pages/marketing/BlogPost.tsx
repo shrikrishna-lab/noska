@@ -57,7 +57,7 @@ We are actively building **Multiplayer Spatial Presence** so teams can edit and 
     id: 'f2',
     title: 'How We Built Instant Local-First Sync with SQLite & WebSockets',
     slug: 'local-first-sync-architecture',
-    excerpt: 'A deep dive into our CRDT sync engine, offline storage layers, and how we achieve under 15ms latency across devices.',
+    excerpt: 'A deep dive into our row-level last-write-wins sync engine, offline read cache, and conflict-safe 3-way merge.',
     author: 'Noska Engineering',
     cover_image: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1200&q=80',
     tags: ['Architecture', 'Performance'],

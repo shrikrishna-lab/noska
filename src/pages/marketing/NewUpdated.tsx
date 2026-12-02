@@ -29,7 +29,7 @@ interface ChangelogItem {
 const CHANGELOG_DATA: ChangelogItem[] = [
   {
     id: 'v2-5-2',
-    version: 'v2.5.2',
+    version: 'v1.2.502',
     releaseName: 'Hybrid Reasoning & 17-Language Editorial Experience',
     date: 'March 13, 2026',
     badge: 'LATEST RELEASE',
@@ -64,7 +64,7 @@ const CHANGELOG_DATA: ChangelogItem[] = [
   },
   {
     id: 'v2-5-0',
-    version: 'v2.5.0',
+    version: 'v1.2.500',
     releaseName: 'Noska Flow: Continuous Voice Dictation & Cleanup',
     date: 'February 28, 2026',
     badge: 'FEATURE',
@@ -99,7 +99,7 @@ const CHANGELOG_DATA: ChangelogItem[] = [
   },
   {
     id: 'v2-4-8',
-    version: 'v2.4.8',
+    version: 'v1.2.400',
     releaseName: 'Spatial Canvas 2.0 & 120 FPS Rendering',
     date: 'February 14, 2026',
     badge: 'PERFORMANCE',
@@ -127,7 +127,7 @@ const CHANGELOG_DATA: ChangelogItem[] = [
   },
   {
     id: 'v2-4-4',
-    version: 'v2.4.4',
+    version: 'MCP v6.0.0',
     releaseName: 'Model Context Protocol (MCP) v5.1 Server',
     date: 'January 26, 2026',
     badge: 'DEVELOPER',
@@ -137,7 +137,7 @@ const CHANGELOG_DATA: ChangelogItem[] = [
     categories: ['mcp', 'security'],
     metricsSummary: [
       { label: 'Protocol', value: 'MCP JSON-RPC 2.0' },
-      { label: 'Tools', value: '91 Verified Tools' },
+      { label: 'Tools', value: '107 Verified Tools' },
       { label: 'Security', value: 'Scoped SHA-256 Keys' },
     ],
     reactionsCount: 84,
@@ -146,7 +146,7 @@ const CHANGELOG_DATA: ChangelogItem[] = [
         type: 'new',
         title: 'Streamable HTTP MCP Endpoint',
         description: 'Exposes workspace search, markdown page CRUD, tasks, databases, and agents with confirmation gates.',
-        codeSnippet: `{\n  "mcpServers": {\n    "noska": { "url": "https://<project>.supabase.co/functions/v1/mcp" }\n  }\n}`,
+        codeSnippet: `{\n  "mcpServers": {\n    "noska": { "url": "https://mcp.noska.me/mcp" }\n  }\n}`,
       },
     ],
   },
@@ -330,7 +330,7 @@ export default function NewUpdated() {
                 {item.interactiveType === 'mcp' && (
                   <div className="rounded-2xl border border-[var(--border)] bg-[#faf9f6] p-4 flex items-center gap-2 text-xs text-[var(--text)]">
                     <Terminal className="h-4 w-4" />
-                    <span className="font-mono">tools/call → execute-command("/todo Ship v2.4.4") ✓ verified</span>
+                    <span className="font-mono">tools/call → execute-command("/todo Ship MCP v6.0") ✓ verified</span>
                   </div>
                 )}
 

@@ -134,10 +134,12 @@ function useReleaseAssets(onVersion?: (v: string) => void): {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!alive || !data) return;
-        if (data.version && typeof data.version === 'string') {
+        if (data.version && typeof data.version === 'string' && !/-(beta|alpha|rc)\b/i.test(data.version)) {
           const v = data.version.replace(/^desktop-v|^v/, '').trim();
-          setVersion(v);
-          onVersion?.(v);
+          if (v !== '1.0.0') {
+            setVersion(v);
+            onVersion?.(v);
+          }
         }
         if (data.platforms && typeof data.platforms === 'object') {
           const urls: Record<string, string> = {};
@@ -171,7 +173,7 @@ function useReleaseAssets(onVersion?: (v: string) => void): {
         }
 
         const published = Array.from(byId.values())
-          .filter((r) => !r.draft && !r.prerelease)
+          .filter((r) => !r.draft && !r.prerelease && !/-(beta|alpha|rc)\b/i.test(r.tag_name || ''))
           .sort((a, b) => new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime());
 
         if (published.length === 0) return;
@@ -223,8 +225,8 @@ const OS_META: Record<OsKey, {
 };
 
 const WINDOWS_FORMATS = [
-  { key: 'exe', label: 'Setup .exe', hint: 'Windows 10, 11 (64-bit) — recommended', defaultFile: 'Noska_{v}_x64-setup.exe', fallbackSize: '11.0 MB' },
-  { key: 'msi', label: 'MSI', hint: 'Enterprise & IT MSI installer', defaultFile: 'Noska_{v}_x64_en-US.msi', fallbackSize: '11.9 MB' },
+  { key: 'exe', label: 'Setup .exe', hint: 'Windows 10, 11 (64-bit) — recommended', defaultFile: 'Noska_{v}_x64-setup.exe', fallbackSize: '15.0 MB' },
+  { key: 'msi', label: 'MSI', hint: 'Enterprise & IT MSI installer', defaultFile: 'Noska_{v}_x64_en-US.msi', fallbackSize: '15.9 MB' },
 ] as const;
 
 const MAC_ARCHES = [
@@ -233,16 +235,16 @@ const MAC_ARCHES = [
 ] as const;
 
 const LINUX_FORMATS = [
-  { key: 'appimage', label: 'AppImage', hint: 'Runs anywhere — no install', defaultFile: 'Noska_{v}_amd64.AppImage', fallbackSize: '84.2 MB' },
-  { key: 'deb', label: '.deb', hint: 'Ubuntu · Debian · Mint', defaultFile: 'Noska_{v}_amd64.deb', fallbackSize: '12.5 MB' },
-  { key: 'rpm', label: '.rpm', hint: 'Fedora · RHEL · openSUSE', defaultFile: 'Noska-{v}-1.x86_64.rpm', fallbackSize: '12.5 MB' },
+  { key: 'appimage', label: 'AppImage', hint: 'Runs anywhere — no install', defaultFile: 'Noska_{v}_amd64.AppImage', fallbackSize: '92.5 MB' },
+  { key: 'deb', label: '.deb', hint: 'Ubuntu · Debian · Mint', defaultFile: 'Noska_{v}_amd64.deb', fallbackSize: '16.6 MB' },
+  { key: 'rpm', label: '.rpm', hint: 'Fedora · RHEL · openSUSE', defaultFile: 'Noska-{v}-1.x86_64.rpm', fallbackSize: '16.6 MB' },
 ] as const;
 
 const MARQUEE_WORDS = [
-  'Windows', 'macOS', 'Linux', 'iOS', 'Android', 'offline', 'auto-updates', 'noska:// links', 'native speed', 'one account',
+  'Windows', 'macOS', 'Linux', 'offline', 'auto-updates', 'noska:// links', 'native speed', 'one account',
 ];
 
-const FORMAT_WORDS = ['.exe', '.msi', '.dmg', '.apk', '.AppImage', '.deb', '.rpm', 'TestFlight', 'SHA-256 signed', 'auto-update'];
+const FORMAT_WORDS = ['.exe', '.msi', '.dmg', '.tar.gz', '.AppImage', '.deb', '.rpm', 'signed updates', 'auto-update'];
 
 const FEATURES = [
   { glyph: '⌁', title: 'Offline-ready', desc: 'Pages and drafts stay usable with no connection. Everything syncs the moment you are back.' },
@@ -259,7 +261,7 @@ const STEPS = [
 
 const FAQS = [
   { q: 'Is the desktop app free?', a: 'Yes — free to download and use on all three platforms, including the Free plan. Paid plans only add team features and higher limits.' },
-  { q: 'Is there a mobile app?', a: 'Yes — Noska for iOS and Android is in final beta with the same workspace, editor and AI as the desktop app. Drop your email in the mobile section above and you will get the TestFlight or beta APK link the moment it is your turn.' },
+  { q: 'Is there a mobile app?', a: 'Noska for iOS and Android is in development — join the notify list in the mobile section above and we will email you when builds open.' },
   { q: 'Does it work exactly like Noska Web?', a: 'It is the same Noska: same editor, same pages, same account. The desktop shell adds offline support, deep links, global shortcuts and native menus on top.' },
   { q: 'How do updates work?', a: 'Noska checks in the background and installs updates automatically. Every update is cryptographically signed — a bad signature never installs.' },
   { q: 'Which macOS build should I get?', a: 'The macOS download is a Universal build that runs natively on both Apple Silicon (M1/M2/M3/M4) and Intel Macs.' },
@@ -398,7 +400,7 @@ export default function Download() {
   const winPick = WINDOWS_FORMATS.find((f) => f.key === winFormat) ?? WINDOWS_FORMATS[0];
   const winPickAsset = winFormat === 'msi' ? winMsiAsset : winExeAsset;
   const winFileName = winPickAsset?.name ?? (winFormat === 'msi' ? `Noska_${winVer}_x64_en-US.msi` : `Noska_${winVer}_x64-setup.exe`);
-  const winFileSize = fmtSize(winPickAsset?.size) ?? (winFormat === 'msi' ? '11.9 MB' : '11.0 MB');
+  const winFileSize = fmtSize(winPickAsset?.size) ?? (winFormat === 'msi' ? '15.9 MB' : '15.0 MB');
   const winDownloadUrl =
     winPickAsset?.browser_download_url ??
     (winFormat === 'msi'
@@ -408,7 +410,7 @@ export default function Download() {
   // macOS selected format details
   const macPickAsset = macArch === 'archive' ? macTarAsset : macDmgAsset;
   const macFileName = macPickAsset?.name ?? (macArch === 'archive' ? `Noska_universal.app.tar.gz` : `Noska_${macVer}_universal.dmg`);
-  const macFileSize = fmtSize(macPickAsset?.size) ?? (macArch === 'archive' ? '23.9 MB' : '24.1 MB');
+  const macFileSize = fmtSize(macPickAsset?.size) ?? (macArch === 'archive' ? '32.0 MB' : '32.2 MB');
   const macDownloadUrl =
     macPickAsset?.browser_download_url ??
     (macArch === 'archive'
@@ -427,7 +429,7 @@ export default function Download() {
       : `Noska_${linuxVer}_amd64.AppImage`);
   const linuxFileSize =
     fmtSize(linuxPickAsset?.size) ??
-    (linuxFormat === 'deb' ? '12.5 MB' : linuxFormat === 'rpm' ? '12.5 MB' : '84.2 MB');
+    (linuxFormat === 'deb' ? '16.6 MB' : linuxFormat === 'rpm' ? '16.6 MB' : '92.5 MB');
   const linuxDownloadUrl =
     linuxPickAsset?.browser_download_url ??
     (linuxFormat === 'deb'
@@ -641,8 +643,8 @@ export default function Download() {
       {/* ── Stats strip ─────────────────────────────────── */}
       <section className="dlp-stats">
         <div className="dlp-stats-row">
-          <div className="dlp-stat"><strong><CountUp to={5} /></strong><span>platforms</span></div>
-          <div className="dlp-stat"><strong><CountUp to={8} /></strong><span>package formats</span></div>
+          <div className="dlp-stat"><strong><CountUp to={3} /></strong><span>platforms</span></div>
+          <div className="dlp-stat"><strong><CountUp to={7} /></strong><span>package formats</span></div>
           <div className="dlp-stat"><strong>&lt;<CountUp to={60} />s</strong><span>to first page</span></div>
           <div className="dlp-stat"><strong><CountUp to={100} />%</strong><span>same account as web</span></div>
         </div>
@@ -809,7 +811,7 @@ export default function Download() {
 
             <div className="dlp-alts">
               <a href={RELEASES_URL} target="_blank" rel="noreferrer">
-                SHA-256 checksums <ArrowUpRight size={11} />
+                All releases &amp; signatures <ArrowUpRight size={11} />
               </a>
             </div>
           </GlowCard>
@@ -868,7 +870,7 @@ export default function Download() {
               </div>
             </header>
 
-            <span className="dlp-soon-pill green">Beta APK · testing now</span>
+            <span className="dlp-soon-pill">In development · notify me</span>
 
             <ul className="dlp-mobile-list">
               <li><Check size={13} /> Google Play &amp; direct APK at launch</li>
