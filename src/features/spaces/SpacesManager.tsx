@@ -62,15 +62,17 @@ export default function SpacesManager({
   const [loading, setLoading] = useState(true);
   const [autostart, setAutostart] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [launchingType, setLaunchingType] = useState<string | null>(null);
   const catalog = React.useMemo(() => getUnifiedSpaceCatalog(), []);
   const filteredCatalog = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return catalog;
-    return catalog.filter((item) =>
-      `${item.name} ${item.description} ${item.accentHint} ${item.type}`.toLowerCase().includes(q)
-    );
-  }, [catalog, searchQuery]);
+    return catalog.filter((item) => {
+      if (selectedCategory !== "all" && item.category !== selectedCategory) return false;
+      if (!q) return true;
+      return `${item.name} ${item.description} ${item.accentHint} ${item.type}`.toLowerCase().includes(q);
+    });
+  }, [catalog, searchQuery, selectedCategory]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -269,6 +271,29 @@ export default function SpacesManager({
                 className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-7 pr-2.5 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text)]"
               />
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: "all", label: "All" },
+              { id: "productivity", label: "Productivity" },
+              { id: "system", label: "System & Clock" },
+              { id: "gamified", label: "Habits & Focus" },
+              { id: "ai", label: "AI" },
+              { id: "analytics", label: "Analytics" },
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                  selectedCategory === cat.id
+                    ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                    : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
           </div>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredCatalog.map((item) => {
