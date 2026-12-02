@@ -164,8 +164,6 @@ export function Users() {
     showSuccess(`Exported ${filteredUsers.length} users to CSV`);
   };
 
-  const [roleTarget, setRoleTarget] = useState<AdminUserRow | null>(null);
-  const [roleDraft, setRoleDraft] = useState("user");
   const [announceTarget, setAnnounceTarget] = useState<ComposerInitialTarget | null>(null);
 
   const handleSaveRole = async () => {
