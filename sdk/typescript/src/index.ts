@@ -13,10 +13,12 @@
  * Zero dependencies; runs in Node 18+ and modern browsers.
  * ========================================================================== */
 
+export const DEFAULT_BASE_URL = "https://api.noska.me";
+
 export interface NoskaOptions {
   apiKey: string;
-  /** Full API base, e.g. https://<ref>.supabase.co/functions/v1/api-v1 */
-  baseUrl: string;
+  /** Full API base (default: "https://api.noska.me"; override for self-hosted, e.g. https://<ref>.supabase.co/functions/v1/api-v1). */
+  baseUrl?: string;
   /** API version header sent as `Noska-Version` (default: "2026-11-27"). */
   noskaVersion?: string;
   fetchImpl?: typeof fetch;
@@ -79,9 +81,8 @@ export class Noska {
 
   constructor(opts: NoskaOptions) {
     if (!opts.apiKey) throw new Error("Noska: apiKey is required");
-    if (!opts.baseUrl) throw new Error("Noska: baseUrl is required");
     this.apiKey = opts.apiKey;
-    this.baseUrl = opts.baseUrl.replace(/\/$/, "");
+    this.baseUrl = (opts.baseUrl || DEFAULT_BASE_URL).replace(/\/$/, "");
     this.noskaVersion = opts.noskaVersion ?? "2026-11-27";
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.maxRetries = opts.maxRetries ?? 3;

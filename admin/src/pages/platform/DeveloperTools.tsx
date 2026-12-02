@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Terminal, Wrench, BookOpen, Send, Webhook, Activity, Play } from "lucide-react";
 import toast from "react-hot-toast";
-import { fetchDevtoolsOverview, runLiveRequest, SUPABASE_URL } from "@/lib/platform-queries";
+import { fetchDevtoolsOverview, publicApiUrl, publicMcpUrl, runLiveRequest, SUPABASE_URL } from "@/lib/platform-queries";
 import { adminApi } from "@/lib/admin-api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -93,13 +93,13 @@ export default function DeveloperTools() {
       setDiagResults(res.checks);
     } catch {
       const targets = [
-        { name: "MCP Discovery", path: "/functions/v1/mcp/.well-known/oauth-protected-resource" },
-        { name: "Public API v1", path: "/functions/v1/api-v1" },
+        { name: "MCP Discovery", path: "/functions/v1/mcp/.well-known/oauth-protected-resource", displayUrl: `${publicMcpUrl(SUPABASE_URL).replace(/\/mcp$/, "")}/.well-known/oauth-protected-resource` },
+        { name: "Public API v1", path: "/functions/v1/api-v1", displayUrl: publicApiUrl(SUPABASE_URL) },
       ];
       const checks = await Promise.all(
         targets.map(async (t) => {
           const r = await runLiveRequest(t.path, "GET", {});
-          return { name: t.name, url: `${SUPABASE_URL}${t.path}`, status: r.status, ok: r.status < 500, latencyMs: r.latencyMs };
+          return { name: t.name, url: t.displayUrl, status: r.status, ok: r.status < 500, latencyMs: r.latencyMs };
         })
       );
       setDiagResults(checks);
@@ -213,8 +213,8 @@ export default function DeveloperTools() {
           <CardHeader><CardTitle className="text-sm">Platform Edge Endpoints & Auth</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-xs">
             {[
-              { name: "MCP Streamable HTTP", url: endpoints.mcp || `${SUPABASE_URL}/functions/v1/mcp`, auth: "Bearer nsk_... or Bearer noska_at_..." },
-              { name: "Public REST API v1", url: endpoints.apiV1 || `${SUPABASE_URL}/functions/v1/api-v1`, auth: "Bearer nsk_..." },
+              { name: "MCP Streamable HTTP", url: publicMcpUrl(endpoints.mcp || SUPABASE_URL), auth: "Bearer nsk_... or Bearer noska_at_..." },
+              { name: "Public REST API v1", url: publicApiUrl(endpoints.apiV1 || SUPABASE_URL), auth: "Bearer nsk_..." },
               { name: "Admin Control Plane API", url: endpoints.adminApi || `${SUPABASE_URL}/functions/v1/admin-api`, auth: "Admin session JWT" },
               { name: "Webhook Receiver", url: endpoints.webhookReceiver || `${SUPABASE_URL}/functions/v1/webhook-receiver`, auth: "HMAC signature" },
             ].map((ep) => (
