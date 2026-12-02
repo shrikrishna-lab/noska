@@ -186,9 +186,7 @@ export default function DesktopAuthScreen() {
     );
   }
 
-  // Idle — QuickLink single entry point with architectural //noska/ ASCII visual.
-  const asciiGlyphs = ["//noska/", "[::]", "<workspace>", "{sync}", "[+]", "///", "0xN0"];
-
+  // Idle — QuickLink single entry point.
   return (
     <div className="relative min-h-screen w-full flex items-center justify-center bg-[#f7f6f2] px-6 select-none overflow-hidden">
       {/* Interactive ASCIIbrushfield full-bleed background */}
@@ -213,27 +211,7 @@ export default function DesktopAuthScreen() {
         className="relative z-10 w-full max-w-[380px] rounded-3xl border border-black/[0.07] bg-white/85 backdrop-blur-xl px-8 py-9 shadow-[0_20px_60px_-20px_rgba(15,23,42,0.12)] flex flex-col items-center"
         data-testid="desktop-auth-idle"
       >
-        {/* Minimal //noska/ wordmark */}
-        <div className="mb-5 flex flex-col items-center">
-          <div className="flex items-center gap-1.5 font-mono text-xl font-semibold tracking-tight text-slate-800">
-            <span className="text-slate-400 font-light">//</span>
-            <span>noska</span>
-            <span className="text-slate-400 font-light">/</span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase">
-            {asciiGlyphs.slice(0, 4).map((g, idx) => (
-              <motion.span
-                key={g}
-                animate={{ opacity: [0.4, 0.95, 0.4] }}
-                transition={{ repeat: Infinity, duration: 3, delay: idx * 0.35, ease: "easeInOut" }}
-              >
-                {g}
-              </motion.span>
-            ))}
-          </div>
-        </div>
-
-        <div className="w-12 h-12 mb-4 bg-white border border-slate-200/80 flex items-center justify-center p-2.5 shrink-0 rounded-2xl shadow-sm">
+        <div className="w-12 h-12 mb-5 bg-white border border-slate-200/80 flex items-center justify-center p-2.5 shrink-0 rounded-2xl shadow-sm">
           <img
             src="/logo-256.webp"
             alt="Noska Logo"
