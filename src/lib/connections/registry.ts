@@ -285,6 +285,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Assignees and due date milestones",
     ],
     status: "coming_soon",
+    comingSoonReason: "Asana OAuth app credentials not yet configured — coming soon",
     websiteUrl: "https://asana.com",
   },
   {
@@ -313,6 +314,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Send messages and bot integrations",
     ],
     status: "coming_soon",
+    comingSoonReason: "Discord MCP/bot integration & OAuth credentials not yet configured — coming soon",
     websiteUrl: "https://discord.com",
   },
   {
@@ -370,6 +372,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Account team folder references",
     ],
     status: "coming_soon",
+    comingSoonReason: "Dropbox OAuth app credentials not yet configured — coming soon",
     websiteUrl: "https://dropbox.com",
   },
   {
@@ -398,6 +401,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Requester and agent assignments",
     ],
     status: "coming_soon",
+    comingSoonReason: "Per-subdomain Zendesk OAuth app not yet configured — coming soon",
     websiteUrl: "https://zendesk.com",
   },
   {

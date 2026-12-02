@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { BrandIcon, hasBrandIcon, normalizeBrandKey } from "../../components/BrandIcon";
 import { IntegrationRegistry } from "../../lib/connections/registry";
+import { computeMoreIntegrationsExtras } from "../../lib/connections/catalogMerge";
 import { openExternal } from "../../lib/desktop/links";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
 import { InlineAction } from "../ui/inline-action";
@@ -892,23 +893,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
         // their service ids (jira/confluence live under "atlassian") and
         // gateway slugs (drive/sheets live under "google-workspace") — so a
         // covered provider never ALSO renders as a "coming soon" duplicate.
-        const catalogSlugs = new Set<string>();
-        for (const c of connectors) {
-          catalogSlugs.add((c.slug || c.id || "").toLowerCase());
-          for (const s of c.services ?? []) catalogSlugs.add((s.id || "").toLowerCase());
-          for (const g of (c as { gatewaySlugs?: string[] }).gatewaySlugs ?? []) {
-            catalogSlugs.add(g.toLowerCase());
-          }
-        }
-        // A provider is only "coming soon" when NEITHER the ecosystem list
-        // (above) NOR the live gateway catalog has it — otherwise a live
-        // gateway row (e.g. sentry, vercel) would render a stale Soon badge.
-        const extras = IntegrationRegistry.getAll().filter(
-          (p) =>
-            !catalogSlugs.has(p.slug.toLowerCase()) &&
-            !catalogSlugs.has(p.id.toLowerCase()) &&
-            (p.status === "coming_soon" ||
-              (!ecosystemManager.isGatewaySlugLive(p.slug) && !ecosystemManager.isGatewaySlugLive(p.id))),
+        const extras = computeMoreIntegrationsExtras(
+          IntegrationRegistry.getAll(),
+          connectors,
+          (slug) => ecosystemManager.isGatewaySlugLive(slug),
         );
         if (extras.length === 0) return null;
         return (
@@ -933,7 +921,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         Soon
                       </span>
                     </div>
-                    <p className="truncate text-[11px] text-[var(--text-secondary)]">{p.comingSoonReason || p.description}</p>
+                    <p className="text-[11px] leading-snug text-[var(--text-secondary)]">{p.comingSoonReason || p.description}</p>
                   </div>
                 </div>
               ))}
