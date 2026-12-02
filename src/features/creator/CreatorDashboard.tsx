@@ -75,22 +75,22 @@ export default function CreatorDashboard({ pages, onToast }: {
   };
 
   return (
-    <div className="flex h-full bg-white text-[#1c1b18]">
+    <div className="flex h-full bg-white text-[var(--text)]">
       {/* Left sidebar */}
-      <div className="w-56 border-r border-[#e8e4db] bg-[#f8f6f0] shrink-0 flex flex-col select-none">
-        <div className="px-4 pt-5 pb-3 border-b border-[#e8e4db]">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">Publishing</div>
-          <h2 className="text-lg font-normal font-serif text-[#1c1b18] flex items-center gap-2 mt-0.5"><Store size={15} /> Creator Studio</h2>
+      <div className="w-56 border-r border-[var(--border)] bg-[var(--surface-1)] shrink-0 flex flex-col select-none">
+        <div className="px-4 pt-5 pb-3 border-b border-[var(--border)]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Publishing</div>
+          <h2 className="text-lg font-normal font-serif text-[var(--text)] flex items-center gap-2 mt-0.5"><Store size={15} /> Creator Studio</h2>
         </div>
         <div className="flex-1 p-2.5 space-y-0.5">
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${tab === t.id ? 'bg-[#ede8df] text-[#1c1b18]' : 'text-[#706c64] hover:bg-[#ede8df]/60 hover:text-[#1c1b18]'}`}>
+            <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${tab === t.id ? 'bg-[var(--surface-2)] text-[var(--text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]'}`}>
               <t.icon size={14} /> {t.label}
             </button>
           ))}
         </div>
-        <div className="p-3 border-t border-[#e8e4db]">
-          <button onClick={() => setShowPublish(true)} className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#1c1b18] px-3 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer">
+        <div className="p-3 border-t border-[var(--border)]">
+          <button onClick={() => setShowPublish(true)} className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[var(--text)] px-3 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer">
             <Plus size={13} /> New Template
           </button>
         </div>

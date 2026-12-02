@@ -824,7 +824,7 @@ interface RouteShellProps {
 
 function RouteShell({ title, subtitle, children, actions }: RouteShellProps) {
   return (
-    <section className="relative min-h-0 flex-1 overflow-y-auto bg-white text-[#1c1b18] p-6 sm:p-8 scrollbar-thin">
+    <section className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--surface-1)] text-[#1c1b18] p-6 sm:p-8 scrollbar-thin">
       <div className="mx-auto max-w-7xl relative z-10 space-y-6">
         <div className="flex items-start justify-between gap-6 pb-2 border-b border-[#e8e4db]">
           <div>
@@ -3678,7 +3678,7 @@ function TasksRoute({
                       }}
                       transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
                       className={`size-1.5 rounded-full ${
-                        notchMode === "break" ? "bg-indigo-400" : notchMode === "audio" ? "bg-emerald-400" : notchMode === "ai_copilot" ? "bg-purple-400" : "bg-white"
+                        notchMode === "break" ? "bg-indigo-400" : notchMode === "audio" ? "bg-emerald-400" : notchMode === "ai_copilot" ? "bg-purple-400" : "bg-[var(--surface-1)]"
                       } shadow-[0_0_6px_rgba(255,255,255,0.8)]`}
                     />
                   </div>
@@ -6328,7 +6328,7 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
   }, [sharedPages, query]);
 
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto bg-white text-[#1c1b18] p-8 scrollbar-thin">
+    <section className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-1)] text-[#1c1b18] p-8 scrollbar-thin">
       <div className="mx-auto max-w-5xl space-y-8">
         {/* Editorial Header */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e8e4db] pb-6">
@@ -6375,7 +6375,7 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
                 key={item.title}
                 className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-5 space-y-2"
               >
-                <span className="grid h-8 w-8 place-items-center rounded-xl border border-[#e8e4db] bg-white text-[#1c1b18]">
+                <span className="grid h-8 w-8 place-items-center rounded-xl border border-[#e8e4db] bg-[var(--surface-1)] text-[#1c1b18]">
                   <Icon size={15} />
                 </span>
                 <h2 className="text-sm font-semibold text-[#1c1b18]">{item.title}</h2>
@@ -6401,7 +6401,7 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Filter shared pages..."
                   aria-label="Filter shared pages"
-                  className="rounded-xl border border-[#e8e4db] bg-[#f8f6f0] py-1.5 pl-8 pr-3 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18] focus:bg-white"
+                  className="rounded-xl border border-[#e8e4db] bg-[#f8f6f0] py-1.5 pl-8 pr-3 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18] focus:bg-[var(--surface-1)]"
                 />
               </div>
             )}
@@ -6409,7 +6409,7 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
 
           {sharedPages.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#e8e4db] bg-[#f8f6f0]/60 py-14 px-6 text-center space-y-3">
-              <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-[#e8e4db] bg-white text-[#1c1b18]">
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-[#e8e4db] bg-[var(--surface-1)] text-[#1c1b18]">
                 <Inbox size={20} />
               </div>
               <div className="text-base font-normal font-serif text-[#1c1b18]">No pages shared yet</div>
@@ -6420,7 +6420,7 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
                 <button
                   type="button"
                   onClick={() => onNew("blank")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-4 py-2 text-xs font-semibold text-[#1c1b18] transition hover:bg-[#ede8df] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-[var(--surface-1)] px-4 py-2 text-xs font-semibold text-[#1c1b18] transition hover:bg-[#ede8df] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
                 >
                   <Plus size={13} />
                   <span>Create shared document</span>

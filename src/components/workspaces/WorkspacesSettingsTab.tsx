@@ -233,14 +233,14 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
   };
 
   return (
-    <div className="max-w-2xl space-y-6 text-[#1c1b18] pb-16 font-sans">
+    <div className="max-w-2xl space-y-6 text-[var(--text)] pb-16 font-sans">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 pt-1">
         <div>
-          <h1 className="text-[32px] font-normal tracking-tight font-serif text-[#1c1b18]">
+          <h1 className="text-[32px] font-normal tracking-tight font-serif text-[var(--text)]">
             Workspaces
           </h1>
-          <p className="text-xs text-[#706c64] mt-1">
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
             Manage all your workspaces, identity, members, exports, and deletion — {wsLimit === null ? `${effectiveWsCount} · Unlimited` : `${effectiveWsCount} of ${wsLimit} used`}.
           </p>
         </div>
@@ -253,7 +253,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
               setCreateOpen(true);
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1c1b18] hover:bg-black text-white px-3.5 py-2 text-xs font-semibold transition cursor-pointer shrink-0 shadow-xs"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] hover:bg-black text-white px-3.5 py-2 text-xs font-semibold transition cursor-pointer shrink-0 shadow-xs"
         >
           <Plus size={14} />
           {isWsLimitReached ? "Upgrade for more" : "New workspace"}
@@ -261,11 +261,11 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
       </div>
 
       {/* 1. Workspace Switcher & Selector List */}
-      <div className="rounded-2xl bg-[#f8f6f0] p-4 shadow-sm border border-[#e8e4db]/80 space-y-2">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f] px-1">
+      <div className="rounded-2xl bg-[var(--surface-1)] p-4 shadow-sm border border-[var(--border)]/80 space-y-2">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
           Your Workspaces
         </div>
-        <div className="divide-y divide-[#e8e4db]">
+        <div className="divide-y divide-[var(--border)]">
           {workspaceRows.map((ws, idx) => {
             const isActive = ws.id === activeWorkspaceId;
             const isSel = ws.id === selected?.id;
@@ -280,7 +280,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                 key={ws.id}
                 onClick={() => setSelectedId(ws.id)}
                 className={`flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-xl transition cursor-pointer ${
-                  isSel ? "bg-white shadow-2xs ring-1 ring-[#1c1b18]/10" : "hover:bg-white/60"
+                  isSel ? "bg-[var(--surface-1)] shadow-2xs ring-1 ring-[#1c1b18]/10" : "hover:bg-white/60"
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -301,7 +301,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                   })()}
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[#1c1b18] truncate">
+                      <span className="text-sm font-semibold text-[var(--text)] truncate">
                         {ws.name}
                       </span>
                       {isActive && (
@@ -315,7 +315,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#706c64]">
+                    <div className="text-[11px] text-[var(--text-secondary)]">
                       {pageCount} {pageCount === 1 ? "page" : "pages"}
                     </div>
                   </div>
@@ -329,7 +329,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                         e.stopPropagation();
                         handleSwitch(ws);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e0dbd0] bg-white hover:bg-[#f3efe6] px-2.5 py-1 text-[11px] font-semibold text-[#1c1b18] transition cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#e0dbd0] bg-[var(--surface-1)] hover:bg-[#f3efe6] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)] transition cursor-pointer"
                     >
                       <ArrowRightLeft size={11} /> Switch
                     </button>
@@ -344,11 +344,11 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
       {/* 2. Selected Workspace Settings (Notion-style) */}
       {selected && (
         <>
-          <div className="rounded-2xl bg-[#f8f6f0] p-6 shadow-sm border border-[#e8e4db]/80 space-y-5">
+          <div className="rounded-2xl bg-[var(--surface-1)] p-6 shadow-sm border border-[var(--border)]/80 space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-semibold text-[#1c1b18]">Workspace Identity</h2>
-                <p className="text-xs text-[#706c64] mt-0.5">
+                <h2 className="text-sm font-semibold text-[var(--text)]">Workspace Identity</h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Customize name, icon, and accent color for "{selected.name}".
                 </p>
               </div>
@@ -356,7 +356,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                 type="button"
                 disabled={saving || isSelectedLocked}
                 onClick={handleSaveIdentity}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1c1b18] hover:bg-black disabled:opacity-50 text-white px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] hover:bg-black disabled:opacity-50 text-white px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer"
               >
                 <Check size={13} />
                 {saving ? "Saving..." : "Save changes"}
@@ -365,7 +365,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
 
             {/* Name */}
             <div>
-              <label className="block text-xs font-semibold text-[#1c1b18] mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 Workspace Name
               </label>
               <input
@@ -374,14 +374,14 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                 disabled={isSelectedLocked}
                 onChange={(e) => setNameDraft(e.target.value)}
                 maxLength={80}
-                className="w-full rounded-xl border border-[#e0dbd0] bg-white px-3 py-2 text-xs text-[#1c1b18] font-medium outline-none focus:border-[#1c1b18] transition disabled:opacity-60"
+                className="w-full rounded-xl border border-[#e0dbd0] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] font-medium outline-none focus:border-[var(--border-hover)] transition disabled:opacity-60"
                 placeholder="Enter workspace name..."
               />
             </div>
 
             {/* Icon */}
             <div>
-              <label className="block text-xs font-semibold text-[#1c1b18] mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 Icon
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -397,8 +397,8 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                       title={item.label}
                       className={`h-8 w-8 rounded-xl flex items-center justify-center border transition cursor-pointer ${
                         active
-                          ? "border-[#1c1b18] bg-[#1c1b18] text-white"
-                          : "border-[#e0dbd0] bg-white text-[#706c64] hover:text-[#1c1b18]"
+                          ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                          : "border-[#e0dbd0] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                       }`}
                     >
                       <IconComp size={14} />
@@ -410,7 +410,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
 
             {/* Color */}
             <div>
-              <label className="block text-xs font-semibold text-[#1c1b18] mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 Accent Color
               </label>
               <div className="flex flex-wrap gap-2">
@@ -436,15 +436,15 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
             </div>
 
             {/* Workspace ID */}
-            <div className="pt-2 border-t border-[#e8e4db] flex items-center justify-between gap-3">
+            <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-[#1c1b18]">Workspace ID</div>
-                <div className="text-[11px] font-mono text-[#706c64] truncate">{selected.id}</div>
+                <div className="text-xs font-semibold text-[var(--text)]">Workspace ID</div>
+                <div className="text-[11px] font-mono text-[var(--text-secondary)] truncate">{selected.id}</div>
               </div>
               <button
                 type="button"
                 onClick={handleCopyId}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-white hover:bg-[#f3efe6] px-3 py-1.5 text-xs font-semibold text-[#1c1b18] transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-[var(--surface-1)] hover:bg-[#f3efe6] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition cursor-pointer shrink-0"
               >
                 {copiedId ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
                 {copiedId ? "Copied" : "Copy ID"}
@@ -453,18 +453,18 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
           </div>
 
           {/* 3. Members & Export */}
-          <div className="rounded-2xl bg-[#f8f6f0] p-6 shadow-sm border border-[#e8e4db]/80 divide-y divide-[#e8e4db]">
+          <div className="rounded-2xl bg-[var(--surface-1)] p-6 shadow-sm border border-[var(--border)]/80 divide-y divide-[var(--border)]">
             <div className="pb-4 flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-[#1c1b18]">Members & Access</div>
-                <div className="text-xs text-[#706c64] mt-0.5">
+                <div className="text-sm font-semibold text-[var(--text)]">Members & Access</div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Invite collaborators or remove members from "{selected.name}".
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setMembersOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-white hover:bg-[#f3efe6] px-3.5 py-2 text-xs font-semibold text-[#1c1b18] transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-[var(--surface-1)] hover:bg-[#f3efe6] px-3.5 py-2 text-xs font-semibold text-[var(--text)] transition cursor-pointer shrink-0"
               >
                 <Users size={14} /> Manage Members
               </button>
@@ -472,8 +472,8 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
 
             <div className="pt-4 flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-[#1c1b18]">Export Workspace Content</div>
-                <div className="text-xs text-[#706c64] mt-0.5">
+                <div className="text-sm font-semibold text-[var(--text)]">Export Workspace Content</div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Download all {selectedPages.length} active pages as JSON or Markdown.
                 </div>
               </div>
@@ -481,14 +481,14 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                 <button
                   type="button"
                   onClick={() => handleExportWorkspace("md")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-white hover:bg-[#f3efe6] px-3 py-2 text-xs font-semibold text-[#1c1b18] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-[var(--surface-1)] hover:bg-[#f3efe6] px-3 py-2 text-xs font-semibold text-[var(--text)] transition cursor-pointer"
                 >
                   <Download size={13} /> Markdown
                 </button>
                 <button
                   type="button"
                   onClick={() => handleExportWorkspace("json")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-white hover:bg-[#f3efe6] px-3 py-2 text-xs font-semibold text-[#1c1b18] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e0dbd0] bg-[var(--surface-1)] hover:bg-[#f3efe6] px-3 py-2 text-xs font-semibold text-[var(--text)] transition cursor-pointer"
                 >
                   <Download size={13} /> JSON
                 </button>
@@ -519,7 +519,7 @@ export function WorkspacesSettingsTab({ onToast, onOpenBilling }: WorkspacesSett
                   value={deleteConfirmText}
                   onChange={(e) => setDeleteConfirmText(e.target.value)}
                   placeholder={`Type "${selected.name}" to confirm`}
-                  className="flex-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-[#1c1b18] outline-none focus:border-rose-500 transition"
+                  className="flex-1 rounded-xl border border-rose-200 bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-rose-500 transition"
                 />
                 <button
                   type="button"

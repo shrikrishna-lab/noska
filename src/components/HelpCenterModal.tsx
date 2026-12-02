@@ -212,7 +212,7 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 8 }}
         transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-        className="relative flex h-[min(calc(100vh-40px),740px)] w-[960px] max-w-[calc(100vw-32px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-white text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.28)]"
+        className="relative flex h-[min(calc(100vh-40px),740px)] w-[960px] max-w-[calc(100vw-32px)] overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.28)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -220,18 +220,18 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
           type="button"
           onClick={onClose}
           aria-label="Close help"
-          className="absolute right-5 top-5 z-30 grid h-8 w-8 place-items-center rounded-xl border border-[#e8e4db] bg-[#f8f6f0] text-[#706c64] transition hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+          className="absolute right-5 top-5 z-30 grid h-8 w-8 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
         >
           <X size={15} />
         </button>
 
         {/* Warm Editorial Sidebar */}
-        <aside className="flex w-[240px] shrink-0 flex-col border-r border-[#e8e4db] bg-[#f8f6f0] p-4 select-none">
+        <aside className="flex w-[240px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface-1)] p-4 select-none">
           <div className="mb-3 px-2 pt-1">
-            <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#8c887f]">
+            <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
               Help Centre
             </div>
-            <div className="mt-0.5 text-base font-normal font-serif text-[#1c1b18]">
+            <div className="mt-0.5 text-base font-normal font-serif text-[var(--text)]">
               Guides &amp; Shortcuts
             </div>
           </div>
@@ -240,21 +240,21 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
             <div className="relative">
               <Search
                 size={13}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8c887f]"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
               />
               <input
                 value={helpQuery}
                 onChange={(e) => setHelpQuery(e.target.value)}
                 placeholder="Search all guides..."
                 aria-label="Search help"
-                className="w-full rounded-xl border border-[#e8e4db] bg-white py-1.5 pl-8 pr-7 text-xs text-[#1c1b18] outline-none transition placeholder:text-[#8c887f] focus:border-[#1c1b18]"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-8 pr-7 text-xs text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)]"
               />
               {helpQuery && (
                 <button
                   type="button"
                   onClick={() => setHelpQuery("")}
                   aria-label="Clear help search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8c887f] hover:text-[#1c1b18] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                 >
                   <X size={12} />
                 </button>
@@ -278,11 +278,11 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                     aria-current={active ? "page" : undefined}
                     className={`relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium outline-none transition cursor-pointer ${
                       active
-                        ? "bg-[#ede8df] text-[#1c1b18]"
-                        : "text-[#706c64] hover:bg-[#ede8df]/60 hover:text-[#1c1b18]"
+                        ? "bg-[var(--surface-2)] text-[var(--text)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]"
                     }`}
                   >
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-[#e8e4db] bg-white text-[#1c1b18]">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
                       <Icon size={13} />
                     </span>
                     <span className="truncate">{t.label}</span>
@@ -292,36 +292,36 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
             </LayoutGroup>
           </nav>
 
-          <div className="mt-3 rounded-xl border border-[#e8e4db] bg-white/80 p-3 text-[11px] text-[#706c64]">
-            <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[#8c887f]">
+          <div className="mt-3 rounded-xl border border-[var(--border)] bg-white/80 p-3 text-[11px] text-[var(--text-secondary)]">
+            <div className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Quick Tip
             </div>
             <p className="mt-1 leading-relaxed">
-              Press <kbd className="rounded border border-[#e8e4db] bg-[#f8f6f0] px-1 font-mono text-[10px]">Ctrl+K</kbd>{" "}
+              Press <kbd className="rounded border border-[var(--border)] bg-[var(--surface-1)] px-1 font-mono text-[10px]">Ctrl+K</kbd>{" "}
               anywhere to search pages &amp; actions.
             </p>
           </div>
         </aside>
 
         {/* Main Content Canvas */}
-        <main className="relative min-w-0 flex-1 overflow-y-auto scrollbar-thin bg-white text-[#1c1b18]">
+        <main className="relative min-w-0 flex-1 overflow-y-auto scrollbar-thin bg-[var(--surface-1)] text-[var(--text)]">
           {normalizedQuery ? (
             <div className="p-8 pt-7 space-y-5 max-w-2xl">
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-widest text-[#8c887f]">
+                <div className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
                   Search Results
                 </div>
-                <h2 className="mt-1 text-2xl font-normal font-serif text-[#1c1b18]">
+                <h2 className="mt-1 text-2xl font-normal font-serif text-[var(--text)]">
                   {searchResults.length} {searchResults.length === 1 ? "match" : "matches"} for &ldquo;{helpQuery.trim()}&rdquo;
                 </h2>
               </div>
 
               {searchResults.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#e8e4db] bg-[#f8f6f0] p-8 text-center text-xs text-[#706c64]">
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-1)] p-8 text-center text-xs text-[var(--text-secondary)]">
                   No guides or shortcuts matched your search. Try &ldquo;Ctrl&rdquo;, &ldquo;AI&rdquo;, or &ldquo;resize&rdquo;.
                 </div>
               ) : (
-                <div className="divide-y divide-[#e8e4db] overflow-hidden rounded-2xl border border-[#e8e4db]">
+                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)]">
                   {searchResults.map((hit, idx) => (
                     <button
                       key={idx}
@@ -330,15 +330,15 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                         setTab(hit.tab);
                         setHelpQuery("");
                       }}
-                      className="flex w-full items-center justify-between gap-4 bg-white px-4 py-3 text-left hover:bg-[#f8f6f0] transition cursor-pointer"
+                      className="flex w-full items-center justify-between gap-4 bg-[var(--surface-1)] px-4 py-3 text-left hover:bg-[var(--surface-1)] transition cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-[10px] text-[#8c887f]">{hit.section}</div>
-                        <div className="text-sm font-medium text-[#1c1b18]">{hit.title}</div>
-                        {hit.detail && <p className="mt-0.5 text-xs text-[#706c64]">{hit.detail}</p>}
+                        <div className="font-mono text-[10px] text-[var(--text-muted)]">{hit.section}</div>
+                        <div className="text-sm font-medium text-[var(--text)]">{hit.title}</div>
+                        {hit.detail && <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{hit.detail}</p>}
                       </div>
                       {hit.kbd && (
-                        <kbd className="shrink-0 rounded-lg border border-[#e8e4db] bg-[#f8f6f0] px-2 py-1 font-mono text-[11px] text-[#1c1b18]">
+                        <kbd className="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 font-mono text-[11px] text-[var(--text)]">
                           {hit.kbd}
                         </kbd>
                       )}
@@ -359,14 +359,14 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
               >
                 {tab === "start" && (
                   <div className="space-y-6 max-w-2xl">
-                    <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8c887f]">
+                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--text-muted)]">
                         WELCOME TO NOSKA
                       </span>
-                      <h2 className="mt-1 text-3xl font-normal font-serif tracking-tight text-[#1c1b18]">
+                      <h2 className="mt-1 text-3xl font-normal font-serif tracking-tight text-[var(--text)]">
                         Your AI-powered thinking workspace
                       </h2>
-                      <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#706c64]">
+                      <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
                         Write, organize databases, pin floating desktop widgets, and collaborate with AI agents — all in one calm workspace.
                       </p>
                     </div>
@@ -375,19 +375,19 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                       {GETTING_STARTED_STEPS.map((item) => (
                         <div
                           key={item.step}
-                          className="flex flex-col justify-between rounded-2xl border border-[#e8e4db] bg-white p-4 transition hover:border-[#d5cfc3]"
+                          className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 transition hover:border-[#d5cfc3]"
                         >
                           <div>
                             <div className="flex items-center justify-between">
-                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#E3CFB3]/60 font-mono text-[11px] font-bold text-[#1c1b18]">
+                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#E3CFB3]/60 font-mono text-[11px] font-bold text-[var(--text)]">
                                 {item.step}
                               </span>
-                              <kbd className="rounded-md border border-[#e8e4db] bg-[#f8f6f0] px-2 py-0.5 font-mono text-[10px] text-[#706c64]">
+                              <kbd className="rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
                                 {item.kbd}
                               </kbd>
                             </div>
-                            <h3 className="mt-3 text-sm font-semibold text-[#1c1b18]">{item.title}</h3>
-                            <p className="mt-1 text-xs leading-relaxed text-[#706c64]">{item.desc}</p>
+                            <h3 className="mt-3 text-sm font-semibold text-[var(--text)]">{item.title}</h3>
+                            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{item.desc}</p>
                           </div>
                         </div>
                       ))}
@@ -398,13 +398,13 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                 {tab === "editor" && (
                   <div className="space-y-6 max-w-2xl">
                     <div>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#8c887f]">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
                         DOCUMENT ENGINE
                       </span>
-                      <h2 className="mt-1 text-3xl font-normal font-serif text-[#1c1b18]">
+                      <h2 className="mt-1 text-3xl font-normal font-serif text-[var(--text)]">
                         Editor &amp; Free Resize Guide
                       </h2>
-                      <p className="mt-1 text-xs sm:text-sm text-[#706c64]">
+                      <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)]">
                         Master freeform block resizing, breakout layouts, animated checklists, and interactive sandboxes.
                       </p>
                     </div>
@@ -413,15 +413,15 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                       {EDITOR_CAPABILITIES.map((item) => (
                         <div
                           key={item.title}
-                          className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4 space-y-2"
+                          className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 space-y-2"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-semibold text-[#1c1b18]">{item.title}</h3>
-                            <span className="rounded-full border border-[#e8e4db] bg-white px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#706c64]">
+                            <h3 className="text-sm font-semibold text-[var(--text)]">{item.title}</h3>
+                            <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[var(--text-secondary)]">
                               {item.badge}
                             </span>
                           </div>
-                          <p className="text-xs leading-relaxed text-[#706c64]">{item.desc}</p>
+                          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{item.desc}</p>
                         </div>
                       ))}
                     </div>
@@ -431,10 +431,10 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                 {tab === "shortcuts" && (
                   <div className="space-y-6 max-w-2xl">
                     <div>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#8c887f]">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
                         REFERENCE
                       </span>
-                      <h2 className="mt-1 text-3xl font-normal font-serif text-[#1c1b18]">
+                      <h2 className="mt-1 text-3xl font-normal font-serif text-[var(--text)]">
                         Keyboard Shortcuts
                       </h2>
                     </div>
@@ -442,17 +442,17 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                     <div className="space-y-5">
                       {SHORTCUT_GROUPS.map((group) => (
                         <div key={group.category} className="space-y-2">
-                          <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#8c887f]">
+                          <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                             {group.category}
                           </div>
-                          <div className="divide-y divide-[#e8e4db] overflow-hidden rounded-2xl border border-[#e8e4db]">
+                          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)]">
                             {group.items.map((item) => (
                               <div
                                 key={item.keys}
-                                className="flex items-center justify-between bg-white px-4 py-2.5"
+                                className="flex items-center justify-between bg-[var(--surface-1)] px-4 py-2.5"
                               >
-                                <span className="text-xs sm:text-sm text-[#1c1b18]">{item.desc}</span>
-                                <kbd className="rounded-lg border border-[#e8e4db] bg-[#f8f6f0] px-2.5 py-1 font-mono text-[11px] font-medium text-[#1c1b18] shadow-2xs">
+                                <span className="text-xs sm:text-sm text-[var(--text)]">{item.desc}</span>
+                                <kbd className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] shadow-2xs">
                                   {item.keys}
                                 </kbd>
                               </div>
@@ -467,13 +467,13 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                 {tab === "ai" && (
                   <div className="space-y-6 max-w-2xl">
                     <div>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#8c887f]">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
                         INTELLIGENCE
                       </span>
-                      <h2 className="mt-1 text-3xl font-normal font-serif text-[#1c1b18]">
+                      <h2 className="mt-1 text-3xl font-normal font-serif text-[var(--text)]">
                         AI Features Guide
                       </h2>
-                      <p className="mt-1 text-xs sm:text-sm text-[#706c64]">
+                      <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)]">
                         Built-in AI capabilities routed securely through Noska&apos;s ai-proxy.
                       </p>
                     </div>
@@ -484,15 +484,15 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                         return (
                           <div
                             key={item.title}
-                            className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4 space-y-2"
+                            className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 space-y-2"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className="grid h-7 w-7 place-items-center rounded-lg border border-[#e8e4db] bg-white text-[#1c1b18]">
+                              <span className="grid h-7 w-7 place-items-center rounded-lg border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
                                 <Icon size={14} />
                               </span>
-                              <h3 className="text-sm font-semibold text-[#1c1b18]">{item.title}</h3>
+                              <h3 className="text-sm font-semibold text-[var(--text)]">{item.title}</h3>
                             </div>
-                            <p className="text-xs leading-relaxed text-[#706c64]">{item.desc}</p>
+                            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{item.desc}</p>
                           </div>
                         );
                       })}
@@ -503,10 +503,10 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                 {tab === "canvas" && (
                   <div className="space-y-6 max-w-2xl">
                     <div>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#8c887f]">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
                         VISUAL THINKING
                       </span>
-                      <h2 className="mt-1 text-3xl font-normal font-serif text-[#1c1b18]">
+                      <h2 className="mt-1 text-3xl font-normal font-serif text-[var(--text)]">
                         Canvas &amp; Knowledge Graph
                       </h2>
                     </div>
@@ -520,10 +520,10 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                       ].map((item) => (
                         <div
                           key={item.title}
-                          className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4"
+                          className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4"
                         >
-                          <div className="text-sm font-semibold text-[#1c1b18]">{item.title}</div>
-                          <p className="mt-1 text-xs leading-relaxed text-[#706c64]">{item.desc}</p>
+                          <div className="text-sm font-semibold text-[var(--text)]">{item.title}</div>
+                          <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{item.desc}</p>
                         </div>
                       ))}
                     </div>
@@ -533,21 +533,21 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                 {tab === "release" && (
                   <div className="space-y-6 max-w-2xl">
                     <div>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#8c887f]">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
                         UPDATES
                       </span>
-                      <h2 className="mt-1 text-3xl font-normal font-serif text-[#1c1b18]">
+                      <h2 className="mt-1 text-3xl font-normal font-serif text-[var(--text)]">
                         What&apos;s New in Noska
                       </h2>
                     </div>
 
-                    <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-4">
+                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-4">
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <div className="text-base font-semibold text-[#1c1b18]">Release Notes &amp; Desktop Updates</div>
-                          <div className="text-xs text-[#706c64]">Check for new versions or inspect the full changelog.</div>
+                          <div className="text-base font-semibold text-[var(--text)]">Release Notes &amp; Desktop Updates</div>
+                          <div className="text-xs text-[var(--text-secondary)]">Check for new versions or inspect the full changelog.</div>
                         </div>
-                        <span className="rounded-full border border-[#e8e4db] bg-white px-2.5 py-0.5 font-mono text-[10px] text-[#1c1b18]">
+                        <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--text)]">
                           v1.2.500
                         </span>
                       </div>
@@ -559,7 +559,7 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                             onClose();
                             window.dispatchEvent(new CustomEvent("noska:open-desktop-updater"));
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-4 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-4 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"
                         >
                           <Zap size={13} /> Check for Updates
                         </button>
@@ -569,7 +569,7 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                             onClose();
                             window.dispatchEvent(new CustomEvent("noska:show-release-notes"));
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-4 py-2 text-xs font-medium text-[#1c1b18] hover:bg-[#ede8df] transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
                         >
                           <BookOpen size={13} /> Open Release Notes
                         </button>
@@ -577,7 +577,7 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                           href="https://noska.me/changelog"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-4 py-2 text-xs font-medium text-[#706c64] hover:text-[#1c1b18] transition"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition"
                         >
                           <Globe size={13} /> Web Changelog <ArrowUpRight size={12} />
                         </a>
@@ -589,10 +589,10 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                 {tab === "ticket" && (
                   <div className="space-y-5 max-w-xl">
                     <div>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-[#8c887f]">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
                         FEEDBACK
                       </span>
-                      <h2 className="mt-1 text-3xl font-normal font-serif text-[#1c1b18]">
+                      <h2 className="mt-1 text-3xl font-normal font-serif text-[var(--text)]">
                         Report Bug / Request Feature
                       </h2>
                     </div>
@@ -600,8 +600,8 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                     {ticketSubmitted ? (
                       <div className="rounded-2xl border border-emerald-600/25 bg-emerald-500/5 p-6 text-center space-y-2">
                         <CheckCircle2 size={24} className="mx-auto text-emerald-700" />
-                        <div className="text-sm font-semibold text-[#1c1b18]">Ticket Submitted</div>
-                        <p className="text-xs text-[#706c64]">Thank you for the feedback — our team will review it shortly.</p>
+                        <div className="text-sm font-semibold text-[var(--text)]">Ticket Submitted</div>
+                        <p className="text-xs text-[var(--text-secondary)]">Thank you for the feedback — our team will review it shortly.</p>
                         <button
                           type="button"
                           onClick={() => {
@@ -609,13 +609,13 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                             setTicketTitle("");
                             setTicketBody("");
                           }}
-                          className="mt-2 rounded-lg border border-[#e8e4db] bg-white px-3 py-1.5 text-xs font-medium text-[#1c1b18] hover:bg-[#f8f6f0] cursor-pointer"
+                          className="mt-2 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-1)] cursor-pointer"
                         >
                           Submit another
                         </button>
                       </div>
                     ) : (
-                      <div className="space-y-4 rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-5">
+                      <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5">
                         <div className="flex flex-wrap gap-2">
                           {[
                             { id: "bug" as const, label: "Bug Report", icon: Bug },
@@ -631,8 +631,8 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                                 onClick={() => setTicketType(opt.id)}
                                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                                   active
-                                    ? "border-[#1c1b18] bg-[#1c1b18] text-white"
-                                    : "border-[#e8e4db] bg-white text-[#706c64] hover:text-[#1c1b18]"
+                                    ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                                    : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                                 }`}
                               >
                                 <Icon size={12} /> {opt.label}
@@ -643,22 +643,22 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
 
                         <div className="space-y-3">
                           <div>
-                            <label className="block text-xs font-semibold text-[#1c1b18] mb-1">Title</label>
+                            <label className="block text-xs font-semibold text-[var(--text)] mb-1">Title</label>
                             <input
                               value={ticketTitle}
                               onChange={(e) => setTicketTitle(e.target.value)}
                               placeholder={ticketType === "bug" ? "Brief summary of the issue..." : "What would you like to see?"}
-                              className="w-full rounded-xl border border-[#e8e4db] bg-white px-3 py-2 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18]"
+                              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)]"
                             />
                           </div>
                           <div>
-                            <label className="block text-xs font-semibold text-[#1c1b18] mb-1">Details</label>
+                            <label className="block text-xs font-semibold text-[var(--text)] mb-1">Details</label>
                             <textarea
                               value={ticketBody}
                               onChange={(e) => setTicketBody(e.target.value)}
                               placeholder="Steps to reproduce or use-case details..."
                               rows={4}
-                              className="w-full resize-none rounded-xl border border-[#e8e4db] bg-white px-3 py-2 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18]"
+                              className="w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)]"
                             />
                           </div>
                           <div className="flex justify-end">
@@ -666,7 +666,7 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                               type="button"
                               disabled={!ticketTitle.trim()}
                               onClick={() => setTicketSubmitted(true)}
-                              className="rounded-xl bg-[#1c1b18] px-4 py-2 text-xs font-semibold text-white hover:bg-[#33312c] disabled:opacity-40 transition cursor-pointer"
+                              className="rounded-xl bg-[var(--text)] px-4 py-2 text-xs font-semibold text-white hover:bg-[#33312c] disabled:opacity-40 transition cursor-pointer"
                             >
                               Submit Ticket
                             </button>

@@ -48,7 +48,7 @@ export default function VoiceCommandHUD({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.97 }}
         transition={SPRING_PRESETS.soft}
-        className="fixed bottom-5 right-5 z-[70] w-[360px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#e8e4db] bg-white/95 p-3.5 text-[#1c1b18] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.28)] backdrop-blur-md"
+        className="fixed bottom-5 right-5 z-[70] w-[360px] max-w-[calc(100vw-24px)] rounded-2xl border border-[var(--border)] bg-white/95 p-3.5 text-[var(--text)] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.28)] backdrop-blur-md"
       >
         {/* Top status row */}
         <div className="flex items-center justify-between gap-2">
@@ -57,7 +57,7 @@ export default function VoiceCommandHUD({
               className={`grid h-6 w-6 place-items-center rounded-lg ${
                 hud.micState === "listening"
                   ? "bg-rose-600 text-white animate-pulse"
-                  : "bg-[#1c1b18] text-white"
+                  : "bg-[var(--text)] text-[var(--bg)]"
               }`}
             >
               {hud.micState === "processing" ? (
@@ -66,7 +66,7 @@ export default function VoiceCommandHUD({
                 <Mic size={13} />
               )}
             </span>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8c887f]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               {hud.micState === "listening"
                 ? "Listening"
                 : hud.micState === "processing"
@@ -82,7 +82,7 @@ export default function VoiceCommandHUD({
               <button
                 type="button"
                 onClick={() => void actionRegistry.execute("system.undo", {}, runtimeContext)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#ede8df] px-2 py-1 text-[10px] font-semibold text-[#1c1b18] hover:bg-[#e4ded3] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--surface-2)] px-2 py-1 text-[10px] font-semibold text-[var(--text)] hover:bg-[var(--surface-3)] cursor-pointer"
               >
                 <RotateCcw size={10} /> Undo
               </button>
@@ -91,7 +91,7 @@ export default function VoiceCommandHUD({
               type="button"
               onClick={() => updateVoiceHud({ visible: false })}
               aria-label="Hide voice HUD"
-              className="grid h-6 w-6 place-items-center rounded-lg text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+              className="grid h-6 w-6 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
             >
               <X size={13} />
             </button>
@@ -100,19 +100,19 @@ export default function VoiceCommandHUD({
 
         {/* Live transcript */}
         {(hud.interimTranscript || hud.finalTranscript) && (
-          <div className="mt-2 rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-3 py-2 text-xs text-[#1c1b18]">
+          <div className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)]">
             {hud.interimTranscript || hud.finalTranscript}
           </div>
         )}
 
         {/* Active reply dictation buffer */}
         {focus.pendingDictation && (
-          <div className="mt-2 rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-2.5 text-xs">
-            <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8c887f]">
+          <div className="mt-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-2.5 text-xs">
+            <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
               <MessageSquare size={10} />
               Reply to {focus.pendingDictation.targetRef.recipientLabel || "thread"}
             </div>
-            <p className="text-[#1c1b18]">
+            <p className="text-[var(--text)]">
               {focus.pendingDictation.buffer || "Speak your reply, then say \"send it\"."}
             </p>
           </div>
@@ -134,7 +134,7 @@ export default function VoiceCommandHUD({
                           : "bg-[#d5cfc3]"
                   }`}
                 />
-                <span className="font-mono text-[10px] text-[#706c64]">{s.label}</span>
+                <span className="font-mono text-[10px] text-[var(--text-secondary)]">{s.label}</span>
               </div>
             ))}
           </div>
@@ -143,7 +143,7 @@ export default function VoiceCommandHUD({
         {/* Tier 2 Confirmation Prompt */}
         {focus.pendingConfirmation && (
           <div className="mt-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2.5">
-            <div className="flex items-start gap-2 text-xs text-[#1c1b18]">
+            <div className="flex items-start gap-2 text-xs text-[var(--text)]">
               <ShieldAlert size={14} className="mt-0.5 shrink-0 text-amber-600" />
               <span>{focus.pendingConfirmation.spokenPrompt}</span>
             </div>
@@ -151,14 +151,14 @@ export default function VoiceCommandHUD({
               <button
                 type="button"
                 onClick={() => void actionRegistry.execute("system.confirm_pending", {}, runtimeContext)}
-                className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#1c1b18] py-1.5 text-[11px] font-semibold text-white hover:bg-[#33312c] cursor-pointer"
+                className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--text)] py-1.5 text-[11px] font-semibold text-white hover:bg-[#33312c] cursor-pointer"
               >
                 <Check size={12} /> Confirm
               </button>
               <button
                 type="button"
                 onClick={() => void actionRegistry.execute("system.cancel_pending", {}, runtimeContext)}
-                className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#ede8df] py-1.5 text-[11px] font-medium text-[#1c1b18] hover:bg-[#e4ded3] cursor-pointer"
+                className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--surface-2)] py-1.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-3)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -168,8 +168,8 @@ export default function VoiceCommandHUD({
 
         {/* Disambiguation Candidates */}
         {focus.pendingDisambiguation && (
-          <div className="mt-2.5 rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-2.5 space-y-1.5">
-            <div className="text-xs font-medium text-[#1c1b18]">
+          <div className="mt-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-2.5 space-y-1.5">
+            <div className="text-xs font-medium text-[var(--text)]">
               {focus.pendingDisambiguation.spokenPrompt}
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -184,7 +184,7 @@ export default function VoiceCommandHUD({
                       runtimeContext,
                     )
                   }
-                  className="rounded-lg border border-[#e8e4db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1c1b18] hover:bg-[#ede8df] cursor-pointer"
+                  className="rounded-lg border border-[var(--border)] bg-white px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
                 >
                   {idx + 1}. {c.label}
                 </button>
@@ -195,7 +195,7 @@ export default function VoiceCommandHUD({
 
         {/* Result message */}
         {hud.responseMessage && !focus.pendingConfirmation && !focus.pendingDisambiguation && (
-          <p className="mt-2 text-xs leading-snug text-[#706c64]">{hud.responseMessage}</p>
+          <p className="mt-2 text-xs leading-snug text-[var(--text-secondary)]">{hud.responseMessage}</p>
         )}
       </motion.aside>
     </AnimatePresence>

@@ -34,7 +34,7 @@ const FOOTER_COLUMNS = [
 
 export default function NoskaMeadowFooter() {
   return (
-    <footer className="relative overflow-hidden border-t border-[#e8e4db] bg-[#1c1b18] text-[#faf9f6] font-sans">
+    <footer className="relative overflow-hidden border-t border-[var(--border)] bg-[var(--text)] text-[#faf9f6] font-sans">
       {/* Subtle warm editorial radial glow */}
       <div
         aria-hidden
@@ -92,7 +92,7 @@ export default function NoskaMeadowFooter() {
         <div className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E3CFB3] text-[#1c1b18]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E3CFB3] text-[var(--text)]">
                 <Mic className="h-4 w-4" />
               </div>
               <div>

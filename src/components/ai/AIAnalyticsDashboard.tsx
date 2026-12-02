@@ -392,7 +392,7 @@ export default function AIAnalyticsDashboard({
     <FloatingPortal open={open} onClose={onClose}>
     <AnimatePresence>
       <div 
-        className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center p-4 bg-[#1c1b18]/35 backdrop-blur-sm select-none"
+        className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center p-4 bg-[var(--text)]/35 backdrop-blur-sm select-none"
         onClick={onClose}
       >
         <motion.div
@@ -401,12 +401,12 @@ export default function AIAnalyticsDashboard({
           exit={{ opacity: 0, scale: 0.96, y: 8 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-[680px] max-h-[85vh] rounded-3xl bg-white border border-[#e8e4db] shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] p-6 text-[#1c1b18] overflow-hidden flex flex-col"
+          className="relative w-full max-w-[680px] max-h-[85vh] rounded-3xl bg-[var(--surface-1)] border border-[var(--border)] shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] p-6 text-[var(--text)] overflow-hidden flex flex-col"
         >
           {/* Header Bar */}
-          <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-[#e8e4db] shrink-0">
+          <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-[var(--border)] shrink-0">
             {/* Tabs */}
-            <div className="flex items-center gap-1 bg-[#f8f6f0] border border-[#e8e4db] p-1 rounded-xl">
+            <div className="flex items-center gap-1 bg-[var(--surface-1)] border border-[var(--border)] p-1 rounded-xl">
               {tabs.map((t) => (
                 <button
                   key={t.key}
@@ -414,8 +414,8 @@ export default function AIAnalyticsDashboard({
                   onClick={() => setTab(t.key)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                     tab === t.key
-                      ? "bg-white text-[#1c1b18] border border-[#e8e4db]"
-                      : "text-[#706c64] hover:text-[#1c1b18]"
+                      ? "bg-[var(--surface-1)] text-[var(--text)] border border-[var(--border)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   {t.icon}
@@ -427,13 +427,13 @@ export default function AIAnalyticsDashboard({
             {/* Time Filter + Live indicator + Close */}
             <div className="flex items-center gap-2">
               {isLive && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f8f6f0] border border-[#e8e4db] text-[#1c1b18] text-[10.5px] font-medium">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] text-[10.5px] font-medium">
                   <LiveDot />
                   Live
                 </div>
               )}
 
-              <div className="flex items-center gap-0.5 bg-[#f8f6f0] border border-[#e8e4db] p-0.5 rounded-xl text-[11px] font-medium text-[#706c64]">
+              <div className="flex items-center gap-0.5 bg-[var(--surface-1)] border border-[var(--border)] p-0.5 rounded-xl text-[11px] font-medium text-[var(--text-secondary)]">
                 {(["all", "30d", "7d"] as TimeRange[]).map((r) => (
                   <button
                     key={r}
@@ -441,8 +441,8 @@ export default function AIAnalyticsDashboard({
                     onClick={() => setTimeRange(r)}
                     className={`px-2.5 py-1 rounded-lg transition-colors uppercase cursor-pointer ${
                       timeRange === r
-                        ? "bg-white text-[#1c1b18] font-semibold border border-[#e8e4db]"
-                        : "hover:text-[#1c1b18]"
+                        ? "bg-[var(--surface-1)] text-[var(--text)] font-semibold border border-[var(--border)]"
+                        : "hover:text-[var(--text)]"
                     }`}
                   >
                     {r}
@@ -454,7 +454,7 @@ export default function AIAnalyticsDashboard({
                 type="button"
                 onClick={onClose}
                 aria-label="Close AI analytics"
-                className="w-8 h-8 flex items-center justify-center rounded-full text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] transition-colors cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -473,28 +473,28 @@ export default function AIAnalyticsDashboard({
                 <MetricCard label="Messages" value={String(analytics.messages)} />
                 <MetricCard label="Total tokens" value={analytics.totalTokens} />
                 <MetricCard label="Active days" value={String(analytics.activeDays)} />
-                <MetricCard label="Current streak" value={analytics.currentStreak} icon={<Flame className="w-3 h-3 text-[#706c64]" />} />
-                <MetricCard label="Longest streak" value={analytics.longestStreak} icon={<Flame className="w-3 h-3 text-[#706c64]" />} />
-                <MetricCard label="Peak hour" value={analytics.peakHour} icon={<Clock className="w-3 h-3 text-[#706c64]" />} />
+                <MetricCard label="Current streak" value={analytics.currentStreak} icon={<Flame className="w-3 h-3 text-[var(--text-secondary)]" />} />
+                <MetricCard label="Longest streak" value={analytics.longestStreak} icon={<Flame className="w-3 h-3 text-[var(--text-secondary)]" />} />
+                <MetricCard label="Peak hour" value={analytics.peakHour} icon={<Clock className="w-3 h-3 text-[var(--text-secondary)]" />} />
                 <MetricCard label="Favorite model" value={analytics.favModel} small />
-                <MetricCard label="Total cost" value={analytics.costDisplay} icon={<Sparkles className="w-3 h-3 text-[#706c64]" />} />
-                <MetricCard label="Avg latency" value={analytics.latencyDisplay} icon={<Zap className="w-3 h-3 text-[#706c64]" />} />
+                <MetricCard label="Total cost" value={analytics.costDisplay} icon={<Sparkles className="w-3 h-3 text-[var(--text-secondary)]" />} />
+                <MetricCard label="Avg latency" value={analytics.latencyDisplay} icon={<Zap className="w-3 h-3 text-[var(--text-secondary)]" />} />
               </div>
 
               {/* Activity Heatmap Grid (22 Weeks x 7 Days) */}
-              <div className="p-4 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db]">
+              <div className="p-4 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)]">
                 <div className="flex items-center justify-between mb-3">
-                  <div className="text-xs font-medium text-[#1c1b18] flex items-center gap-2">
-                    <Calendar className="w-3.5 h-3.5 text-[#706c64]" />
+                  <div className="text-xs font-medium text-[var(--text)] flex items-center gap-2">
+                    <Calendar className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
                     Activity Heatmap
                   </div>
-                  <div className="flex items-center gap-1 text-[10px] text-[#706c64]">
+                  <div className="flex items-center gap-1 text-[10px] text-[var(--text-secondary)]">
                     <span>Less</span>
-                    <span className="w-2.5 h-2.5 rounded-[2px] bg-[#ede8df]" />
+                    <span className="w-2.5 h-2.5 rounded-[2px] bg-[var(--surface-2)]" />
                     <span className="w-2.5 h-2.5 rounded-[2px] bg-[#E3CFB3]" />
                     <span className="w-2.5 h-2.5 rounded-[2px] bg-[#b89c72]" />
                     <span className="w-2.5 h-2.5 rounded-[2px] bg-[#6e5a3e]" />
-                    <span className="w-2.5 h-2.5 rounded-[2px] bg-[#1c1b18]" />
+                    <span className="w-2.5 h-2.5 rounded-[2px] bg-[var(--text)]" />
                     <span>More</span>
                   </div>
                 </div>
@@ -503,11 +503,11 @@ export default function AIAnalyticsDashboard({
                     {analytics.heatmapWeeks.map((week, wIdx) => (
                       <div key={wIdx} className="flex flex-col gap-[4px]">
                         {week.map((cell, dIdx) => {
-                          let bg = "bg-[#ede8df]";
+                          let bg = "bg-[var(--surface-2)]";
                           if (cell.level === 1) bg = "bg-[#E3CFB3]";
                           if (cell.level === 2) bg = "bg-[#b89c72]";
                           if (cell.level === 3) bg = "bg-[#6e5a3e]";
-                          if (cell.level === 4) bg = "bg-[#1c1b18]";
+                          if (cell.level === 4) bg = "bg-[var(--text)]";
 
                           return (
                             <div
@@ -524,8 +524,8 @@ export default function AIAnalyticsDashboard({
               </div>
 
               {/* Comparative Footer Text */}
-              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#f8f6f0] border border-[#e8e4db] text-xs text-[#706c64]">
-                <Sparkles className="w-3.5 h-3.5 text-[#1c1b18] shrink-0" />
+              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] text-xs text-[var(--text-secondary)]">
+                <Sparkles className="w-3.5 h-3.5 text-[var(--text)] shrink-0" />
                 <span>{analytics.gatsbyComparisonText}</span>
               </div>
             </div>
@@ -535,21 +535,21 @@ export default function AIAnalyticsDashboard({
           {tab === "models" && (
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-2.5">
-                <MetricCard label="Models used" value={String(analytics.modelsList.length)} icon={<Cpu className="w-3 h-3 text-[#706c64]" />} />
+                <MetricCard label="Models used" value={String(analytics.modelsList.length)} icon={<Cpu className="w-3 h-3 text-[var(--text-secondary)]" />} />
                 <MetricCard label="Top model" value={analytics.favModel} small />
-                <MetricCard label="Avg latency" value={analytics.latencyDisplay} icon={<Zap className="w-3 h-3 text-[#706c64]" />} />
+                <MetricCard label="Avg latency" value={analytics.latencyDisplay} icon={<Zap className="w-3 h-3 text-[var(--text-secondary)]" />} />
               </div>
 
               <div className="flex items-center justify-between">
-                <div className="text-xs font-medium text-[#706c64] flex items-center gap-2">
+                <div className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-2">
                   <Cpu className="w-3.5 h-3.5" />
                   <span>Model Distribution &amp; Performance</span>
                 </div>
-                <span className="text-[11px] text-[#8c887f]">{analytics.totalTokens} total</span>
+                <span className="text-[11px] text-[var(--text-muted)]">{analytics.totalTokens} total</span>
               </div>
 
               {analytics.modelsList.length === 0 ? (
-                <div className="text-center py-10 rounded-2xl bg-[#f8f6f0] border border-dashed border-[#dcd7cb] text-xs text-[#706c64]">
+                <div className="text-center py-10 rounded-2xl bg-[var(--surface-1)] border border-dashed border-[#dcd7cb] text-xs text-[var(--text-secondary)]">
                   No model usage recorded in this time range.
                 </div>
               ) : (
@@ -557,29 +557,29 @@ export default function AIAnalyticsDashboard({
                   {analytics.modelsList.map((m, idx) => (
                     <div
                       key={m.id}
-                      className="p-4 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] space-y-2.5"
+                      className="p-4 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-6 h-6 rounded-lg bg-white border border-[#e8e4db] text-[11px] font-medium text-[#706c64] flex items-center justify-center shrink-0 tabular-nums">
+                          <span className="w-6 h-6 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)] flex items-center justify-center shrink-0 tabular-nums">
                             {idx + 1}
                           </span>
-                          <span className="text-xs font-semibold text-[#1c1b18] truncate">{m.name}</span>
-                          <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-white border border-[#e8e4db] text-[#706c64] font-medium shrink-0">
+                          <span className="text-xs font-semibold text-[var(--text)] truncate">{m.name}</span>
+                          <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text-secondary)] font-medium shrink-0">
                             {m.provider}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 text-xs shrink-0 tabular-nums">
-                          <span className="text-[#706c64] text-[11px]">{m.speed}</span>
-                          <span className="font-semibold text-[#1c1b18]">{m.tokens} tokens</span>
-                          <span className="text-[11px] text-[#706c64] w-9 text-right">{Math.round(m.pct)}%</span>
+                          <span className="text-[var(--text-secondary)] text-[11px]">{m.speed}</span>
+                          <span className="font-semibold text-[var(--text)]">{m.tokens} tokens</span>
+                          <span className="text-[11px] text-[var(--text-secondary)] w-9 text-right">{Math.round(m.pct)}%</span>
                         </div>
                       </div>
 
                       {/* Utilization Progress Bar */}
                       <div className="h-1.5 w-full rounded-full bg-[#e8e4db] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#1c1b18] transition-all duration-500"
+                          className="h-full rounded-full bg-[var(--text)] transition-all duration-500"
                           style={{ width: `${Math.max(4, m.pct)}%` }}
                         />
                       </div>
@@ -594,12 +594,12 @@ export default function AIAnalyticsDashboard({
           {tab === "leaderboard" && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <div className="text-xs font-medium text-[#706c64] flex items-center gap-2">
-                  <Trophy className="w-3.5 h-3.5 text-[#1c1b18]" />
+                <div className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-2">
+                  <Trophy className="w-3.5 h-3.5 text-[var(--text)]" />
                   <span>Top AI Users</span>
                 </div>
                 {userRank && (
-                  <div className="text-xs font-medium text-[#1c1b18] bg-[#E3CFB3]/55 border border-[#dcd0bc] px-2.5 py-1 rounded-full">
+                  <div className="text-xs font-medium text-[var(--text)] bg-[#E3CFB3]/55 border border-[#dcd0bc] px-2.5 py-1 rounded-full">
                     Your rank #{userRank}
                   </div>
                 )}
@@ -617,40 +617,40 @@ export default function AIAnalyticsDashboard({
                         className={`flex items-center justify-between p-3.5 rounded-2xl border transition-colors ${
                           isCurrentUser
                             ? "bg-[#E3CFB3]/35 border-[#dcd0bc]"
-                            : "bg-[#f8f6f0] border-[#e8e4db]"
+                            : "bg-[var(--surface-1)] border-[var(--border)]"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className={`w-7 h-7 rounded-lg font-semibold text-xs flex items-center justify-center shrink-0 tabular-nums border ${
                             rank === 1
-                              ? "bg-[#1c1b18] text-white border-[#1c1b18]"
+                              ? "bg-[var(--text)] text-[var(--bg)] border-[var(--text)]"
                               : rank <= 3
-                              ? "bg-[#E3CFB3]/70 text-[#1c1b18] border-[#dcd0bc]"
-                              : "bg-white text-[#706c64] border-[#e8e4db]"
+                              ? "bg-[#E3CFB3]/70 text-[var(--text)] border-[#dcd0bc]"
+                              : "bg-[var(--surface-1)] text-[var(--text-secondary)] border-[var(--border)]"
                           }`}>
                             #{rank}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="text-sm font-medium text-[#1c1b18] truncate">
+                              <p className="text-sm font-medium text-[var(--text)] truncate">
                                 {isCurrentUser ? "You" : `User ${entry.userId.slice(0, 8)}`}
                               </p>
                               {isCurrentUser && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#e8e4db] text-[#1c1b18] font-medium">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] font-medium">
                                   You
                                 </span>
                               )}
                             </div>
                             {entry.favoriteModel !== "—" && (
-                              <p className="text-[11px] text-[#706c64] font-mono truncate">
+                              <p className="text-[11px] text-[var(--text-secondary)] font-mono truncate">
                                 {entry.favoriteModel}
                               </p>
                             )}
                           </div>
                         </div>
                         <div className="text-right shrink-0 ml-3 tabular-nums">
-                          <p className="text-sm font-semibold text-[#1c1b18]">{formatTokensShort(entry.totalTokens)} tokens</p>
-                          <p className="text-[11px] text-[#706c64]">
+                          <p className="text-sm font-semibold text-[var(--text)]">{formatTokensShort(entry.totalTokens)} tokens</p>
+                          <p className="text-[11px] text-[var(--text-secondary)]">
                             {entry.totalMessages} msgs / {entry.currentStreak}d streak
                           </p>
                         </div>
@@ -659,7 +659,7 @@ export default function AIAnalyticsDashboard({
                   })}
                 </div>
               ) : (
-                <div className="text-center py-8 text-xs text-[#706c64] rounded-2xl bg-[#f8f6f0] border border-dashed border-[#dcd7cb]">
+                <div className="text-center py-8 text-xs text-[var(--text-secondary)] rounded-2xl bg-[var(--surface-1)] border border-dashed border-[#dcd7cb]">
                   No AI usage data yet. Start chatting to appear on the leaderboard!
                 </div>
               )}
@@ -676,14 +676,14 @@ export default function AIAnalyticsDashboard({
 
 function MetricCard({ label, value, icon, small }: { label: string; value: string; icon?: React.ReactNode; small?: boolean }) {
   return (
-    <div className="p-3.5 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db]">
-      <div className="text-[11px] font-medium text-[#706c64] mb-1 flex items-center gap-1">
+    <div className="p-3.5 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)]">
+      <div className="text-[11px] font-medium text-[var(--text-secondary)] mb-1 flex items-center gap-1">
         {icon}
         <span className="truncate">{label}</span>
       </div>
       <AnimatedNumber
         value={value}
-        className={`${small ? "text-xs font-semibold pt-1" : "font-serif text-xl font-normal"} text-[#1c1b18] tabular-nums block truncate`}
+        className={`${small ? "text-xs font-semibold pt-1" : "font-serif text-xl font-normal"} text-[var(--text)] tabular-nums block truncate`}
       />
     </div>
   );

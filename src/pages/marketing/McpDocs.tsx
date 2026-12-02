@@ -144,7 +144,7 @@ export default function McpDocs() {
 
   return (
     <div
-      className="min-h-screen bg-[#faf9f6] text-[#1c1b18]"
+      className="min-h-screen bg-[#faf9f6] text-[var(--text)]"
       style={{
         '--text': '#1c1b18',
         '--secondary': '#706c64',

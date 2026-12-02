@@ -87,7 +87,7 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center bg-[#1c1b18]/35 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center bg-[var(--text)]/35 backdrop-blur-sm p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div
@@ -96,11 +96,11 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
         exit={{ opacity: 0, scale: 0.96, y: 10 }}
         transition={{ duration: 0.18, ease: "easeOut" }}
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-[720px] max-h-[82vh] bg-white border border-[#e8e4db] rounded-3xl shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] flex overflow-hidden text-[#1c1b18]"
+        className="w-full max-w-[720px] max-h-[82vh] bg-white border border-[var(--border)] rounded-3xl shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] flex overflow-hidden text-[var(--text)]"
       >
         {/* Sidebar */}
-        <div className="w-[196px] border-r border-[#e8e4db] bg-[#f8f6f0] p-3 shrink-0 space-y-0.5">
-          <div className="text-xs font-medium text-[#706c64] px-2.5 py-2">
+        <div className="w-[196px] border-r border-[var(--border)] bg-[var(--surface-1)] p-3 shrink-0 space-y-0.5">
+          <div className="text-xs font-medium text-[var(--text-secondary)] px-2.5 py-2">
             Company Settings
           </div>
           {visibleTabs.map((t) => {
@@ -112,8 +112,8 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
                 onClick={() => setTab(t)}
                 className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
                   tab === t
-                    ? "bg-[#ede8df] text-[#1c1b18] font-medium"
-                    : "text-[#706c64] hover:bg-[#ede8df]/60 hover:text-[#1c1b18]"
+                    ? "bg-[var(--surface-2)] text-[var(--text)] font-medium"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]"
                 }`}
               >
                 <Icon size={13} />
@@ -126,14 +126,14 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
         {/* Content */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-[#e8e4db] shrink-0">
-            <h2 className="font-serif text-xl font-normal text-[#1c1b18]">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] shrink-0">
+            <h2 className="font-serif text-xl font-normal text-[var(--text)]">
               {TAB_CONFIG[tab]?.label}
             </h2>
             <button
               onClick={onClose}
               aria-label="Close company settings"
-              className="w-8 h-8 rounded-full hover:bg-[#ede8df] flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+              className="w-8 h-8 rounded-full hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
               <X size={14} />
             </button>
@@ -144,28 +144,28 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
             {tab === "general" && (
               <div className="space-y-4 max-w-[420px]">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#1c1b18]">Company Name</label>
+                  <label className="text-xs font-medium text-[var(--text)]">Company Name</label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[#f8f6f0] border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] outline-none focus:border-[#1c1b18] focus:bg-white transition-colors"
+                    className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] outline-none focus:border-[var(--border-hover)] focus:bg-white transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#1c1b18]">Description</label>
+                  <label className="text-xs font-medium text-[var(--text)]">Description</label>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={3}
-                    className="w-full px-3.5 py-2.5 bg-[#f8f6f0] border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] outline-none focus:border-[#1c1b18] focus:bg-white transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] outline-none focus:border-[var(--border-hover)] focus:bg-white transition-colors resize-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#1c1b18]">URL Slug</label>
-                  <div className="px-3.5 py-2.5 bg-[#f8f6f0] border border-[#e8e4db] rounded-xl text-xs text-[#706c64]">
+                  <label className="text-xs font-medium text-[var(--text)]">URL Slug</label>
+                  <div className="px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text-secondary)]">
                     /{currentCompany.slug}
                   </div>
                 </div>
@@ -173,7 +173,7 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
                 <button
                   onClick={handleSaveGeneral}
                   disabled={saving || name === currentCompany.name && description === currentCompany.description && logoUrl === (currentCompany.logo_url || "")}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                  className="flex items-center gap-1.5 px-4 py-2 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
                 >
                   {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                   Save Changes
@@ -192,20 +192,20 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
                       </button>
                     ) : (
                       <div className="space-y-2.5">
-                        <p className="text-xs text-[#706c64]">
+                        <p className="text-xs text-[var(--text-secondary)]">
                           Type <span className="font-mono font-semibold text-rose-700">{currentCompany.name}</span> to confirm:
                         </p>
                         <input
                           type="text"
                           value={deleteConfirmText}
                           onChange={(e) => setDeleteConfirmText(e.target.value)}
-                          className="w-full px-3.5 py-2.5 bg-[#f8f6f0] border border-rose-300 rounded-xl text-xs text-[#1c1b18] outline-none focus:border-rose-600 transition-colors"
+                          className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-rose-300 rounded-xl text-xs text-[var(--text)] outline-none focus:border-rose-600 transition-colors"
                           placeholder={currentCompany.name}
                         />
                         <div className="flex gap-2">
                           <button
                             onClick={() => { setShowDeleteConfirm(false); setDeleteConfirmText("") }}
-                            className="px-3.5 py-2 text-xs text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                            className="px-3.5 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -229,22 +229,22 @@ export function CompanySettings({ onClose, initialTab = "general" }: CompanySett
             {tab === "audit" && <CompanyAuditLog />}
 
             {tab === "permissions" && (
-              <div className="text-center py-12 text-xs text-[#706c64]">
+              <div className="text-center py-12 text-xs text-[var(--text-secondary)]">
                 Permission settings coming soon
               </div>
             )}
             {tab === "security" && (
-              <div className="text-center py-12 text-xs text-[#706c64]">
+              <div className="text-center py-12 text-xs text-[var(--text-secondary)]">
                 Security settings coming soon
               </div>
             )}
             {tab === "billing" && (
-              <div className="text-center py-12 text-xs text-[#706c64]">
+              <div className="text-center py-12 text-xs text-[var(--text-secondary)]">
                 Billing settings coming soon
               </div>
             )}
             {tab === "integrations" && (
-              <div className="text-center py-12 text-xs text-[#706c64]">
+              <div className="text-center py-12 text-xs text-[var(--text-secondary)]">
                 Integration settings coming soon
               </div>
             )}

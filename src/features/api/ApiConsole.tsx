@@ -123,22 +123,22 @@ export default function ApiConsole({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.96, opacity: 0, y: 10 }}
         transition={SPRING_PRESETS.soft}
-        className="flex h-[min(calc(100vh-40px),780px)] w-[1080px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-[#e8e4db] bg-white text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)]"
+        className="flex h-[min(calc(100vh-40px),780px)] w-[1080px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <header className="flex shrink-0 items-center gap-3 border-b border-[#e8e4db] bg-[#f8f6f0] px-5 py-3.5">
-          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#1c1b18] text-white">
+        <header className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3.5">
+          <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--text)] text-[var(--bg)]">
             <Terminal size={15} />
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <h2 className="truncate font-serif text-xl font-normal tracking-tight text-[#1c1b18]">Developer Platform</h2>
-            <span className="rounded-lg border border-[#e8e4db] bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-[#706c64]">
+            <h2 className="truncate font-serif text-xl font-normal tracking-tight text-[var(--text)]">Developer Platform</h2>
+            <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)]">
               v1
             </span>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-xl bg-[#ede8df] p-1">
+          <nav className="flex items-center gap-1 rounded-xl bg-[var(--surface-2)] p-1">
             {([
               ["playground", "Playground", FlaskConical],
               ["docs", "Docs", BookOpen],
@@ -152,8 +152,8 @@ export default function ApiConsole({
                   onClick={() => setTab(id)}
                   className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
-                      ? "bg-white text-[#1c1b18] shadow-xs"
-                      : "text-[#706c64] hover:text-[#1c1b18]"
+                      ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   <Icon size={12} />
@@ -167,7 +167,7 @@ export default function ApiConsole({
             type="button"
             onClick={onClose}
             aria-label="Close Developer Platform"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] transition hover:bg-[#e4ded3] hover:text-[#1c1b18] cursor-pointer"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-3)] hover:text-[var(--text)] cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -420,23 +420,23 @@ function Playground({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 bg-white text-[#1c1b18]">
+    <div className="flex min-h-0 flex-1 bg-[var(--surface-1)] text-[var(--text)]">
       {/* Left Sidebar: Grouped Endpoints */}
-      <aside className="hidden w-[256px] shrink-0 flex-col border-r border-[#e8e4db] bg-[#f8f6f0] md:flex select-none">
-        <div className="border-b border-[#e8e4db] p-3">
+      <aside className="hidden w-[256px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface-1)] md:flex select-none">
+        <div className="border-b border-[var(--border)] p-3">
           <div className="relative">
-            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8c887f]" />
+            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               value={endpointSearch}
               onChange={(e) => setEndpointSearch(e.target.value)}
               placeholder="Filter endpoints..."
-              className="w-full rounded-xl border border-[#e8e4db] bg-white py-1.5 pl-8 pr-7 text-xs text-[#1c1b18] placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:outline-none"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-8 pr-7 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)]/40 focus:outline-none"
             />
             {endpointSearch && (
               <button
                 type="button"
                 onClick={() => setEndpointSearch("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8c887f] hover:text-[#1c1b18]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 <X size={12} />
               </button>
@@ -446,13 +446,13 @@ function Playground({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-3 scrollbar-none">
           {groupedEndpoints.length === 0 ? (
-            <div className="px-2 py-6 text-center text-xs text-[#8c887f]">
+            <div className="px-2 py-6 text-center text-xs text-[var(--text-muted)]">
               No matching endpoints
             </div>
           ) : (
             groupedEndpoints.map(({ group, items }) => (
               <div key={group}>
-                <div className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-[#8c887f]">
+                <div className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   {group}
                 </div>
                 <div className="space-y-0.5">
@@ -465,8 +465,8 @@ function Playground({
                         onClick={() => setEndpointId(e.id)}
                         className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
                           active
-                            ? "bg-[#ede8df] text-[#1c1b18]"
-                            : "text-[#706c64] hover:bg-[#ede8df]/60 hover:text-[#1c1b18]"
+                            ? "bg-[var(--surface-2)] text-[var(--text)]"
+                            : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]"
                         }`}
                       >
                         <span
@@ -488,15 +488,15 @@ function Playground({
       </aside>
 
       {/* Main Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col bg-white">
+      <div className="flex min-w-0 flex-1 flex-col bg-[var(--surface-1)]">
         {/* Top URL Bar + Auth Strip */}
-        <div className="shrink-0 space-y-2.5 border-b border-[#e8e4db] bg-[#f8f6f0]/60 p-4">
+        <div className="shrink-0 space-y-2.5 border-b border-[var(--border)] bg-[var(--surface-1)]/60 p-4">
           {/* Mobile selector */}
           <div className="md:hidden">
             <select
               value={endpointId}
               onChange={(e) => setEndpointId(e.target.value)}
-              className="w-full rounded-xl border border-[#e8e4db] bg-white px-3 py-2 font-mono text-xs text-[#1c1b18]"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 font-mono text-xs text-[var(--text)]"
             >
               {ENDPOINTS.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -508,20 +508,20 @@ function Playground({
 
           {/* Method + URL + Send */}
           <div className="flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#e8e4db] bg-white px-3 py-1.5 focus-within:border-[#1c1b18]/40">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 focus-within:border-[var(--text)]/40">
               <span
                 className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${METHOD_COLORS[endpoint.method]}`}
               >
                 {endpoint.method}
               </span>
-              <code className="min-w-0 flex-1 truncate font-mono text-xs text-[#1c1b18]" title={fullUrl}>
+              <code className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--text)]" title={fullUrl}>
                 {fullUrl}
               </code>
               <button
                 type="button"
                 onClick={() => copyText("url", fullUrl, "URL")}
                 title="Copy full URL"
-                className="shrink-0 rounded-lg p-1 text-[#8c887f] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+                className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
               >
                 {copiedId === "url" ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
               </button>
@@ -531,7 +531,7 @@ function Playground({
               type="button"
               onClick={send}
               disabled={sending}
-              className="flex shrink-0 items-center gap-2 rounded-xl bg-[#1c1b18] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#33312c] disabled:opacity-50 cursor-pointer"
+              className="flex shrink-0 items-center gap-2 rounded-xl bg-[var(--text)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#33312c] disabled:opacity-50 cursor-pointer"
             >
               {sending ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
               <span>Send</span>
@@ -544,7 +544,7 @@ function Playground({
           {/* Compact Auth Strip */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex min-w-[220px] flex-1 items-center">
-              <Key size={12} className="pointer-events-none absolute left-2.5 text-[#8c887f]" />
+              <Key size={12} className="pointer-events-none absolute left-2.5 text-[var(--text-muted)]" />
               <input
                 type={showKey ? "text" : "password"}
                 value={apiKeyInput}
@@ -552,12 +552,12 @@ function Playground({
                 placeholder="Bearer token (nsk_…)"
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-xl border border-[#e8e4db] bg-white py-1.5 pl-7 pr-14 font-mono text-[11px] text-[#1c1b18] placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:outline-none"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-7 pr-14 font-mono text-[11px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)]/40 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowKey(!showKey)}
-                className="absolute right-1.5 rounded-lg px-1.5 py-0.5 text-[10px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+                className="absolute right-1.5 rounded-lg px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
               >
                 {showKey ? "Hide" : "Show"}
               </button>
@@ -568,13 +568,13 @@ function Playground({
                 <ShieldCheck size={11} /> Ready
               </span>
             ) : (
-              <span className="text-[10px] text-[#8c887f]">In-memory only</span>
+              <span className="text-[10px] text-[var(--text-muted)]">In-memory only</span>
             )}
 
             <button
               type="button"
               onClick={onOpenKeys}
-              className="flex items-center gap-1 rounded-xl border border-[#e8e4db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+              className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
             >
               <Key size={11} /> Manage keys
             </button>
@@ -585,28 +585,28 @@ function Playground({
         <div className="flex-1 space-y-4 overflow-y-auto p-5 scrollbar-thin">
           {/* Endpoint summary + scope */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-[#706c64]">{endpoint.description}</p>
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[#e8e4db] bg-[#f8f6f0] px-2.5 py-0.5 font-mono text-[10px] text-[#706c64]">
-              scope: <strong className="text-[#1c1b18]">{endpoint.scope}</strong>
+            <p className="text-xs text-[var(--text-secondary)]">{endpoint.description}</p>
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+              scope: <strong className="text-[var(--text)]">{endpoint.scope}</strong>
             </span>
           </div>
 
           {/* Request Configuration Tabs */}
-          <div className="overflow-hidden rounded-2xl border border-[#e8e4db] bg-[#f8f6f0]">
-            <div className="flex items-center justify-between border-b border-[#e8e4db] bg-[#f8f6f0] px-3.5 py-2">
-              <div className="flex items-center gap-1 rounded-xl bg-[#ede8df] p-0.5">
+          <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]">
+            <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2">
+              <div className="flex items-center gap-1 rounded-xl bg-[var(--surface-2)] p-0.5">
                 {nonBodyParams.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setReqTab("params")}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                       reqTab === "params"
-                        ? "bg-white text-[#1c1b18] shadow-xs"
-                        : "text-[#706c64] hover:text-[#1c1b18]"
+                        ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                     }`}
                   >
                     Params{" "}
-                    <span className="ml-0.5 font-mono text-[10px] text-[#8c887f]">
+                    <span className="ml-0.5 font-mono text-[10px] text-[var(--text-muted)]">
                       ({nonBodyParams.length})
                     </span>
                   </button>
@@ -617,8 +617,8 @@ function Playground({
                     onClick={() => setReqTab("body")}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                       reqTab === "body"
-                        ? "bg-white text-[#1c1b18] shadow-xs"
-                        : "text-[#706c64] hover:text-[#1c1b18]"
+                        ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                     }`}
                   >
                     Body
@@ -629,8 +629,8 @@ function Playground({
                   onClick={() => setReqTab("code")}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                     reqTab === "code"
-                      ? "bg-white text-[#1c1b18] shadow-xs"
-                      : "text-[#706c64] hover:text-[#1c1b18]"
+                      ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   Code
@@ -642,7 +642,7 @@ function Playground({
                   <button
                     type="button"
                     onClick={formatBodyJson}
-                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
                   >
                     <Sparkles size={10} /> Format
                   </button>
@@ -650,7 +650,7 @@ function Playground({
                     <button
                       type="button"
                       onClick={() => setBodyText(endpoint.sampleBody ?? "")}
-                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer"
+                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
                     >
                       <RotateCcw size={10} /> Reset
                     </button>
@@ -672,8 +672,8 @@ function Playground({
                       onClick={() => setCodeLang(lang)}
                       className={`rounded-lg px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
                         codeLang === lang
-                          ? "bg-[#1c1b18] text-white"
-                          : "text-[#706c64] hover:bg-[#ede8df]"
+                          ? "bg-[var(--text)] text-[var(--bg)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]"
                       }`}
                     >
                       {label}
@@ -682,7 +682,7 @@ function Playground({
                   <button
                     type="button"
                     onClick={() => copyText("snippet", codeSnippet, codeLang.toUpperCase())}
-                    className="ml-1 flex items-center gap-1 rounded-lg border border-[#e8e4db] bg-white px-2 py-0.5 text-[10px] font-medium text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                    className="ml-1 flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
                   >
                     {copiedId === "snippet" ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
                     Copy
@@ -691,19 +691,19 @@ function Playground({
               )}
             </div>
 
-            <div className="bg-white p-4">
+            <div className="bg-[var(--surface-1)] p-4">
               {reqTab === "params" && nonBodyParams.length > 0 && (
-                <div className="divide-y divide-[#e8e4db]">
+                <div className="divide-y divide-[var(--border)]">
                   {nonBodyParams.map((p) => (
                     <div key={p.name} className="grid grid-cols-1 gap-2 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[150px_1fr] sm:items-start">
                       <div className="pt-1">
                         <div className="flex items-center gap-1.5">
-                          <code className="font-mono text-xs font-semibold text-[#1c1b18]">
+                          <code className="font-mono text-xs font-semibold text-[var(--text)]">
                             {p.in === "path" ? `:${p.name}` : p.name}
                           </code>
                           {p.required && <span className="text-[10px] font-bold text-rose-600">*</span>}
                         </div>
-                        <span className="font-mono text-[10px] text-[#8c887f]">
+                        <span className="font-mono text-[10px] text-[var(--text-muted)]">
                           {p.in} · {p.type}
                         </span>
                       </div>
@@ -714,7 +714,7 @@ function Playground({
                             <select
                               value={params[p.name] ?? ""}
                               onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
-                              className="w-full rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-2.5 py-1.5 font-mono text-xs text-[#1c1b18] focus:border-[#1c1b18]/40 focus:outline-none"
+                              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1.5 font-mono text-xs text-[var(--text)] focus:border-[var(--border-hover)]/40 focus:outline-none"
                             >
                               <option value="">(unset)</option>
                               <option value="true">true</option>
@@ -725,7 +725,7 @@ function Playground({
                               value={params[p.name] ?? ""}
                               onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
                               placeholder={`Enter ${p.name}…`}
-                              className="w-full rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-2.5 py-1.5 font-mono text-xs text-[#1c1b18] placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:outline-none"
+                              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1.5 font-mono text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)]/40 focus:outline-none"
                             />
                           )}
 
@@ -733,7 +733,7 @@ function Playground({
                             <select
                               value={params[p.name] ?? ""}
                               onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
-                              className="max-w-[160px] shrink-0 rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-2 py-1.5 text-[11px] text-[#706c64] focus:outline-none"
+                              className="max-w-[160px] shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1.5 text-[11px] text-[var(--text-secondary)] focus:outline-none"
                             >
                               <option value="">Pick page…</option>
                               {pages.slice(0, 50).map((pg) => (
@@ -744,7 +744,7 @@ function Playground({
                             </select>
                           )}
                         </div>
-                        <p className="text-[11px] leading-snug text-[#706c64]">{p.description}</p>
+                        <p className="text-[11px] leading-snug text-[var(--text-secondary)]">{p.description}</p>
                       </div>
                     </div>
                   ))}
@@ -757,12 +757,12 @@ function Playground({
                   onChange={(e) => setBodyText(e.target.value)}
                   rows={6}
                   spellCheck={false}
-                  className="w-full resize-y rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-3 font-mono text-xs leading-relaxed text-[#1c1b18] focus:border-[#1c1b18]/40 focus:outline-none"
+                  className="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 font-mono text-xs leading-relaxed text-[var(--text)] focus:border-[var(--border-hover)]/40 focus:outline-none"
                 />
               )}
 
               {reqTab === "code" && (
-                <pre className="overflow-x-auto rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-3 font-mono text-[11px] leading-relaxed text-[#1c1b18]">
+                <pre className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text)]">
                   {codeSnippet}
                 </pre>
               )}
@@ -770,19 +770,19 @@ function Playground({
           </div>
 
           {/* Response Viewer */}
-          <div className="overflow-hidden rounded-2xl border border-[#e8e4db] bg-[#f8f6f0]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e8e4db] bg-[#f8f6f0] px-3.5 py-2">
+          <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Response
                 </span>
                 {log && (
-                  <div className="flex items-center gap-1 rounded-lg bg-[#ede8df] p-0.5 text-[10px]">
+                  <div className="flex items-center gap-1 rounded-lg bg-[var(--surface-2)] p-0.5 text-[10px]">
                     <button
                       type="button"
                       onClick={() => setResTab("body")}
                       className={`rounded-md px-2 py-0.5 font-medium cursor-pointer ${
-                        resTab === "body" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64]"
+                        resTab === "body" ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs" : "text-[var(--text-secondary)]"
                       }`}
                     >
                       Body
@@ -791,7 +791,7 @@ function Playground({
                       type="button"
                       onClick={() => setResTab("headers")}
                       className={`rounded-md px-2 py-0.5 font-medium cursor-pointer ${
-                        resTab === "headers" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64]"
+                        resTab === "headers" ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs" : "text-[var(--text-secondary)]"
                       }`}
                     >
                       Headers ({log.responseHeaders.length})
@@ -811,12 +811,12 @@ function Playground({
                   >
                     {log.responseStatus === 0 ? "ERR" : log.responseStatus} · {log.statusText}
                   </span>
-                  <span className="text-[#8c887f]">{log.latencyMs} ms</span>
-                  <span className="text-[#8c887f]">{formatBytes(log.byteLength)}</span>
+                  <span className="text-[var(--text-muted)]">{log.latencyMs} ms</span>
+                  <span className="text-[var(--text-muted)]">{formatBytes(log.byteLength)}</span>
                   <button
                     type="button"
                     onClick={() => copyText("res", log.responseBody, "Response")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#e8e4db] bg-white px-2 py-0.5 font-sans text-[10px] font-medium text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-sans text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
                   >
                     {copiedId === "res" ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
                     Copy
@@ -825,22 +825,22 @@ function Playground({
               )}
             </div>
 
-            <div className="max-h-[300px] min-h-[150px] overflow-auto bg-white p-4 font-mono text-xs">
+            <div className="max-h-[300px] min-h-[150px] overflow-auto bg-[var(--surface-1)] p-4 font-mono text-xs">
               {sending ? (
-                <div className="flex h-[120px] items-center justify-center gap-2 text-[#8c887f]">
+                <div className="flex h-[120px] items-center justify-center gap-2 text-[var(--text-muted)]">
                   <Loader2 size={14} className="animate-spin" />
                   Sending request…
                 </div>
               ) : log ? (
                 resTab === "headers" ? (
                   log.responseHeaders.length === 0 ? (
-                    <div className="py-8 text-center text-[#8c887f]">No response headers exposed.</div>
+                    <div className="py-8 text-center text-[var(--text-muted)]">No response headers exposed.</div>
                   ) : (
                     <div className="space-y-1 text-[11px]">
                       {log.responseHeaders.map(([k, v]) => (
-                        <div key={k} className="flex gap-3 border-b border-[#e8e4db]/70 py-1 last:border-0">
-                          <span className="w-48 shrink-0 font-semibold text-[#1c1b18]">{k}</span>
-                          <span className="break-all text-[#706c64]">{v}</span>
+                        <div key={k} className="flex gap-3 border-b border-[var(--border)]/70 py-1 last:border-0">
+                          <span className="w-48 shrink-0 font-semibold text-[var(--text)]">{k}</span>
+                          <span className="break-all text-[var(--text-secondary)]">{v}</span>
                         </div>
                       ))}
                     </div>
@@ -856,18 +856,18 @@ function Playground({
                     {log.isJson ? (
                       <JsonHighlight text={log.responseBody} />
                     ) : (
-                      <pre className="whitespace-pre-wrap leading-relaxed text-[#1c1b18]">{log.responseBody}</pre>
+                      <pre className="whitespace-pre-wrap leading-relaxed text-[var(--text)]">{log.responseBody}</pre>
                     )}
                   </>
                 )
               ) : (
-                <div className="flex h-[120px] flex-col items-center justify-center gap-1 text-center font-sans text-xs text-[#8c887f]">
+                <div className="flex h-[120px] flex-col items-center justify-center gap-1 text-center font-sans text-xs text-[var(--text-muted)]">
                   <span>
-                    Click <strong className="text-[#1c1b18]">Send</strong> or press{" "}
-                    <kbd className="rounded-md border border-[#e8e4db] bg-[#f8f6f0] px-1.5 py-0.5 font-mono text-[10px] text-[#1c1b18]">
+                    Click <strong className="text-[var(--text)]">Send</strong> or press{" "}
+                    <kbd className="rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text)]">
                       ⌘↵
                     </kbd>{" "}
-                    to run <code className="font-mono text-[#1c1b18]">{endpoint.method} {endpoint.path}</code>
+                    to run <code className="font-mono text-[var(--text)]">{endpoint.method} {endpoint.path}</code>
                   </span>
                 </div>
               )}
@@ -898,7 +898,7 @@ function JsonHighlight({ text }: { text: string }) {
       } else if (val === "true" || val === "false") {
         cls = "text-violet-700";
       } else if (val === "null") {
-        cls = "text-[#8c887f]";
+        cls = "text-[var(--text-muted)]";
       }
       parts.push({ text: val, cls });
       lastIndex = regex.lastIndex;
@@ -953,7 +953,7 @@ function DocsPanel({
 }`;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white p-6 text-[#1c1b18] scrollbar-thin">
+    <div className="flex-1 overflow-y-auto bg-[var(--surface-1)] p-6 text-[var(--text)] scrollbar-thin">
       <div className="mx-auto max-w-4xl space-y-6">
         {/* Top grid: Auth + MCP */}
         <div className="grid gap-4 md:grid-cols-2">
@@ -964,14 +964,14 @@ function DocsPanel({
               code="Authorization: Bearer nsk_yourkeyhere"
               onCopy={() => copy("Authorization: Bearer nsk_yourkeyhere", "Auth header")}
             />
-            <p className="mt-2.5 text-[11px] leading-relaxed text-[#706c64]">
-              Keys are scoped to your workspace and permissions (<code className="font-mono text-[#1c1b18]">pages:read</code>,{" "}
-              <code className="font-mono text-[#1c1b18]">tasks:write</code>) and take effect immediately on revoke or expiry.
+            <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              Keys are scoped to your workspace and permissions (<code className="font-mono text-[var(--text)]">pages:read</code>,{" "}
+              <code className="font-mono text-[var(--text)]">tasks:write</code>) and take effect immediately on revoke or expiry.
             </p>
           </Section>
 
           <Section icon={<ExternalLink size={14} />} title="MCP Client Setup">
-            <p className="text-[11px] leading-relaxed text-[#706c64]">
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
               Connect Claude Desktop, Cursor, or any MCP client using your API key:
             </p>
             <CopyableCode label="mcpServers" code={mcpSnippet} onCopy={() => copy(mcpSnippet, "MCP config")} />
@@ -981,20 +981,20 @@ function DocsPanel({
         {/* Rate limits & Errors */}
         <div className="grid gap-4 md:grid-cols-2">
           <Section icon={<Gauge size={14} />} title="Rate Limits & Pagination">
-            <ul className="space-y-1.5 text-xs text-[#706c64]">
+            <ul className="space-y-1.5 text-xs text-[var(--text-secondary)]">
               <li>
-                <strong className="text-[#1c1b18]">60 req/min</strong> per key · headers:{" "}
-                <code className="font-mono text-[11px] text-[#1c1b18]">X-RateLimit-Remaining</code>,{" "}
-                <code className="font-mono text-[11px] text-[#1c1b18]">Retry-After</code>
+                <strong className="text-[var(--text)]">60 req/min</strong> per key · headers:{" "}
+                <code className="font-mono text-[11px] text-[var(--text)]">X-RateLimit-Remaining</code>,{" "}
+                <code className="font-mono text-[11px] text-[var(--text)]">Retry-After</code>
               </li>
               <li>
-                Pagination: <code className="font-mono text-[11px] text-[#1c1b18]">limit</code> (1–100) &{" "}
-                <code className="font-mono text-[11px] text-[#1c1b18]">offset</code> →{" "}
-                <code className="font-mono text-[11px] text-[#1c1b18]">{`{ data, meta: { has_more } }`}</code>
+                Pagination: <code className="font-mono text-[11px] text-[var(--text)]">limit</code> (1–100) &{" "}
+                <code className="font-mono text-[11px] text-[var(--text)]">offset</code> →{" "}
+                <code className="font-mono text-[11px] text-[var(--text)]">{`{ data, meta: { has_more } }`}</code>
               </li>
               <li>
-                Idempotency: <code className="font-mono text-[11px] text-[#1c1b18]">Idempotency-Key</code> header on{" "}
-                <code className="font-mono text-[11px] text-[#1c1b18]">POST</code> (24h replay cache)
+                Idempotency: <code className="font-mono text-[11px] text-[var(--text)]">Idempotency-Key</code> header on{" "}
+                <code className="font-mono text-[11px] text-[var(--text)]">POST</code> (24h replay cache)
               </li>
             </ul>
           </Section>
@@ -1009,10 +1009,10 @@ function DocsPanel({
                 ["429", "rate_limited"],
               ].map(([status, code]) => (
                 <div key={code} className="flex items-center gap-2">
-                  <span className="rounded-md border border-[#e8e4db] bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1c1b18]">
+                  <span className="rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--text)]">
                     {status}
                   </span>
-                  <span className="truncate font-mono text-[#706c64]">{code}</span>
+                  <span className="truncate font-mono text-[var(--text-secondary)]">{code}</span>
                 </div>
               ))}
             </div>
@@ -1024,7 +1024,7 @@ function DocsPanel({
           <div className="space-y-4">
             {grouped.map(({ group, items }) => (
               <div key={group}>
-                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8c887f]">
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   {group}
                 </div>
                 <div className="space-y-1.5">
@@ -1046,7 +1046,7 @@ function DocsPanel({
         {/* OpenAPI & Scopes */}
         <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
           <Section icon={<ExternalLink size={14} />} title="OpenAPI 3.1">
-            <p className="text-xs leading-relaxed text-[#706c64]">
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               Export the machine-readable schema for Postman, Insomnia, or SDK generation.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -1063,14 +1063,14 @@ function DocsPanel({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="rounded-xl bg-[#1c1b18] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#33312c] cursor-pointer"
+                className="rounded-xl bg-[var(--text)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#33312c] cursor-pointer"
               >
                 Download JSON
               </button>
               <button
                 type="button"
                 onClick={() => copy(JSON.stringify(buildOpenApiSpec(base), null, 2), "OpenAPI spec")}
-                className="rounded-xl border border-[#e8e4db] bg-white px-3.5 py-1.5 text-xs font-medium text-[#1c1b18] hover:bg-[#ede8df] cursor-pointer"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
               >
                 Copy JSON
               </button>
@@ -1082,7 +1082,7 @@ function DocsPanel({
               {SCOPES.map((s) => (
                 <div key={s.id} className="flex items-baseline gap-2 text-[11px]">
                   <code
-                    className={`shrink-0 rounded-md border border-[#e8e4db] bg-white px-1.5 py-0.5 font-mono text-[10px] ${
+                    className={`shrink-0 rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-1.5 py-0.5 font-mono text-[10px] ${
                       s.id.endsWith("write") || s.id.endsWith("run")
                         ? "text-amber-700"
                         : "text-emerald-700"
@@ -1090,7 +1090,7 @@ function DocsPanel({
                   >
                     {s.id}
                   </code>
-                  <span className="truncate text-[#706c64]" title={s.description}>
+                  <span className="truncate text-[var(--text-secondary)]" title={s.description}>
                     {s.description}
                   </span>
                 </div>
@@ -1105,9 +1105,9 @@ function DocsPanel({
 
 function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4">
-      <h3 className="mb-2.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#1c1b18]">
-        <span className="text-[#706c64]">{icon}</span>
+    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4">
+      <h3 className="mb-2.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text)]">
+        <span className="text-[var(--text-secondary)]">{icon}</span>
         {title}
       </h3>
       {children}
@@ -1118,8 +1118,8 @@ function Section({ icon, title, children }: { icon: React.ReactNode; title: stri
 function CopyableCode({ label, code, onCopy }: { label: string; code: string; onCopy: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="group relative mt-2 overflow-hidden rounded-xl border border-[#e8e4db] bg-white">
-      <div className="flex items-center justify-between border-b border-[#e8e4db] bg-[#f8f6f0]/60 px-3 py-1 text-[10px] text-[#8c887f]">
+    <div className="group relative mt-2 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-1)]">
+      <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)]/60 px-3 py-1 text-[10px] text-[var(--text-muted)]">
         <span className="font-mono">{label}</span>
         <button
           type="button"
@@ -1128,13 +1128,13 @@ function CopyableCode({ label, code, onCopy }: { label: string; code: string; on
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="flex items-center gap-1 text-[10px] text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+          className="flex items-center gap-1 text-[10px] text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
         >
           {copied ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-[#1c1b18]">{code}</pre>
+      <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-[var(--text)]">{code}</pre>
     </div>
   );
 }
@@ -1151,24 +1151,24 @@ function EndpointDocRow({
   onTry: () => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-[#e8e4db] bg-white">
+    <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-1)]">
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[#f8f6f0] cursor-pointer"
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--surface-1)] cursor-pointer"
       >
         <ChevronRight
           size={12}
-          className={`shrink-0 text-[#8c887f] transition-transform ${open ? "rotate-90" : ""}`}
+          className={`shrink-0 text-[var(--text-muted)] transition-transform ${open ? "rotate-90" : ""}`}
         />
         <span className={`w-12 shrink-0 rounded-md border px-1.5 py-0.5 text-center font-mono text-[9px] font-bold ${METHOD_COLORS[ep.method]}`}>
           {ep.method}
         </span>
-        <code className="font-mono text-xs font-semibold text-[#1c1b18]">
+        <code className="font-mono text-xs font-semibold text-[var(--text)]">
           {ep.path.replace(/:(\w+)/g, "{$1}")}
         </code>
-        <span className="ml-auto hidden truncate text-[11px] text-[#8c887f] sm:block">{ep.summary}</span>
-        <code className="ml-2 hidden shrink-0 rounded-md bg-[#f8f6f0] px-1.5 py-0.5 font-mono text-[9px] text-[#706c64] sm:block">
+        <span className="ml-auto hidden truncate text-[11px] text-[var(--text-muted)] sm:block">{ep.summary}</span>
+        <code className="ml-2 hidden shrink-0 rounded-md bg-[var(--surface-1)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-secondary)] sm:block">
           {ep.scope}
         </code>
       </button>
@@ -1180,13 +1180,13 @@ function EndpointDocRow({
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.15 }}
           >
-            <div className="border-t border-[#e8e4db] bg-white px-4 py-3">
+            <div className="border-t border-[var(--border)] bg-[var(--surface-1)] px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs leading-relaxed text-[#706c64]">{ep.description}</p>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{ep.description}</p>
                 <button
                   type="button"
                   onClick={onTry}
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#1c1b18] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#33312c] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[var(--text)] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#33312c] cursor-pointer"
                 >
                   Try in Playground <ArrowUpRight size={11} />
                 </button>
@@ -1194,7 +1194,7 @@ function EndpointDocRow({
               {(ep.params ?? []).length > 0 && (
                 <table className="mt-2.5 w-full text-left text-[11px]">
                   <thead>
-                    <tr className="text-[9px] uppercase tracking-wider text-[#8c887f]">
+                    <tr className="text-[9px] uppercase tracking-wider text-[var(--text-muted)]">
                       <th className="py-1 pr-3 font-semibold">Param</th>
                       <th className="py-1 pr-3 font-semibold">In</th>
                       <th className="py-1 pr-3 font-semibold">Type</th>
@@ -1203,21 +1203,21 @@ function EndpointDocRow({
                   </thead>
                   <tbody>
                     {(ep.params ?? []).map((p) => (
-                      <tr key={`${p.in}-${p.name}`} className="border-t border-[#e8e4db]/70 align-top">
-                        <td className="py-1.5 pr-3 font-mono font-semibold text-[#1c1b18]">
+                      <tr key={`${p.in}-${p.name}`} className="border-t border-[var(--border)]/70 align-top">
+                        <td className="py-1.5 pr-3 font-mono font-semibold text-[var(--text)]">
                           {p.name}
                           {p.required ? "*" : ""}
                         </td>
-                        <td className="py-1.5 pr-3 text-[#706c64]">{p.in}</td>
-                        <td className="py-1.5 pr-3 font-mono text-[#706c64]">{p.type}</td>
-                        <td className="py-1.5 text-[#706c64]">{p.description}</td>
+                        <td className="py-1.5 pr-3 text-[var(--text-secondary)]">{p.in}</td>
+                        <td className="py-1.5 pr-3 font-mono text-[var(--text-secondary)]">{p.type}</td>
+                        <td className="py-1.5 text-[var(--text-secondary)]">{p.description}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               )}
               {ep.sampleBody && (
-                <pre className="mt-2.5 overflow-x-auto rounded-xl border border-[#e8e4db] bg-[#f8f6f0] p-3 font-mono text-[11px] leading-relaxed text-[#1c1b18]">
+                <pre className="mt-2.5 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text)]">
                   {ep.sampleBody}
                 </pre>
               )}

@@ -99,7 +99,7 @@ function ProviderLogo({ id }: { id: string }) {
       );
     case "ollama":
       return (
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#ede8df] text-[#1c1b18] border border-[#e8e4db] font-bold text-xs">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)] font-bold text-xs">
           🦙
         </div>
       );
@@ -111,7 +111,7 @@ function ProviderLogo({ id }: { id: string }) {
       );
     default:
       return (
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] border border-[#e8e4db] font-bold text-xs">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text-secondary)] border border-[var(--border)] font-bold text-xs">
           <Bot size={15} />
         </div>
       );
@@ -254,27 +254,27 @@ export default function NoskaAISettings({
   const isReady = aiManager.isConfigured();
 
   return (
-    <div className="max-w-2xl space-y-6 text-[#1c1b18] dark:text-white pb-16 font-sans">
+    <div className="max-w-2xl space-y-6 text-[var(--text)] pb-16 font-sans">
       {/* ── Title ──────────────────────────────────────────────── */}
       <div className="pt-1">
-        <h1 className="text-[28px] font-normal tracking-tight font-serif text-[#1c1b18] dark:text-white">
+        <h1 className="text-[28px] font-normal tracking-tight font-serif text-[var(--text)]">
           Noska AI
         </h1>
-        <p className="text-xs text-[#706c64] dark:text-white/60 mt-1">
+        <p className="text-xs text-[var(--text-secondary)] mt-1">
           Configure dynamic intelligence models, provider connections, context injection, and writing assistants.
         </p>
       </div>
 
       {/* ── Active Model Hero Card ────────────────────────────── */}
-      <div className="rounded-2xl bg-[#f8f6f0] dark:bg-[#181b24] p-5 border border-[#e8e4db] dark:border-white/10 shadow-sm space-y-4">
+      <div className="rounded-2xl bg-[var(--surface-1)] p-5 border border-[var(--border)] shadow-sm space-y-4">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1c1b18] text-white dark:bg-white dark:text-[#1c1b18] shadow-xs">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--text)] text-[var(--bg)] dark:bg-[var(--surface-1)] dark:text-[var(--text)] shadow-xs">
               <Sparkles size={18} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#1c1b18] dark:text-white">
+                <span className="text-sm font-bold text-[var(--text)]">
                   {aiManager.getActiveModelName()}
                 </span>
                 <span
@@ -290,8 +290,8 @@ export default function NoskaAISettings({
                   {isReady ? "Engine Ready" : "Key Required"}
                 </span>
               </div>
-              <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">
-                Default routing via <span className="font-semibold text-[#1c1b18] dark:text-white">{aiManager.getActiveProviderName()}</span>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                Default routing via <span className="font-semibold text-[var(--text)]">{aiManager.getActiveProviderName()}</span>
               </p>
             </div>
           </div>
@@ -301,7 +301,7 @@ export default function NoskaAISettings({
             type="button"
             disabled={isSyncingAll || modelCatalogSyncService.isSyncingAny()}
             onClick={handleSyncAll}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-white dark:bg-white/5 hover:bg-[#ede8df] dark:hover:bg-white/10 text-xs font-semibold text-[#1c1b18] dark:text-white transition cursor-pointer shadow-xs shrink-0 disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 hover:bg-[var(--surface-2)] dark:hover:bg-white/10 text-xs font-semibold text-[var(--text)] transition cursor-pointer shadow-xs shrink-0 disabled:opacity-50"
             title="Perform on-demand sync and register live models"
           >
             <RotateCw
@@ -315,7 +315,7 @@ export default function NoskaAISettings({
         {/* Model switcher selector for active provider */}
         {activeModels.length > 1 && (
           <div className="pt-1">
-            <label className="block text-[10px] font-semibold text-[#706c64] dark:text-white/60 mb-1">
+            <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
               Active Model Variant
             </label>
             <select
@@ -326,7 +326,7 @@ export default function NoskaAISettings({
                   onToast?.(`Switched to ${e.target.value}`);
                 }
               }}
-              className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-white dark:bg-[#1f2330] px-3.5 py-2 text-xs font-medium text-[#1c1b18] dark:text-white outline-none cursor-pointer focus:border-[#1c1b18]"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2 text-xs font-medium text-[var(--text)] outline-none cursor-pointer focus:border-[var(--border-hover)]"
             >
               {activeModels.map((model) => (
                 <option key={model.providerModelId} value={model.providerModelId}>
@@ -339,17 +339,17 @@ export default function NoskaAISettings({
       </div>
 
       {/* ── Built-in Providers & Model Catalogs ────────────────── */}
-      <div className="rounded-2xl bg-[#f8f6f0] dark:bg-[#181b24] p-5 sm:p-6 border border-[#e8e4db] dark:border-white/10 shadow-sm divide-y divide-[#e8e4db] dark:divide-white/10">
+      <div className="rounded-2xl bg-[var(--surface-1)] p-5 sm:p-6 border border-[var(--border)] shadow-sm divide-y divide-[var(--border)]">
         <div className="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold text-[#1c1b18] dark:text-white flex items-center gap-2 flex-wrap">
+            <div className="text-sm font-bold text-[var(--text)] flex items-center gap-2 flex-wrap">
               <span>Cloud & Local Providers</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold tracking-wide uppercase">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync
               </span>
             </div>
-            <p className="text-xs text-[#706c64] dark:text-white/60 mt-0.5 leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
               On-demand model discovery via official provider APIs, cached snapshots, and live metadata.
             </p>
           </div>
@@ -410,12 +410,12 @@ export default function NoskaAISettings({
                   <ProviderLogo id={provider.id} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-[#1c1b18] dark:text-white">{provider.name}</span>
-                      <span className="rounded-full bg-white dark:bg-white/10 border border-[#e8e4db] dark:border-white/10 px-2 py-0.5 text-[9.5px] text-[#706c64] dark:text-white/70 font-semibold uppercase">
+                      <span className="text-sm font-bold text-[var(--text)]">{provider.name}</span>
+                      <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] text-[var(--text-secondary)] font-semibold uppercase">
                         {provider.type}
                       </span>
                       {isActive && (
-                        <span className="rounded-full bg-[#1c1b18] text-white dark:bg-white dark:text-[#1c1b18] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider">
+                        <span className="rounded-full bg-[var(--text)] text-[var(--bg)] dark:bg-[var(--surface-1)] dark:text-[var(--text)] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider">
                           Active
                         </span>
                       )}
@@ -430,7 +430,7 @@ export default function NoskaAISettings({
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5 leading-relaxed truncate flex items-center gap-2">
+                    <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed truncate flex items-center gap-2">
                       <span>{availableModels.length} models available</span>
                       <span>·</span>
                       <span>Last synced {formatRelativeTime(lastSyncedAt)}</span>
@@ -443,7 +443,7 @@ export default function NoskaAISettings({
                     <button
                       type="button"
                       onClick={() => handleSetActive(provider.id)}
-                      className="px-3.5 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] text-xs font-semibold transition cursor-pointer"
                     >
                       Select
                     </button>
@@ -461,12 +461,12 @@ export default function NoskaAISettings({
                         value={providerConfig.apiKey || ""}
                         onChange={(e) => handleKeyChange(provider.id, e.target.value)}
                         placeholder={provider.keyPlaceholder || "Paste API key..."}
-                        className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-white dark:bg-[#1f2330] pl-3.5 pr-9 py-2 text-xs font-mono text-[#1c1b18] dark:text-white outline-none placeholder:text-[#a09c94] focus:border-[#1c1b18] transition"
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] pl-3.5 pr-9 py-2 text-xs font-mono text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] transition"
                       />
                       <button
                         type="button"
                         onClick={() => setShowKey((prev) => ({ ...prev, [provider.id]: !isKeyVisible }))}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#706c64] hover:text-[#1c1b18] dark:hover:text-white transition cursor-pointer p-0.5"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-white transition cursor-pointer p-0.5"
                         title={isKeyVisible ? "Hide key" : "Show key"}
                       >
                         {isKeyVisible ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -477,7 +477,7 @@ export default function NoskaAISettings({
                       type="button"
                       onClick={() => handleTestConnection(provider.id)}
                       disabled={!providerConfig.apiKey || isTesting}
-                      className="rounded-xl bg-white dark:bg-white/10 hover:bg-[#ede8df] px-3.5 py-2 text-xs font-semibold text-[#1c1b18] dark:text-white border border-[#e8e4db] dark:border-white/10 transition disabled:opacity-40 cursor-pointer shadow-xs shrink-0"
+                      className="rounded-xl bg-[var(--surface-1)] dark:bg-white/10 hover:bg-[var(--surface-2)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] border border-[var(--border)] transition disabled:opacity-40 cursor-pointer shadow-xs shrink-0"
                     >
                       {isTesting ? "Testing..." : "Test"}
                     </button>
@@ -491,13 +491,13 @@ export default function NoskaAISettings({
                     onChange={(e) => aiManager.setProviderConfig(provider.id, { baseUrl: e.target.value })}
                     placeholder={`Endpoint URL (default: ${provider.id === "ollama" ? "http://localhost:11434" : "http://localhost:1234/v1"
                       })`}
-                    className="flex-1 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-white dark:bg-[#1f2330] px-3.5 py-2 text-xs font-mono text-[#1c1b18] dark:text-white outline-none placeholder:text-[#a09c94] focus:border-[#1c1b18] transition"
+                    className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2 text-xs font-mono text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] transition"
                   />
                   <button
                     type="button"
                     onClick={() => handleTestConnection(provider.id)}
                     disabled={isTesting}
-                    className="rounded-xl bg-white dark:bg-white/10 hover:bg-[#ede8df] px-3.5 py-2 text-xs font-semibold text-[#1c1b18] dark:text-white border border-[#e8e4db] dark:border-white/10 transition disabled:opacity-40 cursor-pointer shadow-xs shrink-0"
+                    className="rounded-xl bg-[var(--surface-1)] dark:bg-white/10 hover:bg-[var(--surface-2)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] border border-[var(--border)] transition disabled:opacity-40 cursor-pointer shadow-xs shrink-0"
                   >
                     {isTesting ? "Testing..." : "Test"}
                   </button>
@@ -563,7 +563,7 @@ export default function NoskaAISettings({
                           [provider.id]: !prev[provider.id],
                         }))
                       }
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/5 hover:bg-[#ede8df] dark:hover:bg-white/10 border border-[#e8e4db] dark:border-white/10 text-xs font-semibold text-[#1c1b18] dark:text-white transition cursor-pointer shadow-2xs group"
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[var(--surface-1)] dark:bg-white/5 hover:bg-[var(--surface-2)] dark:hover:bg-white/10 border border-[var(--border)] text-xs font-semibold text-[var(--text)] transition cursor-pointer shadow-2xs group"
                     >
                       <div className="flex items-center gap-2">
                         <Cpu size={14} className="text-[#a8824b] group-hover:scale-110 transition-transform" />
@@ -577,7 +577,7 @@ export default function NoskaAISettings({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 text-[#706c64] dark:text-white/60 text-[11px]">
+                      <div className="flex items-center gap-1.5 text-[var(--text-secondary)] text-[11px]">
                         <span>{isExpanded ? "Collapse" : "Explore"}</span>
                         <ChevronDown
                           size={14}
@@ -596,13 +596,13 @@ export default function NoskaAISettings({
                           transition={{ duration: 0.22, ease: "easeOut" }}
                           className="overflow-hidden"
                         >
-                          <div className="mt-2.5 space-y-2 rounded-2xl bg-[#faf8f4] dark:bg-black/30 p-3 border border-[#e8e4db] dark:border-white/10 shadow-inner">
+                          <div className="mt-2.5 space-y-2 rounded-2xl bg-[var(--surface-2)] p-3 border border-[var(--border)] shadow-inner">
                             {/* Search filter for providers with 4+ models */}
                             {availableModels.length >= 4 && (
                               <div className="relative mb-2">
                                 <Search
                                   size={13}
-                                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#706c64] dark:text-white/50"
+                                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
                                 />
                                 <input
                                   type="text"
@@ -614,13 +614,13 @@ export default function NoskaAISettings({
                                     }))
                                   }
                                   placeholder={`Search ${provider.name} models...`}
-                                  className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-white dark:bg-[#181b24] pl-8.5 pr-3 py-1.5 text-xs font-medium text-[#1c1b18] dark:text-white outline-none placeholder:text-[#a09c94] focus:border-[#1c1b18] dark:focus:border-white transition"
+                                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] pl-8.5 pr-3 py-1.5 text-xs font-medium text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] dark:focus:border-white transition"
                                 />
                               </div>
                             )}
 
                             {filteredModels.length === 0 ? (
-                              <div className="py-4 text-center text-xs text-[#706c64] dark:text-white/50">
+                              <div className="py-4 text-center text-xs text-[var(--text-secondary)]">
                                 No models match &ldquo;{modelSearch[provider.id]}&rdquo;
                               </div>
                             ) : (
@@ -641,13 +641,13 @@ export default function NoskaAISettings({
                                     <div
                                       key={model.id}
                                       className={`rounded-xl border p-2.5 sm:p-3 flex items-center justify-between gap-3 transition-all duration-150 ${isCurrent
-                                          ? "bg-white dark:bg-[#1f2331] border-[#1c1b18] dark:border-white/40 shadow-xs ring-1 ring-[#1c1b18]/10 dark:ring-white/10"
-                                          : "bg-white/80 dark:bg-white/5 border-[#e8e4db] dark:border-white/5 hover:border-[#1c1b18]/30 dark:hover:border-white/20 hover:bg-white dark:hover:bg-white/8"
+                                          ? "bg-[var(--surface-1)] border-[var(--text)] dark:border-white/40 shadow-xs ring-1 ring-[var(--border-hover)]"
+                                          : "bg-white/80 dark:bg-white/5 border-[var(--border)] dark:border-white/5 hover:border-[var(--border-hover)]/30 dark:hover:border-white/20 hover:bg-[var(--surface-1)] dark:hover:bg-white/8"
                                         }`}
                                     >
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="text-xs font-bold text-[#1c1b18] dark:text-white tracking-tight">
+                                          <span className="text-xs font-bold text-[var(--text)] tracking-tight">
                                             {model.displayName}
                                           </span>
 
@@ -683,30 +683,30 @@ export default function NoskaAISettings({
                                           )}
 
                                           {isCurrent && (
-                                            <span className="rounded-md bg-[#1c1b18] text-white dark:bg-white dark:text-[#1c1b18] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                                            <span className="rounded-md bg-[var(--text)] text-[var(--bg)] dark:bg-[var(--surface-1)] dark:text-[var(--text)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
                                               Active
                                             </span>
                                           )}
 
                                           {isDefault && !isCurrent && (
-                                            <span className="rounded-md bg-[#ede8df] dark:bg-white/10 text-[#706c64] dark:text-white/60 px-1.5 py-0.5 text-[9px] font-semibold uppercase">
+                                            <span className="rounded-md bg-[var(--surface-2)] dark:bg-white/10 text-[var(--text-secondary)] px-1.5 py-0.5 text-[9px] font-semibold uppercase">
                                               Default
                                             </span>
                                           )}
                                         </div>
 
-                                        <div className="flex items-center gap-2 mt-1 text-[10.5px] text-[#706c64] dark:text-white/60 font-mono flex-wrap">
-                                          <span className="truncate max-w-[220px] sm:max-w-none text-[#1c1b18]/70 dark:text-white/70 font-semibold">
+                                        <div className="flex items-center gap-2 mt-1 text-[10.5px] text-[var(--text-secondary)] font-mono flex-wrap">
+                                          <span className="truncate max-w-[220px] sm:max-w-none text-[var(--text)]/70 dark:text-white/70 font-semibold">
                                             {model.providerModelId}
                                           </span>
                                           <span>·</span>
-                                          <span className="rounded bg-[#ede8df]/60 dark:bg-white/5 px-1 py-0.2 text-[9.5px]">
+                                          <span className="rounded bg-[var(--surface-2)]/60 dark:bg-white/5 px-1 py-0.2 text-[9.5px]">
                                             {model.contextWindow >= 1000000
                                               ? `${(model.contextWindow / 1000000).toFixed(1)}M tokens`
                                               : `${Math.round(model.contextWindow / 1000)}k context`}
                                           </span>
                                           {model.maxOutputTokens && (
-                                            <span className="text-[9.5px] text-[#706c64]/80 dark:text-white/40">
+                                            <span className="text-[9.5px] text-[var(--text-secondary)]/80 dark:text-white/40">
                                               (max out: {Math.round(model.maxOutputTokens / 1000)}k)
                                             </span>
                                           )}
@@ -722,7 +722,7 @@ export default function NoskaAISettings({
                                           <button
                                             type="button"
                                             onClick={() => handleSelectModel(provider.id, model.providerModelId)}
-                                            className="px-3 py-1.2 rounded-lg bg-[#ede8df] hover:bg-[#1c1b18] hover:text-white dark:bg-white/10 dark:hover:bg-white dark:hover:text-[#1c1b18] text-[#1c1b18] dark:text-white text-xs font-semibold transition-all cursor-pointer shadow-2xs active:scale-95"
+                                            className="px-3 py-1.2 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--text)] hover:text-white dark:bg-white/10 dark:hover:bg-[var(--surface-1)] dark:hover:text-[var(--text)] text-[var(--text)] text-xs font-semibold transition-all cursor-pointer shadow-2xs active:scale-95"
                                           >
                                             Use
                                           </button>
@@ -749,10 +749,10 @@ export default function NoskaAISettings({
       <CustomProviders onToast={onToast} />
 
       {/* ── Context Settings Card ─────────────────────────────── */}
-      <div className="rounded-2xl bg-[#f8f6f0] dark:bg-[#181b24] p-5 sm:p-6 border border-[#e8e4db] dark:border-white/10 shadow-sm divide-y divide-[#e8e4db] dark:divide-white/10">
+      <div className="rounded-2xl bg-[var(--surface-1)] p-5 sm:p-6 border border-[var(--border)] shadow-sm divide-y divide-[var(--border)]">
         <div className="pb-3">
-          <div className="text-sm font-bold text-[#1c1b18] dark:text-white">Context Injection</div>
-          <div className="text-xs text-[#706c64] dark:text-white/60 mt-0.5">
+          <div className="text-sm font-bold text-[var(--text)]">Context Injection</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
             Control which workspace data is sent with agent prompts.
           </div>
         </div>
@@ -765,8 +765,8 @@ export default function NoskaAISettings({
         ].map(({ key, label, desc }) => (
           <div key={key} className="py-3 flex items-center justify-between gap-4">
             <div>
-              <div className="text-xs font-bold text-[#1c1b18] dark:text-white">{label}</div>
-              <div className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">{desc}</div>
+              <div className="text-xs font-bold text-[var(--text)]">{label}</div>
+              <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">{desc}</div>
             </div>
             <input
               type="checkbox"
@@ -776,22 +776,22 @@ export default function NoskaAISettings({
                   context: { ...currentConfig.context, [key]: e.target.checked },
                 })
               }
-              className="h-4 w-4 rounded accent-[#1c1b18] cursor-pointer"
+              className="h-4 w-4 rounded accent-[var(--text)] cursor-pointer"
             />
           </div>
         ))}
       </div>
 
       {/* ── AI Ghost Writer Card ──────────────────────────────── */}
-      <div className="rounded-2xl bg-[#f8f6f0] dark:bg-[#181b24] p-5 border border-[#e8e4db] dark:border-white/10 shadow-sm flex items-center justify-between gap-4">
+      <div className="rounded-2xl bg-[var(--surface-1)] p-5 border border-[var(--border)] shadow-sm flex items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#1c1b18] dark:text-white">AI Ghost Writer</span>
-            <span className="rounded-full bg-white dark:bg-white/10 border border-[#e8e4db] dark:border-white/10 px-2 py-0.5 text-[9.5px] font-semibold text-[#706c64] dark:text-white/70">
+            <span className="text-xs font-bold text-[var(--text)]">AI Ghost Writer</span>
+            <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--text-secondary)]">
               Inline Assist
             </span>
           </div>
-          <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">
+          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
             Predicts and suggests intelligent inline completions as you pause typing.
           </p>
         </div>
@@ -799,16 +799,16 @@ export default function NoskaAISettings({
           type="checkbox"
           checked={Boolean(ghostWriterEnabled)}
           onChange={(e) => setGhostWriterEnabled?.(e.target.checked)}
-          className="h-4 w-4 rounded accent-[#1c1b18] cursor-pointer shrink-0"
+          className="h-4 w-4 rounded accent-[var(--text)] cursor-pointer shrink-0"
         />
       </div>
 
       {/* ── Web Search Card ───────────────────────────────────── */}
-      <div className="rounded-2xl bg-[#f8f6f0] dark:bg-[#181b24] p-5 border border-[#e8e4db] dark:border-white/10 shadow-sm">
+      <div className="rounded-2xl bg-[var(--surface-1)] p-5 border border-[var(--border)] shadow-sm">
         <div className="flex items-center gap-2">
-          <Globe size={13} className="text-[#706c64] dark:text-white/70" />
-          <span className="text-xs font-bold text-[#1c1b18] dark:text-white">Web Search</span>
-          <span className="rounded-full bg-white dark:bg-white/10 border border-[#e8e4db] dark:border-white/10 px-2 py-0.5 text-[9.5px] font-semibold text-[#706c64] dark:text-white/70">
+          <Globe size={13} className="text-[var(--text-secondary)]" />
+          <span className="text-xs font-bold text-[var(--text)]">Web Search</span>
+          <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--text-secondary)]">
             Agent Tool
           </span>
           {tavilyKey.trim() && (
@@ -817,7 +817,7 @@ export default function NoskaAISettings({
             </span>
           )}
         </div>
-        <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">
+        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
           Lets Noska AI search the public web (via Tavily). Get a free key at tavily.com — it stays on this device.
         </p>
         <div className="flex items-center gap-2 mt-3">
@@ -826,7 +826,7 @@ export default function NoskaAISettings({
             value={tavilyKey}
             onChange={(e) => { setTavilyKey(e.target.value); setTavilySaved(false); }}
             placeholder="tvly-…"
-            className="flex-1 min-w-0 rounded-xl bg-white dark:bg-white/5 border border-[#e8e4db] dark:border-white/10 px-3.5 py-2 text-xs text-[#1c1b18] dark:text-white outline-none focus:border-[#1c1b18] dark:focus:border-white/30"
+            className="flex-1 min-w-0 rounded-xl bg-[var(--surface-1)] dark:bg-white/5 border border-[var(--border)] px-3.5 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--border-hover)] dark:focus:border-white/30"
           />
           <button
             type="button"
@@ -836,7 +836,7 @@ export default function NoskaAISettings({
               setTavilySaved(true);
               setTimeout(() => setTavilySaved(false), 2000);
             }}
-            className="rounded-xl bg-[#1c1b18] dark:bg-white hover:bg-black dark:hover:bg-white/90 px-3.5 py-2 text-xs font-semibold text-white dark:text-[#1c1b18] transition disabled:opacity-40 cursor-pointer shrink-0"
+            className="rounded-xl bg-[var(--text)] dark:bg-[var(--surface-1)] hover:bg-black dark:hover:bg-white/90 px-3.5 py-2 text-xs font-semibold text-white dark:text-[var(--text)] transition disabled:opacity-40 cursor-pointer shrink-0"
           >
             {tavilySaved ? "Saved ✓" : "Save"}
           </button>
@@ -844,7 +844,7 @@ export default function NoskaAISettings({
             <button
               type="button"
               onClick={() => { try { localStorage.removeItem(TAVILY_KEY_STORAGE); } catch { /* ignore */ } setTavilyKey(""); setTavilySaved(false); }}
-              className="rounded-xl bg-white dark:bg-white/10 hover:bg-[#ede8df] dark:hover:bg-white/20 px-3 py-2 text-xs font-semibold text-[#706c64] dark:text-white/70 border border-[#e8e4db] dark:border-white/10 transition cursor-pointer shrink-0"
+              className="rounded-xl bg-[var(--surface-1)] dark:bg-white/10 hover:bg-[var(--surface-2)] dark:hover:bg-white/20 px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] border border-[var(--border)] transition cursor-pointer shrink-0"
             >
               Remove
             </button>

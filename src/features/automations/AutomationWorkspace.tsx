@@ -58,20 +58,20 @@ export default function AutomationWorkspace({ onToast }: AutomationWorkspaceProp
   }, [onToast]);
 
   return (
-    <div className="flex h-full bg-white text-[#1c1b18]">
-      <div className="w-56 border-r border-[#e8e4db] bg-[#f8f6f0] shrink-0 flex flex-col select-none">
-        <div className="px-4 pt-5 pb-3 border-b border-[#e8e4db]">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">Intelligence</div>
-          <h2 className="text-lg font-normal font-serif text-[#1c1b18] flex items-center gap-2 mt-0.5"><Zap size={15} /> Automations</h2>
+    <div className="flex h-full bg-white text-[var(--text)]">
+      <div className="w-56 border-r border-[var(--border)] bg-[var(--surface-1)] shrink-0 flex flex-col select-none">
+        <div className="px-4 pt-5 pb-3 border-b border-[var(--border)]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Intelligence</div>
+          <h2 className="text-lg font-normal font-serif text-[var(--text)] flex items-center gap-2 mt-0.5"><Zap size={15} /> Automations</h2>
         </div>
         <div className="flex-1 p-2.5 space-y-0.5">
           <TabButton icon={Zap} label="My Automations" active={tab === "mine"} onClick={() => { setTab("mine"); setEditing(null); }} count={automations.length} />
           <TabButton icon={Copy} label="Templates" active={tab === "templates"} onClick={() => { setTab("templates"); setEditing(null); }} />
           <TabButton icon={Activity} label="Runs" active={tab === "runs"} onClick={() => { setTab("runs"); setEditing(null); }} count={runs.filter(r => r.sourceKind === "automation").length || undefined} />
         </div>
-        <div className="p-3 border-t border-[#e8e4db] space-y-1.5">
-          <button onClick={() => setEditing("nl")} className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#1c1b18] px-3 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"><Wand2 size={12} /> Describe it</button>
-          <button onClick={() => setEditing("new")} className="flex items-center justify-center gap-1.5 w-full rounded-xl border border-[#e8e4db] bg-white px-3 py-2 text-xs font-semibold text-[#1c1b18] hover:bg-[#ede8df] transition cursor-pointer"><Plus size={12} /> Build manually</button>
+        <div className="p-3 border-t border-[var(--border)] space-y-1.5">
+          <button onClick={() => setEditing("nl")} className="flex items-center justify-center gap-1.5 w-full rounded-xl bg-[var(--text)] px-3 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"><Wand2 size={12} /> Describe it</button>
+          <button onClick={() => setEditing("new")} className="flex items-center justify-center gap-1.5 w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"><Plus size={12} /> Build manually</button>
         </div>
       </div>
 
@@ -127,8 +127,8 @@ export default function AutomationWorkspace({ onToast }: AutomationWorkspaceProp
 
 function TabButton({ icon: Icon, label, active, onClick, count }: { icon: LucideIcon; label: string; active: boolean; onClick: () => void; count?: number }) {
   return (
-    <button onClick={onClick} className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${active ? "bg-[#ede8df] text-[#1c1b18]" : "text-[#706c64] hover:bg-[#ede8df]/60 hover:text-[#1c1b18]"}`}>
-      <Icon size={14} /> {label} {count !== undefined && <span className="ml-auto text-[10px] text-[#8c887f]">{count}</span>}
+    <button onClick={onClick} className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${active ? "bg-[var(--surface-2)] text-[var(--text)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-2)]/60 hover:text-[var(--text)]"}`}>
+      <Icon size={14} /> {label} {count !== undefined && <span className="ml-auto text-[10px] text-[var(--text-muted)]">{count}</span>}
     </button>
   );
 }

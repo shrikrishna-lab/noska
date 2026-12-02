@@ -211,7 +211,7 @@ const SQUIRCLE_STYLES: { id: SquircleStyle; label: string }[] = [
 ];
 
 const BAR_COLORS: { id: BarColor; label: string; bgClass: string }[] = [
-  { id: "white", label: "Pure White", bgClass: "bg-white" },
+  { id: "white", label: "Pure White", bgClass: "bg-[var(--surface-1)]" },
   { id: "cyan", label: "Electric Cyan", bgClass: "bg-sky-400" },
   { id: "violet", label: "Neon Violet", bgClass: "bg-purple-400" },
   { id: "amber", label: "Amber Gold", bgClass: "bg-amber-400" },
@@ -306,16 +306,16 @@ function CustomDropdown<T extends string>({
         className={cn(
           "flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border select-none",
           isOpen
-            ? "bg-white text-[#1c1b18] border-[#1c1b18] shadow-md ring-2 ring-black/5"
-            : "bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] border-[#ded8cc] shadow-2xs"
+            ? "bg-[var(--surface-1)] text-[var(--text)] border-[var(--text)] shadow-md ring-2 ring-black/5"
+            : "bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] border-[var(--border-hover)] shadow-2xs"
         )}
       >
         <span className="truncate max-w-[240px] text-left">{selectedOption?.label}</span>
         <ChevronDown
           size={14}
           className={cn(
-            "text-[#706c64] transition-transform duration-200 shrink-0",
-            isOpen && "rotate-180 text-[#1c1b18]"
+            "text-[var(--text-secondary)] transition-transform duration-200 shrink-0",
+            isOpen && "rotate-180 text-[var(--text)]"
           )}
         />
       </button>
@@ -328,7 +328,7 @@ function CustomDropdown<T extends string>({
             exit={{ opacity: 0, y: 4, scale: 0.96 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             style={{ minWidth }}
-            className="absolute right-0 mt-2 rounded-2xl bg-[#fbf9f5] dark:bg-[#1c1b18] border border-[#ded8cc] dark:border-white/10 shadow-[0_16px_36px_rgba(0,0,0,0.18)] p-1.5 z-50 overflow-hidden backdrop-blur-2xl"
+            className="absolute right-0 mt-2 rounded-2xl bg-[var(--surface-1)] dark:bg-[var(--text)] border border-[var(--border-hover)] dark:border-white/10 shadow-[0_16px_36px_rgba(0,0,0,0.18)] p-1.5 z-50 overflow-hidden backdrop-blur-2xl"
           >
             <div className="max-h-64 overflow-y-auto space-y-1 overscroll-contain pr-0.5">
               {options.map((opt) => {
@@ -344,8 +344,8 @@ function CustomDropdown<T extends string>({
                     className={cn(
                       "w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition cursor-pointer select-none",
                       isSelected
-                        ? "bg-[#1c1b18] text-white font-bold shadow-xs"
-                        : "text-[#2e2c29] hover:bg-[#ede8df] font-medium"
+                        ? "bg-[var(--text)] text-[var(--bg)] font-bold shadow-xs"
+                        : "text-[#2e2c29] hover:bg-[var(--surface-2)] font-medium"
                     )}
                   >
                     <div className="flex flex-col">
@@ -368,7 +368,7 @@ function CustomDropdown<T extends string>({
                         <span
                           className={cn(
                             "text-[10.5px] leading-tight mt-0.5 font-normal",
-                            isSelected ? "text-white/70" : "text-[#706c64]"
+                            isSelected ? "text-white/70" : "text-[var(--text-secondary)]"
                           )}
                         >
                           {opt.subtext}
@@ -484,14 +484,14 @@ export default function VoiceCustomizationSettings() {
   const currentTheme = THEMES.find((t) => t.id === settings.pillTheme) || THEMES[0];
 
   return (
-    <div className="max-w-4xl space-y-6 text-[#1c1b18] pb-16 font-sans">
+    <div className="max-w-4xl space-y-6 text-[var(--text)] pb-16 font-sans">
       {/* Title Header */}
       <div className="flex items-center justify-between pt-1">
         <div>
-          <h1 className="text-[32px] font-normal tracking-tight font-serif text-[#1c1b18]">
+          <h1 className="text-[32px] font-normal tracking-tight font-serif text-[var(--text)]">
             Voice &amp; Dictation
           </h1>
-          <p className="text-xs text-[#706c64] mt-0.5">
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
             Configure on-device speech models, language auto-detection, and customize the Flow Pill capsule.
           </p>
         </div>
@@ -499,7 +499,7 @@ export default function VoiceCustomizationSettings() {
         <div className="flex items-center gap-2">
           <button
             onClick={handleResetDefaults}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-xs font-semibold text-[#4a4742] transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text-secondary)] transition cursor-pointer"
             title="Reset to default settings"
           >
             <RotateCcw size={12} />
@@ -508,7 +508,7 @@ export default function VoiceCustomizationSettings() {
 
           <button
             onClick={handleSave}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#1c1b18] hover:bg-black text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--text)] hover:bg-black text-white text-xs font-semibold shadow-sm transition cursor-pointer"
           >
             {savedSuccess ? <CheckCircle2 size={13} className="text-emerald-400" /> : <Save size={13} />}
             <span>{savedSuccess ? "Saved" : "Save"}</span>
@@ -517,20 +517,20 @@ export default function VoiceCustomizationSettings() {
       </div>
 
       {/* Two Main Sections Segmented Switcher (Apple-Grade Spring Indicator) */}
-      <div className="flex p-1.5 rounded-2xl bg-[#ede8df] border border-[#ded8cc] gap-1 select-none relative shadow-inner">
+      <div className="flex p-1.5 rounded-2xl bg-[var(--surface-2)] border border-[var(--border-hover)] gap-1 select-none relative shadow-inner">
         <button
           type="button"
           onClick={() => setActiveSection("engine")}
           className={cn(
             "relative flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer z-10 select-none",
-            activeSection === "engine" ? "text-white" : "text-[#706c64] hover:text-[#1c1b18]"
+            activeSection === "engine" ? "text-white" : "text-[var(--text-secondary)] hover:text-[var(--text)]"
           )}
         >
           {activeSection === "engine" && (
             <motion.div
               layoutId="activeVoiceTabPill"
               transition={{ type: "spring", stiffness: 480, damping: 34 }}
-              className="absolute inset-0 bg-[#1c1b18] rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.22)] z-[-1]"
+              className="absolute inset-0 bg-[var(--text)] rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.22)] z-[-1]"
             />
           )}
           <Cpu size={14} className={activeSection === "engine" ? "text-sky-300" : ""} />
@@ -542,14 +542,14 @@ export default function VoiceCustomizationSettings() {
           onClick={() => setActiveSection("visuals")}
           className={cn(
             "relative flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer z-10 select-none",
-            activeSection === "visuals" ? "text-white" : "text-[#706c64] hover:text-[#1c1b18]"
+            activeSection === "visuals" ? "text-white" : "text-[var(--text-secondary)] hover:text-[var(--text)]"
           )}
         >
           {activeSection === "visuals" && (
             <motion.div
               layoutId="activeVoiceTabPill"
               transition={{ type: "spring", stiffness: 480, damping: 34 }}
-              className="absolute inset-0 bg-[#1c1b18] rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.22)] z-[-1]"
+              className="absolute inset-0 bg-[var(--text)] rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.22)] z-[-1]"
             />
           )}
           <Palette size={14} className={activeSection === "visuals" ? "text-purple-300" : ""} />
@@ -568,16 +568,16 @@ export default function VoiceCustomizationSettings() {
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             className="space-y-6"
           >
-            <div className="rounded-2xl bg-[#f8f6f0] p-6 shadow-sm divide-y divide-[#e8e4db]">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-6 shadow-sm divide-y divide-[#e8e4db]">
               {/* 1. Speech Recognition Engine */}
               <div className="py-4 first:pt-0 space-y-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18] flex items-center gap-2">
+                    <div className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
                       <Cpu size={15} className="text-blue-600" />
                       <span>Speech Recognition Engine</span>
                     </div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       Choose between on-device Whisper inference or cloud speech recognition.
                     </div>
                   </div>
@@ -593,15 +593,15 @@ export default function VoiceCustomizationSettings() {
                 </div>
 
                 {/* Local Whisper Model Card */}
-                <div className="rounded-2xl bg-[#ede8df]/80 border border-[#ded8cc] p-4.5 space-y-3.5">
+                <div className="rounded-2xl bg-[var(--surface-2)]/80 border border-[var(--border-hover)] p-4.5 space-y-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#1c1b18] text-white flex items-center justify-center shadow-xs shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--text)] text-[var(--bg)] flex items-center justify-center shadow-xs shrink-0">
                         <HardDrive size={16} />
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-[#1c1b18]">On-Device Local Whisper Model</h4>
-                        <p className="text-[11px] text-[#706c64] mt-0.5 leading-snug">
+                        <h4 className="text-xs font-bold text-[var(--text)]">On-Device Local Whisper Model</h4>
+                        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
                           Multilingual GGML model for offline transcription &amp; Indian languages (Hindi, Hinglish).
                         </p>
                       </div>
@@ -621,12 +621,12 @@ export default function VoiceCustomizationSettings() {
                   </div>
 
                   {localModel?.installed ? (
-                    <div className="space-y-2 pt-1 border-t border-[#ded8cc]">
+                    <div className="space-y-2 pt-1 border-t border-[var(--border-hover)]">
                       <div className="flex items-center justify-between text-[11.5px] text-[#55514b] bg-white/80 rounded-xl px-3.5 py-2.5 border border-white/60">
                         <span className="font-mono truncate max-w-[280px]" title={localModel.path}>
                           {localModel.path.split(/[\\/]/).pop() || "ggml-base.bin"}
                         </span>
-                        <span className="font-semibold text-[#1c1b18]">
+                        <span className="font-semibold text-[var(--text)]">
                           {localModel.bytes ? `${(localModel.bytes / (1024 * 1024)).toFixed(1)} MB` : "Ready"}
                         </span>
                       </div>
@@ -637,7 +637,7 @@ export default function VoiceCustomizationSettings() {
                             <Zap size={13} className={capability.realtime ? "text-emerald-600" : "text-amber-600"} />
                             Real-time Benchmark
                           </span>
-                          <span className="font-semibold text-[#1c1b18]">
+                          <span className="font-semibold text-[var(--text)]">
                             {capability.elapsedMs ? `${capability.elapsedMs}ms` : "Real-time Ready"} · {capability.multilingual ? "Multilingual" : "English-only"}
                           </span>
                         </div>
@@ -647,7 +647,7 @@ export default function VoiceCustomizationSettings() {
                         <button
                           onClick={handleCheckCapability}
                           disabled={checkingCapability}
-                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-[#faf8f5] text-[#4a4742] transition border border-[#ded8cc] cursor-pointer shadow-2xs"
+                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-1)] hover:bg-[#faf8f5] text-[var(--text-secondary)] transition border border-[var(--border-hover)] cursor-pointer shadow-2xs"
                         >
                           <RefreshCw size={12} className={checkingCapability ? "animate-spin" : ""} />
                           <span>{checkingCapability ? "Testing…" : "Test Latency"}</span>
@@ -655,14 +655,14 @@ export default function VoiceCustomizationSettings() {
                       </div>
                     </div>
                   ) : (
-                    <div className="pt-2 border-t border-[#ded8cc] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <p className="text-xs text-[#706c64]">
-                        Install <code className="font-mono text-[11px] bg-white/90 px-1.5 py-0.5 rounded border border-black/5 font-semibold text-[#1c1b18]">ggml-base.bin</code> (~140MB) for full offline dictation.
+                    <div className="pt-2 border-t border-[var(--border-hover)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Install <code className="font-mono text-[11px] bg-white/90 px-1.5 py-0.5 rounded border border-black/5 font-semibold text-[var(--text)]">ggml-base.bin</code> (~140MB) for full offline dictation.
                       </p>
                       <button
                         onClick={handleInstallModel}
                         disabled={installingModel}
-                        className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#1c1b18] hover:bg-black text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60 shrink-0"
+                        className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[var(--text)] hover:bg-black text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60 shrink-0"
                       >
                         <Download size={14} className={installingModel ? "animate-bounce" : ""} />
                         <span>{installingModel ? "Downloading (~140MB)…" : "Install Local Model"}</span>
@@ -676,11 +676,11 @@ export default function VoiceCustomizationSettings() {
               <div className="py-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18] flex items-center gap-2">
+                    <div className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
                       <Globe size={15} className="text-indigo-600" />
                       <span>Primary Spoken Language</span>
                     </div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       {LANGUAGES.find((l) => l.code === settings.language)?.name || "English (United States)"}
                     </div>
                   </div>
@@ -700,14 +700,14 @@ export default function VoiceCustomizationSettings() {
               <div className="py-4">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <div className="text-sm font-semibold text-[#1c1b18] flex items-center gap-1.5">
+                    <div className="text-sm font-semibold text-[var(--text)] flex items-center gap-1.5">
                       <Rewind size={14} className="text-purple-600" />
                       <span>Rewind (Hands-Free Voice Self-Correction)</span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">
                         Noska Signature
                       </span>
                     </div>
-                    <div className="text-xs text-[#706c64]">
+                    <div className="text-xs text-[var(--text-secondary)]">
                       Correct yourself inline by speaking: <em>"wait, I meant 4 PM"</em> or <em>"scratch that"</em> without touching mouse or keyboard.
                     </div>
                   </div>
@@ -724,8 +724,8 @@ export default function VoiceCustomizationSettings() {
               <div className="py-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Auto-Remove Filler Words</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Auto-Remove Filler Words</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       Automatically eliminates "um", "uh", "like", and repeated stuttered words.
                     </div>
                   </div>
@@ -742,14 +742,14 @@ export default function VoiceCustomizationSettings() {
               <div className="py-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Global Hotkey Shortcut</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
-                      Press <span className="font-semibold text-[#1c1b18]">{settings.shortcut}</span> anywhere to activate.
+                    <div className="text-sm font-semibold text-[var(--text)]">Global Hotkey Shortcut</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Press <span className="font-semibold text-[var(--text)]">{settings.shortcut}</span> anywhere to activate.
                     </div>
                   </div>
                   <button
                     onClick={() => setEditingField(editingField === "shortcut" ? null : "shortcut")}
-                    className="px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] text-xs font-semibold transition cursor-pointer"
                   >
                     {editingField === "shortcut" ? "Done" : "Change"}
                   </button>
@@ -764,14 +764,14 @@ export default function VoiceCustomizationSettings() {
                       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="mt-3 pt-3 border-t border-[#e8e4db] flex flex-wrap gap-2">
+                      <div className="mt-3 pt-3 border-t border-[var(--border)] flex flex-wrap gap-2">
                         {SHORTCUT_OPTIONS.map((sc) => (
                           <button
                             key={sc}
                             onClick={() => update({ shortcut: sc })}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${settings.shortcut === sc
-                              ? "bg-[#1c1b18] text-white"
-                              : "bg-[#ede8df] text-[#4a4742] hover:bg-[#e4ded3]"
+                              ? "bg-[var(--text)] text-[var(--bg)]"
+                              : "bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)]"
                               }`}
                           >
                             {sc}
@@ -785,20 +785,20 @@ export default function VoiceCustomizationSettings() {
             </div>
 
             {/* Voice Snippets & Vocabulary */}
-            <div className="rounded-2xl bg-[#f8f6f0] p-6 shadow-sm space-y-4">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-[#1c1b18] flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
                     <Tag size={15} className="text-amber-600" />
                     <span>Custom Voice Snippets &amp; Triggers</span>
                   </h3>
-                  <p className="text-xs text-[#706c64] mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     Expand spoken abbreviations into multi-line structured templates automatically.
                   </p>
                 </div>
                 <button
                   onClick={() => setShowAddSnippet(!showAddSnippet)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-xs font-semibold text-[#1c1b18] transition cursor-pointer border border-[#ded8cc]"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text)] transition cursor-pointer border border-[var(--border-hover)]"
                 >
                   <Plus size={13} />
                   <span>Add Snippet</span>
@@ -806,19 +806,19 @@ export default function VoiceCustomizationSettings() {
               </div>
 
               {showAddSnippet && (
-                <div className="p-4.5 rounded-2xl bg-[#ede8df]/80 border border-[#ded8cc] space-y-3">
+                <div className="p-4.5 rounded-2xl bg-[var(--surface-2)]/80 border border-[var(--border-hover)] space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       placeholder="Snippet Title (e.g. Daily Standup)"
                       value={newSnippetTitle}
                       onChange={(e) => setNewSnippetTitle(e.target.value)}
-                      className="px-3.5 py-2 rounded-xl bg-white text-xs text-[#1c1b18] outline-none border border-black/10 font-medium"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--surface-1)] text-xs text-[var(--text)] outline-none border border-black/10 font-medium"
                     />
                     <input
                       placeholder="Trigger Phrases (comma-separated, e.g. standup, daily notes)"
                       value={newSnippetTrigger}
                       onChange={(e) => setNewSnippetTrigger(e.target.value)}
-                      className="px-3.5 py-2 rounded-xl bg-white text-xs text-[#1c1b18] outline-none border border-black/10 font-medium"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--surface-1)] text-xs text-[var(--text)] outline-none border border-black/10 font-medium"
                     />
                   </div>
                   <textarea
@@ -826,12 +826,12 @@ export default function VoiceCustomizationSettings() {
                     rows={3}
                     value={newSnippetTemplate}
                     onChange={(e) => setNewSnippetTemplate(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-white text-xs text-[#1c1b18] outline-none border border-black/10 font-mono"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-1)] text-xs text-[var(--text)] outline-none border border-black/10 font-mono"
                   />
                   <div className="flex justify-end gap-2 pt-1">
                     <button
                       onClick={() => setShowAddSnippet(false)}
-                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#706c64] hover:text-[#1c1b18] transition cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -858,7 +858,7 @@ export default function VoiceCustomizationSettings() {
                         setNewSnippetTemplate("");
                         setShowAddSnippet(false);
                       }}
-                      className="px-4 py-1.5 rounded-xl bg-[#1c1b18] hover:bg-black text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                      className="px-4 py-1.5 rounded-xl bg-[var(--text)] hover:bg-black text-white text-xs font-bold transition shadow-xs cursor-pointer"
                     >
                       Save Snippet
                     </button>
@@ -871,7 +871,7 @@ export default function VoiceCustomizationSettings() {
                   <div key={snip.id} className="flex items-start justify-between p-3.5 rounded-xl bg-white/80 border border-black/[0.06] shadow-2xs hover:shadow-xs transition">
                     <div className="space-y-1 max-w-[85%]">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-[#1c1b18]">{snip.title}</span>
+                        <span className="text-xs font-bold text-[var(--text)]">{snip.title}</span>
                         {snip.triggers && snip.triggers.length > 0 ? (
                           snip.triggers.map((trig, idx) => (
                             <span
@@ -887,7 +887,7 @@ export default function VoiceCustomizationSettings() {
                           </span>
                         )}
                       </div>
-                      <p className="text-[11.5px] text-[#706c64] line-clamp-2 font-mono">{snip.template}</p>
+                      <p className="text-[11.5px] text-[var(--text-secondary)] line-clamp-2 font-mono">{snip.template}</p>
                     </div>
                     <button
                       onClick={() => {
@@ -906,13 +906,13 @@ export default function VoiceCustomizationSettings() {
             </div>
 
             {/* Privacy & Modals */}
-            <div className="rounded-2xl bg-[#f8f6f0] p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-[#1c1b18] flex items-center gap-1.5">
+                <div className="text-sm font-semibold text-[var(--text)] flex items-center gap-1.5">
                   <ShieldCheck size={14} className="text-emerald-600" />
                   <span>Voice Privacy &amp; Data Transparency</span>
                 </div>
-                <div className="text-xs text-[#706c64] mt-0.5">
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Review how audio is processed, encrypted, and on-device offline storage audits.
                 </div>
               </div>
@@ -920,7 +920,7 @@ export default function VoiceCustomizationSettings() {
                 <button
                   type="button"
                   onClick={() => setShowDataAudit(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-xs font-semibold text-[#1c1b18] border border-[#ded8cc] transition cursor-pointer whitespace-nowrap shadow-2xs hover:shadow-xs active:scale-[0.98]"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text)] border border-[var(--border-hover)] transition cursor-pointer whitespace-nowrap shadow-2xs hover:shadow-xs active:scale-[0.98]"
                 >
                   <ShieldCheck size={13} className="text-emerald-700" />
                   <span>Data Journey</span>
@@ -928,7 +928,7 @@ export default function VoiceCustomizationSettings() {
                 <button
                   type="button"
                   onClick={() => setShowTelemetry(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-xs font-semibold text-[#1c1b18] border border-[#ded8cc] transition cursor-pointer whitespace-nowrap shadow-2xs hover:shadow-xs active:scale-[0.98]"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text)] border border-[var(--border-hover)] transition cursor-pointer whitespace-nowrap shadow-2xs hover:shadow-xs active:scale-[0.98]"
                 >
                   <Activity size={13} className="text-purple-700" />
                   <span>Telemetry</span>
@@ -952,8 +952,8 @@ export default function VoiceCustomizationSettings() {
             className="space-y-6"
           >
             {/* Live Sandbox Card */}
-            <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm space-y-3">
-              <div className="flex items-center justify-between text-xs text-[#706c64]">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                 <span className="font-semibold flex items-center gap-1.5">
                   <Sparkles size={13} className="text-[#a8824b]" /> Live Interactive Preview
                 </span>
@@ -970,7 +970,7 @@ export default function VoiceCustomizationSettings() {
               </div>
 
               {/* Live Interactive Preview Box */}
-              <div className="flex flex-col items-center justify-center py-7 bg-[#f4efe6] dark:bg-[#181b24] rounded-2xl border border-[#e8e4db] dark:border-white/10 relative overflow-hidden shadow-inner select-none">
+              <div className="flex flex-col items-center justify-center py-7 bg-[var(--surface-2)] bg-[var(--surface-2)] rounded-2xl border border-[var(--border)] relative overflow-hidden shadow-inner select-none">
                 {/* Apple Multi-Preset Category Switcher with Spring Indicator */}
                 <div className="flex flex-wrap items-center justify-center gap-1.5 p-1 mb-5 rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/10 text-xs font-semibold max-w-xl mx-auto shadow-inner relative select-none">
                   {[
@@ -996,8 +996,8 @@ export default function VoiceCustomizationSettings() {
                         className={cn(
                           "relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition-colors duration-200 cursor-pointer select-none z-10",
                           isCur
-                            ? "text-[#1c1b18] dark:text-white font-bold"
-                            : "text-[#706c64] dark:text-[#86868b] hover:text-[#1c1b18] dark:hover:text-white font-medium"
+                            ? "text-[var(--text)] font-bold"
+                            : "text-[var(--text-secondary)] dark:text-[#86868b] hover:text-[var(--text)] dark:hover:text-white font-medium"
                         )}
                       >
                         {isCur && (
@@ -1144,7 +1144,7 @@ export default function VoiceCustomizationSettings() {
                                     ? "bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.9)]"
                                     : settings.squircleStyle === "titanium_frosted"
                                       ? "bg-zinc-200 border border-white/60 shadow-[0_0_6px_rgba(255,255,255,0.4)]"
-                                      : "bg-white shadow-[0_0_10px_rgba(255,255,255,0.9),0_0_20px_rgba(255,255,255,0.4)]"
+                                      : "bg-[var(--surface-1)] shadow-[0_0_10px_rgba(255,255,255,0.9),0_0_20px_rgba(255,255,255,0.4)]"
                           )}
                         >
                           <span className="w-1.5 h-1.5 rounded-[0.5px] bg-black/75" />
@@ -1222,7 +1222,7 @@ export default function VoiceCustomizationSettings() {
                 )}
 
                 {/* Real-Time Live Transcript Preview */}
-                <div className="mt-3 text-xs text-[#1c1b18] dark:text-white/80 font-medium min-h-5 max-w-md text-center px-4 flex items-center justify-center">
+                <div className="mt-3 text-xs text-[var(--text)]/80 font-medium min-h-5 max-w-md text-center px-4 flex items-center justify-center">
                   {isListening ? (
                     liveTranscript ? (
                       <StreamingWordText text={liveTranscript} isListening={isListening} />
@@ -1232,7 +1232,7 @@ export default function VoiceCustomizationSettings() {
                       </span>
                     )
                   ) : (
-                    <span className="text-[#8c887f] dark:text-white/50">
+                    <span className="text-[var(--text-muted)]">
                       Click capsule or liquid orb above to test dictation &amp; microphone
                     </span>
                   )}
@@ -1241,19 +1241,19 @@ export default function VoiceCustomizationSettings() {
             </div>
 
             {/* Main Appearance Accordions */}
-            <div className="rounded-2xl bg-[#f8f6f0] p-6 shadow-sm divide-y divide-[#e8e4db]">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-6 shadow-sm divide-y divide-[#e8e4db]">
               {/* 1. Capsule Theme Row */}
               <div className="py-4 first:pt-0">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Capsule Theme &amp; Layout</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Capsule Theme &amp; Layout</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       {currentTheme.label} · {currentTheme.desc}
                     </div>
                   </div>
                   <button
                     onClick={() => setEditingField(editingField === "theme" ? null : "theme")}
-                    className="px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] text-xs font-semibold transition cursor-pointer"
                   >
                     {editingField === "theme" ? "Done" : "Change"}
                   </button>
@@ -1268,7 +1268,7 @@ export default function VoiceCustomizationSettings() {
                       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="mt-3 pt-3 border-t border-[#e8e4db] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="mt-3 pt-3 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {THEMES.map((th) => {
                           const isSelected = settings.pillTheme === th.id;
                           const isOrb = ["apple_intelligence_orb", "siri_glow_orb", "vision_spatial_glass", "solar_ember_orb", "cyber_matrix_orb"].includes(
@@ -1281,14 +1281,14 @@ export default function VoiceCustomizationSettings() {
                               className={cn(
                                 "p-3 rounded-2xl text-left transition-all cursor-pointer border relative overflow-hidden flex flex-col justify-between gap-3 shadow-xs",
                                 isSelected
-                                  ? "bg-[#1c1b18] text-white border-black ring-2 ring-black/10 shadow-md"
-                                  : "bg-[#ede8df] text-[#4a4742] hover:bg-[#e4ded3] border-black/[0.04]"
+                                  ? "bg-[var(--text)] text-[var(--bg)] border-black ring-2 ring-black/10 shadow-md"
+                                  : "bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] border-black/[0.04]"
                               )}
                             >
                               <div className="flex items-start justify-between">
                                 <div>
                                   <div className="text-xs font-bold tracking-tight">{th.label}</div>
-                                  <div className={cn("text-[10.5px] mt-0.5", isSelected ? "text-white/70" : "text-[#706c64]")}>
+                                  <div className={cn("text-[10.5px] mt-0.5", isSelected ? "text-white/70" : "text-[var(--text-secondary)]")}>
                                     {th.desc}
                                   </div>
                                 </div>
@@ -1345,7 +1345,7 @@ export default function VoiceCustomizationSettings() {
                                       th.glow
                                     )}
                                   >
-                                    <span className="w-2.5 h-2.5 rounded-[2px] bg-white shadow-[0_0_6px_rgba(255,255,255,0.7)]" />
+                                    <span className="w-2.5 h-2.5 rounded-[2px] bg-[var(--surface-1)] shadow-[0_0_6px_rgba(255,255,255,0.7)]" />
                                     <div className="flex gap-0.5 items-center">
                                       {[...Array(6)].map((_, i) => (
                                         <span key={i} className="w-1 h-1 rounded-full bg-white/80" />
@@ -1368,14 +1368,14 @@ export default function VoiceCustomizationSettings() {
               <div className="py-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Waveform &amp; Visualizer</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Waveform &amp; Visualizer</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       {WAVEFORM_STYLES.find((w) => w.id === settings.waveformStyle)?.label} · {BAR_COLORS.find((b) => b.id === settings.barColor)?.label}
                     </div>
                   </div>
                   <button
                     onClick={() => setEditingField(editingField === "equalizer" ? null : "equalizer")}
-                    className="px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] text-xs font-semibold transition cursor-pointer"
                   >
                     {editingField === "equalizer" ? "Done" : "Change"}
                   </button>
@@ -1390,7 +1390,7 @@ export default function VoiceCustomizationSettings() {
                       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="mt-3 pt-3 border-t border-[#e8e4db] space-y-3">
+                      <div className="mt-3 pt-3 border-t border-[var(--border)] space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {WAVEFORM_STYLES.map((ws) => {
                             const isSelected = settings.waveformStyle === ws.id;
@@ -1401,14 +1401,14 @@ export default function VoiceCustomizationSettings() {
                                 className={cn(
                                   "p-3 rounded-2xl text-left transition-all cursor-pointer border flex flex-col justify-between gap-2.5",
                                   isSelected
-                                    ? "bg-[#1c1b18] text-white border-black shadow-md"
-                                    : "bg-[#ede8df] text-[#4a4742] hover:bg-[#e4ded3] border-black/[0.04]"
+                                    ? "bg-[var(--text)] text-[var(--bg)] border-black shadow-md"
+                                    : "bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] border-black/[0.04]"
                                 )}
                               >
                                 <div className="flex items-start justify-between">
                                   <div>
                                     <div className="text-xs font-bold">{ws.label}</div>
-                                    <div className={cn("text-[10.5px] mt-0.5", isSelected ? "text-white/70" : "text-[#706c64]")}>
+                                    <div className={cn("text-[10.5px] mt-0.5", isSelected ? "text-white/70" : "text-[var(--text-secondary)]")}>
                                       {ws.desc}
                                     </div>
                                   </div>
@@ -1432,7 +1432,7 @@ export default function VoiceCustomizationSettings() {
                         </div>
 
                         <div className="pt-2">
-                          <div className="text-[11px] font-bold text-[#706c64] uppercase mb-2">Color Palette</div>
+                          <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase mb-2">Color Palette</div>
                           <div className="flex flex-wrap gap-2">
                             {BAR_COLORS.map((bc) => {
                               const isSelected = settings.barColor === bc.id;
@@ -1443,8 +1443,8 @@ export default function VoiceCustomizationSettings() {
                                   className={cn(
                                     "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border",
                                     isSelected
-                                      ? "bg-[#1c1b18] text-white border-black shadow-sm"
-                                      : "bg-[#ede8df] text-[#4a4742] hover:bg-[#e4ded3] border-transparent"
+                                      ? "bg-[var(--text)] text-[var(--bg)] border-black shadow-sm"
+                                      : "bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] border-transparent"
                                   )}
                                 >
                                   <span className={cn("w-3 h-3 rounded-full shadow-xs shrink-0", bc.bgClass)} />
@@ -1464,14 +1464,14 @@ export default function VoiceCustomizationSettings() {
               <div className="py-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Action Button / Squircle</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Action Button / Squircle</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       {SQUIRCLE_STYLES.find((s) => s.id === settings.squircleStyle)?.label || "Apple Pure White Glow"}
                     </div>
                   </div>
                   <button
                     onClick={() => setEditingField(editingField === "squircle" ? null : "squircle")}
-                    className="px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] text-xs font-semibold transition cursor-pointer"
                   >
                     {editingField === "squircle" ? "Done" : "Change"}
                   </button>
@@ -1486,7 +1486,7 @@ export default function VoiceCustomizationSettings() {
                       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="mt-3 pt-3 border-t border-[#e8e4db] grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      <div className="mt-3 pt-3 border-t border-[var(--border)] grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                         {SQUIRCLE_STYLES.map((sq) => {
                           const isSelected = settings.squircleStyle === sq.id;
                           return (
@@ -1496,8 +1496,8 @@ export default function VoiceCustomizationSettings() {
                               className={cn(
                                 "p-3 rounded-2xl text-left text-xs font-semibold transition-all cursor-pointer border flex flex-col items-center justify-center gap-2",
                                 isSelected
-                                  ? "bg-[#1c1b18] text-white border-black shadow-md"
-                                  : "bg-[#ede8df] text-[#4a4742] hover:bg-[#e4ded3] border-black/[0.04]"
+                                  ? "bg-[var(--text)] text-[var(--bg)] border-black shadow-md"
+                                  : "bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] border-black/[0.04]"
                               )}
                             >
                               <div className="h-8 w-14 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center">
@@ -1514,7 +1514,7 @@ export default function VoiceCustomizationSettings() {
                                             ? "bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.9)]"
                                             : sq.id === "titanium_frosted"
                                               ? "bg-zinc-200 border border-white/60 shadow-[0_0_6px_rgba(255,255,255,0.4)]"
-                                              : "bg-white shadow-[0_0_10px_rgba(255,255,255,0.9),0_0_20px_rgba(255,255,255,0.4)]"
+                                              : "bg-[var(--surface-1)] shadow-[0_0_10px_rgba(255,255,255,0.9),0_0_20px_rgba(255,255,255,0.4)]"
                                   )}
                                 >
                                   <span className="w-1.5 h-1.5 rounded-[1px] bg-black/60" />
@@ -1534,14 +1534,14 @@ export default function VoiceCustomizationSettings() {
               <div className="py-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Digital Timer Style</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Digital Timer Style</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       {TIMER_THEMES.find((t) => t.id === settings.timerTheme)?.label}
                     </div>
                   </div>
                   <button
                     onClick={() => setEditingField(editingField === "timer" ? null : "timer")}
-                    className="px-4 py-1.5 rounded-xl bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-xs font-semibold transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] text-xs font-semibold transition cursor-pointer"
                   >
                     {editingField === "timer" ? "Done" : "Change"}
                   </button>
@@ -1556,7 +1556,7 @@ export default function VoiceCustomizationSettings() {
                       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="mt-3 pt-3 border-t border-[#e8e4db] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="mt-3 pt-3 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {TIMER_THEMES.map((tt) => {
                           const isSelected = settings.timerTheme === tt.id;
                           return (
@@ -1566,13 +1566,13 @@ export default function VoiceCustomizationSettings() {
                               className={cn(
                                 "p-3 rounded-2xl text-left transition-all cursor-pointer border flex items-center justify-between gap-3",
                                 isSelected
-                                  ? "bg-[#1c1b18] text-white border-black shadow-md"
-                                  : "bg-[#ede8df] text-[#4a4742] hover:bg-[#e4ded3] border-black/[0.04]"
+                                  ? "bg-[var(--text)] text-[var(--bg)] border-black shadow-md"
+                                  : "bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] border-black/[0.04]"
                               )}
                             >
                               <div>
                                 <div className="text-xs font-bold">{tt.label}</div>
-                                <div className={cn("text-[10px] mt-0.5", isSelected ? "text-white/70" : "text-[#706c64]")}>
+                                <div className={cn("text-[10px] mt-0.5", isSelected ? "text-white/70" : "text-[var(--text-secondary)]")}>
                                   Live timer typography format
                                 </div>
                               </div>

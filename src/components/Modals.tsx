@@ -172,7 +172,7 @@ function HomeGreetingSelector() {
               saveHomeGreetingSetting(opt.id);
             }}
             className={`relative px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer select-none ${
-              isSelected ? "text-[#1c1b18] bg-white shadow-xs" : "text-[#706c64] hover:text-[#1c1b18]"
+              isSelected ? "text-[#1c1b18] bg-[var(--surface-1)] shadow-xs" : "text-[#706c64] hover:text-[#1c1b18]"
             }`}
           >
             {opt.label}
@@ -552,7 +552,7 @@ export function SettingsModal({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.96, opacity: 0, y: 8 }}
         transition={SPRING_PRESETS.soft}
-        className={`relative flex h-[min(calc(100vh-40px),720px)] ${tab === "Profile" || tab === "Billing" || tab === "Sidebar" || tab === "Customization" || tab === "Integrations" || tab === "Connections" || tab === "Widgets" ? "w-[1200px]" : "w-[980px]"} max-w-[calc(100vw-32px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+        className={`relative flex h-[min(calc(100vh-40px),720px)] ${tab === "Profile" || tab === "Billing" || tab === "Sidebar" || tab === "Customization" || tab === "Integrations" || tab === "Connections" || tab === "Widgets" ? "w-[1200px]" : "w-[980px]"} max-w-[calc(100vw-32px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-[var(--surface-1)] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -628,7 +628,7 @@ export function SettingsModal({
           </div>
         </aside>
         
-        <main className="relative min-w-0 flex-1 overflow-y-auto p-10 scrollbar-thin bg-white text-[#1c1b18]">
+        <main className="relative min-w-0 flex-1 overflow-y-auto p-10 scrollbar-thin bg-[var(--surface-1)] text-[#1c1b18]">
           {/* Floating Toast Notification at bottom-center with auto-dismiss and close (x) button */}
           <AnimatePresence>
             {saveStatus && (
@@ -938,7 +938,7 @@ export function SettingsModal({
                       className={`h-[52px] w-[52px] shrink-0 rounded-full border shadow-[inset_0_1px_1px_rgba(255,255,255,1),0_4px_12px_rgba(0,0,0,0.04)] grid place-items-center transition cursor-pointer ${
                         pBookmarked
                           ? "bg-[#0f172a] text-white border-transparent shadow-md"
-                          : "bg-white/85 hover:bg-white text-[#1e293b] border-black/[0.05]"
+                          : "bg-white/85 hover:bg-[var(--surface-1)] text-[#1e293b] border-black/[0.05]"
                       }`}
                       title={pBookmarked ? "Remove bookmark" : "Bookmark profile"}
                     >
@@ -971,7 +971,7 @@ export function SettingsModal({
                       onChange={(e) => setPUserName(e.target.value)}
                       placeholder="How others see you..."
                       maxLength={60}
-                      className="w-full rounded-xl border border-[#e8e4db] bg-white px-3.5 py-2 text-xs text-[#1c1b18] placeholder:text-[#a09c94] outline-none focus:border-[#1c1b18] transition font-medium"
+                      className="w-full rounded-xl border border-[#e8e4db] bg-[var(--surface-1)] px-3.5 py-2 text-xs text-[#1c1b18] placeholder:text-[#a09c94] outline-none focus:border-[#1c1b18] transition font-medium"
                     />
                   </div>
 
@@ -1005,7 +1005,7 @@ export function SettingsModal({
                       placeholder="A few words about you (optional)..."
                       maxLength={240}
                       rows={3}
-                      className="w-full rounded-xl border border-[#e8e4db] bg-white px-3.5 py-2 text-xs font-medium text-[#1c1b18] placeholder:text-[#a09c94] focus:outline-none focus:border-[#1c1b18] transition resize-none"
+                      className="w-full rounded-xl border border-[#e8e4db] bg-[var(--surface-1)] px-3.5 py-2 text-xs font-medium text-[#1c1b18] placeholder:text-[#a09c94] focus:outline-none focus:border-[#1c1b18] transition resize-none"
                     />
                   </div>
 
@@ -1026,7 +1026,7 @@ export function SettingsModal({
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-white border border-[#e8e4db]">
+                    <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-[var(--surface-1)] border border-[#e8e4db]">
                       <div>
                         <label className="mb-1 block text-[10px] font-semibold text-[#706c64]">Country</label>
                         <input
@@ -1275,7 +1275,7 @@ export function SettingsModal({
                         type="text"
                         value={workspaceName}
                         onChange={(e) => setWorkspaceName(e.target.value)}
-                        className="w-full rounded-xl border border-[#e8e4db] bg-white px-3 py-1.5 text-xs text-[#1c1b18] font-medium outline-none focus:border-[#1c1b18] transition"
+                        className="w-full rounded-xl border border-[#e8e4db] bg-[var(--surface-1)] px-3 py-1.5 text-xs text-[#1c1b18] font-medium outline-none focus:border-[#1c1b18] transition"
                         placeholder="Workspace name..."
                       />
                     </div>
@@ -1306,7 +1306,7 @@ export function SettingsModal({
                             {isSelected && (
                               <motion.div
                                 layoutId="themeAppearanceActivePill"
-                                className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                                className="absolute inset-0 rounded-lg bg-[var(--surface-1)] shadow-xs"
                                 transition={{ type: "spring", stiffness: 440, damping: 32 }}
                               />
                             )}
@@ -1892,7 +1892,7 @@ export function TrashModal({ pages, onClose, onRestore, onDelete }: TrashModalPr
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.96, opacity: 0, y: 10 }}
         transition={SPRING_PRESETS.soft}
-        className="relative flex flex-col w-[780px] max-w-[calc(100vw-32px)] max-h-[min(calc(100vh-40px),720px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-white text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)]"
+        className="relative flex flex-col w-[780px] max-w-[calc(100vw-32px)] max-h-[min(calc(100vh-40px),720px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-[var(--surface-1)] text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -1930,7 +1930,7 @@ export function TrashModal({ pages, onClose, onRestore, onDelete }: TrashModalPr
                   placeholder="Search trashed pages…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-[#e8e4db] bg-[#f8f6f0] pl-9 pr-8 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:bg-white transition-all"
+                  className="h-9 w-full rounded-xl border border-[#e8e4db] bg-[#f8f6f0] pl-9 pr-8 text-xs text-[#1c1b18] outline-none placeholder:text-[#8c887f] focus:border-[#1c1b18]/40 focus:bg-[var(--surface-1)] transition-all"
                 />
                 {search && (
                   <button
@@ -1955,14 +1955,14 @@ export function TrashModal({ pages, onClose, onRestore, onDelete }: TrashModalPr
                       <button
                         type="button"
                         onClick={handleExpandAll}
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-white transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-[var(--surface-1)] transition-colors cursor-pointer"
                       >
                         Expand All
                       </button>
                       <button
                         type="button"
                         onClick={handleCollapseAll}
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-white transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-[var(--surface-1)] transition-colors cursor-pointer"
                       >
                         Collapse All
                       </button>
@@ -3192,7 +3192,7 @@ function ProfileCardCustomization({ onToast }: { onToast?: (message: string) => 
           {customSubTab === "sidebar" && (
             <motion.div
               layoutId="customizationSubTabActive"
-              className="absolute inset-0 rounded-xl bg-white shadow-xs border border-[#e8e4db]"
+              className="absolute inset-0 rounded-xl bg-[var(--surface-1)] shadow-xs border border-[#e8e4db]"
               transition={{ type: "spring", stiffness: 440, damping: 32 }}
             />
           )}
@@ -3211,7 +3211,7 @@ function ProfileCardCustomization({ onToast }: { onToast?: (message: string) => 
           {customSubTab === "profile" && (
             <motion.div
               layoutId="customizationSubTabActive"
-              className="absolute inset-0 rounded-xl bg-white shadow-xs border border-[#e8e4db]"
+              className="absolute inset-0 rounded-xl bg-[var(--surface-1)] shadow-xs border border-[#e8e4db]"
               transition={{ type: "spring", stiffness: 440, damping: 32 }}
             />
           )}
@@ -3249,7 +3249,7 @@ function ProfileCardCustomization({ onToast }: { onToast?: (message: string) => 
 
         {/* Live preview and gradient picker */}
         <div className="grid grid-cols-[220px_1fr] gap-4 items-start max-[640px]:grid-cols-1">
-          <div className="rounded-2xl bg-white border border-[#e8e4db] p-3.5 sticky top-0 max-[640px]:static">
+          <div className="rounded-2xl bg-[var(--surface-1)] border border-[#e8e4db] p-3.5 sticky top-0 max-[640px]:static">
             <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#a09c94]">
               Card Preview
             </div>
@@ -3293,7 +3293,7 @@ function ProfileCardCustomization({ onToast }: { onToast?: (message: string) => 
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white border border-[#e8e4db] p-3.5">
+          <div className="rounded-2xl bg-[var(--surface-1)] border border-[#e8e4db] p-3.5">
             <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#a09c94]">
               Gradient Palette
             </div>
@@ -3354,7 +3354,7 @@ function ProfileCardCustomization({ onToast }: { onToast?: (message: string) => 
           )}
         </div>
 
-        <div className="p-4 rounded-xl bg-white border border-[#e8e4db] space-y-3">
+        <div className="p-4 rounded-xl bg-[var(--surface-1)] border border-[#e8e4db] space-y-3">
           <div className="flex items-center gap-2">
             <input
               type="text"
@@ -3391,7 +3391,7 @@ function ProfileCardCustomization({ onToast }: { onToast?: (message: string) => 
                     </div>
                     <div className="grid grid-cols-8 gap-2 p-2 rounded-xl bg-[#f8f6f0] border border-[#e8e4db]">
                       {iconsInCat.map((icon) => (
-                        <div key={icon.id} className="relative group/ic h-10 w-10 rounded-lg bg-white border border-[#e8e4db] p-1 flex items-center justify-center">
+                        <div key={icon.id} className="relative group/ic h-10 w-10 rounded-lg bg-[var(--surface-1)] border border-[#e8e4db] p-1 flex items-center justify-center">
                           <img src={icon.url} alt={icon.name} className="w-full h-full object-contain" />
                           <button
                             onClick={() => {

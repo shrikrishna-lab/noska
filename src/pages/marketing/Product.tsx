@@ -99,7 +99,7 @@ export default function Product() {
   const active = PILLARS.find((p) => p.id === selectedId) ?? PILLARS[0];
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18] font-sans selection:bg-[#E3CFB3]">
+    <div className="min-h-screen bg-[#faf9f6] text-[var(--text)] font-sans selection:bg-[#E3CFB3]">
       <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24 space-y-20">
         {/* Hero */}
         <motion.section
@@ -108,24 +108,24 @@ export default function Product() {
           transition={{ duration: 0.45 }}
           className="text-center space-y-6"
         >
-          <h1 className="mx-auto max-w-3xl font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[#1c1b18] leading-[1.06]">
+          <h1 className="mx-auto max-w-3xl font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[var(--text)] leading-[1.06]">
             One workspace, every surface.
           </h1>
-          <p className="mx-auto max-w-xl text-sm sm:text-base text-[#706c64] leading-relaxed">
+          <p className="mx-auto max-w-xl text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
             Docs, wikis, projects, spatial canvas, and AI agents on one local-first engine.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
               to="/login"
               style={{ color: '#ffffff' }}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1c1b18] hover:bg-black px-5 py-2.5 text-xs font-semibold text-white transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--text)] hover:bg-black px-5 py-2.5 text-xs font-semibold text-white transition"
             >
               Get Started Free <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               to="/download"
               style={{ color: '#1c1b18' }}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#dcd0bc] bg-white hover:bg-[#ede8df] px-5 py-2.5 text-xs font-semibold text-[#1c1b18] transition"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#dcd0bc] bg-white hover:bg-[var(--surface-2)] px-5 py-2.5 text-xs font-semibold text-[var(--text)] transition"
             >
               <Download className="h-3.5 w-3.5" /> Download Desktop
             </Link>
@@ -133,7 +133,7 @@ export default function Product() {
         </motion.section>
 
         {/* Interactive 5-Pillar Explorer */}
-        <section className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-6 sm:p-10 space-y-8">
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6 sm:p-10 space-y-8">
           <div className="flex flex-wrap items-center gap-2">
             {PILLARS.map((pillar) => {
               const Icon = pillar.icon;
@@ -146,8 +146,8 @@ export default function Product() {
                   style={isSelected ? { color: '#ffffff' } : undefined}
                   className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition cursor-pointer ${
                     isSelected
-                      ? 'bg-[#1c1b18] text-white shadow-xs'
-                      : 'bg-white border border-[#e8e4db] text-[#706c64] hover:text-[#1c1b18] hover:bg-[#ede8df]'
+                      ? 'bg-[var(--text)] text-[var(--bg)] shadow-xs'
+                      : 'bg-white border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -167,17 +167,17 @@ export default function Product() {
               className="grid gap-8 lg:grid-cols-2 lg:items-center"
             >
               <div className="space-y-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8c887f]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   {active.subtitle}
                 </p>
-                <h2 className="font-serif text-3xl sm:text-4xl font-normal text-[#1c1b18]">
+                <h2 className="font-serif text-3xl sm:text-4xl font-normal text-[var(--text)]">
                   {active.title}
                 </h2>
-                <p className="text-sm text-[#706c64] leading-relaxed">{active.desc}</p>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{active.desc}</p>
                 <ul className="space-y-2.5 pt-2">
                   {active.points.map((pt) => (
-                    <li key={pt} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#1c1b18]">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E3CFB3]/70 text-[#1c1b18]">
+                    <li key={pt} className="flex items-start gap-2.5 text-xs sm:text-sm text-[var(--text)]">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E3CFB3]/70 text-[var(--text)]">
                         <Check className="h-3 w-3" />
                       </span>
                       <span>{pt}</span>
@@ -186,28 +186,28 @@ export default function Product() {
                 </ul>
               </div>
 
-              <div className="rounded-2xl border border-[#e8e4db] bg-white p-6 shadow-xs space-y-4">
-                <div className="flex items-center justify-between border-b border-[#e8e4db] pb-3">
+              <div className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#dcd0bc]" />
                     <span className="h-2.5 w-2.5 rounded-full bg-[#E3CFB3]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#1c1b18]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[var(--text)]" />
                   </div>
-                  <span className="font-mono text-[11px] text-[#8c887f]">noska/{active.id}</span>
+                  <span className="font-mono text-[11px] text-[var(--text-muted)]">noska/{active.id}</span>
                 </div>
                 <div className="space-y-3">
-                  <div className="rounded-xl bg-[#faf9f6] border border-[#e8e4db] p-4">
-                    <p className="text-xs font-semibold text-[#1c1b18]">{active.label} Workspace</p>
-                    <p className="mt-1 text-xs text-[#706c64]">{active.subtitle}</p>
+                  <div className="rounded-xl bg-[#faf9f6] border border-[var(--border)] p-4">
+                    <p className="text-xs font-semibold text-[var(--text)]">{active.label} Workspace</p>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">{active.subtitle}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl bg-[#f8f6f0] p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-[#8c887f]">Sync</p>
-                      <p className="mt-0.5 font-serif text-lg text-[#1c1b18]">Local-First</p>
+                    <div className="rounded-xl bg-[var(--surface-1)] p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Sync</p>
+                      <p className="mt-0.5 font-serif text-lg text-[var(--text)]">Local-First</p>
                     </div>
-                    <div className="rounded-xl bg-[#f8f6f0] p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-[#8c887f]">Format</p>
-                      <p className="mt-0.5 font-serif text-lg text-[#1c1b18]">Unified Blocks</p>
+                    <div className="rounded-xl bg-[var(--surface-1)] p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Format</p>
+                      <p className="mt-0.5 font-serif text-lg text-[var(--text)]">Unified Blocks</p>
                     </div>
                   </div>
                 </div>
@@ -220,8 +220,8 @@ export default function Product() {
         <section className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">Eight views, one source of truth</h2>
-              <p className="text-xs sm:text-sm text-[#706c64] mt-1">
+              <h2 className="font-serif text-3xl font-normal text-[var(--text)]">Eight views, one source of truth</h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
                 Switch between Table, Board, Calendar, Timeline, Gallery, List, Graph, and Mind map without duplicating data.
               </p>
             </div>
@@ -230,11 +230,11 @@ export default function Product() {
             {DB_VIEWS.map((v) => {
               const Icon = v.icon;
               return (
-                <div key={v.label} className="flex items-center gap-3 rounded-2xl border border-[#e8e4db] bg-white p-4">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f8f6f0] border border-[#e8e4db] text-[#1c1b18]">
+                <div key={v.label} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)]">
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className="text-sm font-medium text-[#1c1b18]">{v.label}</span>
+                  <span className="text-sm font-medium text-[var(--text)]">{v.label}</span>
                 </div>
               );
             })}
@@ -243,24 +243,24 @@ export default function Product() {
 
         {/* Architecture & Trust */}
         <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-2">
-            <Zap className="h-5 w-5 text-[#1c1b18]" />
-            <h3 className="text-sm font-semibold text-[#1c1b18]">Instant local-first speed</h3>
-            <p className="text-xs text-[#706c64] leading-relaxed">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-2">
+            <Zap className="h-5 w-5 text-[var(--text)]" />
+            <h3 className="text-sm font-semibold text-[var(--text)]">Instant local-first speed</h3>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Every keystroke saves locally first and syncs seamlessly when online — zero spinner lag.
             </p>
           </div>
-          <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-2">
-            <ShieldCheck className="h-5 w-5 text-[#1c1b18]" />
-            <h3 className="text-sm font-semibold text-[#1c1b18]">BYOK AI & Encryption</h3>
-            <p className="text-xs text-[#706c64] leading-relaxed">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-2">
+            <ShieldCheck className="h-5 w-5 text-[var(--text)]" />
+            <h3 className="text-sm font-semibold text-[var(--text)]">BYOK AI & Encryption</h3>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Bring your own keys across 8+ providers or run local Ollama models with end-to-end privacy.
             </p>
           </div>
-          <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-2">
-            <Users className="h-5 w-5 text-[#1c1b18]" />
-            <h3 className="text-sm font-semibold text-[#1c1b18]">Multiplayer presence</h3>
-            <p className="text-xs text-[#706c64] leading-relaxed">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-2">
+            <Users className="h-5 w-5 text-[var(--text)]" />
+            <h3 className="text-sm font-semibold text-[var(--text)]">Multiplayer presence</h3>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Collaborate with live cursors, comments, workspace roles, and granular page sharing.
             </p>
           </div>
@@ -268,7 +268,7 @@ export default function Product() {
 
         {/* FAQs */}
         <section className="space-y-4">
-          <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">Frequently asked questions</h2>
+          <h2 className="font-serif text-3xl font-normal text-[var(--text)]">Frequently asked questions</h2>
           <FaqAccordion items={PRODUCT_FAQS} />
         </section>
       </div>

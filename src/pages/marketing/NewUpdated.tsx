@@ -190,7 +190,7 @@ export default function NewUpdated() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18] font-sans selection:bg-[#E3CFB3]">
+    <div className="min-h-screen bg-[#faf9f6] text-[var(--text)] font-sans selection:bg-[#E3CFB3]">
       <SEOHead path="/new-updated" title="What's New — Noska" description="Latest releases, features, and improvements in Noska." />
 
       <div className="mx-auto max-w-4xl px-6 py-16 sm:py-24 space-y-12">
@@ -200,16 +200,16 @@ export default function NewUpdated() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center space-y-4"
         >
-          <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[#1c1b18] leading-[1.06]">
+          <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[var(--text)] leading-[1.06]">
             What’s new in Noska.
           </h1>
-          <p className="mx-auto max-w-xl text-sm sm:text-base text-[#706c64]">
+          <p className="mx-auto max-w-xl text-sm sm:text-base text-[var(--text-secondary)]">
             Product releases, performance milestones, and developer updates.
           </p>
         </motion.section>
 
         {/* Filter & Search Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-y border-[#e8e4db] py-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-y border-[var(--border)] py-4">
           <div className="flex flex-wrap gap-1.5">
             {CATEGORIES.map((c) => (
               <button
@@ -219,25 +219,25 @@ export default function NewUpdated() {
                 style={category === c.id ? { color: '#ffffff' } : undefined}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                   category === c.id
-                    ? 'bg-[#1c1b18] text-white'
-                    : 'bg-[#f8f6f0] border border-[#e8e4db] text-[#706c64] hover:text-[#1c1b18]'
+                    ? 'bg-[var(--text)] text-[var(--bg)]'
+                    : 'bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                 }`}
               >
                 {c.label}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-[#e8e4db] bg-white px-3 py-2 sm:w-56">
-            <Search className="h-3.5 w-3.5 text-[#8c887f] shrink-0" />
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-white px-3 py-2 sm:w-56">
+            <Search className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter releases..."
-              className="w-full bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+              className="w-full bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none"
             />
             {query && (
-              <button type="button" onClick={() => setQuery('')} className="text-[#8c887f] hover:text-[#1c1b18] cursor-pointer">
+              <button type="button" onClick={() => setQuery('')} className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer">
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
@@ -254,25 +254,25 @@ export default function NewUpdated() {
                 initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                className="rounded-3xl border border-[#e8e4db] bg-white p-6 sm:p-8 shadow-xs space-y-6"
+                className="rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8 shadow-xs space-y-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="rounded-lg bg-[#1c1b18] px-2.5 py-1 font-mono text-xs font-semibold text-[#E3CFB3]">
+                    <span className="rounded-lg bg-[var(--text)] px-2.5 py-1 font-mono text-xs font-semibold text-[#E3CFB3]">
                       {item.version}
                     </span>
-                    <span className="rounded-full bg-[#E3CFB3]/50 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#1c1b18]">
+                    <span className="rounded-full bg-[#E3CFB3]/50 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--text)]">
                       {item.badge}
                     </span>
-                    <span className="text-xs text-[#8c887f]">{item.date}</span>
+                    <span className="text-xs text-[var(--text-muted)]">{item.date}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setUpvoted((u) => ({ ...u, [item.id]: !u[item.id] }))}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
                       liked
-                        ? 'border-[#1c1b18] bg-[#E3CFB3]/45 text-[#1c1b18]'
-                        : 'border-[#e8e4db] bg-[#faf9f6] text-[#706c64] hover:text-[#1c1b18]'
+                        ? 'border-[#1c1b18] bg-[#E3CFB3]/45 text-[var(--text)]'
+                        : 'border-[var(--border)] bg-[#faf9f6] text-[var(--text-secondary)] hover:text-[var(--text)]'
                     }`}
                   >
                     <ThumbsUp className="h-3.5 w-3.5" />
@@ -281,30 +281,30 @@ export default function NewUpdated() {
                 </div>
 
                 <div className="space-y-2">
-                  <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">
+                  <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">
                     {item.releaseName}
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#706c64] leading-relaxed">{item.summary}</p>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">{item.summary}</p>
                 </div>
 
                 {/* Metrics */}
                 <div className="grid grid-cols-3 gap-3">
                   {item.metricsSummary.map((m) => (
-                    <div key={m.label} className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-3.5">
-                      <p className="text-[10.5px] text-[#8c887f]">{m.label}</p>
-                      <p className="mt-0.5 font-serif text-lg text-[#1c1b18]">{m.value}</p>
+                    <div key={m.label} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5">
+                      <p className="text-[10.5px] text-[var(--text-muted)]">{m.label}</p>
+                      <p className="mt-0.5 font-serif text-lg text-[var(--text)]">{m.value}</p>
                     </div>
                   ))}
                 </div>
 
                 {/* Interactive Mini-Demo */}
                 {item.interactiveType === 'reasoning' && (
-                  <div className="rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-4 space-y-2">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[#faf9f6] p-4 space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#1c1b18]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
                         <Sliders className="h-3.5 w-3.5" /> Interactive Reasoning Budget
                       </span>
-                      <span className="font-mono text-[#706c64]">{reasoningTokens.toLocaleString()} tokens</span>
+                      <span className="font-mono text-[var(--text-secondary)]">{reasoningTokens.toLocaleString()} tokens</span>
                     </div>
                     <input
                       type="range"
@@ -319,8 +319,8 @@ export default function NewUpdated() {
                 )}
 
                 {item.interactiveType === 'voice' && (
-                  <div className="rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-4 flex items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2 text-[#1c1b18]">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[#faf9f6] p-4 flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 text-[var(--text)]">
                       <Mic className="h-4 w-4" />
                       <span>“uhh make heading two quarterly roadmap” → <strong>## Quarterly Roadmap</strong></span>
                     </div>
@@ -328,14 +328,14 @@ export default function NewUpdated() {
                 )}
 
                 {item.interactiveType === 'mcp' && (
-                  <div className="rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-4 flex items-center gap-2 text-xs text-[#1c1b18]">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[#faf9f6] p-4 flex items-center gap-2 text-xs text-[var(--text)]">
                     <Terminal className="h-4 w-4" />
                     <span className="font-mono">tools/call → execute-command("/todo Ship v2.4.4") ✓ verified</span>
                   </div>
                 )}
 
                 {/* Changes */}
-                <div className="space-y-3 pt-2 border-t border-[#e8e4db]">
+                <div className="space-y-3 pt-2 border-t border-[var(--border)]">
                   {item.changes.map((chg) => (
                     <div key={chg.title} className="space-y-2">
                       <div className="flex items-start gap-2.5">
@@ -344,19 +344,19 @@ export default function NewUpdated() {
                             chg.type === 'new'
                               ? 'bg-emerald-500/15 text-emerald-800'
                               : chg.type === 'improved'
-                              ? 'bg-[#E3CFB3]/60 text-[#1c1b18]'
+                              ? 'bg-[#E3CFB3]/60 text-[var(--text)]'
                               : 'bg-amber-500/15 text-amber-800'
                           }`}
                         >
                           {chg.type}
                         </span>
                         <div className="min-w-0">
-                          <h3 className="text-sm font-semibold text-[#1c1b18]">{chg.title}</h3>
-                          <p className="text-xs text-[#706c64] leading-relaxed mt-0.5">{chg.description}</p>
+                          <h3 className="text-sm font-semibold text-[var(--text)]">{chg.title}</h3>
+                          <p className="text-xs text-[var(--text-secondary)] leading-relaxed mt-0.5">{chg.description}</p>
                         </div>
                       </div>
                       {chg.codeSnippet && (
-                        <div className="relative rounded-xl bg-[#1c1b18] p-4 text-[#E3CFB3]">
+                        <div className="relative rounded-xl bg-[var(--text)] p-4 text-[#E3CFB3]">
                           <button
                             type="button"
                             onClick={() => copySnippet(`${item.id}-${chg.title}`, chg.codeSnippet!)}
@@ -375,7 +375,7 @@ export default function NewUpdated() {
             );
           })}
           {filtered.length === 0 && (
-            <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-10 text-center text-xs text-[#706c64]">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-10 text-center text-xs text-[var(--text-secondary)]">
               <Tag className="mx-auto mb-2 h-5 w-5" />
               No releases match your filter.
             </div>

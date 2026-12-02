@@ -668,15 +668,15 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
   // VIEW 3: DISCOVER BROWSE HOMEPAGE (Matching Image 1 & Noska Theme)
   // ==========================================
   return (
-    <div className="flex flex-col h-full bg-white text-[#1c1b18] select-none overflow-y-auto scrollbar-thin">
+    <div className="flex flex-col h-full bg-[var(--surface-1)] text-[var(--text)] select-none overflow-y-auto scrollbar-thin">
       {/* Top Navigation Bar */}
-      <div className="sticky top-0 z-30 flex items-center justify-between px-8 py-3.5 bg-[#f8f6f0]/95 backdrop-blur-md border-b border-[#e8e4db]">
+      <div className="sticky top-0 z-30 flex items-center justify-between px-8 py-3.5 bg-[var(--surface-1)]/95 backdrop-blur-md border-b border-[var(--border)]">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-normal font-serif text-[#1c1b18] tracking-tight">Marketplace</h1>
+            <h1 className="text-xl font-normal font-serif text-[var(--text)] tracking-tight">Marketplace</h1>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-xl bg-[#ede8df] p-1">
+          <nav className="flex items-center gap-1 rounded-xl bg-[var(--surface-2)] p-1">
             {(
               [
                 { id: "discover", label: "Discover" },
@@ -694,8 +694,8 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
                   onClick={() => setActiveNavTab(tab.id)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
                     isActive
-                      ? "text-[#1c1b18] bg-white shadow-xs"
-                      : "text-[#706c64] hover:text-[#1c1b18]"
+                      ? "text-[var(--text)] bg-[var(--surface-1)] shadow-xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   {tab.label}
@@ -705,21 +705,21 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
           </nav>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-[#706c64]">
-          <div className="relative flex items-center rounded-xl border border-[#e8e4db] bg-white px-2.5 py-1.5">
-            <Search size={13} className="text-[#8c887f] mr-1.5" />
+        <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+          <div className="relative flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1.5">
+            <Search size={13} className="text-[var(--text-muted)] mr-1.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search..."
-              className="w-32 focus:w-44 transition-[width] duration-200 bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+              className="w-32 focus:w-44 transition-[width] duration-200 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none"
             />
           </div>
 
           <button
             onClick={() => onToast?.("Profile settings & published templates")}
-            className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 hover:bg-[#ede8df] hover:text-[#1c1b18] transition cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition cursor-pointer"
           >
             <User size={13} />
             <span>My profile</span>
@@ -727,7 +727,7 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
 
           <button
             onClick={() => onToast?.(`You have installed ${installedCount} frameworks to your workspace.`)}
-            className="flex items-center gap-1.5 rounded-xl bg-[#ede8df] px-2.5 py-1.5 text-[#1c1b18] font-medium hover:bg-[#e4ded3] transition cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-2.5 py-1.5 text-[var(--text)] font-medium hover:bg-[var(--surface-3)] transition cursor-pointer"
           >
             <CheckCircle2 size={13} />
             <span>Purchased ({installedCount})</span>
@@ -756,17 +756,17 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
 
         {/* Connections — points to the real integrations hub in Settings */}
         {activeNavTab === "connections" && (
-          <div className="rounded-3xl bg-[#f8f6f0] border border-[#e8e4db] p-10 flex flex-col items-center justify-center text-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-white border border-[#e8e4db] grid place-items-center text-[#1c1b18]">
+          <div className="rounded-3xl bg-[var(--surface-1)] border border-[var(--border)] p-10 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] grid place-items-center text-[var(--text)]">
               <Globe size={20} />
             </div>
-            <h3 className="text-2xl font-normal font-serif text-[#1c1b18]">Connect your platforms</h3>
-            <p className="text-xs text-[#706c64] max-w-sm leading-relaxed">
+            <h3 className="text-2xl font-normal font-serif text-[var(--text)]">Connect your platforms</h3>
+            <p className="text-xs text-[var(--text-secondary)] max-w-sm leading-relaxed">
               Connect external tools and MCP servers to empower your AI and automations.
             </p>
             <button
               onClick={() => { setSettingsInitialTab("Integrations"); setSettingsOpen(true); }}
-              className="mt-1 rounded-xl bg-[#1c1b18] text-white px-4 py-2 text-xs font-medium hover:bg-[#33312c] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c1b18]"
+              className="mt-1 rounded-xl bg-[var(--text)] text-[var(--bg)] px-4 py-2 text-xs font-medium hover:bg-[#33312c] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c1b18]"
             >
               Open Settings → Integrations
             </button>
@@ -778,7 +778,7 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
-                <Users size={15} className="text-[#706c64]" />
+                <Users size={15} className="text-[var(--text-secondary)]" />
                 <span>Featured consultants</span>
               </h3>
               <button
@@ -796,7 +796,7 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
                   className={`group rounded-2xl bg-gradient-to-b ${c.bgGradient} border border-white/10 p-5 flex flex-col justify-between h-48 hover:border-white/20 transition-all cursor-pointer shadow-md text-white`}
                   onClick={() => onToast?.(`Consultant profile: ${c.name}`)}
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-white text-black flex items-center justify-center text-xl shadow-lg">
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--surface-1)] text-black flex items-center justify-center text-xl shadow-lg">
                     {c.avatar}
                   </div>
 
@@ -821,7 +821,7 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
-                <Sparkles size={15} className="text-[#706c64]" />
+                <Sparkles size={15} className="text-[var(--text-secondary)]" />
                 <span>Featured agents</span>
               </h3>
               <button
@@ -881,7 +881,7 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
-                <LayoutGrid size={15} className="text-[#706c64]" />
+                <LayoutGrid size={15} className="text-[var(--text-secondary)]" />
                 <span>Featured templates</span>
               </h3>
               <button
@@ -911,16 +911,16 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
 
                       <div className="space-y-1.5 my-auto">
                         <div className="h-5 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] flex items-center gap-1.5 px-2 text-[8.5px] font-semibold text-[var(--text-secondary)]">
-                          <FileText size={9} className="shrink-0 text-[#706c64]" />
+                          <FileText size={9} className="shrink-0 text-[var(--text-secondary)]" />
                           <span className="truncate">{t.realBlocks[1]?.text?.slice(0, 40) || t.description.slice(0, 40)}...</span>
                         </div>
                         <div className="flex gap-1.5">
                           <div className="h-10 flex-1 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] p-1.5 text-[7.5px] text-[var(--text-secondary)] overflow-hidden flex items-start gap-1">
-                            <Check size={8} className="shrink-0 mt-0.5 text-[#706c64]" />
+                            <Check size={8} className="shrink-0 mt-0.5 text-[var(--text-secondary)]" />
                             <span>{t.realBlocks[3]?.text?.slice(0, 30) || "Action Item"}</span>
                           </div>
                           <div className="h-10 flex-1 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] p-1.5 text-[7.5px] text-[var(--text-secondary)] overflow-hidden flex items-start gap-1">
-                            <Check size={8} className="shrink-0 mt-0.5 text-[#706c64]" />
+                            <Check size={8} className="shrink-0 mt-0.5 text-[var(--text-secondary)]" />
                             <span>{t.realBlocks[4]?.text?.slice(0, 30) || "Milestone"}</span>
                           </div>
                         </div>
@@ -964,45 +964,45 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
         {/* Section 5: Mid-Page Split Banners */}
         {activeNavTab === "discover" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="rounded-2xl bg-[#f8f6f0] text-[#1c1b18] border border-[#e8e4db] p-7 flex flex-col justify-between relative overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface-1)] text-[var(--text)] border border-[var(--border)] p-7 flex flex-col justify-between relative overflow-hidden">
               <div className="space-y-2.5 max-w-xs z-10">
-                <span className="text-xs font-medium text-[#706c64] flex items-center gap-1.5">
-                  <Compass size={13} className="text-[#1c1b18]" />
+                <span className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
+                  <Compass size={13} className="text-[var(--text)]" />
                   <span>Work essentials</span>
                 </span>
-                <h3 className="font-serif text-2xl font-normal text-[#1c1b18] leading-tight">
+                <h3 className="font-serif text-2xl font-normal text-[var(--text)] leading-tight">
                   Tools that work with your team
                 </h3>
-                <p className="text-xs text-[#706c64] leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   Templates and custom agents to support the work your team does every day.
                 </p>
               </div>
 
               <div className="mt-6 flex justify-end">
-                <div className="w-32 h-20 bg-white rounded-xl border border-[#e8e4db] p-2.5 flex items-end gap-1.5">
-                  <div className="w-6 h-6 rounded bg-[#ede8df]" />
+                <div className="w-32 h-20 bg-[var(--surface-1)] rounded-xl border border-[var(--border)] p-2.5 flex items-end gap-1.5">
+                  <div className="w-6 h-6 rounded bg-[var(--surface-2)]" />
                   <div className="w-6 h-10 rounded bg-[#E3CFB3]" />
-                  <div className="w-6 h-14 rounded bg-[#1c1b18]" />
+                  <div className="w-6 h-14 rounded bg-[var(--text)]" />
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#E3CFB3]/45 text-[#1c1b18] border border-[#e8e4db] p-7 flex flex-col justify-between relative overflow-hidden">
+            <div className="rounded-2xl bg-[#E3CFB3]/45 text-[var(--text)] border border-[var(--border)] p-7 flex flex-col justify-between relative overflow-hidden">
               <div className="space-y-2.5 max-w-xs z-10">
-                <span className="text-xs font-medium text-[#706c64] flex items-center gap-1.5">
-                  <Sparkles size={13} className="text-[#1c1b18]" />
+                <span className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
+                  <Sparkles size={13} className="text-[var(--text)]" />
                   <span>AI Skills</span>
                 </span>
-                <h3 className="font-serif text-2xl font-normal text-[#1c1b18] leading-tight">
+                <h3 className="font-serif text-2xl font-normal text-[var(--text)] leading-tight">
                   Make this sound more...
                 </h3>
-                <p className="text-xs text-[#706c64] leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   AI Skills for polishing, reshaping, and reworking what you already have.
                 </p>
               </div>
 
               <div className="mt-6 flex justify-end">
-                <div className="w-32 h-20 bg-white rounded-xl border border-[#e8e4db] p-2 flex items-center justify-center text-[#1c1b18]">
+                <div className="w-32 h-20 bg-[var(--surface-1)] rounded-xl border border-[var(--border)] p-2 flex items-center justify-center text-[var(--text)]">
                   <Zap size={22} strokeWidth={1.75} />
                 </div>
               </div>
@@ -1015,7 +1015,7 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
-                <Layers size={15} className="text-[#706c64]" />
+                <Layers size={15} className="text-[var(--text-secondary)]" />
                 <span>Popular templates</span>
               </h3>
               <button

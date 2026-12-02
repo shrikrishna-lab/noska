@@ -82,18 +82,18 @@ export default function CustomVoiceModal({
           initial={{ opacity: 0, scale: 0.95, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
-          className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-[#e8e4db] space-y-4 text-left"
+          className="w-full max-w-md rounded-3xl bg-[var(--surface-1)] p-6 shadow-2xl border border-[var(--border)] space-y-4 text-left"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#e8e4db] pb-3">
-            <div className="flex items-center gap-2 font-bold text-sm text-[#1c1b18]">
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+            <div className="flex items-center gap-2 font-bold text-sm text-[var(--text)]">
               <Sparkles size={16} className="text-purple-600" />
               <span>Add Custom Cloned Voice</span>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded-lg hover:bg-[#ede8df] text-[#706c64] hover:text-[#1c1b18] transition cursor-pointer"
+              className="p-1 rounded-lg hover:bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
             >
               <X size={15} />
             </button>
@@ -102,20 +102,20 @@ export default function CustomVoiceModal({
           {/* Form Fields */}
           <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
             <div>
-              <label className="font-semibold text-[#1c1b18] block mb-1">Voice Name</label>
+              <label className="font-semibold text-[var(--text)] block mb-1">Voice Name</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Elena (Executive Briefings)"
-                className="w-full px-3 py-2 rounded-xl bg-[#ede8df]/50 border border-[#e8e4db] text-xs text-[#1c1b18] outline-none focus:border-purple-600 placeholder:text-[#a09c94]"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--surface-2)]/50 border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-purple-600 placeholder:text-[var(--text-muted)]"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-semibold text-[#1c1b18]">ElevenLabs Voice ID</label>
+                <label className="font-semibold text-[var(--text)]">ElevenLabs Voice ID</label>
                 <button
                   type="button"
                   onClick={handleTestVoice}
@@ -132,30 +132,30 @@ export default function CustomVoiceModal({
                 value={voiceId}
                 onChange={(e) => setVoiceId(e.target.value)}
                 placeholder="e.g. JBFqnCBsd6RMkjVDRZzb"
-                className="w-full px-3 py-2 rounded-xl bg-[#ede8df]/50 border border-[#e8e4db] text-xs font-mono text-[#1c1b18] outline-none focus:border-purple-600 placeholder:text-[#a09c94]"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--surface-2)]/50 border border-[var(--border)] text-xs font-mono text-[var(--text)] outline-none focus:border-purple-600 placeholder:text-[var(--text-muted)]"
               />
-              <span className="text-[10px] text-[#706c64] mt-1 block">
+              <span className="text-[10px] text-[var(--text-secondary)] mt-1 block">
                 Copy the Voice ID from your ElevenLabs Dashboard or Community Voice Library.
               </span>
             </div>
 
             <div>
-              <label className="font-semibold text-[#1c1b18] block mb-1">Accent / Style (Optional)</label>
+              <label className="font-semibold text-[var(--text)] block mb-1">Accent / Style (Optional)</label>
               <input
                 type="text"
                 value={accent}
                 onChange={(e) => setAccent(e.target.value)}
                 placeholder="e.g. British (Warm), American (Calm)"
-                className="w-full px-3 py-2 rounded-xl bg-[#ede8df]/50 border border-[#e8e4db] text-xs text-[#1c1b18] outline-none focus:border-purple-600 placeholder:text-[#a09c94]"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--surface-2)]/50 border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-purple-600 placeholder:text-[var(--text-muted)]"
               />
             </div>
 
             {/* Footer Buttons */}
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#e8e4db]">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-[#ede8df] text-[#1c1b18] font-semibold text-xs hover:bg-[#e4ded3] transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[var(--surface-2)] text-[var(--text)] font-semibold text-xs hover:bg-[var(--surface-3)] transition cursor-pointer"
               >
                 Cancel
               </button>

@@ -166,20 +166,20 @@ export default function SpacesManager({
   };
 
   return (
-    <div className={compact ? "space-y-6" : "flex-1 overflow-y-auto bg-white text-[#1c1b18] p-8 scrollbar-thin"}>
+    <div className={compact ? "space-y-6" : "flex-1 overflow-y-auto bg-[var(--surface-1)] text-[var(--text)] p-8 scrollbar-thin"}>
       <div className={compact ? "space-y-6" : "mx-auto max-w-5xl space-y-7"}>
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className={compact ? "text-xl font-normal font-serif text-[#1c1b18]" : "text-[28px] font-normal font-serif tracking-tight text-[#1c1b18]"}>
+              <h1 className={compact ? "text-xl font-normal font-serif text-[var(--text)]" : "text-[28px] font-normal font-serif tracking-tight text-[var(--text)]"}>
                 Noska Spaces
               </h1>
-              <span className="rounded-lg border border-[#e8e4db] bg-[#f8f6f0] px-2 py-0.5 text-[10px] font-semibold text-[#706c64]">
+              <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
                 Floating Desktop Widgets
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#706c64]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Pin independent floating widgets to your desktop. They stay alive even when the main window is minimized or closed.
             </p>
           </div>
@@ -191,8 +191,8 @@ export default function SpacesManager({
                 onClick={handleToggleAutostart}
                 className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${
                   autostart
-                    ? "border-[#1c1b18] bg-[#1c1b18] text-white"
-                    : "border-[#e8e4db] bg-[#f8f6f0] text-[#1c1b18] hover:bg-[#ede8df]"
+                    ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                    : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] hover:bg-[var(--surface-2)]"
                 }`}
               >
                 <Power size={13} />
@@ -201,14 +201,14 @@ export default function SpacesManager({
               <button
                 type="button"
                 onClick={handleRestoreSession}
-                className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-[#f8f6f0] px-3 py-2 text-xs font-medium text-[#1c1b18] hover:bg-[#ede8df] transition cursor-pointer"
+                className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
               >
                 <RotateCcw size={13} /> Restore session
               </button>
               <button
                 type="button"
                 onClick={handleCloseAll}
-                className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-3 py-2 text-xs font-medium text-[#706c64] hover:bg-[#ede8df] hover:text-[#1c1b18] transition cursor-pointer"
+                className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition cursor-pointer"
               >
                 <EyeOff size={13} /> Close all
               </button>
@@ -217,10 +217,10 @@ export default function SpacesManager({
         </div>
 
         {!desktop && (
-          <div className="flex items-center gap-3 rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4 text-xs text-[#706c64]">
-            <Monitor size={16} className="shrink-0 text-[#1c1b18]" />
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 text-xs text-[var(--text-secondary)]">
+            <Monitor size={16} className="shrink-0 text-[var(--text)]" />
             <span>
-              You&apos;re on the web preview. Open the <strong className="text-[#1c1b18]">Noska Desktop</strong> app (Windows/macOS) to launch floating OS windows.
+              You&apos;re on the web preview. Open the <strong className="text-[var(--text)]">Noska Desktop</strong> app (Windows/macOS) to launch floating OS windows.
             </span>
           </div>
         )}
@@ -234,34 +234,34 @@ export default function SpacesManager({
 
         {/* Widget Gallery */}
         <section className="space-y-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">Widget Gallery</h2>
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Widget Gallery</h2>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {SPACE_CATALOG.map((item) => {
               const Icon = ICONS[item.type];
               return (
                 <div
                   key={item.type}
-                  className="flex flex-col justify-between rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4 transition hover:border-[#d5cfc3]"
+                  className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 transition hover:border-[#d5cfc3]"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="grid h-9 w-9 place-items-center rounded-xl border border-[#e8e4db] bg-white text-[#1c1b18]">
+                      <div className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
                         <Icon size={16} />
                       </div>
-                      <span className="rounded-lg border border-[#e8e4db] bg-white px-2 py-0.5 font-mono text-[10px] text-[#706c64]">
+                      <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
                         {item.accentHint}
                       </span>
                     </div>
-                    <h3 className="mt-3 text-sm font-semibold text-[#1c1b18]">{item.name}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[#706c64]">{item.description}</p>
+                    <h3 className="mt-3 text-sm font-semibold text-[var(--text)]">{item.name}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{item.description}</p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#e8e4db] pt-3">
-                    <span className="font-mono text-[10px] text-[#8c887f]">{item.defaultSize}</span>
+                  <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
+                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{item.defaultSize}</span>
                     <button
                       type="button"
                       onClick={() => handleLaunch(item.type, item.name)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#1c1b18] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--text)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"
                     >
                       <Plus size={12} /> Launch
                     </button>
@@ -275,51 +275,51 @@ export default function SpacesManager({
         {/* Active & Saved Layout */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
               Your Desktop Layout ({widgets.length})
             </h2>
             {deviceId && (
-              <span className="font-mono text-[10px] text-[#8c887f]">Device: {deviceId.slice(0, 8)}</span>
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">Device: {deviceId.slice(0, 8)}</span>
             )}
           </div>
 
           {loading ? (
-            <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6 text-center text-xs text-[#8c887f]">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 text-center text-xs text-[var(--text-muted)]">
               Loading layout…
             </div>
           ) : widgets.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#e8e4db] bg-[#f8f6f0]/60 p-8 text-center text-xs text-[#706c64]">
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-1)]/60 p-8 text-center text-xs text-[var(--text-secondary)]">
               No floating widgets created on this device yet. Click <strong>Launch</strong> above to pin one to your desktop.
             </div>
           ) : (
-            <div className="divide-y divide-[#e8e4db] overflow-hidden rounded-2xl border border-[#e8e4db] bg-[#f8f6f0]">
+            <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]">
               {widgets.map((w) => {
                 const Icon = ICONS[w.widgetType] ?? Sparkles;
                 return (
                   <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white/60">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[#e8e4db] bg-white text-[#1c1b18]">
+                      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
                         <Icon size={14} />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-xs font-semibold text-[#1c1b18]">{w.title}</span>
+                          <span className="truncate text-xs font-semibold text-[var(--text)]">{w.title}</span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                              w.enabled ? "bg-emerald-500/10 text-emerald-700" : "bg-[#ede8df] text-[#706c64]"
+                              w.enabled ? "bg-emerald-500/10 text-emerald-700" : "bg-[var(--surface-2)] text-[var(--text-secondary)]"
                             }`}
                           >
                             {w.enabled ? "Active" : "Hidden"}
                           </span>
                         </div>
-                        <div className="font-mono text-[10px] text-[#8c887f]">
+                        <div className="font-mono text-[10px] text-[var(--text-muted)]">
                           {w.width}×{w.height} @ ({w.x}, {w.y})
                         </div>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <label className="flex items-center gap-1.5 text-[11px] text-[#706c64]">
+                      <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                         <span>Opacity</span>
                         <input
                           type="range"
@@ -339,8 +339,8 @@ export default function SpacesManager({
                         title={w.clickThrough ? "Disable click-through" : "Enable click-through"}
                         className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
                           w.clickThrough
-                            ? "border-[#1c1b18] bg-[#1c1b18] text-white"
-                            : "border-[#e8e4db] bg-white text-[#706c64] hover:text-[#1c1b18]"
+                            ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                            : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                         }`}
                       >
                         Click-through
@@ -352,8 +352,8 @@ export default function SpacesManager({
                         title={w.alwaysOnTop ? "Unpin from top" : "Always on top"}
                         className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
                           w.alwaysOnTop
-                            ? "border-[#1c1b18] bg-[#1c1b18] text-white"
-                            : "border-[#e8e4db] bg-white text-[#706c64] hover:text-[#1c1b18]"
+                            ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                            : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                         }`}
                       >
                         {w.alwaysOnTop ? <Pin size={11} /> : <PinOff size={11} />}
@@ -363,7 +363,7 @@ export default function SpacesManager({
                       <button
                         type="button"
                         onClick={() => void handleToggleEnabled(w)}
-                        className="rounded-xl border border-[#e8e4db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1c1b18] hover:bg-[#ede8df] cursor-pointer"
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
                       >
                         {w.enabled ? "Hide" : "Show"}
                       </button>
@@ -372,7 +372,7 @@ export default function SpacesManager({
                         type="button"
                         onClick={() => void handleRemove(w)}
                         aria-label={`Remove ${w.title}`}
-                        className="grid h-7 w-7 place-items-center rounded-xl border border-[#e8e4db] bg-white text-[#706c64] hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        className="grid h-7 w-7 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                       >
                         <Trash2 size={12} />
                       </button>

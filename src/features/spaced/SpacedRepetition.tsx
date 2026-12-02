@@ -33,7 +33,7 @@ const RATINGS = [
   { quality: 1, label: "Again", hint: "Reset", tone: "border-rose-200 bg-rose-50/80 text-rose-700 hover:bg-rose-100", key: "1" },
   { quality: 3, label: "Hard", hint: "Shorter", tone: "border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-100", key: "2" },
   { quality: 4, label: "Good", hint: "Standard", tone: "border-emerald-200 bg-emerald-50/80 text-emerald-700 hover:bg-emerald-100", key: "3" },
-  { quality: 5, label: "Easy", hint: "Longer", tone: "border-[#d5cfc3] bg-[#f8f6f0] text-[#1c1b18] hover:bg-[#ede8df]", key: "4" },
+  { quality: 5, label: "Easy", hint: "Longer", tone: "border-[#d5cfc3] bg-[var(--surface-1)] text-[var(--text)] hover:bg-[var(--surface-2)]", key: "4" },
 ];
 
 interface QueueItem {
@@ -228,24 +228,24 @@ export default function SpacedRepetition({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.97, opacity: 0, y: 8 }}
         transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-        className="flex w-[560px] max-w-full flex-col overflow-hidden rounded-3xl border border-[#e8e4db] bg-white text-[#1c1b18] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.28)]"
+        className="flex w-[560px] max-w-full flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.28)]"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-[#e8e4db] bg-[#f8f6f0] px-6 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-xl border border-[#e8e4db] bg-white text-[#1c1b18]">
+            <span className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
               <Brain size={16} />
             </span>
             <div>
-              <h2 className="text-lg font-normal font-serif leading-none text-[#1c1b18]">Spaced Review</h2>
-              <p className="mt-0.5 text-[11px] text-[#706c64]">
+              <h2 className="text-lg font-normal font-serif leading-none text-[var(--text)]">Spaced Review</h2>
+              <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
                 {queue.length > 0 && !isComplete ? `${queue.length - cardIndex} due in queue` : `${totalCards} total cards`}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex rounded-xl border border-[#e8e4db] bg-[#ede8df] p-0.5">
+            <div className="flex rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
               {(
                 [
                   { id: "review", label: "Cards" },
@@ -258,7 +258,7 @@ export default function SpacedRepetition({
                   type="button"
                   onClick={() => setView(t.id)}
                   className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
-                    view === t.id ? "bg-white text-[#1c1b18] shadow-2xs" : "text-[#706c64] hover:text-[#1c1b18]"
+                    view === t.id ? "bg-[var(--surface-1)] text-[var(--text)] shadow-2xs" : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   {t.label}
@@ -270,7 +270,7 @@ export default function SpacedRepetition({
               type="button"
               onClick={onClose}
               aria-label="Close review"
-              className="grid h-8 w-8 place-items-center rounded-xl border border-[#e8e4db] bg-white text-[#706c64] transition hover:bg-[#ede8df] hover:text-[#1c1b18] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+              className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
               <X size={15} />
             </button>
@@ -296,15 +296,15 @@ export default function SpacedRepetition({
               <StatCard icon={Check} label="Session retention" value={`${retention}%`} />
             )}
             {allReviewableCards.suspended > 0 && (
-              <p className="text-center text-xs text-[#706c64]">
+              <p className="text-center text-xs text-[var(--text-secondary)]">
                 {allReviewableCards.suspended} suspended card{allReviewableCards.suspended === 1 ? "" : "s"}
               </p>
             )}
 
-            <div className="flex items-center justify-between rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] px-4 py-3">
+            <div className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3">
               <div>
-                <div className="text-xs font-semibold text-[#1c1b18]">Scheduling algorithm</div>
-                <div className="text-[11px] text-[#706c64]">Cards adapt automatically on their next rating</div>
+                <div className="text-xs font-semibold text-[var(--text)]">Scheduling algorithm</div>
+                <div className="text-[11px] text-[var(--text-secondary)]">Cards adapt automatically on their next rating</div>
               </div>
               <select
                 value={preferredSchedulerName()}
@@ -312,7 +312,7 @@ export default function SpacedRepetition({
                   setPreferredScheduler(e.target.value as "sm2" | "fsrs");
                   forceTick((t) => t + 1);
                 }}
-                className="rounded-xl border border-[#e8e4db] bg-white px-3 py-1.5 text-xs font-medium text-[#1c1b18] outline-none focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-medium text-[var(--text)] outline-none focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
               >
                 <option value="sm2">SM-2 (classic)</option>
                 <option value="fsrs">FSRS-4.5 (modern)</option>
@@ -320,8 +320,8 @@ export default function SpacedRepetition({
             </div>
 
             {totalCards === 0 && (
-              <div className="rounded-2xl border border-dashed border-[#e8e4db] bg-[#f8f6f0]/60 p-5 text-center text-xs text-[#706c64]">
-                No cards yet. Right-click any block and select Add to review, or type <code className="font-mono text-[#1c1b18]">/review</code> in the editor.
+              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-1)]/60 p-5 text-center text-xs text-[var(--text-secondary)]">
+                No cards yet. Right-click any block and select Add to review, or type <code className="font-mono text-[var(--text)]">/review</code> in the editor.
               </div>
             )}
           </div>
@@ -329,17 +329,17 @@ export default function SpacedRepetition({
           <div className="flex min-h-[320px] flex-col p-6">
             {isComplete ? (
               <div className="flex flex-1 flex-col items-center justify-center text-center py-6">
-                <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] text-[#1c1b18]">
+                <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
                   {sessionStats.reviewed === 0 ? <Inbox size={24} /> : <CheckCircle2 size={24} className="text-emerald-700" />}
                 </div>
-                <h3 className="text-2xl font-normal font-serif text-[#1c1b18]">
+                <h3 className="text-2xl font-normal font-serif text-[var(--text)]">
                   {sessionStats.reviewed === 0 ? "No cards due" : "Session complete"}
                 </h3>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                  <span className="rounded-full border border-[#e8e4db] bg-[#f8f6f0] px-3 py-1 text-xs text-[#706c64]">
+                  <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs text-[var(--text-secondary)]">
                     {sessionStats.reviewed === 0 ? `${totalCards} cards total` : `${sessionStats.reviewed} reviewed`}
                   </span>
-                  <span className="rounded-full border border-[#e8e4db] bg-[#f8f6f0] px-3 py-1 text-xs text-[#706c64]">
+                  <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs text-[var(--text-secondary)]">
                     {sessionStats.reviewed === 0 ? "All caught up" : `${retention}% retention`}
                   </span>
                 </div>
@@ -351,7 +351,7 @@ export default function SpacedRepetition({
                       onClick={() => {
                         while (historyRef.current.length) undoLast();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-4 py-2 text-xs font-medium text-[#706c64] hover:bg-[#f8f6f0] hover:text-[#1c1b18] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-1)] hover:text-[var(--text)] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
                     >
                       <Undo2 size={13} />
                       Undo session ({historyRef.current.length})
@@ -360,7 +360,7 @@ export default function SpacedRepetition({
                   <button
                     type="button"
                     onClick={restartSession}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-4 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-4 py-2 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
                   >
                     <RotateCcw size={13} />
                     Review again
@@ -370,15 +370,15 @@ export default function SpacedRepetition({
             ) : (
               <>
                 <div className="mb-4 flex items-center gap-3">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#ede8df]">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]">
                     <motion.div
-                      className="h-full rounded-full bg-[#1c1b18]"
+                      className="h-full rounded-full bg-[var(--text)]"
                       initial={{ width: 0 }}
                       animate={{ width: `${((cardIndex + 1) / queue.length) * 100}%` }}
                       transition={{ duration: 0.2 }}
                     />
                   </div>
-                  <span className="font-mono text-xs text-[#706c64]">
+                  <span className="font-mono text-xs text-[var(--text-secondary)]">
                     {cardIndex + 1} / {queue.length}
                   </span>
                   {historyRef.current.length > 0 && (
@@ -386,7 +386,7 @@ export default function SpacedRepetition({
                       type="button"
                       onClick={undoLast}
                       title="Undo last answer (U)"
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#e8e4db] bg-[#f8f6f0] px-2 py-1 text-[11px] font-medium text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
                     >
                       <Undo2 size={11} />
                       Undo
@@ -403,10 +403,10 @@ export default function SpacedRepetition({
                     transition={{ duration: 0.16 }}
                     className="flex flex-1 flex-col"
                   >
-                    <div className="mb-2 text-xs font-medium text-[#706c64]">{currentCard.pageTitle}</div>
+                    <div className="mb-2 text-xs font-medium text-[var(--text-secondary)]">{currentCard.pageTitle}</div>
 
-                    <div className="flex min-h-[140px] flex-1 items-center justify-center rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6">
-                      <p className="text-center text-base leading-7 text-[#1c1b18]">
+                    <div className="flex min-h-[140px] flex-1 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+                      <p className="text-center text-base leading-7 text-[var(--text)]">
                         {cardSides(currentCard.block).front || "(Empty block)"}
                       </p>
                     </div>
@@ -423,7 +423,7 @@ export default function SpacedRepetition({
                             className="mt-3 rounded-2xl border border-emerald-600/25 bg-emerald-50/70 p-4"
                           >
                             <div className="mb-1 font-mono text-[10px] font-semibold text-emerald-800">Answer</div>
-                            <p className="text-sm leading-6 text-[#1c1b18]">{sides.back}</p>
+                            <p className="text-sm leading-6 text-[var(--text)]">{sides.back}</p>
                           </motion.div>
                         );
                       })()}
@@ -433,7 +433,7 @@ export default function SpacedRepetition({
                         <button
                           type="button"
                           onClick={() => setShowAnswer(true)}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1c1b18] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#33312c] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--text)] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#33312c] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
                         >
                           <Eye size={14} />
                           <span>Show Answer</span>
@@ -443,7 +443,7 @@ export default function SpacedRepetition({
                         </button>
                       ) : (
                         <div className="space-y-3">
-                          <div className="text-center text-xs text-[#706c64]">How well did you recall?</div>
+                          <div className="text-center text-xs text-[var(--text-secondary)]">How well did you recall?</div>
                           <div className="grid grid-cols-4 gap-2">
                             {RATINGS.map((r) => (
                               <button
@@ -462,7 +462,7 @@ export default function SpacedRepetition({
                               type="button"
                               onClick={skipCard}
                               title="Skip (S)"
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
                             >
                               <SkipForward size={11} /> Skip
                             </button>
@@ -470,7 +470,7 @@ export default function SpacedRepetition({
                               type="button"
                               onClick={suspendCard}
                               title="Suspend card"
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#706c64] hover:text-[#1c1b18] cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
                             >
                               <PauseCircle size={11} /> Suspend
                             </button>
@@ -478,7 +478,7 @@ export default function SpacedRepetition({
                               type="button"
                               onClick={removeCard}
                               title="Remove from review"
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#706c64] hover:text-rose-600 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-rose-600 cursor-pointer"
                             >
                               <Trash2 size={11} /> Remove
                             </button>
@@ -508,12 +508,12 @@ function StatCard({
   value: string | number;
 }) {
   return (
-    <div className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-4">
-      <div className="mb-2 flex items-center gap-2 text-[#706c64]">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4">
+      <div className="mb-2 flex items-center gap-2 text-[var(--text-secondary)]">
         <Icon size={14} />
         <span className="text-xs font-medium">{label}</span>
       </div>
-      <div className="text-2xl font-normal font-serif text-[#1c1b18]">{value}</div>
+      <div className="text-2xl font-normal font-serif text-[var(--text)]">{value}</div>
     </div>
   );
 }
