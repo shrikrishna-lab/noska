@@ -11,7 +11,7 @@
 import { supabase } from "../../lib/supabase";
 import type { WidgetCatalogEntry } from "./types";
 
-const CACHE_KEY = "noska:widget-catalog:v1";
+const CACHE_KEY = "noska:widget-catalog:v2";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface CacheShape {
