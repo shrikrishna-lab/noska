@@ -315,7 +315,9 @@ function AppContent() {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get("setup") === "1") return true;
     if (isDesktop()) {
-      return !localStorage.getItem("noska_setup_completed");
+      const seenVer = localStorage.getItem("noska_setup_seen_version");
+      const currentVer = String(import.meta.env.VITE_APP_VERSION || "");
+      return !localStorage.getItem("noska_setup_completed") || (Boolean(currentVer) && seenVer !== currentVer);
     }
     return false;
   });
@@ -4008,7 +4010,17 @@ function AppContent() {
     <TeamProvider>
     <AnimatePresence mode="wait">
       {showDesktopSetup && (
-        <DesktopSetupAnimation key="desktop-setup" onComplete={() => setShowDesktopSetup(false)} />
+        <DesktopSetupAnimation
+          key="desktop-setup"
+          onComplete={() => {
+            try {
+              localStorage.setItem("noska_setup_completed", "1");
+              const currentVer = String(import.meta.env.VITE_APP_VERSION || "");
+              if (currentVer) localStorage.setItem("noska_setup_seen_version", currentVer);
+            } catch {}
+            setShowDesktopSetup(false);
+          }}
+        />
       )}
       {appFlowState === "loading" && !TEST_MODE && !isSignedIn && !isDesktop() && (
         <LoadingScreen key="loader" onComplete={() => { if (!ticketPending) setAppFlowState("auth"); }} />
