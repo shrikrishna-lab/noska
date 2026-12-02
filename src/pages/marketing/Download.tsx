@@ -376,7 +376,7 @@ export default function Download() {
   };
 
   const handleVersion = useCallback((v: string) => setLiveVersion(v), []);
-  const { windowsRelease, macRelease, linuxRelease, recentReleases, version, manifestUrls } = useReleaseAssets(handleVersion);
+  const { windowsRelease, macRelease, linuxRelease, version, manifestUrls } = useReleaseAssets(handleVersion);
   const v = liveVersion || version || CURRENT_VERSION;
   const winVer = windowsRelease?.version ?? v;
   const macVer = macRelease?.version ?? v;
@@ -710,14 +710,6 @@ export default function Download() {
               <li><span>File</span><strong className="truncate max-w-[170px]" title={winFileName}>{winFileName}</strong></li>
               <li><span>Arch</span><strong>x64</strong></li>
             </ul>
-
-            <div className="dlp-alts">
-              {WINDOWS_FORMATS.filter((f) => f.key !== winFormat).map((f) => (
-                <a key={f.key} href="#" onClick={(e) => { e.preventDefault(); setWinFormat(f.key); }}>
-                  {f.label}
-                </a>
-              ))}
-            </div>
           </GlowCard>
 
           {/* macOS Card */}
@@ -822,66 +814,6 @@ export default function Download() {
             </div>
           </GlowCard>
         </div>
-
-        <p className="dlp-all-releases">
-          Betas and older builds live on{' '}
-          <a href={RELEASES_URL} target="_blank" rel="noreferrer">GitHub Releases <ArrowUpRight size={12} /></a>
-        </p>
-
-        {recentReleases.length > 0 && (
-          <div className="mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--mkt-border-color,#e7e2d8)] bg-white/80 p-6 text-left">
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--mkt-border-color,#e7e2d8)]">
-              <div>
-                <h3 className="text-base font-semibold text-[#17161B]">Recent Release Notes</h3>
-                <p className="text-xs text-[#63605A]">Live changelog per platform from GitHub Releases</p>
-              </div>
-              <Link to="/changelog" className="text-xs font-medium text-[#17161B] hover:underline inline-flex items-center gap-1">
-                Full changelog <ArrowUpRight size={12} />
-              </Link>
-            </div>
-            <div className="divide-y divide-[var(--mkt-border-color,#e7e2d8)]">
-              {recentReleases.slice(0, 4).map((rel) => {
-                const { displayVersion } = formatTagVersion(rel.tag_name, rel.name);
-                const plats = [
-                  hasWindowsAsset(rel.assets || []) ? 'Windows' : null,
-                  hasMacAsset(rel.assets || []) ? 'macOS' : null,
-                  hasLinuxAsset(rel.assets || []) ? 'Linux' : null,
-                ].filter(Boolean) as string[];
-                return (
-                  <div key={rel.id} className="py-4 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={rel.html_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sm font-semibold text-[#17161B] hover:underline"
-                        >
-                          {rel.name || displayVersion}
-                        </a>
-                        {plats.map((p) => (
-                          <span key={p} className="rounded-md border border-[#E7E2D8] bg-[#F7F5F1] px-2 py-0.5 text-[10px] font-medium text-[#63605A]">
-                            {p}
-                          </span>
-                        ))}
-                      </div>
-                      {rel.published_at && (
-                        <span className="text-[11px] text-[#9A968C] tabular-nums">
-                          {new Date(rel.published_at).toLocaleDateString()}
-                        </span>
-                      )}
-                    </div>
-                    {rel.body && (
-                      <p className="text-xs leading-relaxed text-[#63605A] whitespace-pre-line line-clamp-4">
-                        {rel.body}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* ── Mobile (iOS + Android) ──────────────────────── */}
