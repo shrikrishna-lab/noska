@@ -20,6 +20,7 @@ export interface NotificationRecord {
   block_id?: string | null;
   comment_id?: string | null;
   action_url?: string | null;
+  action_label?: string | null;
   actor_id?: string | null;
   entity_type?: string | null;
   entity_id?: string | null;

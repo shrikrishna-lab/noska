@@ -6,8 +6,9 @@ import {
   MapPin, Save, Loader2, ImagePlus, Upload, Search, Filter, ChevronDown, ChevronRight,
   Bot, Coins, Gauge, Gift, UserCheck, Crown, ShieldCheck, X, Undo2, Database, HardDrive,
   Plus, Minus, PencilLine, Archive, CalendarDays, List, Sparkles, Copy, Check, Zap, Layers,
-  Download, FileSpreadsheet, Maximize2, Split, Code2, ExternalLink, ArrowRight, KeyRound, Link2,
+  Download, FileSpreadsheet, Maximize2, Split, Code2, ExternalLink, ArrowRight, KeyRound, Link2, Send,
 } from "lucide-react";
+import { ComposerModal } from "@/pages/UserNotifications";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -2514,6 +2515,8 @@ export function UserDetail() {
     subscriptions: Math.max(billingSubs?.length ?? 0, subscriptions?.length ?? 0),
   }), [pages, chats, audit, subscriptions, billingSubs]);
 
+  const [announceOpen, setAnnounceOpen] = useState(false);
+
   const handleBack = () => navigate("/users");
 
   const handleUnban = async () => {
@@ -2643,6 +2646,14 @@ export function UserDetail() {
             </Button>
             {canManage && (
               <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-full bg-background/90 text-xs"
+                  onClick={() => setAnnounceOpen(true)}
+                >
+                  <Send className="mr-1.5 h-3.5 w-3.5" /> Send announcement
+                </Button>
                 <Button variant="outline" size="sm" className="h-8 rounded-full bg-background/90 text-xs text-destructive" onClick={handleDelete}>
                   <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
                 </Button>
@@ -2655,6 +2666,16 @@ export function UserDetail() {
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center gap-5">
+          {announceOpen && (
+            <ComposerModal
+              initialTarget={{
+                id: profile.id,
+                label: profile.user_name || profile.email || profile.id,
+                email: profile.email,
+              }}
+              onClose={() => setAnnounceOpen(false)}
+            />
+          )}
           <AvatarManager profile={profile} canManage={canEditProfile} />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">

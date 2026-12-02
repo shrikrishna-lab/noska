@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import {
+  Ban,
   AlertTriangle,
   Bell,
+  CalendarClock,
   CheckCircle2,
   CreditCard,
   Inbox,
   Info,
+  Link2,
   Megaphone,
   Radio,
   Search,
@@ -16,6 +19,7 @@ import {
   Sparkles,
   Trash2,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -32,9 +36,12 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useConfirmDialog } from "@/components/ui/ConfirmationDialog";
 import { adminSelect } from "@/lib/queries";
 import {
+  useCancelUserNotification,
   useDeleteUserNotification,
+  usePreviewNotificationCount,
   useSendUserNotification,
   useUserNotificationOverview,
+  type TargetFilter,
 } from "@/lib/userNotifications";
 import { useAuth } from "@/lib/auth";
 import { hasRole } from "@/lib/rbac";
@@ -161,7 +168,26 @@ function WhiteTactileKpi({
   );
 }
 
-function ComposerModal({ onClose }: { onClose: () => void }) {
+export interface ComposerInitialTarget {
+  id: string;
+  label: string;
+  email?: string | null;
+}
+
+function isValidCtaUrl(raw: string): boolean {
+  const v = raw.trim();
+  if (!v) return true;
+  if (v.startsWith("/") && !v.startsWith("//")) return true;
+  return /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(v);
+}
+
+export function ComposerModal({
+  onClose,
+  initialTarget,
+}: {
+  onClose: () => void;
+  initialTarget?: ComposerInitialTarget;
+}) {
   const { user } = useAuth();
   const canSend = hasRole(user, "admin");
   const send = useSendUserNotification();
@@ -170,13 +196,89 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("broadcast");
   const [severity, setSeverity] = useState("info");
-  const [broadcast, setBroadcast] = useState(true);
-  const [userIdsText, setUserIdsText] = useState("");
-  const [resolvedLabels, setResolvedLabels] = useState<Record<string, string>>({});
+  const [targetMode, setTargetMode] = useState<"all" | "segment" | "explicit">(
+    initialTarget ? "explicit" : "all",
+  );
+  const [segmentType, setSegmentType] = useState<"plan" | "role" | "organization">("plan");
+  const [segmentValue, setSegmentValue] = useState<string>("pro");
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [userIdsText, setUserIdsText] = useState(initialTarget?.id ?? "");
+  const [resolvedLabels, setResolvedLabels] = useState<Record<string, string>>(
+    initialTarget
+      ? {
+          [initialTarget.id]: initialTarget.email
+            ? `${initialTarget.label} (${initialTarget.email})`
+            : initialTarget.label,
+        }
+      : {},
+  );
+  const [actionLabel, setActionLabel] = useState("");
+  const [actionUrl, setActionUrl] = useState("");
+  const [scheduleEnabled, setScheduleEnabled] = useState(false);
+  const [scheduledLocal, setScheduledLocal] = useState("");
   const [isTest, setIsTest] = useState(false);
   const [lookupEmail, setLookupEmail] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const broadcast = targetMode === "all";
+  const targetFilter: TargetFilter | null = useMemo(() => {
+    if (targetMode !== "segment" || !segmentValue) return null;
+    if (segmentType === "plan") {
+      return { type: "plan", value: segmentValue as "free" | "plus" | "pro" | "team" | "enterprise" };
+    }
+    if (segmentType === "role") {
+      return { type: "role", value: segmentValue as "moderator" | "user" };
+    }
+    return { type: "organization", value: segmentValue };
+  }, [targetMode, segmentType, segmentValue]);
+
+  const previewCount = usePreviewNotificationCount(
+    targetMode === "all" || targetMode === "segment",
+    broadcast,
+    targetFilter,
+  );
+
+  useEffect(() => {
+    if (segmentType !== "organization" || orgs.length > 0) return;
+    void adminSelect<{ id: string; name: string }>("organizations", "id,name", { limit: 100 })
+      .then((rows) => {
+        setOrgs(rows);
+        if (rows.length > 0 && !rows.some((r) => r.id === segmentValue)) {
+          setSegmentValue(rows[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [segmentType, orgs.length, segmentValue]);
+
+  const localTz = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "Local";
+    } catch {
+      return "Local";
+    }
+  }, []);
+
+  const ctaError = useMemo(() => {
+    if (actionLabel.trim().length > 40) return "Button label must be 40 characters or fewer.";
+    if (actionUrl.trim() && !isValidCtaUrl(actionUrl)) {
+      return "Action URL must be an in-app path (starting with /) or an https:// URL.";
+    }
+    if (actionLabel.trim() && !actionUrl.trim()) {
+      return "Enter an Action URL when a button label is set.";
+    }
+    return null;
+  }, [actionLabel, actionUrl]);
+
+  const scheduleError = useMemo(() => {
+    if (!scheduleEnabled) return null;
+    if (!scheduledLocal) return "Select a future date and time.";
+    const ts = new Date(scheduledLocal).getTime();
+    if (!Number.isFinite(ts) || ts <= Date.now()) {
+      return "Scheduled time must be in the future.";
+    }
+    return null;
+  }, [scheduleEnabled, scheduledLocal]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -272,28 +374,55 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
   };
 
   const handleSubmit = async () => {
-    if (!canSend || !title.trim() || submitting || (isTest && broadcast)) return;
-    if (parsedUserIds.length > 500) {
-      toast.error("Target at most 500 users per send");
+    if (!canSend || !title.trim() || submitting) return;
+    if (ctaError) {
+      toast.error(ctaError);
       return;
     }
-    if (!broadcast && parsedUserIds.length === 0) {
-      toast.error("Add at least one target user id or enable Broadcast");
+    if (scheduleError) {
+      toast.error(scheduleError);
       return;
     }
+    if (isTest && (targetMode !== "explicit" || scheduleEnabled)) {
+      toast.error("Test mode requires explicit users and immediate delivery");
+      return;
+    }
+    if (targetMode === "explicit") {
+      if (parsedUserIds.length > 500) {
+        toast.error("Target at most 500 users per send");
+        return;
+      }
+      if (parsedUserIds.length === 0) {
+        toast.error("Add at least one target user");
+        return;
+      }
+    }
+    if (targetMode === "segment" && !targetFilter?.value) {
+      toast.error("Select a segment value");
+      return;
+    }
+
+    const scheduledUtc = scheduleEnabled && scheduledLocal ? new Date(scheduledLocal).toISOString() : null;
+    const recipientSummary =
+      targetMode === "all"
+        ? `${previewCount.data?.eligible ?? "ALL"} active users`
+        : targetMode === "segment"
+          ? `${previewCount.data?.eligible ?? "?"} users in ${targetFilter?.type}: ${targetFilter?.value}`
+          : `${parsedUserIds.length} user${parsedUserIds.length === 1 ? "" : "s"}`;
+
     const ok = await confirm.confirm(
-      broadcast
+      targetMode === "all"
         ? {
-            title: "Broadcast to ALL active users?",
-            description: `“${title}” will appear in the Notification Center of every user across Web and Desktop immediately. ${isTest ? "Marked as TEST." : ""}`,
+            title: scheduledUtc ? "Schedule broadcast to ALL active users?" : "Broadcast to ALL active users?",
+            description: `“${title}” will ${scheduledUtc ? `be delivered on ${new Date(scheduledLocal).toLocaleString()} (${localTz}) to` : "appear immediately for"} ${recipientSummary}.`,
             variant: "warning",
-            confirmText: "Broadcast Now",
+            confirmText: scheduledUtc ? "Schedule Broadcast" : "Broadcast Now",
           }
         : {
-            title: `Deliver to ${parsedUserIds.length} user${parsedUserIds.length === 1 ? "" : "s"}?`,
-            description: `“${title}” will be delivered directly to their Notification Center${isTest ? " as a labelled TEST" : ""}.`,
+            title: scheduledUtc ? `Schedule for ${recipientSummary}?` : `Deliver to ${recipientSummary}?`,
+            description: `“${title}” will ${scheduledUtc ? `be delivered on ${new Date(scheduledLocal).toLocaleString()} (${localTz})` : "be delivered directly to their Notification Center"}${isTest ? " as a labelled TEST" : ""}.`,
             variant: "confirm",
-            confirmText: "Send Notification",
+            confirmText: scheduledUtc ? "Schedule Announcement" : "Send Announcement",
           },
     );
     if (!ok) return;
@@ -307,11 +436,19 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
         severity,
         broadcast,
         isTest,
-        userIds: broadcast ? [] : parsedUserIds,
+        userIds: targetMode === "explicit" ? parsedUserIds : [],
+        actionLabel: actionLabel.trim() || null,
+        actionUrl: actionUrl.trim() || null,
+        targetFilter: targetMode === "segment" ? targetFilter : null,
+        scheduledAt: scheduledUtc,
       },
       {
         onSuccess: (res) => {
-          toast.success(`Dispatched to ${res.count} user${res.count === 1 ? "" : "s"}`);
+          toast.success(
+            res.scheduled
+              ? `Scheduled announcement for ${res.count} user${res.count === 1 ? "" : "s"}`
+              : `Dispatched to ${res.count} user${res.count === 1 ? "" : "s"}`,
+          );
           onClose();
         },
         onError: (err) => {
@@ -468,84 +605,231 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
 
-            {/* Broadcast Switch Card */}
-            <div className="flex items-center justify-between rounded-2xl border border-black/[0.06] bg-zinc-50/70 p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
-                  {broadcast ? <Megaphone className="h-5 w-5" /> : <UserRound className="h-5 w-5" />}
-                </div>
+            {/* Optional Action CTA */}
+            <div className="space-y-3 rounded-2xl border border-black/[0.06] bg-zinc-50/70 p-4">
+              <div className="flex items-center gap-2">
+                <Link2 className="h-4 w-4 text-zinc-500" />
                 <div>
-                  <p className="text-xs font-bold text-zinc-900">Broadcast to all active users</p>
-                  <p className="text-[11px] text-zinc-500">Turn off to target explicit users by username, email, or user ID.</p>
+                  <p className="text-xs font-bold text-zinc-900">Action button (optional)</p>
+                  <p className="text-[11px] text-zinc-500">Shown under the message in the user&apos;s inbox. Clicking marks it read.</p>
                 </div>
               </div>
-              <Switch checked={broadcast} onCheckedChange={setBroadcast} disabled={isTest || submitting} />
-            </div>
-
-            {!broadcast && (
-              <div className="space-y-3 rounded-2xl border border-black/[0.06] bg-zinc-50/70 p-4">
-                <div className="flex gap-2">
-                  <Input
-                    value={lookupEmail}
-                    onChange={(e) => setLookupEmail(e.target.value)}
-                    placeholder="Search by Username, Email, or User ID…"
-                    className="h-9 text-xs rounded-lg bg-white border-zinc-200"
-                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void lookupUser())}
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-9 text-xs cursor-pointer"
-                    onClick={() => void lookupUser()}
-                    disabled={lookingUp || !lookupEmail.trim()}
-                  >
-                    {lookingUp ? "Searching..." : "Lookup"}
-                  </Button>
-                </div>
-
-                {parsedUserIds.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {parsedUserIds.map((id) => (
-                      <span
-                        key={id}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700"
-                      >
-                        <span className="truncate max-w-[180px]">{resolvedLabels[id] || id}</span>
-                        <button
-                          type="button"
-                          onClick={() => removeUserId(id)}
-                          aria-label={`Remove ${id}`}
-                          className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <Textarea
-                  value={userIdsText}
-                  onChange={(e) => setUserIdsText(e.target.value)}
-                  placeholder="Target user IDs or UUIDs (comma separated, max 500)"
-                  rows={2}
-                  className="text-xs font-mono rounded-lg bg-white border-zinc-200"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Input
+                  value={actionLabel}
+                  onChange={(e) => setActionLabel(e.target.value)}
+                  maxLength={40}
+                  placeholder="Button label (e.g. View update)"
+                  className="h-9 text-xs rounded-lg bg-white border-zinc-200"
+                />
+                <Input
+                  value={actionUrl}
+                  onChange={(e) => setActionUrl(e.target.value)}
+                  placeholder="/my-workspace or https://..."
+                  className="h-9 text-xs rounded-lg bg-white border-zinc-200"
                 />
               </div>
-            )}
+              {ctaError && (
+                <p className="text-[11px] font-medium text-rose-600" role="alert">{ctaError}</p>
+              )}
+            </div>
+
+            {/* Target Audience Picker */}
+            <div className="space-y-3 rounded-2xl border border-black/[0.06] bg-zinc-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
+                    {targetMode === "all" ? <Megaphone className="h-4 w-4" /> : targetMode === "segment" ? <Users className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-zinc-900">Target Audience</p>
+                    <p className="text-[11px] text-zinc-500">
+                      {targetMode === "explicit"
+                        ? `${parsedUserIds.length} explicit recipient${parsedUserIds.length === 1 ? "" : "s"}`
+                        : previewCount.isFetching
+                          ? "Calculating eligible recipients…"
+                          : previewCount.data
+                            ? `${previewCount.data.eligible} eligible recipients (${previewCount.data.total} total)`
+                            : "Opted-out users are skipped automatically"}
+                    </p>
+                  </div>
+                </div>
+                <div className="inline-flex rounded-lg bg-zinc-200/70 p-0.5">
+                  {(["all", "segment", "explicit"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      disabled={submitting || (isTest && mode !== "explicit")}
+                      onClick={() => setTargetMode(mode)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors cursor-pointer disabled:opacity-40 ${
+                        targetMode === mode ? "bg-white text-zinc-900 shadow-2xs" : "text-zinc-600 hover:text-zinc-900"
+                      }`}
+                    >
+                      {mode === "all" ? "All users" : mode === "segment" ? "Segment" : "Specific"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {targetMode === "segment" && (
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <Select
+                    value={segmentType}
+                    onValueChange={(v) => {
+                      const next = v as "plan" | "role" | "organization";
+                      setSegmentType(next);
+                      if (next === "plan") setSegmentValue("pro");
+                      else if (next === "role") setSegmentValue("moderator");
+                      else setSegmentValue(orgs[0]?.id ?? "");
+                    }}
+                  >
+                    <SelectTrigger className="h-9 text-xs rounded-lg bg-white border-zinc-200">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-zinc-200">
+                      <SelectItem value="plan">By Plan</SelectItem>
+                      <SelectItem value="role">By Role</SelectItem>
+                      <SelectItem value="organization">By Organization</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  {segmentType === "plan" ? (
+                    <Select value={segmentValue} onValueChange={setSegmentValue}>
+                      <SelectTrigger className="h-9 text-xs rounded-lg bg-white border-zinc-200">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-zinc-200">
+                        <SelectItem value="free">Free</SelectItem>
+                        <SelectItem value="plus">Plus</SelectItem>
+                        <SelectItem value="pro">Pro</SelectItem>
+                        <SelectItem value="team">Team</SelectItem>
+                        <SelectItem value="enterprise">Enterprise</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : segmentType === "role" ? (
+                    <Select value={segmentValue} onValueChange={setSegmentValue}>
+                      <SelectTrigger className="h-9 text-xs rounded-lg bg-white border-zinc-200">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-zinc-200">
+                        <SelectItem value="moderator">Moderator</SelectItem>
+                        <SelectItem value="user">Standard User</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Select value={segmentValue} onValueChange={setSegmentValue}>
+                      <SelectTrigger className="h-9 text-xs rounded-lg bg-white border-zinc-200">
+                        <SelectValue placeholder="Select organization" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-zinc-200">
+                        {orgs.map((o) => (
+                          <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              )}
+
+              {targetMode === "explicit" && (
+                <div className="space-y-3 pt-1">
+                  <div className="flex gap-2">
+                    <Input
+                      value={lookupEmail}
+                      onChange={(e) => setLookupEmail(e.target.value)}
+                      placeholder="Search by Username, Email, or User ID…"
+                      className="h-9 text-xs rounded-lg bg-white border-zinc-200"
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void lookupUser())}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 text-xs cursor-pointer"
+                      onClick={() => void lookupUser()}
+                      disabled={lookingUp || !lookupEmail.trim()}
+                    >
+                      {lookingUp ? "Searching..." : "Lookup"}
+                    </Button>
+                  </div>
+
+                  {parsedUserIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {parsedUserIds.map((id) => (
+                        <span
+                          key={id}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700"
+                        >
+                          <span className="truncate max-w-[200px]">{resolvedLabels[id] || id}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeUserId(id)}
+                            aria-label={`Remove ${id}`}
+                            className="text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <Textarea
+                    value={userIdsText}
+                    onChange={(e) => setUserIdsText(e.target.value)}
+                    placeholder="Target user IDs or UUIDs (comma separated, max 500)"
+                    rows={2}
+                    className="text-xs font-mono rounded-lg bg-white border-zinc-200"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Optional Schedule */}
+            <div className="space-y-2.5 rounded-2xl border border-black/[0.06] bg-zinc-50/70 p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <CalendarClock className="h-4 w-4 text-zinc-500" />
+                  <div>
+                    <p className="text-xs font-bold text-zinc-900">Send later (schedule)</p>
+                    <p className="text-[11px] text-zinc-500">Timezone: {localTz} (stored as UTC, dispatched every 5m)</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={scheduleEnabled}
+                  disabled={isTest || submitting}
+                  onCheckedChange={setScheduleEnabled}
+                />
+              </div>
+              {scheduleEnabled && (
+                <div className="space-y-1.5 pt-1">
+                  <Input
+                    type="datetime-local"
+                    value={scheduledLocal}
+                    onChange={(e) => setScheduledLocal(e.target.value)}
+                    className="h-9 text-xs rounded-lg bg-white border-zinc-200"
+                  />
+                  {scheduleError && (
+                    <p className="text-[11px] font-medium text-rose-600" role="alert">{scheduleError}</p>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Test Mode Switch Card */}
             <div className="flex items-center justify-between rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4">
               <div className="space-y-0.5">
                 <p className="text-xs font-bold text-amber-800">Send in Test Mode</p>
-                <p className="text-[11px] text-zinc-600">Labelled “[TEST]” in client apps. Requires explicit user IDs.</p>
+                <p className="text-[11px] text-zinc-600">Labelled “[TEST]” in client apps. Requires specific users and immediate send.</p>
               </div>
               <Switch
                 checked={isTest}
                 disabled={submitting}
                 onCheckedChange={(checked) => {
                   setIsTest(checked);
-                  if (checked) setBroadcast(false);
+                  if (checked) {
+                    setTargetMode("explicit");
+                    setScheduleEnabled(false);
+                  }
                 }}
               />
             </div>
@@ -558,18 +842,25 @@ function ComposerModal({ onClose }: { onClose: () => void }) {
                   !canSend ||
                   !title.trim() ||
                   submitting ||
-                  (isTest && broadcast) ||
-                  (!broadcast && parsedUserIds.length === 0)
+                  Boolean(ctaError) ||
+                  Boolean(scheduleError) ||
+                  (isTest && (targetMode !== "explicit" || scheduleEnabled)) ||
+                  (targetMode === "explicit" && parsedUserIds.length === 0) ||
+                  (targetMode === "segment" && !targetFilter?.value)
                 }
               >
                 <Send className="h-4 w-4" />
                 {submitting
-                  ? "Delivering..."
-                  : isTest
-                    ? "Send Test Capsule"
-                    : broadcast
-                      ? "Broadcast to All Users"
-                      : `Deliver to ${parsedUserIds.length} User${parsedUserIds.length === 1 ? "" : "s"}`}
+                  ? "Submitting..."
+                  : scheduleEnabled
+                    ? "Schedule Announcement"
+                    : isTest
+                      ? "Send Test Capsule"
+                      : targetMode === "all"
+                        ? "Broadcast to All Users"
+                        : targetMode === "segment"
+                          ? `Send to ${previewCount.data?.eligible ?? "Segment"} Users`
+                          : `Deliver to ${parsedUserIds.length} User${parsedUserIds.length === 1 ? "" : "s"}`}
               </Button>
             </motion.div>
           </div>
@@ -680,6 +971,7 @@ function LegacyUserNotifications({ onCompose }: { onCompose: () => void }) {
   const canSend = hasRole(user, "admin");
   const { data, isLoading, error } = useUserNotificationOverview();
   const deleteNotification = useDeleteUserNotification();
+  const cancelNotification = useCancelUserNotification();
   const confirm = useConfirmDialog();
   const [search, setSearch] = useState("");
   const [scopeFilter, setScopeFilter] = useState<"all" | "broadcast" | "targeted" | "test">("all");
@@ -700,6 +992,21 @@ function LegacyUserNotifications({ onCompose }: { onCompose: () => void }) {
       );
     });
   }, [recent, search, scopeFilter]);
+
+  const handleCancelScheduled = async (id: string, title: string) => {
+    if (!canSend) return;
+    const ok = await confirm.confirm({
+      title: "Cancel scheduled announcement?",
+      description: `“${title}” has not been delivered yet and will not be sent to any user.`,
+      variant: "warning",
+      confirmText: "Cancel Schedule",
+    });
+    if (!ok) return;
+    cancelNotification.mutate(id, {
+      onSuccess: () => toast.success("Scheduled announcement cancelled"),
+      onError: (e) => toast.error(e instanceof Error ? e.message : "Cancel failed"),
+    });
+  };
 
   const handleDelete = async (id: string, title: string) => {
     if (!canSend) return;
@@ -895,13 +1202,38 @@ function LegacyUserNotifications({ onCompose }: { onCompose: () => void }) {
 
                       <td className="px-3 py-2.5 tabular-nums font-medium text-emerald-700 whitespace-nowrap">
                         {row.read_count.toLocaleString()}
+                        {typeof row.recipient_count === "number" ? (
+                          <span className="text-zinc-400 font-normal"> / {row.recipient_count.toLocaleString()}</span>
+                        ) : null}
                       </td>
 
                       <td className="px-3 py-2.5 text-zinc-500 tabular-nums whitespace-nowrap" title={row.created_by_email || undefined}>
-                        {formatRelativeTime(row.created_at)}
+                        {row.status === "scheduled" && row.scheduled_at ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                            Scheduled · {new Date(row.scheduled_at).toLocaleString()}
+                          </span>
+                        ) : row.status === "cancelled" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-600">
+                            Cancelled
+                          </span>
+                        ) : (
+                          formatRelativeTime(row.created_at)
+                        )}
                       </td>
 
                       <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        {row.status === "scheduled" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 rounded-lg hover:bg-amber-50 text-zinc-400 hover:text-amber-700 cursor-pointer mr-1"
+                            title="Cancel scheduled announcement"
+                            disabled={!canSend || cancelNotification.isPending}
+                            onClick={() => void handleCancelScheduled(row.id, row.title)}
+                          >
+                            <Ban className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"

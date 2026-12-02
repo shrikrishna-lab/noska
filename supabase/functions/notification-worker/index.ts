@@ -40,6 +40,8 @@ Deno.serve(async (request: Request) => {
     if (pushReady) webpush.setVapidDetails(subject!, publicKey!, privateKey!);
     const reminders = await db.rpc("notification_process_reminders", { p_limit: 100 });
     if (reminders.error) throw new Error("REMINDER_PROCESSING_FAILED");
+    const scheduledAnnouncements = await db.rpc("notification_process_scheduled_announcements", { p_limit: 50 });
+    if (scheduledAnnouncements.error) throw new Error("SCHEDULED_ANNOUNCEMENTS_FAILED");
     const claims = await db.rpc("notification_claim_deliveries", { p_limit: 30 });
     if (claims.error) throw new Error("DELIVERY_CLAIM_FAILED");
     let sent = 0;
@@ -135,7 +137,7 @@ Deno.serve(async (request: Request) => {
           const [subscription, notification] = await Promise.all([
             db.from("push_subscriptions").select("endpoint,p256dh,auth,disabled_at,expiration_time")
               .eq("id", delivery.subscription_id!).eq("user_id", delivery.user_id).maybeSingle(),
-            db.from("notifications").select("id,is_read,is_archived,priority")
+            db.from("notifications").select("id,is_read,is_archived,priority,title,body,message,action_url")
               .eq("id", delivery.notification_id).eq("user_id", delivery.user_id).maybeSingle(),
           ]);
           if (subscription.error || notification.error) throw new Error("DELIVERY_LOOKUP_FAILED");
@@ -150,14 +152,16 @@ Deno.serve(async (request: Request) => {
             await finish(false, "UNSUPPORTED_PUSH_ENDPOINT", true);
             return;
           }
+          const pushTitle = (n.title || "Noska").trim().slice(0, 140);
+          const pushBody = (n.body || n.message || "You have a new notification.").trim().slice(0, 240);
           await webpush.sendNotification({
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           }, JSON.stringify({
             notification_id: n.id,
-            title: "Noska",
-            body: "You have a new notification.",
-            url: "/my-workspace",
+            title: pushTitle,
+            body: pushBody,
+            url: n.action_url || "/my-workspace",
             tag: n.id,
           }), {
             TTL: 3600,
