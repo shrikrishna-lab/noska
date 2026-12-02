@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Mail, User as UserIcon, AtSign, Calendar, RefreshCcw, MessageSquare,
@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { RoleBadgePill } from "@/components/ui/RoleBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -213,12 +214,29 @@ function LocationCard({ profile }: { profile: { id: string; city?: string | null
   });
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setValues({
+      city: profile?.city ?? "",
+      state: profile?.state ?? "",
+      area: profile?.area ?? "",
+      country: profile?.country ?? "",
+      postal_code: profile?.postal_code ?? "",
+    });
+  }, [profile?.id, profile?.city, profile?.state, profile?.area, profile?.country, profile?.postal_code]);
+
   if (!profile) return null;
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      await update.mutateAsync({ id: profile.id, ...values });
+      await update.mutateAsync({
+        id: profile.id,
+        city: values.city.trim() || null,
+        state: values.state.trim() || null,
+        area: values.area.trim() || null,
+        country: values.country.trim() || null,
+        postal_code: values.postal_code.trim() || null,
+      });
       toast.success("Location updated");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to update location");
@@ -328,7 +346,8 @@ function AvatarManager({ profile, canManage }: { profile: { id: string; user_nam
   );
 }
 
-function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string | null; username?: string | null; email?: string | null; bio?: string | null; use_case?: string | null; workspace_name?: string | null; onboarding_complete?: boolean | null; role?: string | null } | null }) {  const update = useUpdateUserProfile();
+function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string | null; username?: string | null; email?: string | null; bio?: string | null; use_case?: string | null; workspace_name?: string | null; onboarding_complete?: boolean | null; role?: string | null } | null }) {
+  const update = useUpdateUserProfile();
   const [values, setValues] = useState({
     user_name: profile?.user_name ?? "",
     username: profile?.username ?? "",
@@ -340,6 +359,19 @@ function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string
   const [role, setRole] = useState<string | null>(profile?.role ?? null);
   const [onboarding, setOnboarding] = useState(!!profile?.onboarding_complete);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setValues({
+      user_name: profile?.user_name ?? "",
+      username: profile?.username ?? "",
+      email: profile?.email ?? "",
+      bio: profile?.bio ?? "",
+      use_case: profile?.use_case ?? "",
+      workspace_name: profile?.workspace_name ?? "",
+    });
+    setRole(profile?.role ?? null);
+    setOnboarding(!!profile?.onboarding_complete);
+  }, [profile?.id, profile?.user_name, profile?.username, profile?.email, profile?.bio, profile?.use_case, profile?.workspace_name, profile?.role, profile?.onboarding_complete]);
 
   if (!profile) return null;
 
@@ -416,7 +448,7 @@ function ProfileInfoCard({ profile }: { profile: { id: string; user_name: string
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label className="text-xs">User role</Label>
-            <Select value={role ?? ""} onValueChange={(v) => setRole(v === "__none__" ? null : v)}>
+            <Select value={role ?? "__none__"} onValueChange={(v) => setRole(v === "__none__" ? null : v)}>
               <SelectTrigger className="h-9"><SelectValue placeholder="—" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">— No custom role</SelectItem>
@@ -452,21 +484,9 @@ function RoleBadge({ profile, adminMatch }: { profile: { role?: string | null } 
   const customRole = profile?.role && profile.role !== "user" ? profile.role : null;
   return (
     <>
-      {match && (
-        <Badge className={`text-[10px] ${roleBadgeStyle(match.role)}`}>
-          <ShieldCheck className="mr-1 h-3 w-3" /> {adminRoleLabel(match.role)} · Admin
-        </Badge>
-      )}
-      {customRole && (
-        <Badge className={`text-[10px] ${roleBadgeStyle(customRole)}`}>
-          <Crown className="mr-1 h-3 w-3" /> {customRole}
-        </Badge>
-      )}
-      {!match && !customRole && (
-        <Badge className={`text-[10px] ${roleBadgeStyle("user")}`}>
-          <UserIcon className="mr-1 h-3 w-3" /> User
-        </Badge>
-      )}
+      {match && <RoleBadgePill role={match.role} labelOverride={`${adminRoleLabel(match.role)} · Admin`} />}
+      {customRole && <RoleBadgePill role={customRole} />}
+      {!match && !customRole && <RoleBadgePill role="user" />}
     </>
   );
 }
@@ -2524,7 +2544,9 @@ export function UserDetail() {
             });
           }
           showSuccess(`Banned user ${profile.user_name || profile.email}`);
-        } catch { showSuccess("Ban failed"); }
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Ban failed");
+        }
       },
     });
   };
@@ -2539,7 +2561,9 @@ export function UserDetail() {
           await deleteUser.mutateAsync(profile.id);
           showSuccess(`Deleted user data for ${profile.user_name || profile.email}`);
           navigate("/users");
-        } catch { showSuccess("Delete failed"); }
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Delete failed");
+        }
       },
     });
   };

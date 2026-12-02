@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { uid } from "../../utils/blockModel";
+import { PagesListSkeleton } from "../../components/ui/NoskaSkeletons";
 import {
   fetchAutomations, saveAutomation, deleteAutomationById, blankAutomation,
   AUTOMATION_TEMPLATES, type NoskaAutomation, type AutomationStep,
@@ -153,7 +154,7 @@ function MyAutomationsView({ automations, loading, latestRuns, onNew, onEdit, on
         </div>
       </div>
       {loading ? (
-        <div className="flex items-center gap-2 py-12 justify-center"><Loader2 size={16} className="animate-spin text-[var(--muted)]" /><span className="text-xs text-[var(--muted)]">Loading…</span></div>
+        <PagesListSkeleton rows={4} />
       ) : automations.length === 0 ? (
         <div className="text-center py-12 border border-dashed border-[var(--border)] rounded-xl">
           <Zap size={32} className="mx-auto text-[var(--muted)] mb-2" />

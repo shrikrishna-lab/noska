@@ -6,6 +6,7 @@ import { isDesktop } from "../../lib/desktop/platform";
 import { TEST_MODE } from "../../lib/envGuard";
 import { motion } from "framer-motion";
 import { Sparkles, LogOut, Clock, Mail, Calendar, ShieldAlert, RefreshCw } from "lucide-react";
+import { WorkspaceShellSkeleton } from "../ui/NoskaSkeletons";
 
 type GateStatus = "checking" | "approved" | "waiting" | "not_on_waitlist" | "expired" | "banned" | "suspended" | "error";
 
@@ -244,23 +245,7 @@ export function WaitlistGate({ children, enabled = true }: { children: React.Rea
   }, [clerkUser, refreshNonce, enabled]);
 
   if (status === "checking") {
-    return (
-      <div style={{
-        display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center',
-        background: 'linear-gradient(135deg, #f0f4f8 0%, #e8f0fe 50%, #f5f0ff 100%)',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
-      }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-          <div style={{
-            width: 36, height: 36, border: '3px solid #e2e8f0',
-            borderTopColor: '#7c3aed', borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite'
-          }} />
-          <p style={{ fontSize: 14, color: '#94a3b8', fontWeight: 500 }}>Checking access...</p>
-        </div>
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    );
+    return <WorkspaceShellSkeleton fullScreen />;
   }
 
   if (status === "approved") return <>{children}</>;

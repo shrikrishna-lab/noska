@@ -12,61 +12,89 @@ export function normalizeBrandKey(id?: string, name?: string): string {
   const raw = `${id || ""} ${name || ""}`.toLowerCase().trim();
   if (!raw) return "custom-mcp";
 
-  // Google ecosystem
-  if (raw.includes("gmail") || raw.includes("mail") || raw.includes("inbox")) return "gmail";
-  if (raw.includes("calendar") || raw.includes("gcal") || raw.includes("m365_calendar") || raw.includes("event")) return "googlecalendar";
-  if (raw.includes("sheets") || raw.includes("spreadsheet") || raw.includes("gsheet")) return "googlesheets";
-  if (raw.includes("docs") || raw.includes("gdoc") || raw.includes("document")) return "googledocs";
-  if (raw.includes("drive") || raw.includes("gdrive")) return "googledrive";
-  if (raw.includes("google") || raw.includes("workspace") || raw.includes("gsuite")) return "google";
+  // Pass 1: Explicit brand names (prevents generic nouns like "channel", "issue", "page", "task", "mailbox" from hijacking another vendor's pill)
+  if (raw.includes("gmail")) return "gmail";
+  if (raw.includes("googlecalendar") || raw.includes("google-calendar") || raw.includes("google calendar") || raw.includes("gcal") || raw.includes("m365_calendar")) return "googlecalendar";
+  if (raw.includes("googlesheets") || raw.includes("google-sheets") || raw.includes("google sheets") || raw.includes("gsheet")) return "googlesheets";
+  if (raw.includes("googledocs") || raw.includes("google-docs") || raw.includes("google docs") || raw.includes("gdoc")) return "googledocs";
+  if (raw.includes("googledrive") || raw.includes("google-drive") || raw.includes("google drive") || raw.includes("gdrive")) return "googledrive";
 
-  // Microsoft ecosystem
-  if (raw.includes("outlook") || raw.includes("mailbox")) return "outlook";
+  if (raw.includes("outlook")) return "outlook";
   if (raw.includes("onedrive") || raw.includes("one-drive")) return "onedrive";
   if (raw.includes("sharepoint") || raw.includes("share-point")) return "sharepoint";
   if (raw.includes("teams")) return "teams";
-  if (raw.includes("microsoft") || raw.includes("m365") || raw.includes("office")) return "microsoft";
 
-  // Atlassian ecosystem
   if (raw.includes("jira")) return "jira";
   if (raw.includes("confluence")) return "confluence";
   if (raw.includes("trello")) return "trello";
   if (raw.includes("bitbucket")) return "bitbucket";
   if (raw.includes("atlassian")) return "atlassian";
 
-  // Dev & Cloud
-  if (raw.includes("github") || raw.includes("repo") || raw.includes("pull_request") || raw.includes("pull request") || raw.includes("branch") || raw.includes("action")) return "github";
+  if (raw.includes("github")) return "github";
   if (raw.includes("gitlab")) return "gitlab";
-  if (raw.includes("vercel") || raw.includes("deployment")) return "vercel";
-  if (raw.includes("supabase") || raw.includes("database") || raw.includes("postgres") || raw.includes("sql")) return "supabase";
-  if (raw.includes("cloudflare") || raw.includes("worker") || raw.includes("dns")) return "cloudflare";
-  if (raw.includes("posthog") || raw.includes("analytics") || raw.includes("flag")) return "posthog";
-  if (raw.includes("sentry") || raw.includes("error") || raw.includes("issue")) return "sentry";
+  if (raw.includes("vercel")) return "vercel";
+  if (raw.includes("supabase")) return "supabase";
+  if (raw.includes("cloudflare")) return "cloudflare";
+  if (raw.includes("posthog")) return "posthog";
+  if (raw.includes("sentry")) return "sentry";
 
-  // Communication & Productivity
-  if (raw.includes("slack") || raw.includes("channel")) return "slack";
   if (raw.includes("discord") || raw.includes("guild")) return "discord";
-  if (raw.includes("zoom") || raw.includes("meeting")) return "zoom";
-  if (raw.includes("notion") || raw.includes("page")) return "notion";
-  if (raw.includes("linear") || raw.includes("cycle")) return "linear";
-  if (raw.includes("clickup") || raw.includes("space")) return "clickup";
-  if (raw.includes("asana") || raw.includes("portfolio") || raw.includes("task")) return "asana";
-  if (raw.includes("figma") || raw.includes("figjam") || raw.includes("design") || raw.includes("token")) return "figma";
+  if (raw.includes("slack")) return "slack";
+  if (raw.includes("zoom")) return "zoom";
+  if (raw.includes("notion")) return "notion";
+  if (raw.includes("linear")) return "linear";
+  if (raw.includes("clickup")) return "clickup";
+  if (raw.includes("asana")) return "asana";
+  if (raw.includes("figma") || raw.includes("figjam")) return "figma";
   if (raw.includes("dropbox")) return "dropbox";
-  if (raw.includes("box") || raw.includes("enterprise file")) return "box";
-  if (raw.includes("airtable") || raw.includes("base")) return "airtable";
-  if (raw.includes("hubspot") || raw.includes("crm") || raw.includes("contact") || raw.includes("deal")) return "hubspot";
-  if (raw.includes("salesforce") || raw.includes("sales_cloud") || raw.includes("lead")) return "salesforce";
-  if (raw.includes("intercom") || raw.includes("conversation")) return "intercom";
-  if (raw.includes("zendesk") || raw.includes("ticket")) return "zendesk";
-  if (raw.includes("stripe") || raw.includes("billing") || raw.includes("payment") || raw.includes("invoice")) return "stripe";
-  if (raw.includes("shopify") || raw.includes("store") || raw.includes("order") || raw.includes("product")) return "shopify";
-  if (raw.includes("zapier") || raw.includes("zap") || raw.includes("nla")) return "zapier";
-  if (raw.includes("make") || raw.includes("integromat") || raw.includes("scenario")) return "make";
-  if (raw.includes("n8n") || raw.includes("workflow")) return "n8n";
+  if (/\bbox\b/.test(raw) || raw.includes("enterprise file")) return "box";
+  if (raw.includes("airtable")) return "airtable";
+  if (raw.includes("hubspot")) return "hubspot";
+  if (raw.includes("salesforce") || raw.includes("sales_cloud")) return "salesforce";
+  if (raw.includes("intercom")) return "intercom";
+  if (raw.includes("zendesk")) return "zendesk";
+  if (raw.includes("stripe")) return "stripe";
+  if (raw.includes("shopify")) return "shopify";
+  if (raw.includes("zapier")) return "zapier";
+  if (/\bmake\b/.test(raw) || raw.includes("integromat")) return "make";
+  if (raw.includes("n8n")) return "n8n";
   if (raw.includes("higgsfield")) return "higgsfield";
 
-  if (raw.includes("mcp") || raw.includes("custom") || raw.includes("plug") || raw.includes("tool")) return "custom-mcp";
+  if (raw.includes("google") || raw.includes("gsuite")) return "google";
+  if (raw.includes("microsoft") || raw.includes("m365") || raw.includes("office")) return "microsoft";
+  if (raw.includes("custom-mcp") || raw.includes("custom mcp") || raw.includes("mcp")) return "custom-mcp";
+
+  // Pass 2: Generic capability / resource nouns
+  if (raw.includes("mailbox")) return "outlook";
+  if (raw.includes("mail") || raw.includes("inbox")) return "gmail";
+  if (raw.includes("calendar") || raw.includes("event")) return "googlecalendar";
+  if (raw.includes("spreadsheet")) return "googlesheets";
+  if (raw.includes("document")) return "googledocs";
+  if (raw.includes("workspace")) return "google";
+  if (raw.includes("repo") || raw.includes("pull_request") || raw.includes("pull request") || raw.includes("branch") || raw.includes("action")) return "github";
+  if (raw.includes("deployment")) return "vercel";
+  if (raw.includes("database") || raw.includes("postgres") || raw.includes("sql")) return "supabase";
+  if (raw.includes("worker") || raw.includes("dns")) return "cloudflare";
+  if (raw.includes("analytics") || raw.includes("flag")) return "posthog";
+  if (raw.includes("error") || raw.includes("issue")) return "sentry";
+  if (raw.includes("channel")) return "slack";
+  if (raw.includes("meeting")) return "zoom";
+  if (raw.includes("page")) return "notion";
+  if (raw.includes("cycle")) return "linear";
+  if (raw.includes("space")) return "clickup";
+  if (raw.includes("portfolio") || raw.includes("task")) return "asana";
+  if (raw.includes("design") || raw.includes("token")) return "figma";
+  if (raw.includes("base")) return "airtable";
+  if (raw.includes("crm") || raw.includes("contact") || raw.includes("deal")) return "hubspot";
+  if (raw.includes("lead")) return "salesforce";
+  if (raw.includes("conversation")) return "intercom";
+  if (raw.includes("ticket")) return "zendesk";
+  if (raw.includes("billing") || raw.includes("payment") || raw.includes("invoice")) return "stripe";
+  if (raw.includes("store") || raw.includes("order") || raw.includes("product")) return "shopify";
+  if (raw.includes("zap") || raw.includes("nla")) return "zapier";
+  if (raw.includes("scenario")) return "make";
+  if (raw.includes("workflow")) return "n8n";
+  if (raw.includes("custom") || raw.includes("plug") || raw.includes("tool")) return "custom-mcp";
 
   // Default fallback matching
   return raw.replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-");
@@ -110,51 +138,27 @@ export function BrandIcon({
 
     case "gmail":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Gmail"} className={className}>
-          <path d="M22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6z" fill="#F2F2F2" />
-          <path d="M22 6l-10 7L2 6v12h3V9.5l7 5 7-5V18h3V6z" fill="#EA4335" />
-          <path d="M2 6l10 7 10-7h-2.5L12 11 4.5 6H2z" fill="#DB4437" />
-          <path d="M19 18h3V6l-3 2.1v9.9z" fill="#C5221F" />
-          <path d="M2 6v12h3V8.1L2 6z" fill="#C5221F" />
-        </svg>
+        <svg viewBox="0 0 512 512" role="img" aria-label={name || "Gmail"} className={className}><path d="M34.9 448h81.5V250.2L0 163v250.2C0 432.5 15.7 448 34.9 448" style={{ fill: "#4285f4" }}/><path d="M395.6 448h81.5c19.3 0 34.9-15.7 34.9-34.9V163l-116.4 87.3" style={{ fill: "#34a853" }}/><path d="M395.6 99v151.3L512 163v-46.5c0-43.2-49.3-67.8-83.8-41.9" style={{ fill: "#fbbc04" }}/><path d="M116.4 250.2V99L256 203.7 395.6 99v151.3L256 355" style={{ fill: "#ea4335" }}/><path d="M0 116.4V163l116.4 87.3V99L83.8 74.5C49.2 48.6 0 73.2 0 116.4" style={{ fill: "#c5221f" }}/></svg>
       );
 
     case "googledrive":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Google Drive"} className={className}>
-          <path d="M7.7 2h8.6l5.7 9.8h-8.6z" fill="#FFBA00" />
-          <path d="M13.4 11.8l5.7 9.8H10.5L4.8 11.8z" fill="#00AC47" />
-          <path d="M2 21.6l5.7-9.8h8.6L10.6 21.6z" fill="#2684FF" />
-        </svg>
+        <svg viewBox="0 0 512 512" role="img" aria-label={name || "Google Drive"} className={className}><path d="m38.7 419.3 22.6 39c4.7 8.2 11.4 14.7 19.4 19.4l80.6-139.6H0c0 9.1 2.3 18.2 7 26.4z" style={{ fill: "#0066da" }}/><path d="M256 173.9 175.4 34.3c-7.9 4.7-14.7 11.1-19.4 19.4L7 311.7c-4.6 8-7 17.1-7 26.4h161.3z" style={{ fill: "#00ac47" }}/><path d="M431.4 477.7c7.9-4.7 14.7-11.1 19.4-19.4l9.4-16.1 44.9-77.7c4.7-8.2 7-17.3 7-26.4H350.7l34.3 67.4z" style={{ fill: "#ea4335" }}/><path d="m256 173.9 80.6-139.6c-7.9-4.7-17-7-26.4-7H201.8c-9.4 0-18.5 2.6-26.4 7z" style={{ fill: "#00832d" }}/><path d="M350.7 338.1H161.3L80.6 477.7c7.9 4.7 17 7 26.4 7h298c9.4 0 18.5-2.6 26.4-7z" style={{ fill: "#2684fc" }}/><path d="M430.5 182.7 356 53.7c-4.7-8.2-11.4-14.7-19.4-19.4L256 173.9l94.7 164.2h161c0-9.1-2.3-18.2-7-26.4z" style={{ fill: "#ffba00" }}/></svg>
       );
 
     case "googlecalendar":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Google Calendar"} className={className}>
-          <rect x="2.5" y="3.5" width="19" height="17.5" rx="3.5" fill="#FFFFFF" stroke="#4285F4" strokeWidth="1.8" />
-          <path d="M2.5 5.5a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2V8.5h-19V5.5z" fill="#4285F4" />
-          <text x="12" y="17" textAnchor="middle" fill="#1A73E8" fontSize="9.5" fontWeight="bold" fontFamily="system-ui, -apple-system, sans-serif">31</text>
-          <path d="M7 2v3M17 2v3" stroke="#4285F4" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <svg viewBox="0 0 512 512" role="img" aria-label={name || "Google Calendar"} className={className}><path d="M387 117.5 265.7 104l-148.2 13.5L104 252.2 117.5 387l134.7 16.8L387 387l13.5-138.1z" style={{ fill: "#fff" }} transform="translate(3.75 3.75)"/><path d="M176.55 330.35c-10.1-6.8-17-16.7-20.9-29.9l23.4-9.6c2.1 8.1 5.8 14.3 11.1 18.8 5.3 4.4 11.7 6.6 19.1 6.6 7.6 0 14.2-2.3 19.7-7s8.3-10.6 8.3-17.8q0-10.95-8.7-18c-5.8-4.6-13.1-7-21.8-7h-13.5v-23.1h12.1c7.5 0 13.8-2 18.9-6.1 5.1-4 7.7-9.6 7.7-16.6q0-9.45-6.9-15c-4.6-3.7-10.4-5.6-17.4-5.6-6.9 0-12.3 1.8-16.4 5.5-4 3.7-7 8.2-8.8 13.5l-23.1-9.6c3.1-8.7 8.7-16.4 16.9-23 8.3-6.6 18.8-10 31.6-10 9.5 0 18 1.8 25.5 5.5s13.5 8.8 17.8 15.2c4.3 6.5 6.4 13.8 6.4 21.9 0 8.3-2 15.2-6 21q-6 8.55-14.7 13.2v1.4c7.6 3.2 13.9 8.1 18.8 14.7s7.3 14.4 7.3 23.6-2.3 17.3-7 24.5c-4.6 7.2-11.1 12.8-19.2 16.9-8.2 4.1-17.4 6.2-27.6 6.2-11.6 0-22.5-3.4-32.6-10.2m143.4-116-25.5 18.6-12.8-19.5 46-33.2h17.7v156.7h-25.3v-122.6z" style={{ fill: "#1a73e8" }}/><path d="M387 508.2 508.2 387l-60.6-27-60.6 27-27 60.6z" style={{ fill: "#ea4335" }} transform="translate(3.75 3.75)"/><path d="m90.6 447.6 26.9 60.6H387V387H117.5z" style={{ fill: "#34a853" }} transform="translate(3.75 3.75)"/><path d="M36.7-3.8C14.3-3.8-3.8 14.3-3.8 36.7V387l60.6 26.9 60.6-26.9V117.5H387l26.9-60.6L387-3.8z" style={{ fill: "#4285f4" }} transform="translate(3.75 3.75)"/><path d="M-3.8 387v80.8c0 22.3 18.1 40.4 40.4 40.4h80.8V387z" style={{ fill: "#188038" }} transform="translate(3.75 3.75)"/><path d="M387 117.5V387h121.3V117.5l-60.6-26.9z" style={{ fill: "#fbbc04" }} transform="translate(3.75 3.75)"/><path d="M508.2 117.5V36.7c0-22.3-18.1-40.4-40.4-40.4H387v121.3h121.2z" style={{ fill: "#1967d2" }} transform="translate(3.75 3.75)"/></svg>
       );
 
     case "googledocs":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Google Docs"} className={className}>
-          <path d="M14.5 2H5.5A2.5 2.5 0 0 0 3 4.5v15A2.5 2.5 0 0 0 5.5 22h13a2.5 2.5 0 0 0 2.5-2.5V8L14.5 2z" fill="#4285F4" />
-          <path d="M14 2v6h6.5" fill="#A1C2FA" />
-          <path d="M7 12h10M7 15.5h10M7 19h6.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
+        <svg viewBox="0 0 47 65" role="img" aria-label={name || "Google Docs"} className={className}><defs><path id="bi_google_docs_a" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/><path id="bi_google_docs_c" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/><path id="bi_google_docs_f" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/><path id="bi_google_docs_h" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/><path id="bi_google_docs_j" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/><path id="bi_google_docs_l" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/><path id="bi_google_docs_n" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/><radialGradient id="bi_google_docs_p" cx="3.168%" cy="2.717%" r="161.249%" fx="3.168%" fy="2.717%" gradientTransform="matrix(1 0 0 .72308 0 .008)"><stop offset="0%" stopColor="#FFF" stopOpacity=".1"/><stop offset="100%" stopColor="#FFF" stopOpacity="0"/></radialGradient><linearGradient id="bi_google_docs_d" x1="50.005%" x2="50.005%" y1="8.586%" y2="100.014%"><stop offset="0%" stopColor="#1A237E" stopOpacity=".2"/><stop offset="100%" stopColor="#1A237E" stopOpacity=".02"/></linearGradient></defs><g fill="none" fillRule="evenodd"><mask id="bi_google_docs_b" fill="#fff"><use href="#bi_google_docs_a"/></mask><path fill="#4285F4" fillRule="nonzero" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84L36.719 10.34z" mask="url(#bi_google_docs_b)"/><mask id="bi_google_docs_e" fill="#fff"><use href="#bi_google_docs_c"/></mask><path fill="url(#bi_google_docs_d)" fillRule="nonzero" d="M30.664 16.431 47 32.858V17.727z" mask="url(#bi_google_docs_e)"/><mask id="bi_google_docs_g" fill="#fff"><use href="#bi_google_docs_f"/></mask><path fill="#F1F1F1" fillRule="nonzero" d="M11.75 47.273h23.5v-2.955h-23.5zm0 5.909h17.625v-2.955H11.75zm0-20.682v2.955h23.5V32.5zm0 8.864h23.5v-2.955h-23.5z" mask="url(#bi_google_docs_g)"/><mask id="bi_google_docs_i" fill="#fff"><use href="#bi_google_docs_h"/></mask><g mask="url(#bi_google_docs_i)"><path fill="#A1C2FA" fillRule="nonzero" d="M29.375 0v13.295c0 2.449 1.972 4.432 4.406 4.432H47z"/></g><mask id="bi_google_docs_k" fill="#fff"><use href="#bi_google_docs_j"/></mask><path fill="#FFF" fillOpacity=".2" fillRule="nonzero" d="M4.406 0C1.983 0 0 1.994 0 4.432v.37C0 2.363 1.983.368 4.406.368h24.969V0z" mask="url(#bi_google_docs_k)"/><mask id="bi_google_docs_m" fill="#fff"><use href="#bi_google_docs_l"/></mask><path fill="#1A237E" fillOpacity=".2" fillRule="nonzero" d="M42.594 64.63H4.406C1.983 64.63 0 62.637 0 60.2v.37C0 63.005 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-.37c0 2.438-1.983 4.433-4.406 4.433" mask="url(#bi_google_docs_m)"/><mask id="bi_google_docs_o" fill="#fff"><use href="#bi_google_docs_n"/></mask><path fill="#1A237E" fillOpacity=".1" fillRule="nonzero" d="M33.781 17.727c-2.434 0-4.406-1.983-4.406-4.432v.37c0 2.448 1.972 4.432 4.406 4.432H47v-.37z" mask="url(#bi_google_docs_o)"/><path fill="url(#bi_google_docs_p)" fillRule="nonzero" d="M29.375 0H4.406C1.983 0 0 1.994 0 4.432v56.136C0 63.006 1.983 65 4.406 65h38.188C45.017 65 47 63.006 47 60.568v-42.84z"/></g></svg>
       );
 
     case "googlesheets":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Google Sheets"} className={className}>
-          <path d="M14.5 2H5.5A2.5 2.5 0 0 0 3 4.5v15A2.5 2.5 0 0 0 5.5 22h13a2.5 2.5 0 0 0 2.5-2.5V8L14.5 2z" fill="#0F9D58" />
-          <path d="M14 2v6h6.5" fill="#87CEAC" />
-          <rect x="6.5" y="11" width="11" height="8.5" rx="0.5" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
-          <path d="M6.5 15.2h11M12 11v8.5" stroke="#FFFFFF" strokeWidth="1.4" />
-        </svg>
+        <svg viewBox="0 0 49 67" role="img" aria-label={name || "Google Sheets"} className={className}><defs><path id="bi_google_sheets_a" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z"/><path id="bi_google_sheets_c" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z"/><path id="bi_google_sheets_e" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z"/><path id="bi_google_sheets_h" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z"/><path id="bi_google_sheets_j" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z"/><path id="bi_google_sheets_l" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z"/><path id="bi_google_sheets_n" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z"/><radialGradient id="bi_google_sheets_p" cx="3.168%" cy="2.717%" r="161.249%" fx="3.168%" fy="2.717%" gradientTransform="matrix(1 0 0 .72727 0 .007)"><stop offset="0%" stopColor="#FFF" stopOpacity=".1"/><stop offset="100%" stopColor="#FFF" stopOpacity="0"/></radialGradient><linearGradient id="bi_google_sheets_f" x1="50.005%" x2="50.005%" y1="8.586%" y2="100.014%"><stop offset="0%" stopColor="#263238" stopOpacity=".2"/><stop offset="100%" stopColor="#263238" stopOpacity=".02"/></linearGradient></defs><g fill="none" fillRule="evenodd"><g transform="translate(.833 .958)"><mask id="bi_google_sheets_b" fill="#fff"><use href="#bi_google_sheets_a"/></mask><path fill="#0F9D58" fillRule="nonzero" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75L36.98 10.354z" mask="url(#bi_google_sheets_b)"/></g><g transform="translate(.833 .958)"><mask id="bi_google_sheets_d" fill="#fff"><use href="#bi_google_sheets_c"/></mask><path fill="#F1F1F1" fillRule="nonzero" d="M11.833 31.802V53.25H35.5V31.802zm10.355 18.49h-7.396v-3.698h7.396zm0-5.917h-7.396v-3.698h7.396zm0-5.917h-7.396V34.76h7.396zm10.354 11.834h-7.396v-3.698h7.396zm0-5.917h-7.396v-3.698h7.396zm0-5.917h-7.396V34.76h7.396z" mask="url(#bi_google_sheets_d)"/></g><g transform="translate(.833 .958)"><mask id="bi_google_sheets_g" fill="#fff"><use href="#bi_google_sheets_e"/></mask><path fill="url(#bi_google_sheets_f)" fillRule="nonzero" d="M30.881 16.452 47.333 32.9V17.75z" mask="url(#bi_google_sheets_g)"/></g><g transform="translate(.833 .958)"><mask id="bi_google_sheets_i" fill="#fff"><use href="#bi_google_sheets_h"/></mask><g mask="url(#bi_google_sheets_i)"><path fill="#87CEAC" fillRule="nonzero" d="M29.583 0v13.313a4.436 4.436 0 0 0 4.438 4.437h13.312z"/></g></g><g transform="translate(.833 .958)"><mask id="bi_google_sheets_k" fill="#fff"><use href="#bi_google_sheets_j"/></mask><path fill="#FFF" fillOpacity=".2" fillRule="nonzero" d="M4.438 0A4.45 4.45 0 0 0 0 4.438v.37A4.45 4.45 0 0 1 4.438.37h25.145V0z" mask="url(#bi_google_sheets_k)"/></g><g transform="translate(.833 .958)"><mask id="bi_google_sheets_m" fill="#fff"><use href="#bi_google_sheets_l"/></mask><path fill="#263238" fillOpacity=".2" fillRule="nonzero" d="M42.896 64.714H4.438A4.45 4.45 0 0 1 0 60.276v.37a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437v-.37a4.45 4.45 0 0 1-4.437 4.438" mask="url(#bi_google_sheets_m)"/></g><g transform="translate(.833 .958)"><mask id="bi_google_sheets_o" fill="#fff"><use href="#bi_google_sheets_n"/></mask><path fill="#263238" fillOpacity=".1" fillRule="nonzero" d="M34.02 17.75a4.436 4.436 0 0 1-4.437-4.437v.37a4.436 4.436 0 0 0 4.438 4.437h13.312v-.37z" mask="url(#bi_google_sheets_o)"/></g><path fill="url(#bi_google_sheets_p)" fillRule="nonzero" d="M29.583 0H4.438A4.45 4.45 0 0 0 0 4.438v56.208a4.45 4.45 0 0 0 4.438 4.437h38.458a4.45 4.45 0 0 0 4.437-4.437V17.75z" transform="translate(.833 .958)"/></g></svg>
       );
 
     // ── Microsoft ──
@@ -170,42 +174,143 @@ export function BrandIcon({
 
     case "outlook":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Outlook"} className={className}>
-          <path d="M22 6.5A2.5 2.5 0 0 0 19.5 4H8.5A2.5 2.5 0 0 0 6 6.5v11A2.5 2.5 0 0 0 8.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-11z" fill="#0078D4" />
-          <path d="M6 7l8 5.5L22 7" stroke="#FFFFFF" strokeWidth="1.5" fill="none" />
-          <rect x="2" y="6.5" width="10" height="11" rx="2" fill="#106EBE" />
-          <circle cx="7" cy="12" r="2.8" stroke="#FFFFFF" strokeWidth="1.6" fill="none" />
-        </svg>
+        <svg viewBox="60 90.4 570.02 539.67" role="img" aria-label={name || "Outlook"} className={className}><defs>
+<linearGradient id="bi_outlook_linear0" gradientUnits="userSpaceOnUse" x1="9.98908" y1="22.364901" x2="30.932199" y2="9.37495" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0" style={{ stopColor: "rgb(12.54902%,65.490196%,98.039216%)", stopOpacity: "1" }}/>
+<stop offset="0.4" style={{ stopColor: "rgb(23.137255%,83.529412%,100%)", stopOpacity: "1" }}/>
+<stop offset="1" style={{ stopColor: "rgb(76.862745%,69.019608%,100%)", stopOpacity: "1" }}/>
+</linearGradient>
+<linearGradient id="bi_outlook_linear1" gradientUnits="userSpaceOnUse" x1="17.197201" y1="26.7945" x2="28.856199" y2="8.12575" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0" style={{ stopColor: "rgb(8.627451%,35.294118%,85.098039%)", stopOpacity: "1" }}/>
+<stop offset="0.5008" style={{ stopColor: "rgb(9.411765%,50.196078%,89.803922%)", stopOpacity: "1" }}/>
+<stop offset="1" style={{ stopColor: "rgb(52.156863%,52.941176%,100%)", stopOpacity: "1" }}/>
+</linearGradient>
+<linearGradient id="bi_outlook_linear2" gradientUnits="userSpaceOnUse" x1="25.7005" y1="27.048401" x2="12.7563" y2="16.501301" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0.236946" style={{ stopColor: "rgb(26.666667%,54.117647%,100%)", stopOpacity: "0" }}/>
+<stop offset="0.792113" style={{ stopColor: "rgb(0%,19.607843%,69.411765%)", stopOpacity: "0.2" }}/>
+</linearGradient>
+<linearGradient id="bi_outlook_linear3" gradientUnits="userSpaceOnUse" x1="24.0534" y1="31.1099" x2="44.509998" y2="18.0177" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0" style={{ stopColor: "rgb(10.196078%,26.27451%,65.098039%)", stopOpacity: "1" }}/>
+<stop offset="0.492267" style={{ stopColor: "rgb(12.54902%,32.156863%,79.607843%)", stopOpacity: "1" }}/>
+<stop offset="1" style={{ stopColor: "rgb(37.254902%,12.54902%,79.607843%)", stopOpacity: "1" }}/>
+</linearGradient>
+<linearGradient id="bi_outlook_linear4" gradientUnits="userSpaceOnUse" x1="29.8281" y1="30.327299" x2="17.397499" y2="19.570801" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0" style={{ stopColor: "rgb(0%,27.058824%,72.54902%)", stopOpacity: "0" }}/>
+<stop offset="0.669859" style={{ stopColor: "rgb(5.098039%,12.156863%,41.176471%)", stopOpacity: "0.2" }}/>
+</linearGradient>
+<radialGradient id="bi_outlook_radial0" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(0.000000000000024802,-405.040512,438.393002,0.000000000000026844,360.027008,102.268202)">
+<stop offset="0.568182" style={{ stopColor: "rgb(15.294118%,37.254902%,94.117647%)", stopOpacity: "0" }}/>
+<stop offset="0.992424" style={{ stopColor: "rgb(0%,12.941176%,46.666667%)", stopOpacity: "1" }}/>
+</radialGradient>
+<linearGradient id="bi_outlook_linear5" gradientUnits="userSpaceOnUse" x1="41.998001" y1="29.9431" x2="23.8517" y2="29.9431" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0" style={{ stopColor: "rgb(30.196078%,76.862745%,100%)", stopOpacity: "1" }}/>
+<stop offset="0.196145" style={{ stopColor: "rgb(5.882353%,68.627451%,100%)", stopOpacity: "1" }}/>
+</linearGradient>
+<radialGradient id="bi_outlook_radial1" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(122.73959,-122.73959,122.73959,122.73959,421.392002,568.675518)">
+<stop offset="0.259477" style={{ stopColor: "rgb(0%,37.647059%,81.960784%)", stopOpacity: "0.4" }}/>
+<stop offset="0.908166" style={{ stopColor: "rgb(1.176471%,51.372549%,94.509804%)", stopOpacity: "0" }}/>
+</radialGradient>
+<radialGradient id="bi_outlook_radial2" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(357.407022,-468.445926,423.594568,323.187085,159.471002,697.080002)">
+<stop offset="0.732317" style={{ stopColor: "rgb(95.686275%,65.490196%,96.862745%)", stopOpacity: "0" }}/>
+<stop offset="1" style={{ stopColor: "rgb(95.686275%,65.490196%,96.862745%)", stopOpacity: "0.501961" }}/>
+</radialGradient>
+<radialGradient id="bi_outlook_radial3" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(-170.860868,259.725406,-674.018133,-443.404152,278.562012,412.978506)">
+<stop offset="0" style={{ stopColor: "rgb(28.627451%,87.058824%,100%)", stopOpacity: "1" }}/>
+<stop offset="0.724349" style={{ stopColor: "rgb(16.078431%,76.470588%,100%)", stopOpacity: "1" }}/>
+</radialGradient>
+<linearGradient id="bi_outlook_linear6" gradientUnits="userSpaceOnUse" x1="3.45756" y1="37.872299" x2="20.9291" y2="37.859699" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0.205882" style={{ stopColor: "rgb(42.352941%,87.843137%,100%)", stopOpacity: "1" }}/>
+<stop offset="0.535" style={{ stopColor: "rgb(31.372549%,83.529412%,100%)", stopOpacity: "0" }}/>
+</linearGradient>
+<radialGradient id="bi_outlook_radial4" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(215.76719,230.769125,-230.769125,215.76719,59.143649,354.231005)">
+<stop offset="0.038877" style={{ stopColor: "rgb(0%,56.862745%,100%)", stopOpacity: "1" }}/>
+<stop offset="0.919119" style={{ stopColor: "rgb(9.411765%,23.921569%,67.843137%)", stopOpacity: "1" }}/>
+</radialGradient>
+<radialGradient id="bi_outlook_radial5" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(0.000000000000010287,167.999997,-193.782005,0.000000000000011866,180,491.158504)">
+<stop offset="0.557796" style={{ stopColor: "rgb(5.882353%,64.705882%,96.862745%)", stopOpacity: "0" }}/>
+<stop offset="1" style={{ stopColor: "rgb(45.490196%,77.647059%,100%)", stopOpacity: "0.501961" }}/>
+</radialGradient>
+</defs>
+<g id="bi_outlook_surface1">
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_linear0)" }} d="M 463.984375 140.144531 L 119.636719 358.414062 L 90.023438 311.695312 L 90.023438 271.4375 C 90.023438 256.78125 97.445312 243.121094 109.742188 235.144531 L 309.910156 105.257812 C 340.40625 85.46875 379.6875 85.464844 410.1875 105.25 Z M 463.984375 140.144531 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_linear1)" }} d="M 407.101562 103.339844 C 408.136719 103.953125 409.164062 104.59375 410.183594 105.253906 L 566.398438 206.585938 L 179.0625 452.105469 L 119.625 358.335938 L 403.894531 177.800781 C 430.820312 160.699219 432 122.230469 407.101562 103.339844 Z M 407.101562 103.339844 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_linear2)" }} d="M 407.101562 103.339844 C 408.136719 103.953125 409.164062 104.59375 410.183594 105.253906 L 566.398438 206.585938 L 179.0625 452.105469 L 119.625 358.335938 L 403.894531 177.800781 C 430.820312 160.699219 432 122.230469 407.101562 103.339844 Z M 407.101562 103.339844 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_linear3)" }} d="M 333.601562 498.988281 L 179.066406 452.109375 L 507.628906 243.835938 C 535.300781 226.296875 535.230469 185.898438 507.496094 168.457031 L 506.015625 167.527344 L 510.277344 170.175781 L 610.273438 235.042969 C 622.574219 243.019531 629.996094 256.683594 629.996094 271.34375 L 629.996094 310.304688 Z M 333.601562 498.988281 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_linear4)" }} d="M 333.601562 498.988281 L 179.066406 452.109375 L 507.628906 243.835938 C 535.300781 226.296875 535.230469 185.898438 507.496094 168.457031 L 506.015625 167.527344 L 510.277344 170.175781 L 610.273438 235.042969 C 622.574219 243.019531 629.996094 256.683594 629.996094 271.34375 L 629.996094 310.304688 Z M 333.601562 498.988281 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_radial0)" }} d="M 410.1875 105.25 C 379.6875 85.464844 340.40625 85.46875 309.90625 105.257812 L 109.742188 235.144531 C 97.445312 243.121094 90.023438 256.78125 90.023438 271.4375 L 90.023438 273.40625 C 90.507812 288.121094 98.25 301.679688 110.757812 309.566406 L 359.644531 466.476562 L 609.160156 309.804688 C 622.121094 301.667969 629.984375 287.441406 629.984375 272.140625 L 629.984375 310.308594 L 629.992188 271.34375 C 629.992188 256.683594 622.566406 243.023438 610.269531 235.042969 Z M 410.1875 105.25 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_linear5)" }} d="M 315.769531 630.050781 L 536.21875 630.050781 C 587.996094 630.050781 629.96875 588.078125 629.96875 536.300781 L 629.96875 272.140625 C 629.96875 287.441406 622.105469 301.667969 609.148438 309.804688 L 281.242188 515.695312 C 263.554688 526.804688 252.820312 546.222656 252.820312 567.109375 C 252.824219 601.871094 281.003906 630.050781 315.769531 630.050781 Z M 315.769531 630.050781 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_radial1)" }} d="M 315.769531 630.050781 L 536.21875 630.050781 C 587.996094 630.050781 629.96875 588.078125 629.96875 536.300781 L 629.96875 272.140625 C 629.96875 287.441406 622.105469 301.667969 609.148438 309.804688 L 281.242188 515.695312 C 263.554688 526.804688 252.820312 546.222656 252.820312 567.109375 C 252.824219 601.871094 281.003906 630.050781 315.769531 630.050781 Z M 315.769531 630.050781 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_radial2)" }} d="M 315.769531 630.050781 L 536.21875 630.050781 C 587.996094 630.050781 629.96875 588.078125 629.96875 536.300781 L 629.96875 272.140625 C 629.96875 287.441406 622.105469 301.667969 609.148438 309.804688 L 281.242188 515.695312 C 263.554688 526.804688 252.820312 546.222656 252.820312 567.109375 C 252.824219 601.871094 281.003906 630.050781 315.769531 630.050781 Z M 315.769531 630.050781 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_radial3)" }} d="M 405.402344 630.035156 L 183.738281 630.035156 C 131.960938 630.035156 89.988281 588.0625 89.988281 536.285156 L 89.988281 271.945312 C 89.988281 287.21875 97.824219 301.421875 110.742188 309.566406 L 438.324219 516.085938 C 456.257812 527.390625 467.132812 547.113281 467.132812 568.3125 C 467.128906 602.402344 439.492188 630.035156 405.402344 630.035156 Z M 405.402344 630.035156 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_linear6)" }} d="M 405.402344 630.035156 L 183.738281 630.035156 C 131.960938 630.035156 89.988281 588.0625 89.988281 536.285156 L 89.988281 271.945312 C 89.988281 287.21875 97.824219 301.421875 110.742188 309.566406 L 438.324219 516.085938 C 456.257812 527.390625 467.132812 547.113281 467.132812 568.3125 C 467.128906 602.402344 439.492188 630.035156 405.402344 630.035156 Z M 405.402344 630.035156 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_radial4)" }} d="M 108.75 345 L 251.25 345 C 278.175781 345 300 366.824219 300 393.75 L 300 536.25 C 300 563.175781 278.175781 585 251.25 585 L 108.75 585 C 81.824219 585 60 563.175781 60 536.25 L 60 393.75 C 60 366.824219 81.824219 345 108.75 345 Z M 108.75 345 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_outlook_radial5)" }} d="M 108.75 345 L 251.25 345 C 278.175781 345 300 366.824219 300 393.75 L 300 536.25 C 300 563.175781 278.175781 585 251.25 585 L 108.75 585 C 81.824219 585 60 563.175781 60 536.25 L 60 393.75 C 60 366.824219 81.824219 345 108.75 345 Z M 108.75 345 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "rgb(100%,100%,100%)", fillOpacity: "1" }} d="M 179.386719 534 C 159.539062 534 143.25 527.789062 130.511719 515.375 C 117.773438 502.960938 111.402344 486.757812 111.402344 466.769531 C 111.402344 445.660156 117.867188 428.589844 130.796875 415.550781 C 143.730469 402.515625 160.660156 396 181.59375 396 C 201.375 396 217.472656 402.238281 229.890625 414.714844 C 242.375 427.191406 248.617188 443.644531 248.617188 464.066406 C 248.617188 485.050781 242.148438 501.964844 229.21875 514.816406 C 216.351562 527.605469 199.742188 534 179.386719 534 Z M 179.960938 507.648438 C 190.777344 507.648438 199.484375 503.953125 206.078125 496.566406 C 212.671875 489.179688 215.96875 478.902344 215.96875 465.742188 C 215.96875 452.023438 212.765625 441.347656 206.367188 433.710938 C 199.964844 426.074219 191.417969 422.257812 180.730469 422.257812 C 169.71875 422.257812 160.851562 426.199219 154.132812 434.082031 C 147.410156 441.90625 144.050781 452.273438 144.050781 465.183594 C 144.050781 478.285156 147.410156 488.652344 154.132812 496.285156 C 160.851562 503.859375 169.460938 507.648438 179.960938 507.648438 Z M 179.960938 507.648438 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "rgb(100%,100%,100%)", fillOpacity: "1" }} d="M 179.332031 535.847656 C 159.5625 535.847656 143.332031 529.472656 130.640625 516.71875 C 117.953125 503.964844 111.605469 487.320312 111.605469 466.789062 C 111.605469 445.105469 118.046875 427.570312 130.929688 414.179688 C 143.8125 400.785156 160.679688 394.089844 181.53125 394.089844 C 201.234375 394.089844 217.273438 400.5 229.644531 413.316406 C 242.082031 426.136719 248.296875 443.035156 248.296875 464.015625 C 248.296875 485.566406 241.855469 502.945312 228.976562 516.144531 C 216.15625 529.28125 199.609375 535.847656 179.332031 535.847656 Z M 179.902344 508.78125 C 190.679688 508.78125 199.355469 504.984375 205.921875 497.398438 C 212.492188 489.808594 215.773438 479.253906 215.773438 465.734375 C 215.773438 451.640625 212.585938 440.675781 206.210938 432.832031 C 199.832031 424.988281 191.320312 421.066406 180.671875 421.066406 C 169.699219 421.066406 160.867188 425.113281 154.171875 433.214844 C 147.476562 441.246094 144.128906 451.898438 144.128906 465.160156 C 144.128906 478.617188 147.476562 489.265625 154.171875 497.109375 C 160.867188 504.890625 169.445312 508.78125 179.902344 508.78125 Z M 179.902344 508.78125 "/>
+</g></svg>
       );
 
     case "onedrive":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "OneDrive"} className={className}>
-          <path d="M19.4 13.5a4.2 4.2 0 0 0-4-3 4.4 4.4 0 0 0-4.3 3.5 3.3 3.3 0 0 0-2.8-.5 3.4 3.4 0 0 0-2.7 3.3c0 .2 0 .4.1.6A3.8 3.8 0 0 0 2 20.8h17.4a3.8 3.8 0 0 0 0-7.3z" fill="#0078D4" />
-          <path d="M16 8.5a4.4 4.4 0 0 0-3.8 2.2 4.3 4.3 0 0 1 3.2 2.8 4.2 4.2 0 0 1 4 3 3.8 3.8 0 0 0 .6-2.2 4.4 4.4 0 0 0-4-5.8z" fill="#28A8EA" />
-        </svg>
+        <svg viewBox="35.98 139.2 648.03 430.85" role="img" aria-label={name || "OneDrive"} className={className}><defs>
+<radialGradient id="bi_onedrive_radial0" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(130.864814,156.804864,-260.089994,217.063603,48.669602,228.766494)">
+<stop offset="0" style={{ stopColor: "rgb(28.235294%,58.039216%,99.607843%)", stopOpacity: "1" }}/>
+<stop offset="0.695072" style={{ stopColor: "rgb(3.529412%,20.392157%,70.196078%)", stopOpacity: "1" }}/>
+</radialGradient>
+<radialGradient id="bi_onedrive_radial1" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(-575.289668,663.594003,-491.728488,-426.294267,596.956501,-6.380235)">
+<stop offset="0.165327" style={{ stopColor: "rgb(13.72549%,75.294118%,99.607843%)", stopOpacity: "1" }}/>
+<stop offset="0.534" style={{ stopColor: "rgb(10.980392%,56.862745%,100%)", stopOpacity: "1" }}/>
+</radialGradient>
+<radialGradient id="bi_onedrive_radial2" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(-136.753383,-114.806698,262.816935,-313.057562,181.196995,240.395994)">
+<stop offset="0" style={{ stopColor: "rgb(100%,100%,100%)", stopOpacity: "0.4" }}/>
+<stop offset="0.660528" style={{ stopColor: "rgb(67.843137%,75.294118%,100%)", stopOpacity: "0" }}/>
+</radialGradient>
+<radialGradient id="bi_onedrive_radial3" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(-153.638428,-130.000063,197.433014,-233.332948,375.353994,451.43549)">
+<stop offset="0" style={{ stopColor: "rgb(1.176471%,22.745098%,80%)", stopOpacity: "1" }}/>
+<stop offset="1" style={{ stopColor: "rgb(21.176471%,55.686275%,100%)", stopOpacity: "0" }}/>
+</radialGradient>
+<radialGradient id="bi_onedrive_radial4" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(175.585899,405.198026,-437.434522,189.555055,169.378495,125.589294)">
+<stop offset="0.592618" style={{ stopColor: "rgb(20.392157%,39.215686%,89.019608%)", stopOpacity: "0" }}/>
+<stop offset="1" style={{ stopColor: "rgb(1.176471%,22.745098%,80%)", stopOpacity: "0.6" }}/>
+</radialGradient>
+<radialGradient id="bi_onedrive_radial5" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(-459.329491,459.329491,-719.614455,-719.614455,589.876499,39.484649)">
+<stop offset="0" style={{ stopColor: "rgb(29.411765%,99.215686%,90.980392%)", stopOpacity: "0.898039" }}/>
+<stop offset="0.543937" style={{ stopColor: "rgb(29.411765%,99.215686%,90.980392%)", stopOpacity: "0" }}/>
+</radialGradient>
+<linearGradient id="bi_onedrive_linear0" gradientUnits="userSpaceOnUse" x1="29.999701" y1="37.9823" x2="29.999701" y2="18.398199" gradientTransform="matrix(15,0,0,15,0,0)">
+<stop offset="0" style={{ stopColor: "rgb(0%,52.54902%,100%)", stopOpacity: "1" }}/>
+<stop offset="0.49" style={{ stopColor: "rgb(0%,73.333333%,100%)", stopOpacity: "1" }}/>
+</linearGradient>
+<radialGradient id="bi_onedrive_radial6" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(273.622108,108.513684,-205.488428,518.148261,296.488495,307.441492)">
+<stop offset="0" style={{ stopColor: "rgb(100%,100%,100%)", stopOpacity: "0.4" }}/>
+<stop offset="0.785262" style={{ stopColor: "rgb(100%,100%,100%)", stopOpacity: "0" }}/>
+</radialGradient>
+<radialGradient id="bi_onedrive_radial7" gradientUnits="userSpaceOnUse" cx="0" cy="0" fx="0" fy="0" r="1" gradientTransform="matrix(-305.683909,263.459223,-264.352324,-306.720147,674.845505,249.378004)">
+<stop offset="0" style={{ stopColor: "rgb(29.411765%,99.215686%,90.980392%)", stopOpacity: "0.898039" }}/>
+<stop offset="0.584724" style={{ stopColor: "rgb(29.411765%,99.215686%,90.980392%)", stopOpacity: "0" }}/>
+</radialGradient>
+</defs>
+<g id="bi_onedrive_surface1">
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial0)" }} d="M 215.078125 205.089844 C 116.011719 205.09375 41.957031 286.1875 36.382812 376.527344 C 39.835938 395.992188 51.175781 434.429688 68.941406 432.457031 C 91.144531 429.988281 147.066406 432.457031 194.765625 346.105469 C 229.609375 283.027344 301.285156 205.085938 215.078125 205.089844 Z M 215.078125 205.089844 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial1)" }} d="M 192.171875 238.8125 C 158.871094 291.535156 114.042969 367.085938 98.914062 390.859375 C 80.929688 419.121094 33.304688 407.113281 37.25 366.609375 C 36.863281 369.894531 36.5625 373.210938 36.355469 376.546875 C 29.84375 481.933594 113.398438 569.453125 217.375 569.453125 C 331.96875 569.453125 605.269531 426.671875 577.609375 283.609375 C 548.457031 199.519531 466.523438 139.203125 373.664062 139.203125 C 280.808594 139.203125 221.296875 192.699219 192.171875 238.8125 Z M 192.171875 238.8125 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial2)" }} d="M 192.171875 238.8125 C 158.871094 291.535156 114.042969 367.085938 98.914062 390.859375 C 80.929688 419.121094 33.304688 407.113281 37.25 366.609375 C 36.863281 369.894531 36.5625 373.210938 36.355469 376.546875 C 29.84375 481.933594 113.398438 569.453125 217.375 569.453125 C 331.96875 569.453125 605.269531 426.671875 577.609375 283.609375 C 548.457031 199.519531 466.523438 139.203125 373.664062 139.203125 C 280.808594 139.203125 221.296875 192.699219 192.171875 238.8125 Z M 192.171875 238.8125 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial3)" }} d="M 192.171875 238.8125 C 158.871094 291.535156 114.042969 367.085938 98.914062 390.859375 C 80.929688 419.121094 33.304688 407.113281 37.25 366.609375 C 36.863281 369.894531 36.5625 373.210938 36.355469 376.546875 C 29.84375 481.933594 113.398438 569.453125 217.375 569.453125 C 331.96875 569.453125 605.269531 426.671875 577.609375 283.609375 C 548.457031 199.519531 466.523438 139.203125 373.664062 139.203125 C 280.808594 139.203125 221.296875 192.699219 192.171875 238.8125 Z M 192.171875 238.8125 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial4)" }} d="M 192.171875 238.8125 C 158.871094 291.535156 114.042969 367.085938 98.914062 390.859375 C 80.929688 419.121094 33.304688 407.113281 37.25 366.609375 C 36.863281 369.894531 36.5625 373.210938 36.355469 376.546875 C 29.84375 481.933594 113.398438 569.453125 217.375 569.453125 C 331.96875 569.453125 605.269531 426.671875 577.609375 283.609375 C 548.457031 199.519531 466.523438 139.203125 373.664062 139.203125 C 280.808594 139.203125 221.296875 192.699219 192.171875 238.8125 Z M 192.171875 238.8125 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial5)" }} d="M 192.171875 238.8125 C 158.871094 291.535156 114.042969 367.085938 98.914062 390.859375 C 80.929688 419.121094 33.304688 407.113281 37.25 366.609375 C 36.863281 369.894531 36.5625 373.210938 36.355469 376.546875 C 29.84375 481.933594 113.398438 569.453125 217.375 569.453125 C 331.96875 569.453125 605.269531 426.671875 577.609375 283.609375 C 548.457031 199.519531 466.523438 139.203125 373.664062 139.203125 C 280.808594 139.203125 221.296875 192.699219 192.171875 238.8125 Z M 192.171875 238.8125 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_linear0)" }} d="M 215.699219 569.496094 C 215.699219 569.496094 489.320312 570.035156 535.734375 570.035156 C 619.960938 570.035156 684 501.273438 684 421.03125 C 684 340.789062 618.671875 272.445312 535.734375 272.445312 C 452.792969 272.445312 405.027344 334.492188 369.152344 402.226562 C 327.117188 481.59375 273.488281 568.546875 215.699219 569.496094 Z M 215.699219 569.496094 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial6)" }} d="M 215.699219 569.496094 C 215.699219 569.496094 489.320312 570.035156 535.734375 570.035156 C 619.960938 570.035156 684 501.273438 684 421.03125 C 684 340.789062 618.671875 272.445312 535.734375 272.445312 C 452.792969 272.445312 405.027344 334.492188 369.152344 402.226562 C 327.117188 481.59375 273.488281 568.546875 215.699219 569.496094 Z M 215.699219 569.496094 "/>
+<path style={{ stroke: "none", fillRule: "nonzero", fill: "url(#bi_onedrive_radial7)" }} d="M 215.699219 569.496094 C 215.699219 569.496094 489.320312 570.035156 535.734375 570.035156 C 619.960938 570.035156 684 501.273438 684 421.03125 C 684 340.789062 618.671875 272.445312 535.734375 272.445312 C 452.792969 272.445312 405.027344 334.492188 369.152344 402.226562 C 327.117188 481.59375 273.488281 568.546875 215.699219 569.496094 Z M 215.699219 569.496094 "/>
+</g></svg>
       );
 
     case "sharepoint":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "SharePoint"} className={className}>
-          <circle cx="14" cy="9" r="5.5" fill="#038387" />
-          <circle cx="16.5" cy="14.5" r="4.5" fill="#00B294" />
-          <circle cx="10.5" cy="15" r="5" fill="#004E5B" />
-          <rect x="2" y="7" width="9" height="10" rx="2" fill="#007579" />
-          <path d="M8 10a1.5 1.5 0 0 0-3 0c0 1.5 3 1.5 3 3a1.5 1.5 0 0 1-3 0" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" fill="none" />
-        </svg>
+        <svg viewBox="0 5.9 512 500.1" role="img" aria-label={name || "SharePoint"} className={className}><circle cx="262" cy="148.8" r="142.9" style={{ fill: "#036c70" }}/><circle cx="381" cy="279.8" r="131" style={{ fill: "#1a9ba1" }}/><circle cx="279.8" cy="404.8" r="101.2" style={{ fill: "#37c6d0" }}/><path d="M285.8 134.9V389c-.1 8.8-5.4 16.8-13.6 20.1-2.6 1.1-5.4 1.7-8.2 1.7h-85.3c-.1-2-.1-3.9-.1-6 0-2 0-4 .2-6 2.2-38.1 25.6-71.6 60.6-86.8v-22.1c-77.8-12.3-131-85.4-118.6-163.3.1-.5.2-1.1.3-1.6.6-4 1.4-8 2.5-11.9H264c12 .1 21.7 9.8 21.8 21.8" style={{ opacity: ".1" }}/><path d="M252.1 125h-131c-13.2 77.7 39 151.4 116.7 164.7 2.4.4 4.7.7 7.1 1-36.9 17.5-63.8 67.2-66.1 108.2-.2 2-.3 4-.2 6 0 2 0 3.9.1 6 .2 4 .7 8 1.5 11.9H252c8.8-.1 16.8-5.4 20.1-13.6 1.1-2.6 1.7-5.4 1.7-8.2V146.8c0-12-9.7-21.7-21.7-21.8" style={{ opacity: ".2" }}/><path d="M252.1 125h-131c-13.2 77.7 39 151.4 116.8 164.7 1.6.3 3.2.5 4.8.7-35.7 18.8-61.6 68.4-63.8 108.5h73.2c12-.1 21.7-9.8 21.8-21.8V146.8c-.1-12-9.8-21.7-21.8-21.8" style={{ opacity: ".2" }}/><path d="M240.2 125H121.1c-12.5 73.4 33.5 144 105.6 162.3-27.3 31.2-44.1 70.2-47.9 111.5h61.3c12 0 21.7-9.8 21.8-21.8V146.8c0-12-9.7-21.8-21.7-21.8" style={{ opacity: ".2" }}/><linearGradient id="bi_sharepoint_SVGID_1_" x1="45.507" x2="216.447" y1="-1048.031" y2="-751.97" gradientTransform="translate(0 1156)" gradientUnits="userSpaceOnUse"><stop offset="0" style={{ stopColor: "#058f92" }}/><stop offset=".5" style={{ stopColor: "#038489" }}/><stop offset="1" style={{ stopColor: "#026d71" }}/></linearGradient><path d="M21.8 125h218.3c12.1 0 21.8 9.8 21.8 21.8v218.3c0 12.1-9.8 21.8-21.8 21.8H21.8C9.8 387 0 377.2 0 365.2V146.8c0-12 9.8-21.8 21.8-21.8" style={{ fill: "url(#bi_sharepoint_SVGID_1_)" }}/><path d="M97.5 253.3c-5.1-3.4-9.4-7.9-12.5-13.2-3-5.5-4.5-11.8-4.3-18.1-.3-8.5 2.6-16.9 8.1-23.4 5.8-6.6 13.2-11.4 21.5-14 9.5-3.1 19.4-4.7 29.4-4.5 13.1-.5 26.2 1.4 38.7 5.4v27.4c-5.4-3.3-11.3-5.7-17.5-7.1-6.7-1.6-13.6-2.5-20.5-2.5-7.3-.3-14.5 1.3-21 4.5-5 2.2-8.3 7.1-8.3 12.6 0 3.3 1.3 6.5 3.6 9 2.7 2.8 6 5.1 9.5 6.8 4 2 9.9 4.6 17.9 7.9.9.3 1.7.6 2.5 1q11.7 4.65 22.5 11.1c5.4 3.4 10 7.9 13.3 13.4 3.4 6.2 5 13.2 4.8 20.2.4 8.8-2.3 17.4-7.6 24.4-5.3 6.4-12.3 11.2-20.2 13.6-9.3 2.9-19.1 4.3-28.9 4.2-8.8 0-17.5-.7-26.2-2.1-7.3-1.2-14.4-3.3-21.2-6.2v-28.9c6.5 4.6 13.7 8.1 21.4 10.2 7.7 2.4 15.6 3.7 23.6 3.8 7.4.5 14.8-1.1 21.4-4.5 4.6-2.6 7.4-7.5 7.3-12.8 0-3.7-1.4-7.2-4-9.8-3.3-3.2-7-5.8-11.2-7.8-4.8-2.4-11.8-5.5-21-9.4-7.4-3.1-14.5-6.8-21.1-11.2" style={{ fill: "#fff" }}/></svg>
       );
 
     case "teams":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Microsoft Teams"} className={className}>
-          <rect x="7" y="5" width="14" height="14" rx="3" fill="#6264A7" />
-          <circle cx="17" cy="10" r="1.8" fill="#FFFFFF" />
-          <path d="M13.5 16.5v-1a2 2 0 0 1 4 0v1" fill="#FFFFFF" />
-          <rect x="2.5" y="7" width="9.5" height="10" rx="2" fill="#464EB8" />
-          <path d="M5 10.5h4.5M7.25 10.5v4.5" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
+        <svg viewBox="4 4 36 38" role="img" aria-label={name || "Microsoft Teams"} className={className} fill="none"><path fill="url(#bi_microsoft_teams_a)" d="M21.9999 20h12c3.3137 0 6 2.6863 6 6v10c0 3.3137-2.6863 6-6 6s-6-2.6863-6-6V26c0-3.3137-2.6863-6-6-6"/><path fill="url(#bi_microsoft_teams_b)" d="M7.99988 24c0-3.3137 2.68632-6 6.00002-6h8c3.3137 0 6 2.6863 6 6v12c0 3.3137 2.6863 6 6 6l-16.0001-.0001c-5.5228 0-9.99992-4.4771-9.99992-10z"/><path fill="url(#bi_microsoft_teams_c)" fillOpacity=".7" d="M7.99988 24c0-3.3137 2.68632-6 6.00002-6h8c3.3137 0 6 2.6863 6 6v12c0 3.3137 2.6863 6 6 6l-16.0001-.0001c-5.5228 0-9.99992-4.4771-9.99992-10z"/><path fill="url(#bi_microsoft_teams_d)" fillOpacity=".7" d="M7.99988 24c0-3.3137 2.68632-6 6.00002-6h8c3.3137 0 6 2.6863 6 6v12c0 3.3137 2.6863 6 6 6l-16.0001-.0001c-5.5228 0-9.99992-4.4771-9.99992-10z"/><path fill="url(#bi_microsoft_teams_e)" d="M32.9999 18c2.7614 0 5-2.2386 5-5s-2.2386-5-5-5-5 2.2386-5 5 2.2386 5 5 5"/><path fill="url(#bi_microsoft_teams_f)" fillOpacity=".46" d="M32.9999 18c2.7614 0 5-2.2386 5-5s-2.2386-5-5-5-5 2.2386-5 5 2.2386 5 5 5"/><path fill="url(#bi_microsoft_teams_g)" fillOpacity=".4" d="M32.9999 18c2.7614 0 5-2.2386 5-5s-2.2386-5-5-5-5 2.2386-5 5 2.2386 5 5 5"/><path fill="url(#bi_microsoft_teams_h)" d="M17.9999 16c3.3137 0 6-2.6863 6-6 0-3.31371-2.6863-6-6-6s-6 2.68629-6 6c0 3.3137 2.6863 6 6 6"/><path fill="url(#bi_microsoft_teams_i)" fillOpacity=".6" d="M17.9999 16c3.3137 0 6-2.6863 6-6 0-3.31371-2.6863-6-6-6s-6 2.68629-6 6c0 3.3137 2.6863 6 6 6"/><path fill="url(#bi_microsoft_teams_j)" fillOpacity=".5" d="M17.9999 16c3.3137 0 6-2.6863 6-6 0-3.31371-2.6863-6-6-6s-6 2.68629-6 6c0 3.3137 2.6863 6 6 6"/><rect width="16" height="16" x="4" y="23" fill="url(#bi_microsoft_teams_k)" rx="3.25"/><rect width="16" height="16" x="4" y="23" fill="url(#bi_microsoft_teams_l)" fillOpacity=".7" rx="3.25"/><path fill="#fff" d="M15.4792 28.1054h-2.4471v7.466h-2.0648v-7.466H8.52014v-1.6768h6.95906z"/><defs><radialGradient id="bi_microsoft_teams_a" cx="0" cy="0" r="1" gradientTransform="matrix(13.4784 0 0 33.2694 39.7967 22.1739)" gradientUnits="userSpaceOnUse"><stop stopColor="#a98aff"/><stop offset=".14" stopColor="#8c75ff"/><stop offset=".565" stopColor="#5f50e2"/><stop offset=".9" stopColor="#3c2cb8"/></radialGradient><radialGradient id="bi_microsoft_teams_b" cx="0" cy="0" r="1" gradientTransform="rotate(68.1539 -7.71566095 14.71355834)scale(32.752 33.1231)" gradientUnits="userSpaceOnUse"><stop stopColor="#85c2ff"/><stop offset=".69" stopColor="#7588ff"/><stop offset="1" stopColor="#6459fe"/></radialGradient><radialGradient id="bi_microsoft_teams_d" cx="0" cy="0" r="1" gradientTransform="rotate(113.326 8.09285255 17.64474501)scale(19.2186 15.4273)" gradientUnits="userSpaceOnUse"><stop stopColor="#bd96ff"/><stop offset=".686685" stopColor="#bd96ff" stopOpacity="0"/></radialGradient><radialGradient id="bi_microsoft_teams_e" cx="0" cy="0" r="1" gradientTransform="matrix(0 -10 12.6216 0 32.9999 11.5714)" gradientUnits="userSpaceOnUse"><stop offset=".268201" stopColor="#6868f7"/><stop offset="1" stopColor="#3923b1"/></radialGradient><radialGradient id="bi_microsoft_teams_f" cx="0" cy="0" r="1" gradientTransform="rotate(40.0516 -.03068196 44.8729095)scale(7.14629 10.3363)" gradientUnits="userSpaceOnUse"><stop offset=".270711" stopColor="#a1d3ff"/><stop offset=".813393" stopColor="#a1d3ff" stopOpacity="0"/></radialGradient><radialGradient id="bi_microsoft_teams_g" cx="0" cy="0" r="1" gradientTransform="rotate(-41.6581 32.11799918 -43.41948423)scale(8.51275 20.8824)" gradientUnits="userSpaceOnUse"><stop stopColor="#e3acfd"/><stop offset=".816041" stopColor="#9fa2ff" stopOpacity="0"/></radialGradient><radialGradient id="bi_microsoft_teams_h" cx="0" cy="0" r="1" gradientTransform="matrix(0 -12 15.146 0 17.9999 8.28571)" gradientUnits="userSpaceOnUse"><stop offset=".268201" stopColor="#8282ff"/><stop offset="1" stopColor="#3923b1"/></radialGradient><radialGradient id="bi_microsoft_teams_i" cx="0" cy="0" r="1" gradientTransform="rotate(40.0516 -3.15465147 21.41641466)scale(8.57554 12.4035)" gradientUnits="userSpaceOnUse"><stop offset=".270711" stopColor="#a1d3ff"/><stop offset=".813393" stopColor="#a1d3ff" stopOpacity="0"/></radialGradient><radialGradient id="bi_microsoft_teams_j" cx="0" cy="0" r="1" gradientTransform="rotate(-41.6581 20.38180375 -26.51566158)scale(10.2153 25.0589)" gradientUnits="userSpaceOnUse"><stop stopColor="#e3acfd"/><stop offset=".816041" stopColor="#9fa2ff" stopOpacity="0"/></radialGradient><radialGradient id="bi_microsoft_teams_k" cx="0" cy="0" r="1" gradientTransform="rotate(45 -25.76345597 16.32842712)scale(22.6274)" gradientUnits="userSpaceOnUse"><stop offset=".046875" stopColor="#688eff"/><stop offset=".946875" stopColor="#230f94"/></radialGradient><radialGradient id="bi_microsoft_teams_l" cx="0" cy="0" r="1" gradientTransform="matrix(0 11.2 -13.0702 0 12 32.6)" gradientUnits="userSpaceOnUse"><stop offset=".570647" stopColor="#6965f6" stopOpacity="0"/><stop offset="1" stopColor="#8f8fff"/></radialGradient><linearGradient id="bi_microsoft_teams_c" x1="20.5936" x2="20.5936" y1="18" y2="42" gradientUnits="userSpaceOnUse"><stop offset=".801159" stopColor="#6864f6" stopOpacity="0"/><stop offset="1" stopColor="#5149de"/></linearGradient></defs></svg>
       );
 
     // ── Atlassian ──
@@ -226,11 +331,7 @@ export function BrandIcon({
 
     case "trello":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Trello"} className={className}>
-          <rect width="24" height="24" rx="4.5" fill="#0079BF" />
-          <rect x="3.8" y="4" width="7" height="13.5" rx="1.5" fill="#FFFFFF" />
-          <rect x="13.2" y="4" width="7" height="8.5" rx="1.5" fill="#FFFFFF" />
-        </svg>
+        <svg viewBox="0 0 512 512" role="img" aria-label={name || "Trello"} className={className}><path d="M50 53h411v381H50z" style={{ fillRule: "evenodd", clipRule: "evenodd", fill: "#fff" }}/><linearGradient id="bi_trello_trello_svg__a" x1="-36.91" x2="-36.91" y1="627.368" y2="647.678" gradientTransform="matrix(25.2082 0 0 -25.1919 1186.435 16316.43)" gradientUnits="userSpaceOnUse"><stop offset="0" style={{ stopColor: "#0052cc" }}/><stop offset="1" style={{ stopColor: "#2684ff" }}/></linearGradient><path d="M451.2.2H60.9C27.3.2 0 27.4 0 60.9v389.8c-.1 16.2 6.3 31.7 17.7 43.2s26.9 17.9 43.1 17.9h390.4c16.2 0 31.7-6.5 43.1-17.9s17.8-27 17.7-43.2V60.9C512 27.4 484.8.2 451.2.2M220.8 368.7c0 5.4-2.2 10.6-6 14.4s-9.1 5.9-14.5 5.9H115c-11.2 0-20.2-9.1-20.2-20.3V114.8c0-11.2 9-20.2 20.2-20.3h85.3c11.2 0 20.2 9.1 20.3 20.3zm196.9-116.6c0 5.4-2.2 10.6-6 14.4-3.9 3.8-9.1 5.9-14.5 5.8h-85.3c-11.2 0-20.2-9.1-20.3-20.3V114.8c0-11.2 9.1-20.2 20.3-20.3h85.3c11.2 0 20.2 9.1 20.2 20.3z" style={{ fillRule: "evenodd", clipRule: "evenodd", fill: "url(#bi_trello_trello_svg__a)" }}/></svg>
       );
 
     case "bitbucket":
@@ -276,29 +377,17 @@ export function BrandIcon({
 
     case "cloudflare":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Cloudflare"} className={className}>
-          <path d="M19.3 11.2a5.5 5.5 0 0 0-10.4-1.6 4.3 4.3 0 0 0-4.1 4.3c0 .3 0 .5.1.8A3.3 3.3 0 0 0 5.7 21h13.6a3.9 3.9 0 0 0 0-7.8c0-.7-.2-1.4-.6-2z" fill="#F38020" />
-          <path d="M18.7 13.8a3.2 3.2 0 0 0-3-2.1c-.6 0-1.2.2-1.7.5a4.2 4.2 0 0 1 3.8 4.8h1.2a1.8 1.8 0 0 0-.3-3.2z" fill="#FAAE40" />
-        </svg>
+        <svg viewBox="0 140.2 512 231.6" role="img" aria-label={name || "Cloudflare"} className={className}><path d="m404.7 240-10.6-4.2c-49.9 112.3-248.5 44-260.5 77.5-2 22.6 108.5 4.3 187.4 8.1 24.1 1.2 36.2 19.3 25.9 49l20.1.1c23.2-72.4 97.4-35.5 100.5-59.4-5-15.8-85.1-.1-62.8-71.1" style={{ fill: "#fff" }} transform="translate(0 -1)"/><path d="M352.7 357.9c3.2-10.6 2.1-21.2-3.2-27.6s-12.7-10.6-22.3-11.7l-184.8-2.1c-1.1 0-2.1-1.1-3.2-1.1-1.1-1.1-1.1-2.1 0-3.2 1.1-2.1 2.1-3.2 4.2-3.2l185.9-2.1c22.3-1.1 45.7-19.1 54.2-40.4l10.6-27.6c0-1.1 1.1-2.1 0-3.2-11.7-54.2-60.5-94.5-117.9-94.5-53.1 0-98.8 34-114.7 81.8-10.6-7.4-23.4-11.7-38.2-10.6-25.5 2.1-45.7 23.4-48.9 48.9-1.1 6.4 0 12.7 1.1 19.1-41.5 1-75.5 35-75.5 77.5 0 4.2 0 7.4 1.1 11.7 0 2.1 2.1 3.2 3.2 3.2h341c2.1 0 4.3-1.1 4.3-3.2z" style={{ fill: "#f4811f" }} transform="translate(0 -1)"/><path d="M411.1 238.9h-5.3c-1.1 0-2.1 1.1-3.2 2.1l-7.4 25.5c-3.2 10.6-2.1 21.2 3.2 27.6s12.7 10.6 22.3 11.7L460 308c1.1 0 2.1 1.1 3.2 1.1 1.1 1.1 1.1 2.1 0 3.2-1.1 2.1-2.1 3.2-4.2 3.2l-40.4 2.1c-22.3 1.1-45.7 19.1-54.2 40.4l-2.1 9.6c-1.1 1.1 0 3.2 2.1 3.2h140.2c2.1 0 3.2-1.1 3.2-3.2 2.1-8.5 4.2-18.1 4.2-27.6 0-55.4-45.7-101.1-100.9-101.1" style={{ fill: "#faad3f" }} transform="translate(0 -1)"/></svg>
       );
 
     case "posthog":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "PostHog"} className={className}>
-          <path d="M3 13a4.5 4.5 0 0 1 9 0v1H3v-1zM13 8.5a4.5 4.5 0 0 1 9 0V14h-9V8.5z" fill="#F54E00" />
-          <path d="M3 16h19v2.5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V16z" fill="#1c1b18" />
-          <circle cx="7.5" cy="11.5" r="1.2" fill="#1c1b18" />
-          <circle cx="17.5" cy="7" r="1.2" fill="#1c1b18" />
-        </svg>
+        <svg viewBox="0 0 52 28" role="img" aria-label={name || "PostHog"} className={className}><path fill="url(#bi_posthog_logo-jump-p6)" d="M10.74 7.16 4.54.8A2.66 2.66 0 0 0 0 2.66V7.5l10.74 11.18z"/><path fill="url(#bi_posthog_logo-jump-p7)" d="M9.19 28h1.55v-9.32L0 7.5v10.73z"/><path fill="url(#bi_posthog_logo-jump-p8)" d="M0 25.41A2.6 2.6 0 0 0 2.58 28H9.2L0 18.23z"/><path fill="url(#bi_posthog_logo-jump-p3)" d="M10.74 2.66v4.5l11.22 11.52V7.63L15.3.8a2.66 2.66 0 0 0-4.56 1.86"/><path fill="url(#bi_posthog_logo-jump-p4)" d="M10.74 28h8.96l-8.96-9.32z"/><path fill="url(#bi_posthog_logo-jump-p5)" d="M10.74 7.16v11.52L19.7 28h2.26v-9.32z"/><path fill="url(#bi_posthog_logo-jump-p0)" d="M21.96 2.67v4.96l11.3 11.6h.02V7.75L26.63.85a2.8 2.8 0 0 0-2-.85 2.67 2.67 0 0 0-2.67 2.67"/><path fill="url(#bi_posthog_logo-jump-p1)" d="M21.96 7.63v11.05L31.03 28h2.25v-8.75z"/><path fill="url(#bi_posthog_logo-jump-p2)" d="M21.96 28h9.07l-9.07-9.32z"/><path fill="#111" d="M51.66 25.22A1.9 1.9 0 0 0 50 23.33l-.34-.04c-1-.13-1.94-.6-2.65-1.33L33.28 7.75V28H49a2.66 2.66 0 0 0 2.67-2.67zM39.2 23.54h-.09a1.78 1.78 0 1 1 .1 0"/><defs><linearGradient id="bi_posthog_logo-jump-p0" x1="21.96" x2="33.28" y1="9.62" y2="9.62" gradientUnits="userSpaceOnUse"><stop stopColor="#ffd849"/><stop offset=".96" stopColor="#fbae01"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p1" x1="21.96" x2="33.28" y1="17.81" y2="17.81" gradientUnits="userSpaceOnUse"><stop stopColor="#ffb700"/><stop offset="1" stopColor="#f9aa01"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p2" x1="21.96" x2="31.03" y1="23.34" y2="23.34" gradientUnits="userSpaceOnUse"><stop stopColor="#ff9500"/><stop offset="1" stopColor="#f8aa00"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p3" x1="10.74" x2="21.96" y1="9.34" y2="9.34" gradientUnits="userSpaceOnUse"><stop stopColor="#ff651e"/><stop offset="1" stopColor="#e4400a"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p4" x1="10.74" x2="19.7" y1="23.34" y2="23.34" gradientUnits="userSpaceOnUse"><stop stopColor="#c42c00"/><stop offset="1" stopColor="#d63600"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p5" x1="10.74" x2="21.96" y1="17.58" y2="17.58" gradientUnits="userSpaceOnUse"><stop stopColor="#ef3c00"/><stop offset="1" stopColor="#d63601"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p6" x1="0" x2="10.74" y1="9.34" y2="9.34" gradientUnits="userSpaceOnUse"><stop stopColor="#3f80ff"/><stop offset="1" stopColor="#084fe0"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p7" x1="0" x2="10.74" y1="17.75" y2="17.75" gradientUnits="userSpaceOnUse"><stop stopColor="#0255ff"/><stop offset="1" stopColor="#0145d2"/></linearGradient><linearGradient id="bi_posthog_logo-jump-p8" x1="0" x2="9.19" y1="23.11" y2="23.11" gradientUnits="userSpaceOnUse"><stop stopColor="#0041c6"/><stop offset="1" stopColor="#0045d0"/></linearGradient></defs></svg>
       );
 
     case "sentry":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Sentry"} className={className}>
-          <path d="M13.2 2.3a1.5 1.5 0 0 0-2.4 0L2.4 15.2a1.5 1.5 0 0 0 1.2 2.3h3.5a5.5 5.5 0 0 1 8.9-3.8l-1.8-3.1a2 2 0 0 0-3.4 0l-.8 1.4a2 2 0 1 1-3.5-2l1.9-3.3 4.8-4.4z" fill="#362D59" />
-          <path d="M21.4 15.2L16.6 6.8a1.5 1.5 0 0 0-2.6 0l-1 1.7 1.8 3.1a5.5 5.5 0 0 1 4.3 5.9h2.3a1.5 1.5 0 0 0 1.2-2.3z" fill="#E1567C" />
-          <circle cx="12" cy="17.5" r="2.5" fill="#362D59" />
-        </svg>
+        <svg viewBox="-0.05 27.99 512.05 456.01" role="img" aria-label={name || "Sentry"} className={className}><path d="M505.4 460.4c8.8-14.8 8.8-33.2 0-48L296.8 51c-8.4-14.6-24.1-23.4-40.9-23-16.8-.2-32.4 8.5-40.9 23l-67.2 117.1 16.6 10.2c50.3 28.9 92 70.6 120.9 120.9 25.8 44.3 40.7 94 43.5 145.2h-47.3c-3-42.8-15.7-84.4-37.1-121.5-24.6-43.4-60.4-79.4-103.6-104.3l-17.3-9.6-62.7 108.7L77.4 328c42.4 24.8 70.9 67.8 77.4 116.4H46.1c-2.7-.1-5.1-1.5-6.4-3.8-1.6-2.5-1.6-5.8 0-8.3l30.7-51.2c-10.2-8.8-21.9-15.8-34.5-20.5L6.4 413c-8.6 14.6-8.6 32.7 0 47.3 8.3 14.7 24 23.8 40.9 23.7h148.4v-20.5c0-34.3-8.8-68-25.6-97.9-14.1-24.1-33-45-55.6-61.4l23.7-40.9c29.6 20.5 54.3 47.4 72.3 78.7 21.3 37 32.6 78.9 32.6 121.5v19.2h126v-19.2c-.1-64.7-17.3-128.3-49.9-184.2-28.7-50.7-69-93.9-117.7-126l48-83.2c1.3-2.3 3.7-3.8 6.4-3.8 2.7.1 5.1 1.5 6.4 3.8l209.2 361.4c1.4 2.4 1.4 5.3 0 7.7a6.88 6.88 0 0 1-6.4 3.8h-49.3v39.7h49.3c16.8.2 32.3-8.9 40.3-23.7z"/></svg>
       );
 
     // ── Communication & Productivity ──
@@ -333,10 +422,7 @@ export function BrandIcon({
 
     case "zoom":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Zoom"} className={className} fill="#2D8CFF">
-          <rect x="2" y="5" width="13" height="14" rx="3.5" />
-          <path d="M15 9.8l6.8-4.2a.5.5 0 0 1 .7.4v12a.5.5 0 0 1-.7.4L15 14.2v-4.4z" />
-        </svg>
+        <svg viewBox="0 0 512 512" role="img" aria-label={name || "Zoom"} className={className}><path d="m256 512c141.4 0 256-114.6 256-256S397.4 0 256 0 0 114.6 0 256s114.6 256 256 256" fill="#2196f3"/><path d="m150.2 329.2h169.3V205c0-18.7-15.2-33.9-33.9-33.9H116.4v124.2c0 18.7 15.1 33.9 33.8 33.9M342.1 284l67.7 45.1v-158l-67.7 45.2z" fill="#fff" fillRule="evenodd"/></svg>
       );
 
     case "notion":
@@ -355,19 +441,32 @@ export function BrandIcon({
 
     case "clickup":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "ClickUp"} className={className}>
-          <path d="M2.5 18.5l3.5-2.7c1.8 2.4 3.8 3.5 6 3.5s4.2-1.1 6-3.5l3.5 2.7C18.8 22 15.7 23.8 12 23.8s-6.8-1.8-9.5-5.3z" fill="#7B68EE" />
-          <path d="M12 4.5l6.5 5.5-2.3 2.7L12 9l-4.2 3.7-2.3-2.7L12 4.5z" fill="#FF007A" />
-        </svg>
+        <svg viewBox="0 0 54.8 65.8" role="img" aria-label={name || "ClickUp"} className={className}>
+ 
+ <g>
+  <linearGradient id="bi_clickup_SVGID_1_" gradientUnits="userSpaceOnUse" x1="0" y1="15.0492" x2="54.8446" y2="15.0492" gradientTransform="matrix(1 0 0 -1 0 69.3604)">
+   <stop offset="0" style={{ stopColor: "#8930FD" }}>
+   </stop>
+   <stop offset="1" style={{ stopColor: "#49CCF9" }}>
+   </stop>
+  </linearGradient>
+  <path style={{ fillRule: "evenodd", clipRule: "evenodd", fill: "url(#bi_clickup_SVGID_1_)" }} d="M0,50.6l10.1-7.8c5.4,7,11.1,10.3,17.4,10.3c6.3,0,11.9-3.2,17-10.2l10.3,7.6c-7.4,10-16.6,15.3-27.3,15.3
+		C16.9,65.8,7.6,60.5,0,50.6z">
+  </path>
+  <linearGradient id="bi_clickup_SVGID_2_" gradientUnits="userSpaceOnUse" x1="1.1953" y1="53.166" x2="53.7447" y2="53.166" gradientTransform="matrix(1 0 0 -1 0 69.3604)">
+   <stop offset="0" style={{ stopColor: "#FF02F0" }}>
+   </stop>
+   <stop offset="1" style={{ stopColor: "#FFC800" }}>
+   </stop>
+  </linearGradient>
+  <path style={{ fillRule: "evenodd", clipRule: "evenodd", fill: "url(#bi_clickup_SVGID_2_)" }} d="M27.5,16.9l-18,15.5l-8.3-9.7L27.6,0l26.2,22.7l-8.4,9.6L27.5,16.9z">
+  </path>
+ </g></svg>
       );
 
     case "asana":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Asana"} className={className} fill="#F06A6A">
-          <circle cx="12" cy="7.2" r="4.2" />
-          <circle cx="6.5" cy="16.5" r="4.2" />
-          <circle cx="17.5" cy="16.5" r="4.2" />
-        </svg>
+        <svg viewBox="781.36 0 944.89 873.38" role="img" aria-label={name || "Asana"} className={className}><radialGradient id="bi_asana_a" cx="943.992" cy="1221.416" r=".663" gradientTransform="matrix(944.8934 0 0 -873.3772 -890717.875 1067234.75)" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#ffb900"/><stop offset=".6" stopColor="#f95d8f"/><stop offset=".999" stopColor="#f95353"/></radialGradient><path fill="url(#bi_asana_a)" d="M1520.766 462.371c-113.508 0-205.508 92-205.508 205.488 0 113.499 92 205.518 205.508 205.518 113.489 0 205.488-92.019 205.488-205.518 0-113.488-91.999-205.488-205.488-205.488m-533.907.01c-113.489.01-205.498 91.99-205.498 205.488 0 113.489 92.009 205.498 205.498 205.498 113.498 0 205.508-92.009 205.508-205.498 0-113.499-92.01-205.488-205.518-205.488zm472.447-256.883c0 113.489-91.999 205.518-205.488 205.518-113.508 0-205.508-92.029-205.508-205.518S1140.31 0 1253.817 0c113.489 0 205.479 92.009 205.479 205.498z"/></svg>
       );
 
     case "figma":
@@ -390,25 +489,17 @@ export function BrandIcon({
 
     case "box":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Box"} className={className} fill="#0061D5">
-          <path d="M19.78 7.37c-.36-.45-.85-.8-1.42-1.02-.57-.22-1.2-.33-1.87-.33-.94 0-1.78.23-2.49.68-.71.45-1.28 1.09-1.68 1.89-.4-.8-.97-1.44-1.68-1.89-.71-.45-1.55-.68-2.49-.68-.67 0-1.3.11-1.87.33-.57.22-1.06.57-1.42 1.02C4.16 7.82 3.8 8.4 3.58 9.08 3.36 9.76 3.25 10.5 3.25 11.28c0 .78.11 1.52.33 2.2.22.68.58 1.26 1.04 1.71.46.45 1.02.8 1.67 1.02.65.22 1.37.33 2.16.33.94 0 1.78-.23 2.49-.68.71-.45 1.28-1.09 1.68-1.89.4.8.97 1.44 1.68 1.89.71.45 1.55.68 2.49.68.79 0 1.51-.11 2.16-.33.65-.22 1.21-.57 1.67-1.02.46-.45.82-1.03 1.04-1.71.22-.68.33-1.42.33-2.2 0-.78-.11-1.52-.33-2.2-.22-.68-.58-1.26-1.04-1.71zm-9.33 5.4c-.21.36-.51.64-.89.84-.38.2-.82.3-1.31.3-.49 0-.93-.1-1.31-.3-.38-.2-.68-.48-.89-.84-.21-.36-.32-.78-.32-1.26 0-.48.11-.9.32-1.26.21-.36.51-.64.89-.84.38-.2.82-.3 1.31-.3.49 0 .93.1 1.31.3.38.2.68.48.89.84.21.36.32.78.32 1.26 0 .48-.11.9-.32 1.26zm8.1 0c-.21.36-.51.64-.89.84-.38.2-.82.3-1.31.3-.49 0-.93-.1-1.31-.3-.38-.2-.68-.48-.89-.84-.21-.36-.32-.78-.32-1.26 0-.48.11-.9.32-1.26.21-.36.51-.64.89-.84.38-.2.82-.3 1.31-.3.49 0 .93.1 1.31.3.38.2.68.48.89.84.21.36.32.78.32 1.26 0 .48-.11.9-.32 1.26z" />
-        </svg>
+        <svg viewBox="0 0 512 512" role="img" aria-label={name || "Box"} className={className}><path d="m435.2 512H76.8C34.4 512 0 477.6 0 435.2V76.8C0 34.4 34.4 0 76.8 0h358.5C477.6 0 512 34.4 512 76.8v358.5c0 42.3-34.4 76.7-76.8 76.7" fill="#0071f7"/><path d="m432 331.1c4.5 6.3 3.6 14.3-1.8 18.8-6.3 4.5-15.2 3.6-19.7-1.8l-31.3-40.3-30.4 39.4c-4.5 6.3-13.4 6.3-19.7 1.8s-7.2-12.5-2.7-18.8l35.8-46.5-35.8-46.5c-4.5-6.3-2.7-15.2 2.7-19.7 6.3-4.5 15.2-2.7 19.7 2.7l30.4 40.3 31.3-38.5c4.5-6.3 12.5-7.2 19.7-2.7 6.3 4.5 6.3 13.4 1.8 19.7l-34.9 45.6zm-162.8-5.4c-23.3 0-42.1-17.9-42.1-41.2 0-22.4 18.8-41.2 42.1-41.2s42.1 18.8 42.1 41.2c-1 23.3-19.7 41.2-42.1 41.2m-123.5 0c-23.3 0-42.1-17.9-42.1-41.2 0-22.4 18.8-41.2 42.1-41.2s42.1 18.8 42.1 41.2c0 23.3-18.8 41.2-42.1 41.2m123.5-109.2c-25.9 0-49.2 14.3-60.8 35.8-11.6-21.5-34.9-35.8-61.7-35.8-16.1 0-30.4 5.4-42.1 13.4v-57.3c0-7.2-6.3-13.4-13.4-13.4-8.1 0-14.3 6.3-14.3 13.4v112.7c.9 37.6 31.3 67.1 68.9 67.1 26.8 0 50.1-15.2 61.7-36.7 11.6 21.5 34.9 36.7 60.8 36.7 38.5 0 69.8-30.4 69.8-68.9.9-36.5-30.4-67-68.9-67" fill="#fff"/></svg>
       );
 
     case "airtable":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Airtable"} className={className}>
-          <path d="M12 2L1.8 5.9a.6.6 0 0 0 0 1.1l10.2 3.8 10.2-3.8a.6.6 0 0 0 0-1.1L12 2z" fill="#18BFFF" />
-          <path d="M13 12v9.3a.6.6 0 0 0 .8.6l9.6-3.8a.6.6 0 0 0 .4-.6V8.6l-10.8 3.4z" fill="#F82B60" />
-          <path d="M11 12L.2 8.6v8.9a.6.6 0 0 0 .4.6l9.6 3.8a.6.6 0 0 0 .8-.6V12z" fill="#FFBF00" />
-        </svg>
+        <svg viewBox="0 41.8 512 428.4" role="img" aria-label={name || "Airtable"} className={className}><path d="m228.6 47.2-190.9 79c-10.6 4.4-10.5 19.5.2 23.7l191.7 76c16.8 6.7 35.6 6.7 52.4 0l191.7-76c10.7-4.2 10.8-19.3.2-23.7L283 47.2c-17.4-7.2-37-7.2-54.4 0" style={{ fill: "#fcb400" }}/><path d="M272.8 267.5v189.9c0 9 9.1 15.2 17.5 11.9l213.6-82.9c4.9-1.9 8.1-6.6 8.1-11.9V184.6c0-9-9.1-15.2-17.5-11.9l-213.6 82.9c-4.9 1.9-8.1 6.6-8.1 11.9" style={{ fill: "#18bfff" }}/><path d="m222.9 277.3-63.4 30.6-6.4 3.1-133.8 64.1C10.8 379.2 0 373 0 363.6V185.4c0-3.4 1.7-6.4 4.1-8.6 1-1 2.1-1.8 3.2-2.4 3.2-1.9 7.8-2.4 11.6-.9l202.9 80.4c10.4 4.1 11.2 18.5 1.1 23.4" style={{ fill: "#f82b60" }}/><path d="m222.9 277.3-63.4 30.6L4.1 176.8c1-1 2.1-1.8 3.2-2.4 3.2-1.9 7.8-2.4 11.6-.9l202.9 80.4c10.4 4.1 11.2 18.5 1.1 23.4" style={{ opacity: ".29" }}/></svg>
       );
 
     case "hubspot":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "HubSpot"} className={className} fill="#FF7A59">
-          <path d="M18.16 7.93V5.08a2.2 2.2 0 0 0 1.27-1.98v-.07A2.2 2.2 0 0 0 17.24.85h-.07a2.2 2.2 0 0 0-2.19 2.19v.07a2.2 2.2 0 0 0 1.25 1.97v2.85a6.22 6.22 0 0 0-2.97 1.31L5.43 3.14A2.5 2.5 0 1 0 4.3 4.66l7.7 5.99a6.18 6.18 0 0 0-1.04 3.45c0 1.34.43 2.59 1.15 3.61l-2.34 2.34a2 2 0 0 0-.58-.1 2.03 2.03 0 1 0 2.03 2.04 1.98 1.98 0 0 0-.1-.6l2.32-2.32a6.25 6.25 0 1 0 4.78-11.14zm-.96 9.38a3.21 3.21 0 1 1 3.21-3.21 3.21 3.21 0 0 1-3.21 3.21z" />
-        </svg>
+        <svg viewBox="0 0 24 24" role="img" aria-label={name || "HubSpot"} className={className} fill="#FF7A59"><path d="M18.164 7.93V5.084a2.198 2.198 0 001.267-1.978v-.067A2.2 2.2 0 0017.238.845h-.067a2.2 2.2 0 00-2.193 2.193v.067a2.196 2.196 0 001.252 1.973l.013.006v2.852a6.22 6.22 0 00-2.969 1.31l.012-.01-7.828-6.095A2.497 2.497 0 104.3 4.656l-.012.006 7.697 5.991a6.176 6.176 0 00-1.038 3.446c0 1.343.425 2.588 1.147 3.607l-.013-.02-2.342 2.343a1.968 1.968 0 00-.58-.095h-.002a2.033 2.033 0 102.033 2.033 1.978 1.978 0 00-.1-.595l.005.014 2.317-2.317a6.247 6.247 0 104.782-11.134l-.036-.005zm-.964 9.378a3.206 3.206 0 113.215-3.207v.002a3.206 3.206 0 01-3.207 3.207z"/></svg>
       );
 
     case "salesforce":
@@ -420,9 +511,7 @@ export function BrandIcon({
 
     case "intercom":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Intercom"} className={className} fill="#286EFA">
-          <path d="M21 0H3C1.34 0 0 1.34 0 3v18c0 1.66 1.34 3 3 3h18c1.66 0 3-1.34 3-3V3c0-1.66-1.34-3-3-3zm-5.8 4.4c0-.44.36-.8.8-.8s.8.36.8.8v10.69c0 .44-.36.8-.8.8s-.8-.36-.8-.8V4.4zm-4-.4c0-.44.36-.8.8-.8s.8.36.8.8v11.6c0 .44-.36.8-.8.8s-.8-.36-.8-.8V4zm-4 .4c0-.44.36-.8.8-.8s.8.36.8.8v10.69c0 .44-.36.8-.8.8s-.8-.36-.8-.8V4.4zM3.2 6c0-.44.36-.8.8-.8s.8.36.8.8v7.2c0 .44-.36.8-.8.8s-.8-.36-.8-.8V6zm17.32 12.2c-.12.1-3.08 2.6-8.52 2.6s-8.4-2.5-8.52-2.6a.79.79 0 0 1-.09-1.12.8.8 0 0 1 1.13-.1c.05.04 2.7 2.22 7.48 2.22 4.85 0 7.46-2.19 7.48-2.21a.8.8 0 0 1 1.13.08.8.8 0 0 1-.09 1.13zm.28-5c0 .44-.36.8-.8.8s-.8-.36-.8-.8V6c0-.44.36-.8.8-.8s.8.36.8.8v7.2z" />
-        </svg>
+        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Intercom"} className={className} fill="#6AFDEF"><path d="M21 0H3C1.343 0 0 1.343 0 3v18c0 1.658 1.343 3 3 3h18c1.658 0 3-1.342 3-3V3c0-1.657-1.342-3-3-3zm-5.801 4.399c0-.44.36-.8.802-.8.44 0 .8.36.8.8v10.688c0 .442-.36.801-.8.801-.443 0-.802-.359-.802-.801V4.399zM11.2 3.994c0-.44.357-.799.8-.799s.8.359.8.799v11.602c0 .44-.357.8-.8.8s-.8-.36-.8-.8V3.994zm-4 .405c0-.44.359-.8.799-.8.443 0 .802.36.802.8v10.688c0 .442-.36.801-.802.801-.44 0-.799-.359-.799-.801V4.399zM3.199 6c0-.442.36-.8.802-.8.44 0 .799.358.799.8v7.195c0 .441-.359.8-.799.8-.443 0-.802-.36-.802-.8V6zM20.52 18.202c-.123.105-3.086 2.593-8.52 2.593-5.433 0-8.397-2.486-8.521-2.593-.335-.288-.375-.792-.086-1.128.285-.334.79-.375 1.125-.09.047.041 2.693 2.211 7.481 2.211 4.848 0 7.456-2.186 7.479-2.207.334-.289.839-.25 1.128.086.289.336.25.84-.086 1.128zm.281-5.007c0 .441-.36.8-.801.8-.441 0-.801-.36-.801-.8V6c0-.442.361-.8.801-.8.441 0 .801.357.801.8v7.195z"/></svg>
       );
 
     case "zendesk":
@@ -465,16 +554,12 @@ export function BrandIcon({
 
     case "make":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Make"} className={className} fill="#6D00CC">
-          <path d="M13.38 3.5c-.27 0-.51.19-.57.46L9.85 18.99a.58.58 0 0 0 .45.68l4.1.82a.58.58 0 0 0 .68-.45l2.96-15.02a.58.58 0 0 0-.45-.68l-4.1-.83a.59.59 0 0 0-.11-.01zm-5.88.1a.58.58 0 0 0-.51.32L.06 17.7a.58.58 0 0 0 .26.77l3.73 1.88a.58.58 0 0 0 .78-.26l6.92-13.78a.58.58 0 0 0-.25-.78L7.76 3.66a.57.57 0 0 0-.26-.06zm11.74.12a.58.58 0 0 0-.58.57v15.43c0 .32.26.58.58.58h4.18a.58.58 0 0 0 .58-.58V4.29a.58.58 0 0 0-.58-.58z" />
-        </svg>
+        <svg viewBox="0 0 24 24" role="img" aria-label={name || "Make"} className={className}><path d="M6.989 4.036L.062 17.818a.577.577 0 00.257.774l3.733 1.876a.577.577 0 00.775-.256L11.753 6.43a.577.577 0 00-.257-.775L7.763 3.78a.575.575 0 00-.774.257z" fill="url(#bi_make_lobe-icons-make-0-_R_0_)"></path><path d="M19.245 3.832h4.179c.318 0 .577.26.577.577v15.425a.578.578 0 01-.577.578h-4.179a.578.578 0 01-.577-.578V4.41c0-.318.259-.577.577-.577z" fill="url(#bi_make_lobe-icons-make-1-_R_0_)"></path><path d="M12.815 4.085L9.85 19.108a.576.576 0 00.453.677l4.095.826c.314.063.62-.14.681-.454l2.964-15.022a.577.577 0 00-.453-.677l-4.096-.827a.577.577 0 00-.68.454z" fill="url(#bi_make_lobe-icons-make-2-_R_0_)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="bi_make_lobe-icons-make-0-_R_0_" x1="1.5" x2="12" y1="19.5" y2="0"><stop stopColor="#F0F"></stop><stop offset=".17" stopColor="#E90CF9"></stop><stop offset=".54" stopColor="#C023ED"></stop><stop offset=".73" stopColor="#B02DE9"></stop><stop offset="1" stopColor="#B02DE9"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="bi_make_lobe-icons-make-1-_R_0_" x1="0" x2="24" y1="24" y2="0"><stop stopColor="#B02DE9"></stop><stop offset=".02" stopColor="#B02DE9"></stop><stop offset=".8" stopColor="#6D00CC"></stop><stop offset="1" stopColor="#6D00CC"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="bi_make_lobe-icons-make-2-_R_0_" x1="0" x2="24" y1="24" y2="0"><stop stopColor="#F0F"></stop><stop offset=".02" stopColor="#F0F"></stop><stop offset=".09" stopColor="#E90CF9"></stop><stop offset=".23" stopColor="#C023ED"></stop><stop offset=".3" stopColor="#B02DE9"></stop><stop offset=".42" stopColor="#A42BE3"></stop><stop offset=".63" stopColor="#8626D5"></stop><stop offset=".85" stopColor="#6021C3"></stop><stop offset="1" stopColor="#6021C3"></stop></linearGradient></defs></svg>
       );
 
     case "n8n":
       return (
-        <svg viewBox="0 0 24 24" role="img" aria-label={name || "n8n"} className={className} fill="#EA4B71">
-          <path d="M21.47 5.68a2.45 2.45 0 0 0-2.44 1.9H16.14a2.49 2.49 0 0 0-2.49 2.1l-.1.63a1.26 1.26 0 0 1-1.25 1.06H11.3a2.45 2.45 0 0 0-4.89 0H4.97a2.45 2.45 0 1 0 0 1.26h1.43a2.45 2.45 0 0 0 4.89 0h1.01a1.26 1.26 0 0 1 1.24 1.06l.1.62c.2 1.22 1.26 2.11 2.5 2.11h.37a2.45 2.45 0 1 0 2.44-2.52c-1.17 0-2.16.8-2.44 1.9h-.37a1.26 1.26 0 0 1-1.25-1.06l-.1-.62A2.52 2.52 0 0 0 13.96 12c0-.57.2-1.1.82-1.48l.1-.62a1.26 1.26 0 0 1 1.25-1.06h2.9a2.45 2.45 0 1 0 2.44-3.16z" />
-        </svg>
+        <svg viewBox="0 121.3 512.1 269.6" role="img" aria-label={name || "n8n"} className={className}><path d="M458.1 229.1c-25.1 0-46.2-17.2-52.2-40.4h-61.8c-13.2 0-24.4 9.5-26.6 22.5l-2.2 13.3c-2 12.2-8.2 23.4-17.5 31.6 9.3 8.2 15.5 19.3 17.5 31.6l2.2 13.3c2.2 13 13.4 22.5 26.6 22.5h7.9c6-23.2 27.1-40.4 52.2-40.4 29.8 0 53.9 24.1 53.9 53.9s-24.1 53.9-53.9 53.9c-25.1 0-46.2-17.2-52.2-40.4h-7.9c-26.3 0-48.8-19-53.2-45l-2.2-13.3c-2.2-13-13.4-22.5-26.6-22.5h-21.4c-6 23.2-27.1 40.4-52.2 40.4s-46.2-17.2-52.2-40.4H106c-6 23.2-27.1 40.4-52.2 40.4C24.1 309.9 0 285.8 0 256s24.1-53.9 53.9-53.9c25.1 0 46.2 17.2 52.2 40.4h30.3c6-23.2 27.1-40.4 52.2-40.4s46.2 17.2 52.2 40.4h21.4c13.2 0 24.4-9.5 26.6-22.5l2.2-13.3c4.3-26 26.8-45 53.2-45H406c6-23.2 27.1-40.4 52.2-40.4 29.8 0 53.9 24.1 53.9 53.9s-24.2 53.9-54 53.9m0-27c14.9 0 26.9-12.1 26.9-26.9s-12.1-26.9-26.9-26.9-26.9 12.1-26.9 26.9 12 26.9 26.9 26.9M53.9 282.9c14.9 0 26.9-12.1 26.9-26.9s-12.1-26.9-26.9-26.9-27 12-27 26.9 12.1 26.9 27 26.9M215.6 256c0 14.9-12.1 26.9-26.9 26.9s-26.9-12.1-26.9-26.9 12.1-26.9 26.9-26.9 26.9 12 26.9 26.9m215.6 80.8c0 14.9-12.1 26.9-26.9 26.9-14.9 0-26.9-12.1-26.9-26.9s12.1-26.9 26.9-26.9 26.9 12.1 26.9 26.9" style={{ fillRule: "evenodd", clipRule: "evenodd", fill: "#ea4b71" }}/></svg>
       );
 
     case "higgsfield":

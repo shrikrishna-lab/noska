@@ -287,7 +287,9 @@ export class ModelCatalogService {
     this._loadFromStorage();
     // Revalidate live in the background on startup (skip in test runners)
     const isTest = typeof process !== "undefined" && (process.env?.VITEST || process.env?.NODE_ENV === "test");
-    if (typeof window !== "undefined" && !isTest) {
+    const path = typeof window !== "undefined" ? window.location.pathname : "";
+    const isWorkspaceRoute = path.startsWith("/dashboard") || path.startsWith("/workspace") || path.startsWith("/page");
+    if (typeof window !== "undefined" && !isTest && isWorkspaceRoute) {
       setTimeout(() => { void this.fetchRealtimeCatalog().catch(() => {}); }, 1000);
     }
   }

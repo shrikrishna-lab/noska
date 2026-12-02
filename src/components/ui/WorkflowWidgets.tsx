@@ -1055,7 +1055,7 @@ export function GoalStepperCard({
     <>
       <div
         onClick={() => setShowDetails(true)}
-        className={cn("p-5 sm:p-6 rounded-[28px] bg-white dark:bg-[#161722] border border-black/[0.06] dark:border-white/[0.08] shadow-xs space-y-5 select-none relative cursor-pointer group overflow-hidden", className)}
+        className={cn("p-5 sm:p-6 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs space-y-5 select-none relative cursor-pointer group overflow-hidden transition-colors hover:border-[var(--muted)]/50", className)}
       >
         {/* Subtle Graphic Texture Pattern */}
         <div className="absolute inset-0 bg-[radial-gradient(#10b9810a_1px,transparent_1px)] [background-size:12px_12px] pointer-events-none" />
@@ -1327,22 +1327,16 @@ export function SocialHabitRaceCard({
   const leadDifference = points.peer - points.user;
 
   return (
-    <div className={cn("relative p-5 sm:p-6 rounded-[28px] bg-gradient-to-b from-[#fdf6ec] via-[#fbf2e3] to-[#f7ebda] dark:from-[#2a221b] dark:via-[#221b15] dark:to-[#1a1410] border border-amber-300/40 dark:border-amber-700/30 shadow-sm space-y-4 overflow-hidden select-none", className)}>
-      {/* Yellow Washi Tape Element at Top */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 dark:from-amber-400/60 dark:via-amber-300/60 dark:to-amber-400/60 backdrop-blur-md shadow-md -rotate-1 pointer-events-none border-x-2 border-dashed border-amber-400/40" />
-
-      {/* Subtle Dot Matrix Graphic Texture Overlay */}
-      <div className="absolute inset-0 bg-[radial-gradient(#92400e12_1px,transparent_1px)] dark:bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:12px_12px] pointer-events-none" />
-
+    <div className={cn("relative p-5 sm:p-6 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs space-y-4 overflow-hidden select-none", className)}>
       {/* Top Header Row with Settings Icon */}
-      <div className="flex items-center justify-between pt-1">
-        <span className="text-[11px] font-bold text-amber-900/60 dark:text-amber-200/60 flex items-center gap-1">
-          <Flame size={12} className="text-amber-500" /> Habit Streak Race
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
+          <Flame size={13} className="text-[var(--text)]" /> Habit Streak Race
         </span>
         <button
           type="button"
           onClick={() => setIsCustomizing(prev => !prev)}
-          className="size-6 rounded-full bg-amber-900/10 dark:bg-white/10 text-amber-800 dark:text-amber-200 flex items-center justify-center hover:bg-amber-900/20 transition cursor-pointer"
+          className="size-7 rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] flex items-center justify-center hover:bg-[var(--hover)] hover:text-[var(--text)] transition cursor-pointer"
           title="Customize streak challenger"
         >
           <Settings size={12} />

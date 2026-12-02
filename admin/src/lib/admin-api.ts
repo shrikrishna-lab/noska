@@ -10,7 +10,14 @@ class AdminApi {
       headers: { Authorization: `Bearer ${token}` },
       body: { service, action, payload },
     });
-    if (error) throw error;
+    if (error) {
+      const ctx = (error as { context?: Response }).context;
+      if (ctx && typeof ctx.json === "function") {
+        const body = await ctx.json().catch(() => null) as { error?: string } | null;
+        if (body?.error) throw new Error(body.error);
+      }
+      throw error;
+    }
     return data as T;
   }
 
@@ -94,6 +101,46 @@ class AdminApi {
       this.request<{ restored: boolean; table: string; count: number }>("database", "restore_snapshot", { table, rows, snapshotName }),
     rollbackPageVersion: (versionId: string) =>
       this.request<{ restored: boolean; page: { id: string; title: string } }>("database", "rollback_page_version", { versionId }),
+    drOverview: () =>
+      this.request<Record<string, unknown>>("database", "dr_overview"),
+    drPreviewRestore: (snapshotId: string) =>
+      this.request<{
+        snapshotId: string;
+        snapshotName: string;
+        snapshotCreatedAt: string;
+        flaggedResurrections: Array<{ table: string; rowId: string; matchedDeletedId: string; reason: string }>;
+        tableDiffs: Array<{ table: string; snapshotRows: number; liveRows: number; writesAfterSnapshot: number; blockedResurrections: number }>;
+      }>("database", "dr_preview_restore", { snapshotId }),
+    drRequestRestore: (payload: {
+      snapshotId: string;
+      targetEnv: "staging" | "production";
+      resurrectionAction: "exclude" | "review_halt";
+      stagingDryRunId?: string | null;
+    }) =>
+      this.request<{ request: Record<string, unknown> }>("database", "dr_request_restore", {
+        ...payload,
+        sessionToken: getAdminToken(),
+      }),
+    drApproveRestore: (requestId: string) =>
+      this.request<{ request: Record<string, unknown> }>("database", "dr_approve_restore", {
+        requestId,
+        sessionToken: getAdminToken(),
+      }),
+    drExecuteRestore: (requestId: string, typedConfirmation: string) =>
+      this.request<{
+        request: Record<string, unknown>;
+        restoredTables: Record<string, number>;
+        resurrectionBlocked: Array<{ table: string; rowId: string; matchedDeletedId: string; reason: string }>;
+      }>("database", "dr_execute_restore", {
+        requestId,
+        typedConfirmation,
+        sessionToken: getAdminToken(),
+      }),
+    drRunDrill: (drillType: "manual" | "scheduled" = "manual") =>
+      this.request<{ drill: Record<string, unknown> }>("database", "dr_run_drill", {
+        drillType,
+        sessionToken: getAdminToken(),
+      }),
   };
 
   platform = {

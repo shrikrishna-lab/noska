@@ -51,6 +51,7 @@ interface DynamicIslandNotificationContextType {
     opts?: Partial<DynamicIslandNotifyInput>
   ) => Promise<T>;
   history: DynamicIslandNotificationItem[];
+  queue: DynamicIslandNotificationItem[];
   isHistoryOpen: boolean;
   setIsHistoryOpen: (open: boolean) => void;
   activeNotif: DynamicIslandNotificationItem | null;
@@ -326,6 +327,7 @@ export function DynamicIslandNotificationProvider({ children }: { children: Reac
         clear,
         promise,
         history,
+        queue,
         isHistoryOpen,
         setIsHistoryOpen,
         activeNotif
@@ -414,12 +416,101 @@ const IslandLiveVisualizer = ({ type }: { type: string }) => {
   );
 };
 
+// Action-aware Apple radial tick arc gauge (inspired by iOS Dynamic Island telemetry dial)
+const IslandActionDial = ({
+  type,
+  progress,
+}: {
+  type: DynamicIslandNotificationItem["type"];
+  progress?: number;
+}) => {
+  const totalTicks = 29;
+  const pct =
+    typeof progress === "number"
+      ? Math.max(0, Math.min(100, progress))
+      : type === "success"
+        ? 100
+        : type === "error"
+          ? 85
+          : type === "warning"
+            ? 65
+            : 72;
+  const activeCount = Math.round((pct / 100) * totalTicks);
+  const needleIdx = Math.max(0, Math.min(totalTicks - 1, activeCount - 1));
+
+  const leftColor =
+    type === "error"
+      ? "#FF453A"
+      : type === "success"
+        ? "#30D158"
+        : type === "security"
+          ? "#BF5AF2"
+          : type === "warning"
+            ? "#FFD60A"
+            : "#60A5FA";
+  const rightColor =
+    type === "error"
+      ? "#FF9F0A"
+      : type === "success"
+        ? "#64D2FF"
+        : type === "security"
+          ? "#64D2FF"
+          : "#F59E0B";
+
+  return (
+    <div className="relative w-full rounded-2xl border border-white/[0.1] bg-black/35 px-4 pt-3 pb-2.5 overflow-hidden">
+      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+        <span>{type}</span>
+        <span className="font-mono text-zinc-200 tabular-nums">
+          {typeof progress === "number" ? `${Math.round(pct)}%` : type === "success" ? "OK" : "ACTIVE"}
+        </span>
+      </div>
+      <div className="relative flex justify-center pt-1">
+        <svg viewBox="0 0 220 82" className="w-[210px] h-[74px] overflow-visible">
+          <path d="M 24 76 A 86 86 0 0 1 196 76" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+          <path d="M 38 76 A 72 72 0 0 1 182 76" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
+          {Array.from({ length: totalTicks }).map((_, i) => {
+            const angle = Math.PI + (i / (totalTicks - 1)) * Math.PI;
+            const r1 = 50;
+            const r2 = i === needleIdx ? 72 : 66;
+            const cx = 110;
+            const cy = 76;
+            const x1 = cx + Math.cos(angle) * r1;
+            const y1 = cy + Math.sin(angle) * r1;
+            const x2 = cx + Math.cos(angle) * r2;
+            const y2 = cy + Math.sin(angle) * r2;
+            const isLit = i < activeCount;
+            const isNeedle = i === needleIdx;
+            const color = isNeedle ? "#FFFFFF" : isLit ? (i < totalTicks / 2 ? leftColor : rightColor) : "rgba(255,255,255,0.16)";
+            return (
+              <motion.line
+                key={i}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={color}
+                strokeWidth={isNeedle ? 2.8 : 1.9}
+                strokeLinecap="round"
+                initial={{ opacity: 0.15 }}
+                animate={{ opacity: isLit || isNeedle ? 1 : 0.28 }}
+                transition={{ duration: 0.25, delay: i * 0.012 }}
+              />
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+};
+
 // Dynamic Island UI Component
 export function DynamicIslandNotification() {
-  const { activeNotif, dismiss, history, isHistoryOpen, setIsHistoryOpen } = useIslandNotification();
+  const { activeNotif, queue, dismiss, clear, history, isHistoryOpen, setIsHistoryOpen } = useIslandNotification();
   const notif = activeNotif;
 
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isStackOpen, setIsStackOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const dismissTimerRef = useRef<number | null>(null);
   const remainingTimeRef = useRef<number>(0);
@@ -493,44 +584,51 @@ export function DynamicIslandNotification() {
   useEffect(() => {
     if (!notif) {
       setIsHistoryOpen(false);
+      setIsStackOpen(false);
     }
   }, [notif, setIsHistoryOpen]);
 
-  if (!notif) return null;
+  useEffect(() => {
+    if (queue.length === 0) setIsStackOpen(false);
+  }, [queue.length]);
 
   const handleClose = (e: React.MouseEvent) => {
     e.stopPropagation();
-    dismiss(notif.id);
+    if (notif) dismiss(notif.id);
   };
 
   const getTypeTheme = (type: string) => {
     switch (type) {
       case "success":
         return {
-          glow: "shadow-[0_20px_60px_-10px_rgba(48,209,88,0.3),0_0_0_1px_rgba(48,209,88,0.25)]",
-          badgeBg: "bg-[#30D158]/15 border-[#30D158]/30 text-[#30D158]",
-          ring: "ring-emerald-500/20",
+          glow: "shadow-[0_22px_55px_-12px_rgba(48,209,88,0.38),0_0_0_1px_rgba(48,209,88,0.28)]",
+          aura: "from-[#30D158]/16 via-transparent to-transparent",
+          badgeBg: "bg-[#30D158]/15 border-[#30D158]/35 text-[#30D158]",
+          hairline: "bg-[#30D158]",
           accentText: "text-[#30D158]"
         };
       case "warning":
         return {
-          glow: "shadow-[0_20px_60px_-10px_rgba(255,214,10,0.3),0_0_0_1px_rgba(255,214,10,0.25)]",
-          badgeBg: "bg-[#FFD60A]/15 border-[#FFD60A]/30 text-[#FFD60A]",
-          ring: "ring-amber-500/20",
+          glow: "shadow-[0_22px_55px_-12px_rgba(255,214,10,0.34),0_0_0_1px_rgba(255,214,10,0.28)]",
+          aura: "from-[#FFD60A]/16 via-transparent to-transparent",
+          badgeBg: "bg-[#FFD60A]/15 border-[#FFD60A]/35 text-[#FFD60A]",
+          hairline: "bg-[#FFD60A]",
           accentText: "text-[#FFD60A]"
         };
       case "error":
         return {
-          glow: "shadow-[0_20px_60px_-10px_rgba(255,69,58,0.35),0_0_0_1px_rgba(255,69,58,0.3)]",
-          badgeBg: "bg-[#FF453A]/15 border-[#FF453A]/30 text-[#FF453A]",
-          ring: "ring-red-500/25",
+          glow: "shadow-[0_22px_55px_-12px_rgba(255,69,58,0.42),0_0_0_1px_rgba(255,69,58,0.35)]",
+          aura: "from-[#FF453A]/20 via-transparent to-transparent",
+          badgeBg: "bg-[#FF453A]/15 border-[#FF453A]/35 text-[#FF453A]",
+          hairline: "bg-[#FF453A]",
           accentText: "text-[#FF453A]"
         };
       case "security":
         return {
-          glow: "shadow-[0_20px_60px_-10px_rgba(191,90,242,0.3),0_0_0_1px_rgba(191,90,242,0.25)]",
-          badgeBg: "bg-[#BF5AF2]/15 border-[#BF5AF2]/30 text-[#BF5AF2]",
-          ring: "ring-purple-500/20",
+          glow: "shadow-[0_22px_55px_-12px_rgba(191,90,242,0.36),0_0_0_1px_rgba(191,90,242,0.3)]",
+          aura: "from-[#BF5AF2]/18 via-transparent to-transparent",
+          badgeBg: "bg-[#BF5AF2]/15 border-[#BF5AF2]/35 text-[#BF5AF2]",
+          hairline: "bg-[#BF5AF2]",
           accentText: "text-[#BF5AF2]"
         };
       case "info":
@@ -538,16 +636,30 @@ export function DynamicIslandNotification() {
       case "live":
       default:
         return {
-          glow: "shadow-[0_20px_60px_-10px_rgba(10,132,255,0.3),0_0_0_1px_rgba(10,132,255,0.25)]",
-          badgeBg: "bg-[#0A84FF]/15 border-[#0A84FF]/30 text-[#0A84FF]",
-          ring: "ring-blue-500/20",
+          glow: "shadow-[0_22px_55px_-12px_rgba(10,132,255,0.36),0_0_0_1px_rgba(10,132,255,0.28)]",
+          aura: "from-[#0A84FF]/16 via-transparent to-transparent",
+          badgeBg: "bg-[#0A84FF]/15 border-[#0A84FF]/35 text-[#0A84FF]",
+          hairline: "bg-[#0A84FF]",
           accentText: "text-[#0A84FF]"
         };
     }
   };
 
-  const theme = getTypeTheme(notif.type);
-  const hasExtraDetails = notif.description || notif.metadata || notif.actions || notif.logs || notif.progress !== undefined;
+  const theme = getTypeTheme(notif?.type ?? "info");
+  const hasExtraDetails = Boolean(
+    notif && (notif.description || notif.metadata || notif.actions || notif.logs || notif.progress !== undefined)
+  );
+  const autoDuration = notif ? getTimeoutDuration(notif.priority) : 0;
+
+  const actionMotion = !notif
+    ? { opacity: 0, scale: 0.68, y: -14 }
+    : notif.type === "error"
+      ? { opacity: 1, scale: 1, y: 0, x: [0, -7, 7, -5, 5, -2, 0] }
+      : notif.type === "success"
+        ? { opacity: 1, scale: [0.9, 1.03, 1], y: 0, x: 0 }
+        : notif.type === "warning"
+          ? { opacity: 1, scale: [0.94, 1.025, 1], y: 0, x: 0 }
+          : { opacity: 1, scale: 1, y: 0, x: 0 };
 
   return (
     <LayoutGroup>
@@ -557,86 +669,158 @@ export function DynamicIslandNotification() {
         aria-live="assertive"
         aria-atomic="true"
       >
-        <motion.div
-          layoutId="apple-dynamic-island"
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          onClick={() => {
-            if (hasExtraDetails) {
-              setIsExpanded(!isExpanded);
-            }
-          }}
-          transition={{
-            type: "spring",
-            stiffness: 420,
-            damping: 30,
-            mass: 0.75
-          }}
-          className={cn(
-            "pointer-events-auto relative flex flex-col bg-black/95 text-white overflow-hidden select-none",
-            "backdrop-blur-3xl border border-white/[0.14]",
-            "shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9),0_0_0_1px_rgba(255,255,255,0.1),inset_0_1px_1px_rgba(255,255,255,0.25)]",
-            "transition-all duration-300",
-            theme.glow,
-            hasExtraDetails ? "cursor-pointer" : "cursor-default",
-            isExpanded
-              ? "w-full rounded-[32px] p-5"
-              : "min-w-[270px] max-w-[360px] h-[42px] px-3 rounded-full flex flex-row items-center justify-between"
-          )}
-          style={{ willChange: "transform, width, height, border-radius" }}
-        >
-          {/* Apple Specular Gloss Top Edge Highlight */}
-          <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/[0.04] to-transparent pointer-events-none" />
-
-          {/* ================= COMPACT PILL STATE ================= */}
-          {!isExpanded ? (
+        <AnimatePresence mode="popLayout">
+          {notif && (
             <motion.div
-              key="compact-content"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.16 }}
-              className="flex items-center justify-between w-full h-full gap-2.5"
+              key={notif.id}
+              layout
+              layoutId="apple-dynamic-island"
+              onMouseEnter={() => setHovered(true)}
+              onMouseLeave={() => setHovered(false)}
+              onClick={() => {
+                if (hasExtraDetails) {
+                  setIsExpanded((prev) => !prev);
+                }
+              }}
+              initial={{ opacity: 0, scale: 0.68, y: -14 }}
+              animate={actionMotion}
+              exit={{ opacity: 0, scale: 0.72, y: -12 }}
+              transition={{
+                layout: { type: "spring", stiffness: 480, damping: 32, mass: 0.7 },
+                opacity: { duration: 0.18, ease: "easeOut" },
+                scale: { type: "spring", stiffness: 520, damping: 30, mass: 0.65 },
+                x: { duration: 0.36, ease: "easeInOut" },
+                y: { type: "spring", stiffness: 500, damping: 30, mass: 0.7 },
+              }}
+              className={cn(
+                "pointer-events-auto relative flex flex-col text-white overflow-hidden select-none",
+                hasExtraDetails ? "cursor-pointer" : "cursor-default",
+                isExpanded
+                  ? cn(
+                      "w-full rounded-[30px] p-5",
+                      "bg-[linear-gradient(180deg,#040406_0%,rgba(10,10,12,0.94)_42%,rgba(42,36,28,0.58)_100%)]",
+                      "backdrop-blur-[16px] backdrop-saturate-[180%] border border-white/[0.24]",
+                      "shadow-[0_28px_68px_-12px_rgba(0,0,0,0.65),0_10px_32px_-8px_rgba(255,218,168,0.26),inset_0_-1px_0_rgba(255,244,224,0.38)]",
+                      theme.glow
+                    )
+                  : cn(
+                      "min-w-[220px] max-w-[340px] h-[38px] pl-1.5 pr-2 rounded-full flex flex-row items-center justify-between",
+                      "bg-[#1C1C1F]/95 backdrop-blur-2xl border border-white/[0.12]",
+                      "shadow-[0_14px_34px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    )
+              )}
+              style={{ willChange: "transform, width, height, border-radius" }}
             >
-              {/* Left: Apple Icon Badge */}
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className={cn("w-6 h-6 rounded-full flex items-center justify-center shrink-0 border", theme.badgeBg)}>
-                  <NotificationIcon icon={notif.icon} type={notif.type} size="sm" />
-                </div>
-                
-                <span className="text-[12.5px] font-semibold text-white tracking-tight truncate leading-none pt-[0.5px]">
-                  {notif.title}
-                </span>
-              </div>
+              {/* Double-bezel inner liquid glass rim + edge caustics (expanded state) */}
+              {isExpanded && (
+                <>
+                  <div className={cn("absolute inset-0 bg-gradient-to-b pointer-events-none opacity-15", theme.aura)} />
+                  <div aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-[#FFE8C8]/70 to-transparent" />
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#E8D5B7]/[0.14] to-transparent" />
+                </>
+              )}
+              <div
+                aria-hidden
+                className="absolute inset-0 opacity-[0.045] mix-blend-overlay pointer-events-none"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(rgba(255,255,255,0.65) 0.5px, transparent 0.5px)",
+                  backgroundSize: "3px 3px",
+                }}
+              />
 
-              {/* Right: Dynamic Visualizer / Live Indicator + Dismiss */}
-              <div className="flex items-center gap-2 shrink-0">
-                <IslandLiveVisualizer type={notif.type} />
+              {notif.type === "security" && (
+                <motion.div
+                  aria-hidden
+                  className="absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-[#BF5AF2]/20 to-transparent skew-x-12 pointer-events-none"
+                  animate={{ x: ["0%", "420%"] }}
+                  transition={{ duration: 1.4, ease: "easeInOut" }}
+                />
+              )}
 
-                <button
-                  onClick={handleClose}
-                  className="h-5 w-5 rounded-full bg-white/10 hover:bg-white/20 active:scale-90 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white transition-all ml-0.5"
-                  title="Dismiss"
+              {/* Subtle auto-dismiss countdown hairline in compact mode */}
+              {!isExpanded && autoDuration > 0 && (
+                <motion.div
+                  key={`timer-${notif.id}`}
+                  aria-hidden
+                  className={cn("absolute bottom-0 left-4 right-4 h-[1px] rounded-full origin-left opacity-55 pointer-events-none", theme.hairline)}
+                  initial={{ scaleX: 1 }}
+                  animate={{ scaleX: hovered ? undefined : 0 }}
+                  transition={{ duration: autoDuration / 1000, ease: "linear" }}
+                />
+              )}
+
+              {/* ================= COMPACT PILL STATE (Matte Charcoal + Luminous Halo Icon) ================= */}
+              {!isExpanded ? (
+                <motion.div
+                  key="compact-content"
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.94 }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  className="relative z-10 flex items-center justify-between w-full h-full gap-2.5"
                 >
-                  <X className="h-2.5 w-2.5" />
-                </button>
-              </div>
-            </motion.div>
-          ) : (
-            /* ================= EXPANDED DETAILED STATE ================= */
-            <motion.div
-              key="expanded-content"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.04, duration: 0.2 }}
-              className="w-full space-y-4 text-left"
-            >
+                  {/* Left: Luminous Halo Ring Icon Chip */}
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <motion.div
+                      initial={{ scale: 0.65, rotate: -14 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={{ type: "spring", stiffness: 520, damping: 24 }}
+                      className="w-6 h-6 rounded-full bg-[#09090B] flex items-center justify-center shrink-0 shadow-[0_0_0_1.5px_rgba(255,255,255,0.82),0_0_10px_rgba(255,255,255,0.35)]"
+                    >
+                      <NotificationIcon icon={notif.icon} type={notif.type} size="sm" />
+                    </motion.div>
+
+                    <span className="text-[12px] font-medium text-zinc-100 tracking-[-0.01em] truncate leading-none">
+                      {notif.title}
+                    </span>
+                  </div>
+
+                  {/* Right: Stack Counter + Dynamic Visualizer / Live Progress + Dismiss */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {queue.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsStackOpen((prev) => !prev);
+                        }}
+                        className="h-5 px-1.5 rounded-full bg-white/12 hover:bg-white/22 active:scale-90 border border-white/15 text-[10px] font-semibold tabular-nums text-white transition-colors"
+                        title={`${queue.length} more queued`}
+                      >
+                        +{queue.length}
+                      </button>
+                    )}
+                    {notif.progress !== undefined && (
+                      <span className="text-[10px] font-mono font-semibold tabular-nums text-[#64D2FF] bg-[#0A84FF]/15 border border-[#0A84FF]/25 px-1.5 py-0.5 rounded-full">
+                        {Math.round(notif.progress)}%
+                      </span>
+                    )}
+                    <IslandLiveVisualizer type={notif.type} />
+
+                    <button
+                      onClick={handleClose}
+                      className="h-5 w-5 rounded-full bg-white/10 hover:bg-white/20 active:scale-90 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white transition-colors ml-0.5"
+                      title="Dismiss"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                </motion.div>
+              ) : (
+                /* ================= EXPANDED DETAILED STATE ================= */
+                <motion.div
+                  key="expanded-content"
+                  initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  transition={{ delay: 0.04, duration: 0.22, ease: "easeOut" }}
+                  className="relative z-10 w-full space-y-4 text-left"
+                >
               {/* Top Header Row */}
               <div className="flex justify-between items-start gap-3">
                 <div className="flex items-center gap-3.5">
                   <div className={cn(
-                    "w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border shadow-inner",
+                    "relative w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_0_20px_rgba(255,255,255,0.12)]",
                     theme.badgeBg
                   )}>
                     <NotificationIcon icon={notif.icon} type={notif.type} size="lg" />
@@ -669,9 +853,12 @@ export function DynamicIslandNotification() {
                 </button>
               </div>
 
+              {/* Action-aware Radial Telemetry Dial */}
+              <IslandActionDial type={notif.type} progress={notif.progress} />
+
               {/* Description Body - 100% Crisp High-Contrast Typography */}
               {notif.description && (
-                <div className="bg-white/[0.05] border border-white/[0.09] p-3.5 rounded-2xl shadow-inner">
+                <div className="bg-white/[0.11] backdrop-blur-xl border border-white/[0.22] p-3.5 rounded-[22px] shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]">
                   <p className="text-[12.5px] text-zinc-100 font-normal leading-relaxed">
                     {notif.description}
                   </p>
@@ -760,12 +947,100 @@ export function DynamicIslandNotification() {
                 >
                   <Clock className="h-3 w-3" />
                   <span>History</span>
-                  <ChevronRight className="h-2.5 w-2.5" />
-                </button>
-              </div>
+                <ChevronRight className="h-2.5 w-2.5" />
+              </button>
+            </div>
+          </motion.div>
+              )}
             </motion.div>
           )}
-        </motion.div>
+        </AnimatePresence>
+
+        {/* Apple Layered Notification Stack (tucked depth pills when collapsed, fanned out when opened) */}
+        <AnimatePresence>
+          {notif && !isExpanded && queue.length > 0 && !isStackOpen && (
+            <div className="relative w-full flex flex-col items-center pointer-events-none">
+              {queue.slice(0, 2).map((item, idx) => (
+                <motion.div
+                  key={`stack-peek-${item.id}`}
+                  onClick={() => setIsStackOpen(true)}
+                  initial={{ opacity: 0, y: -8, scale: 0.9 }}
+                  animate={{
+                    opacity: idx === 0 ? 0.82 : 0.5,
+                    y: idx === 0 ? -35 : -68,
+                    scale: idx === 0 ? 0.94 : 0.88,
+                  }}
+                  exit={{ opacity: 0, y: -12, scale: 0.85 }}
+                  transition={{ type: "spring", stiffness: 460, damping: 32 }}
+                  style={{ zIndex: 118 - idx }}
+                  className="pointer-events-auto cursor-pointer min-w-[260px] max-w-[380px] w-full h-[38px] rounded-full bg-[linear-gradient(180deg,rgba(76,66,56,0.58)_0%,rgba(24,21,19,0.84)_50%,rgba(8,8,10,0.94)_100%)] backdrop-blur-[36px] backdrop-saturate-150 border border-white/[0.15] shadow-[0_14px_32px_-10px_rgba(0,0,0,0.85),inset_0_0.5px_0_rgba(255,255,255,0.3)]"
+                />
+              ))}
+            </div>
+          )}
+
+          {notif && !isExpanded && isStackOpen && queue.length > 0 && (
+            <motion.div
+              key="expanded-stack-list"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 8 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ type: "spring", stiffness: 460, damping: 32 }}
+              className="pointer-events-auto w-full max-w-[380px] space-y-1.5"
+            >
+              {queue.slice(0, 4).map((item, idx) => {
+                const itemTheme = getTypeTheme(item.type);
+                return (
+                  <motion.div
+                    key={item.id}
+                    initial={{ opacity: 0, y: -6, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
+                    transition={{ type: "spring", stiffness: 480, damping: 32, delay: idx * 0.03 }}
+                    className={cn(
+                      "flex items-center justify-between gap-2.5 h-[40px] px-3 rounded-full text-white backdrop-blur-[40px] backdrop-saturate-[185%] border border-white/[0.18]",
+                      "bg-[linear-gradient(180deg,rgba(82,72,62,0.66)_0%,rgba(28,24,22,0.86)_46%,rgba(8,8,10,0.96)_100%)]",
+                      "shadow-[0_18px_44px_-12px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_-1px_0_rgba(255,248,238,0.08)]",
+                      itemTheme.glow
+                    )}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className={cn("w-5 h-5 rounded-full flex items-center justify-center shrink-0 border", itemTheme.badgeBg)}>
+                        <NotificationIcon icon={item.icon} type={item.type} size="sm" />
+                      </div>
+                      <span className="text-[12px] font-semibold truncate">{item.title}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dismiss(item.id);
+                      }}
+                      className="h-5 w-5 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-zinc-300 hover:text-white transition-colors"
+                      title="Dismiss"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </motion.div>
+                );
+              })}
+              {queue.length > 0 && (
+                <div className="flex justify-center pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clear();
+                      setIsStackOpen(false);
+                    }}
+                    className="px-3 py-1 rounded-full bg-[#060608]/90 hover:bg-white/15 border border-white/15 text-[10px] font-semibold text-zinc-300 hover:text-white backdrop-blur-2xl transition-colors"
+                  >
+                    Clear All ({queue.length + 1})
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* NOTIFICATION HISTORY SLIDING DRAWER SHEET (macOS / iOS Style) */}
         <AnimatePresence>

@@ -2338,19 +2338,19 @@ export function NoskaIntelligencePanel({
               maxWidth: "100vw"
             }}
             className={cn(
-              "fixed top-0 right-0 bottom-0 z-[61] bg-[#fbfbfb] dark:bg-[#0f1016] border-l border-black/[0.08] dark:border-white/[0.08] shadow-2xl flex flex-col overflow-hidden transform-gpu will-change-transform",
+              "fixed top-0 right-0 bottom-0 z-[61] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col overflow-hidden transform-gpu will-change-transform",
               !isResizing && "transition-[width] duration-150 ease-out",
               isFullscreen && "left-0 border-l-0"
             )}
           >
-            {/* Left Edge Resizer Handle (Drag to resize / Double click to cycle presets) */}
+            {/* Left Edge Resizer Handle */}
             {!isFullscreen && (
               <div
                 onPointerDown={handleResizeStart}
                 onDoubleClick={() => setPanelWidth(w => w > 820 ? 560 : w > 520 ? 860 : 560)}
                 className={cn(
                   "absolute left-0 top-0 bottom-0 w-3.5 -translate-x-1/2 z-50 cursor-col-resize flex items-center justify-center group select-none transition-colors",
-                  isResizing ? "bg-emerald-500/25" : "hover:bg-emerald-500/15"
+                  isResizing ? "bg-neutral-400/20" : "hover:bg-neutral-400/10"
                 )}
                 title="Drag to resize panel • Double-click to cycle presets (560px / 860px)"
               >
@@ -2358,22 +2358,21 @@ export function NoskaIntelligencePanel({
                   className={cn(
                     "w-1 rounded-full transition-all duration-200",
                     isResizing
-                      ? "h-14 bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]"
-                      : "h-8 bg-neutral-400/40 dark:bg-white/20 group-hover:h-12 group-hover:bg-emerald-400"
+                      ? "h-14 bg-[var(--text)]"
+                      : "h-8 bg-neutral-400/40 dark:bg-white/20 group-hover:h-12 group-hover:bg-[var(--text)]"
                   )}
                 />
               </div>
             )}
 
-            {/* ── UNIFIED EXECUTIVE HEADER: LUXURY CAPSULE TABS + RIGHT ACTIONS ── */}
-            <div className="shrink-0 px-3.5 py-2.5 bg-[#f8f9fa] dark:bg-[#0f1016] border-b border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between gap-2.5">
-              {/* Luxury Sliding Pill Tab Navigation */}
-              <div className="flex-1 inline-flex p-1 rounded-full bg-neutral-200/70 dark:bg-neutral-900/90 border border-black/[0.04] dark:border-white/[0.07] shadow-inner gap-1 relative overflow-hidden">
+            {/* Clean Monochrome Header & Segmented Tabs */}
+            <div className="shrink-0 px-3.5 py-2.5 bg-[var(--surface)] border-b border-[var(--border)] flex items-center justify-between gap-2.5">
+              <div className="flex-1 inline-flex p-1 rounded-xl bg-[var(--panel)] border border-[var(--border)] gap-1 relative overflow-hidden">
                 {([
                   { id: "home" as const, label: "Home", icon: <Home size={13.5} />, badge: 0 },
-                  { id: "insights" as const, label: "Insights", icon: <Sparkles size={13.5} />, badge: visibleInsights.length, badgeColor: "bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30" },
-                  { id: "chat" as const, label: "Assistant Chat", icon: <MessageCircle size={13.5} />, badge: 0 },
-                  { id: "autopilot" as const, label: "Auto-Pilot", icon: <Settings2 size={13.5} />, badge: Object.values(autoPilot).filter(Boolean).length, badgeColor: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30" }
+                  { id: "insights" as const, label: "Insights", icon: <Sparkles size={13.5} />, badge: visibleInsights.length, badgeColor: "bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]" },
+                  { id: "chat" as const, label: "Assistant", icon: <MessageCircle size={13.5} />, badge: 0 },
+                  { id: "autopilot" as const, label: "Auto-Pilot", icon: <Settings2 size={13.5} />, badge: Object.values(autoPilot).filter(Boolean).length, badgeColor: "bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]" }
                 ]).map(tab => {
                   const isActive = activeTab === tab.id;
                   return (
@@ -2382,17 +2381,17 @@ export function NoskaIntelligencePanel({
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
-                        "relative flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-full text-xs font-bold transition-all cursor-pointer z-10 select-none",
+                        "relative flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer z-10 select-none",
                         isActive
-                          ? "text-white dark:text-neutral-900"
-                          : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                          ? "text-[var(--bg)] font-semibold"
+                          : "text-[var(--secondary)] hover:text-[var(--text)]"
                       )}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="nmiActiveTabIndicator"
-                          className="absolute inset-0 bg-neutral-950 dark:bg-white rounded-full shadow-[0_2px_10px_rgba(0,0,0,0.18)] z-[-1]"
-                          transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                          className="absolute inset-0 bg-[var(--text)] rounded-lg shadow-2xs z-[-1]"
+                          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                         />
                       )}
                       {tab.icon}

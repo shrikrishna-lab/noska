@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,22 +8,25 @@ import {
 } from 'lucide-react';
 import { Reveal, Stagger, staggerItem, WordReveal } from './components/Reveal';
 import { HeroScene } from './components/HeroScene';
-import { ScrollShowcase } from './components/ScrollShowcase';
 import { Counter } from './components/Counter';
 import { TiltCard } from './components/TiltCard';
 import { Magnetic } from './components/Magnetic';
 import { MacWindow } from './components/MacWindow';
-import { Preloader } from './components/Preloader';
 import { LiquidBackground } from './components/LiquidBackground';
 import { ShinyText } from './components/ShinyText';
 import { Typewriter } from './components/Typewriter';
 import { PaintReveal } from './components/PaintReveal';
-import { WavyTicker } from './components/WavyTicker';
-import { ScrollZoomReveal } from './components/ScrollZoomReveal';
-import { ScrollFadeText } from './components/ScrollFadeText';
-import { CaptureMockup, OrganizeMockup, ConnectMockup, RememberMockup } from './components/StoryMockups';
 import { useCTAButtons, useLandingContent } from '../../hooks/useLaunchSettings';
 import './Home.css';
+
+const ScrollShowcase = lazy(() => import('./components/ScrollShowcase').then((m) => ({ default: m.ScrollShowcase })));
+const WavyTicker = lazy(() => import('./components/WavyTicker').then((m) => ({ default: m.WavyTicker })));
+const ScrollZoomReveal = lazy(() => import('./components/ScrollZoomReveal').then((m) => ({ default: m.ScrollZoomReveal })));
+const ScrollFadeText = lazy(() => import('./components/ScrollFadeText').then((m) => ({ default: m.ScrollFadeText })));
+const CaptureMockup = lazy(() => import('./components/StoryMockups').then((m) => ({ default: m.CaptureMockup })));
+const OrganizeMockup = lazy(() => import('./components/StoryMockups').then((m) => ({ default: m.OrganizeMockup })));
+const ConnectMockup = lazy(() => import('./components/StoryMockups').then((m) => ({ default: m.ConnectMockup })));
+const RememberMockup = lazy(() => import('./components/StoryMockups').then((m) => ({ default: m.RememberMockup })));
 
 const TYPEWRITER_WORDS = [
   'Notes', 'Documents', 'Projects', 'Knowledge Base', 'Wikis', 'Tasks',
@@ -122,8 +125,6 @@ export default function Home() {
 
   return (
     <div className="home-wrapper">
-      <Preloader />
-
       {/* 1. Hero */}
       <section className="hero-section mkt-blobs" id="hero-top">
         <LiquidBackground />
@@ -187,12 +188,16 @@ export default function Home() {
       </section>
 
       {/* Trust strip — capability marquee */}
-      <WavyTicker />
+      <Suspense fallback={null}>
+        <WavyTicker />
+      </Suspense>
 
       {/* Apple-style scroll-scrubbed narrative, right after the hero —
           reveals as the visitor scrolls, before anything else competes
           for attention. */}
-      <ScrollZoomReveal />
+      <Suspense fallback={null}>
+        <ScrollZoomReveal />
+      </Suspense>
 
       {/* 2. Real stats, not vanity metrics */}
       <section className="stats-strip-section">
@@ -216,10 +221,14 @@ export default function Home() {
       </section>
 
       {/* 4. Sticky scroll-scrubbed product walkthrough */}
-      <ScrollShowcase />
+      <Suspense fallback={null}>
+        <ScrollShowcase />
+      </Suspense>
 
       {/* Scroll-triggered line-by-line poetry */}
-      <ScrollFadeText />
+      <Suspense fallback={null}>
+        <ScrollFadeText />
+      </Suspense>
 
       {/* 5. Interactive feature tabs — real product behavior */}
       <section className="features-section mkt-container">
@@ -471,7 +480,9 @@ function StorySection({ section, reverse }) {
         <p>{section.desc}</p>
       </Reveal>
       <Reveal delay={0.1} blur className="story-visual">
-        <Mockup />
+        <Suspense fallback={null}>
+          <Mockup />
+        </Suspense>
       </Reveal>
     </div>
   );

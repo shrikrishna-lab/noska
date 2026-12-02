@@ -304,9 +304,9 @@ function DashboardBody({ ctx }: { ctx: WidgetRuntimeContext }) {
           <button
             onClick={() => setAiDashboardOpen(true)}
             title="Generate AI Dashboard"
-            className="flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-3.5 py-2.5 text-xs font-bold shadow-xs transition-all active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--text)] px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 cursor-pointer"
           >
-            <Sparkles size={14} />
+            <Sparkles size={13.5} className="text-[var(--muted)]" />
             <span className="hidden sm:inline">AI Dashboard</span>
           </button>
 

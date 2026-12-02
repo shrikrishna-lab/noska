@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { isEmojiIcon } from "@/components/PageIcon";
 import { BrainCircuit, Trash2, Star, Eye, Loader2, Search, Eraser } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { PagesListSkeleton } from "../../components/ui/NoskaSkeletons";
 
 interface MemoryRow {
   id: string;
@@ -118,7 +119,7 @@ export default function MemoryManager({ agents, onToast }: {
       </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 py-8 justify-center"><Loader2 size={14} className="animate-spin text-[var(--muted)]" /></div>
+        <PagesListSkeleton rows={3} />
       ) : filtered.length === 0 ? (
         <div className="text-center py-8 border border-dashed border-[var(--border)] rounded-xl">
           <BrainCircuit size={24} className="mx-auto text-[var(--muted)] mb-2" />

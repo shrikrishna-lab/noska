@@ -189,7 +189,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 shadow-2xl select-none">
+    <div className="w-full max-w-3xl mx-auto rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 shadow-sm select-none">
       <div className="flex items-start gap-3.5 mb-6">
         <div className="h-10 w-10 rounded-full bg-[var(--hover)] grid place-items-center shrink-0">
           <Clock className="w-5 h-5 text-[var(--secondary)]" />

@@ -1117,12 +1117,16 @@ const STORAGE_KEY = 'noska_marketing_lang';
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<LanguageCode>(() => {
     if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem(STORAGE_KEY) as LanguageCode;
-      if (stored && TRANSLATIONS[stored]) {
-        return stored;
-      }
+      try {
+        const stored = window.localStorage?.getItem(STORAGE_KEY) as LanguageCode | null;
+        if (stored && TRANSLATIONS[stored]) {
+          return stored;
+        }
+      } catch {}
       // Auto-detect browser language if supported
-      const browserLang = navigator.language?.split('-')[0]?.toLowerCase() as LanguageCode;
+      const browserLang = (typeof navigator !== 'undefined'
+        ? navigator.language?.split('-')[0]?.toLowerCase()
+        : undefined) as LanguageCode | undefined;
       if (browserLang && TRANSLATIONS[browserLang]) {
         return browserLang;
       }
@@ -1134,7 +1138,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     if (TRANSLATIONS[lang]) {
       setLanguageState(lang);
       if (typeof window !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, lang);
+        try {
+          window.localStorage?.setItem(STORAGE_KEY, lang);
+        } catch {}
       }
     }
   };

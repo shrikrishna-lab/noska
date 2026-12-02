@@ -13,6 +13,7 @@ import { useWorkspace } from "../../contexts/WorkspaceContext";
 import type { Page } from "../../lib/supabaseService";
 import Editor from "../../components/Editor";
 import ApprovalBar from "../../components/share/ApprovalBar";
+import { SplitPaneContentSkeleton } from "../../components/ui/NoskaSkeletons";
 import PageInspector from "../../components/PageInspector";
 import { useNotificationTarget } from '../notifications/navigation';
 // Dashboard-style tabs render the workspace views; keeping the import dynamic
@@ -400,7 +401,7 @@ export default function PaneContainer({
           )
         ) : (
           <div className="flex-1 overflow-y-auto min-w-0">
-            <React.Suspense fallback={<div className="flex-1 grid place-items-center p-10"><div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" /></div>}>
+            <React.Suspense fallback={<SplitPaneContentSkeleton />}>
               <WorkspaceView
                 view={activeTab?.targetId || "home"}
                 pages={pages}

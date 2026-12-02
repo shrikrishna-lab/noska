@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Bot, User, Settings, Play, Plus, MessageCircle, FileText, Zap, Clock, ChevronRight, Globe, Shield, BookOpen, Trash2, Copy, ToggleLeft, ToggleRight, History, Loader2, BrainCircuit, Sparkles, Pencil, type LucideIcon } from "lucide-react";
 import { uid } from "../../utils/helpers";
+import { PagesListSkeleton } from "../../components/ui/NoskaSkeletons";
 import {
   fetchAgentRunLogs,
   saveAgentRunLog,
@@ -481,7 +482,7 @@ function CustomAgentsView({ agents, loading, loadError, onRetry, onNew, onEdit, 
         <button onClick={onNew} className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white"><Plus size={12} /> New Agent</button>
       </div>
       {loading ? (
-        <div className="flex justify-center py-12"><Loader2 size={18} className="animate-spin text-[var(--muted)]" /></div>
+        <PagesListSkeleton rows={4} />
       ) : loadError ? (
         <div className="max-w-md mx-auto text-center py-8 space-y-2">
           <p className="text-xs text-[var(--danger)]">{loadError}</p>
