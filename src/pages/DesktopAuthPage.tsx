@@ -16,7 +16,7 @@ import "@astryxdesign/theme-neutral/theme.css";
 import "../index.css";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useAuth, useClerk, useUser } from "@clerk/react";
+import { useAuth, useClerk, useSignIn, useUser } from "@clerk/react";
 import { motion } from "framer-motion";
 import ProviderButton from "../components/auth/ProviderButton";
 import { capture } from "../lib/posthog";
@@ -60,6 +60,7 @@ type OAuthProvider = "google" | "apple" | "github" | "microsoft";
 
 export default function DesktopAuthPage() {
   const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
+  const { signIn } = useSignIn();
   const { user } = useUser();
   const clerk = useClerk();
   const [params] = useSearchParams();
@@ -148,30 +149,15 @@ export default function DesktopAuthPage() {
 
   /* ── provider / email sign-in ─────────────────────────────────────────── */
 
-  // The bundled Clerk types narrow `clerk.signIn`/`authenticateWithRedirect`
-  // out of LoadedClerk; mirror AuthPage's runtime-shaped access instead.
-  interface ClerkSignInLike {
-    create(params: Record<string, unknown>): Promise<unknown>;
-    firstFactorVerification?: { externalVerificationRedirectURL?: URL | string | null };
-    status?: string;
-    password(params: { identifier: string; password: string }): Promise<{ error?: { message?: string } | null }>;
-    mfa: {
-      verifyTOTP(params: { code: string }): Promise<{ error?: Error } | null>;
-      verifyEmailCode(params: { code: string }): Promise<{ error?: Error } | null>;
-      verifyBackupCode(params: { code: string }): Promise<{ error?: Error } | null>;
-    };
-  }
-  const client = clerk as unknown as {
-    signIn: ClerkSignInLike;
-    authenticateWithRedirect?: (params: Record<string, unknown>) => Promise<void>;
-  };
-
   const startOAuth = async (provider: OAuthProvider) => {
     setErrorMessage(null);
     setBusy(true);
     capture("signup_started");
     if (provider === "google") capture("google_login");
     try {
+      if (!signIn) {
+        throw new Error("Sign-in service is still loading. Please try again in a moment.");
+      }
       const strategy =
         provider === "github"
           ? "oauth_github"
@@ -181,24 +167,27 @@ export default function DesktopAuthPage() {
               ? "oauth_apple"
               : "oauth_google";
       // Return to this page with the transaction context intact; Clerk adds
-      // its own ?code=&state= params, which the effect above consumes.
+      // its own params which handleRedirectCallback / useAuth consumes.
       const redirectUrl = `${window.location.origin}/desktop-auth?tx=${tx}&s=${encodeURIComponent(csrf)}&provider=${provider}`;
-      // Primary path: start the OAuth sign-in and jump to the provider,
-      // keeping the custom Noska UI (same approach as AuthPage).
+      // Primary path (same as AuthPage): start the OAuth sign-in via useSignIn().signIn
+      // and jump straight to the provider, keeping the custom Noska UI.
       try {
-        await client.signIn.create({ strategy, redirectUrl });
-        const external = client.signIn.firstFactorVerification?.externalVerificationRedirectURL;
+        await signIn.create({ strategy, redirectUrl } as never);
+        const external = (signIn as unknown as {
+          firstFactorVerification?: { externalVerificationRedirectURL?: URL | string | null };
+        }).firstFactorVerification?.externalVerificationRedirectURL;
         if (external) {
           window.location.assign(external.toString());
           return;
         }
-        window.location.assign(redirectUrl);
-        return;
       } catch {
-        // fall through to the one-call helper
+        // fall through to authenticateWithRedirect below
       }
-      if (client.authenticateWithRedirect) {
-        await client.authenticateWithRedirect({ strategy, redirectUrl, redirectUrlComplete: redirectUrl });
+      const authenticateWithRedirect = (signIn as typeof signIn & {
+        authenticateWithRedirect?: (params: Record<string, string>) => Promise<void>;
+      }).authenticateWithRedirect;
+      if (typeof authenticateWithRedirect === "function") {
+        await authenticateWithRedirect({ strategy, redirectUrl, redirectUrlComplete: redirectUrl });
         return;
       }
       throw new Error("This browser couldn't start the sign-in. Please try again.");
