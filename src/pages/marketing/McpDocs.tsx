@@ -6,7 +6,7 @@ import {
   AlertTriangle, Copy, Check, ChevronDown, ChevronUp, ArrowLeft,
 } from 'lucide-react';
 
-/* ─── Noska MCP v5.2.0 documentation page (/docs/mcp) ─── */
+/* ─── Noska MCP v6.0.0 documentation page (/docs/mcp) ─── */
 
 const TOOL_GROUPS: Array<{
   id: string;
@@ -176,7 +176,7 @@ export default function McpDocs() {
             learning, agents and automations. Permission-aware, verified, idempotent.
           </p>
           <div className="mt-6 flex flex-wrap gap-3 text-xs">
-            {[['v5.1', 'current'], ['streamable HTTP', 'transport'], ['JSON-RPC 2.0', 'protocol'], ['API key + OAuth', 'auth']].map(([a, b]) => (
+            {[['v6.0.0', 'current'], ['streamable HTTP', 'transport'], ['2026-07-28 + legacy', 'protocol'], ['API key + OAuth', 'auth']].map(([a, b]) => (
               <span key={a} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
                 <strong>{a}</strong> <span className="text-[var(--muted)]">{b}</span>
               </span>
@@ -333,7 +333,7 @@ https://mcp.noska.me/mcp?key=nsk_…   # header-less fallback`}</Code>
         </Section>
 
         <Section id="chatgpt" kicker="Connectors" title="ChatGPT & header-less clients">
-          <p>ChatGPT custom connectors cannot send an <code className="rounded bg-[var(--surface)] px-1">Authorization</code> header. Create a narrowly-scoped key, enable <code className="rounded bg-[var(--surface)] px-1">?key=…</code> one-link mode — on the <Link to="/mcp" className="underline">/mcp page</Link> or with one toggle in <em>Settings → Developer → Connect AI Clients</em> — and paste that URL into ChatGPT → Settings → Connectors → Create. The server negotiates the protocol version (<code className="rounded bg-[var(--surface)] px-1">2025-06-18</code> down to <code className="rounded bg-[var(--surface)] px-1">2024-11-05</code>) and returns <code className="rounded bg-[var(--surface)] px-1">structuredContent</code> alongside text so agent runtimes can parse results without regex. Treat one-link URLs like passwords — revoke and rotate in Settings → Developer.</p>
+          <p>ChatGPT custom connectors cannot send an <code className="rounded bg-[var(--surface)] px-1">Authorization</code> header. Create a narrowly-scoped key, enable <code className="rounded bg-[var(--surface)] px-1">?key=…</code> one-link mode — on the <Link to="/mcp" className="underline">/mcp page</Link> or with one toggle in <em>Settings → Developer → Connect AI Clients</em> — and paste that URL into ChatGPT → Settings → Connectors → Create. The server supports MCP 2.0 (<code className="rounded bg-[var(--surface)] px-1">2026-07-28</code> stateless + <code className="rounded bg-[var(--surface)] px-1">server/discover</code>) alongside legacy revisions (<code className="rounded bg-[var(--surface)] px-1">2025-11-25</code> down to <code className="rounded bg-[var(--surface)] px-1">2024-11-05</code>) and returns <code className="rounded bg-[var(--surface)] px-1">structuredContent</code> alongside text so agent runtimes can parse results without regex. Treat one-link URLs like passwords — revoke and rotate in Settings → Developer.</p>
           <Code>{`https://mcp.noska.me/mcp?key=nsk_YOUR_KEY_HERE`}</Code>
         </Section>
 
@@ -488,6 +488,7 @@ curl -X POST http://127.0.0.1:8000/ \\
         <Section id="changelog" kicker="History" title="Changelog">
           <div className="space-y-3">
             {[
+              ['v6.0.0', 'MCP 2.0 dual-era upgrade on @modelcontextprotocol/server@2.4.0: stateless 2026-07-28 (_meta envelope, server/discover, subscriptions/listen, ttlMs/cacheScope, resultType) + full legacy 2025-11-25..2024-11-05 & Mcp-Session-Id compatibility, public endpoint https://mcp.noska.me/mcp, all 107 tools + risk/scope/budget/verify layers preserved.'],
               ['v5.1', 'OAuth bearer (noska_at_…) + ?key= one-link, Mcp-Session-Id lifecycle, protocol negotiation (2025-06-18 → 2024-11-05), RFC 8414/9728 discovery, scope-filtered tools/list with annotations + structuredContent, batch + SSE keepalive, search/list-tasks scan budgets cut (500→200 rows), run-agent/run-automation dedupe (real V5 executors win).'],
               ['v5.0', 'Workspaces, templates, dashboards, agent/automation execution (run/inspect/cancel/retry), webhooks, events, connections, rich task metadata.'],
               ['v4.0', 'Capability registry (47 tools / 9 groups): native slash commands, page organization (move/duplicate/tree), database views+queries, agent & automation CRUD, context snapshots, create-study-plan workflow, standalone verify, RED confirmation gate, idempotency.'],

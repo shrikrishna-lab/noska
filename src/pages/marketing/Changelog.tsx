@@ -70,6 +70,18 @@ const GH_RELEASES_LIST_API =
 
 export const DEFAULT_CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    id: 'release-mcp-v6-0-0',
+    title: 'Noska MCP v6.0.0: Public Endpoint (mcp.noska.me) & MCP 2.0 (2026-07-28) Dual-Era Support',
+    tag: 'Major Release',
+    version: 'v6.0.0',
+    published_at: '2026-12-02T00:00:00Z',
+    created_at: '2026-12-02T00:00:00Z',
+    description: `### Branded Public MCP Endpoint & SDK v2 Migration
+- **Canonical Endpoint**: Noska MCP now lives at \`https://mcp.noska.me/mcp\` (with the legacy Supabase Functions URL preserved for backward compatibility).
+- **MCP 2.0 (2026-07-28) + Legacy Dual-Era**: Migrated the transport and protocol layer onto \`@modelcontextprotocol/server@2.4.0\`, supporting stateless \`2026-07-28\` (\`server/discover\`, \`subscriptions/listen\`, \`_meta\` envelopes, \`ttlMs\`/\`cacheScope\`) alongside \`2025-11-25\` through \`2024-11-05\` clients.
+- **Zero-Regression Security & Tools**: Preserved all 107 tools, GREEN/YELLOW/RED risk gates, per-key scope visibility, hourly execution budgets, \`confirm: true\` destructive checks, and post-mutation verification.`,
+  },
+  {
     id: 'release-v1-2-1',
     title: 'Spatial Canvas 2.0: AI Spatial Synthesis, Smart Connectors, 2D Kanban Dual-View & Interactive Presentation Mode',
     tag: 'Major Release',
