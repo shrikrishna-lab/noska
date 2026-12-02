@@ -19,8 +19,10 @@ self.addEventListener('push', event => {
   let data;
   try { data = event.data?.json(); } catch { return; }
   if (!UUID.test(data?.notification_id || '')) return;
-  event.waitUntil(self.registration.showNotification('Noska', {
-    body: 'You have a new notification.',
+  const title = typeof data?.title === 'string' && data.title.trim() ? data.title.trim() : 'Noska';
+  const body = typeof data?.body === 'string' && data.body.trim() ? data.body.trim() : 'You have a new notification.';
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
     tag: `noska:${data.notification_id}`,
     data: { notificationId: data.notification_id, url: notificationPath(data.url) },
     badge: '/logo.png', icon: '/logo.png',

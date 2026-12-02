@@ -35,10 +35,12 @@ import {
   Clock,
   Copy,
   Download,
+  Send,
   Undo2,
   UserCog,
   X,
 } from "lucide-react";
+import { ComposerModal, type ComposerInitialTarget } from "@/pages/UserNotifications";
 import { useCommandCenter } from "@/components/ui/AdminCommandCenter";
 import { useNavigate } from "react-router-dom";
 
@@ -162,6 +164,10 @@ export function Users() {
     showSuccess(`Exported ${filteredUsers.length} users to CSV`);
   };
 
+  const [roleTarget, setRoleTarget] = useState<AdminUserRow | null>(null);
+  const [roleDraft, setRoleDraft] = useState("user");
+  const [announceTarget, setAnnounceTarget] = useState<ComposerInitialTarget | null>(null);
+
   const handleSaveRole = async () => {
     if (!roleTarget) return;
     try {
@@ -273,6 +279,24 @@ export function Users() {
           >
             <Copy className="h-3.5 w-3.5" />
           </Button>
+          {canEdit && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              title="Send announcement"
+              aria-label={`Send announcement to ${row.user_name || row.email || row.id}`}
+              onClick={() =>
+                setAnnounceTarget({
+                  id: row.id,
+                  label: row.user_name || row.username || row.email || row.id,
+                  email: row.email,
+                })
+              }
+            >
+              <Send className="h-3.5 w-3.5" />
+            </Button>
+          )}
           {canEdit && (
             <Button
               variant="ghost"
@@ -556,6 +580,12 @@ export function Users() {
           </Card>
         </div>,
         document.body
+      )}
+      {announceTarget && (
+        <ComposerModal
+          initialTarget={announceTarget}
+          onClose={() => setAnnounceTarget(null)}
+        />
       )}
     </div>
   );

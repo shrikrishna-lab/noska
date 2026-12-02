@@ -4500,6 +4500,33 @@ function InboxNotificationRow({ record, pending, selectable = false, selected = 
         {(record.body || record.message) && (
           <p className="mt-1 text-xs text-[var(--secondary)] leading-relaxed line-clamp-2">{record.body || record.message}</p>
         )}
+        {(() => {
+          const ctaUrl = (record.action_url || (typeof record.metadata?.action_url === "string" ? record.metadata.action_url : "") || "").trim();
+          const ctaLabel = (record.action_label || (typeof record.metadata?.action_label === "string" ? record.metadata.action_label : "") || "").trim();
+          const isValidExternal = /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(ctaUrl);
+          const isValidInternal = ctaUrl.startsWith("/") && !ctaUrl.startsWith("//");
+          if (!ctaUrl || (!isValidExternal && !isValidInternal) || (!ctaLabel && !record.metadata?.action_url)) return null;
+          return (
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (unread) onToggleRead(record);
+                  if (isValidExternal) {
+                    window.open(ctaUrl, "_blank", "noopener,noreferrer");
+                  } else {
+                    onOpen(record.id);
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-black/10 dark:border-white/15 bg-black/[0.04] dark:bg-white/[0.08] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors hover:bg-black/[0.08] dark:hover:bg-white/[0.14] cursor-pointer"
+              >
+                <span>{ctaLabel || "Open"}</span>
+                {isValidExternal && <ArrowUpRight className="h-3 w-3 opacity-70" />}
+              </button>
+            </div>
+          );
+        })()}
         <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-[var(--muted)]">
           <time dateTime={record.created_at} title={new Date(record.created_at).toLocaleString()}>{timeAgo(record.created_at)}</time>
           <div className="flex items-center gap-2 opacity-80 group-hover:opacity-100 transition">
