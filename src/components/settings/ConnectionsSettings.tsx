@@ -44,6 +44,11 @@ import type {
 import { BrandIcon, hasBrandIcon, normalizeBrandKey } from "../../components/BrandIcon";
 import { openExternal } from "../../lib/desktop/links";
 import { connectorGateway } from "../../lib/connectorGateway";
+import {
+  HIGGSFIELD_BILLING_LANES,
+  getHiggsfieldMcpCreditBalance,
+  type HiggsfieldMcpCreditBalance,
+} from "../../lib/connections/higgsfieldMcp";
 
 function ProviderIconBadge({ id, name }: { id: string; name: string; brandColor?: string }) {
   const brandKey = normalizeBrandKey(id, name);
@@ -80,6 +85,7 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
   const [tokenInput, setTokenInput] = useState("");
   const [tokenLabel, setTokenLabel] = useState("");
   const [showTokenModal, setShowTokenModal] = useState<IntegrationProviderDefinition | null>(null);
+  const [hfCredits, setHfCredits] = useState<(HiggsfieldMcpCreditBalance & { loading?: boolean }) | null>(null);
 
   // Live gateway OAuth readiness by slug (lowercased). Only explicit
   // `false` gates anything — unknown slugs / offline / older server keep
@@ -268,6 +274,14 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
           <div className="space-y-3">
             {connectedProviders.map((prov) => {
               const accounts = connectedAccountsByProvider.get(prov.id.toLowerCase()) || [];
+              const hasExpired = accounts.some((a) => a.status === "expired");
+              const primaryAcc = accounts[0];
+              const hfLaneLabel =
+                prov.id === "higgsfield" && primaryAcc
+                  ? primaryAcc.authMode === "oauth"
+                    ? HIGGSFIELD_BILLING_LANES.mcp.label
+                    : HIGGSFIELD_BILLING_LANES.byok.label
+                  : null;
               return (
                 <div
                   key={prov.id}
@@ -282,14 +296,20 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-[#1c1b18] dark:text-white">{prov.name}</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
-                          Connected
-                        </span>
+                        {hasExpired ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 text-amber-700 dark:text-amber-300">
+                            Expired — reconnect
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
+                            Connected
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-[#706c64] dark:text-white/60 truncate mt-0.5">
-                        {accounts.length === 1
+                        {hfLaneLabel ?? (accounts.length === 1
                           ? accounts[0].label || accounts[0].accountUsername
-                          : `${accounts.length} accounts connected`}
+                          : `${accounts.length} accounts connected`)}
                       </div>
                     </div>
                   </div>
@@ -358,6 +378,15 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {prov.id === "higgsfield" && prov.authModes.includes("token") && prov.capabilities.oauth && (
+                      <button
+                        type="button"
+                        onClick={() => setShowTokenModal(prov)}
+                        className="px-3 py-2 rounded-xl bg-white dark:bg-white/5 border border-[#e8e4db] dark:border-white/10 text-[#1c1b18] dark:text-white text-xs font-semibold hover:bg-[#ede8df] dark:hover:bg-white/10 transition cursor-pointer shadow-xs"
+                      >
+                        BYOK key
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={isConnecting}
@@ -419,23 +448,63 @@ export default function ConnectionsSettings({ onToast }: { onToast?: (m: string)
                   {connectedAccountsByProvider.get(selectedApp.id.toLowerCase())?.map((acc) => (
                     <div
                       key={acc.id}
-                      className="p-3 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] flex items-center justify-between gap-3 text-xs"
+                      className="p-3 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] space-y-2 text-xs"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <User size={13} className="text-[#8c887f] shrink-0" />
-                        <span className="font-semibold text-[#1c1b18] dark:text-white truncate">{acc.label}</span>
-                        {acc.tokenHint && (
-                          <span className="text-[10px] text-[#8c887f] dark:text-white/50 font-mono">····{acc.tokenHint}</span>
-                        )}
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <User size={13} className="text-[#8c887f] shrink-0" />
+                          <span className="font-semibold text-[#1c1b18] dark:text-white truncate">{acc.label}</span>
+                          {selectedApp.id === "higgsfield" && (
+                            <span className="px-1.5 py-0.5 rounded bg-white dark:bg-white/5 border border-[#e8e4db] dark:border-white/10 text-[10px] text-[#706c64] dark:text-white/70">
+                              {acc.authMode === "oauth"
+                                ? HIGGSFIELD_BILLING_LANES.mcp.shortLabel
+                                : HIGGSFIELD_BILLING_LANES.byok.shortLabel}
+                            </span>
+                          )}
+                          {acc.tokenHint && (
+                            <span className="text-[10px] text-[#8c887f] dark:text-white/50 font-mono">····{acc.tokenHint}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {selectedApp.id === "higgsfield" && acc.authMode === "oauth" && acc.status === "connected" && (
+                            <button
+                              type="button"
+                              disabled={hfCredits?.loading}
+                              onClick={async () => {
+                                setHfCredits({ available: false, billingLane: "mcp_plan_credits", loading: true });
+                                try {
+                                  const res = await getHiggsfieldMcpCreditBalance(acc.connectionId);
+                                  setHfCredits(res);
+                                } catch (err) {
+                                  setHfCredits({
+                                    available: false,
+                                    billingLane: "mcp_plan_credits",
+                                    message: err instanceof Error ? err.message : "Failed to check credits",
+                                  });
+                                }
+                              }}
+                              className="px-2 py-1 rounded-lg bg-white dark:bg-white/5 border border-[#e8e4db] dark:border-white/10 text-[10px] font-semibold text-[#1c1b18] dark:text-white hover:bg-[#ede8df] transition cursor-pointer"
+                            >
+                              {hfCredits?.loading ? "Checking…" : "Check credits"}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDisconnect(acc.id, acc.label)}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer"
+                            title="Disconnect account"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDisconnect(acc.id, acc.label)}
-                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer"
-                        title="Disconnect account"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      {selectedApp.id === "higgsfield" && hfCredits && !hfCredits.loading && (
+                        <div className="text-[11px] text-[#706c64] dark:text-white/70">
+                          {hfCredits.available && typeof hfCredits.credits === "number"
+                            ? `Remaining plan credits: ${hfCredits.credits}${hfCredits.plan ? ` (${hfCredits.plan})` : ""}`
+                            : hfCredits.message}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
