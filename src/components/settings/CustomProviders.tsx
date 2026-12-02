@@ -80,20 +80,20 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
   };
 
   return (
-    <div className="rounded-2xl bg-[#f8f6f0] dark:bg-[#181b24] p-5 sm:p-6 border border-[#e8e4db] dark:border-white/10 shadow-sm space-y-4">
+    <div className="rounded-2xl bg-[var(--surface-1)] p-5 sm:p-6 border border-[var(--border)] shadow-sm space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ede8df] dark:bg-white/10 text-[#1c1b18] dark:text-white">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] dark:bg-white/10 text-[var(--text)]">
             <Server size={17} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-[#1c1b18] dark:text-white">Custom Endpoints</span>
-              <span className="rounded-full bg-white dark:bg-white/10 border border-[#e8e4db] dark:border-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#706c64] dark:text-white/70">
+              <span className="text-sm font-bold text-[var(--text)]">Custom Endpoints</span>
+              <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
                 BYO Gateway
               </span>
             </div>
-            <p className="text-xs text-[#706c64] dark:text-white/60 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Connect any OpenAI-compatible gateway (vLLM, LiteLLM, Azure proxy, LocalAI).
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
           <button
             type="button"
             onClick={startNew}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1c1b18] hover:bg-black text-white dark:bg-white dark:text-[#1c1b18] text-xs font-semibold transition cursor-pointer shadow-xs shrink-0"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--text)] hover:bg-black text-white dark:bg-[var(--surface-1)] dark:text-[var(--text)] text-xs font-semibold transition cursor-pointer shadow-xs shrink-0"
           >
             <Plus size={13} />
             <span>Add Endpoint</span>
@@ -119,20 +119,20 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
             return (
               <div
                 key={p.id}
-                className="rounded-xl border border-[#e8e4db] dark:border-white/10 bg-white dark:bg-white/5 p-3.5 flex items-center justify-between gap-3 transition"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 p-3.5 flex items-center justify-between gap-3 transition"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${isActive ? "bg-emerald-500" : "bg-[#b0aca3]"}`} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#1c1b18] dark:text-white truncate">{p.name}</span>
+                      <span className="text-xs font-bold text-[var(--text)] truncate">{p.name}</span>
                       {isActive && (
                         <span className="rounded-md bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
                           Active
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#706c64] dark:text-white/60 font-mono truncate mt-0.5">
+                    <p className="text-[11px] text-[var(--text-secondary)] font-mono truncate mt-0.5">
                       {p.baseUrl} · {p.models.map((m) => m.id).join(", ") || "default model"}
                     </p>
                   </div>
@@ -147,7 +147,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
                         force((n) => n + 1);
                         onToast?.(`Switched to "${p.name}"`);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-[#ede8df] hover:bg-[#e4ded3] text-[#1c1b18] text-[11px] font-semibold transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-[var(--text)] text-[11px] font-semibold transition cursor-pointer"
                     >
                       Select
                     </button>
@@ -155,7 +155,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
                   <button
                     type="button"
                     onClick={() => startEdit(p)}
-                    className="p-1.5 rounded-lg text-[#706c64] hover:text-[#1c1b18] hover:bg-[#ede8df] transition cursor-pointer"
+                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
                     title="Edit provider"
                   >
                     <Pencil size={13} />
@@ -163,7 +163,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
                   <button
                     type="button"
                     onClick={() => remove(p.id, p.name)}
-                    className="p-1.5 rounded-lg text-[#706c64] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                     title="Delete provider"
                   >
                     <Trash2 size={13} />
@@ -177,15 +177,15 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
 
       {/* Inline Editor Form */}
       {(editingId === "new" || (editingId && form.id === editingId)) && (
-        <div className="rounded-xl border border-[#e8e4db] dark:border-white/15 bg-white dark:bg-white/5 p-4 space-y-3 pt-3 shadow-xs">
-          <div className="flex items-center justify-between pb-1 border-b border-[#e8e4db] dark:border-white/10">
-            <span className="text-xs font-bold text-[#1c1b18] dark:text-white">
+        <div className="rounded-xl border border-[var(--border)] dark:border-white/15 bg-[var(--surface-1)] dark:bg-white/5 p-4 space-y-3 pt-3 shadow-xs">
+          <div className="flex items-center justify-between pb-1 border-b border-[var(--border)]">
+            <span className="text-xs font-bold text-[var(--text)]">
               {editingId === "new" ? "New Custom OpenAI Endpoint" : `Edit ${form.name}`}
             </span>
             <button
               type="button"
               onClick={() => setEditingId(null)}
-              className="text-[#706c64] hover:text-[#1c1b18] p-1 rounded-md cursor-pointer"
+              className="text-[var(--text-secondary)] hover:text-[var(--text)] p-1 rounded-md cursor-pointer"
             >
               <X size={14} />
             </button>
@@ -193,39 +193,39 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] font-semibold text-[#706c64] mb-1">Provider Label</label>
+              <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Provider Label</label>
               <input
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="e.g. My Private vLLM"
-                className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-white/5 px-3 py-1.5 text-xs text-[#1c1b18] dark:text-white outline-none focus:border-[#1c1b18] font-medium"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 px-3 py-1.5 text-xs text-[var(--text)] outline-none focus:border-[var(--border-hover)] font-medium"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-[#706c64] mb-1">Base Endpoint URL</label>
+              <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Base Endpoint URL</label>
               <input
                 value={form.baseUrl}
                 onChange={(e) => setForm((f) => ({ ...f, baseUrl: e.target.value }))}
                 placeholder="https://api.gateway.internal/v1"
-                className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-white/5 px-3 py-1.5 text-xs font-mono text-[#1c1b18] dark:text-white outline-none focus:border-[#1c1b18]"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 px-3 py-1.5 text-xs font-mono text-[var(--text)] outline-none focus:border-[var(--border-hover)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[10px] font-semibold text-[#706c64] mb-1">Bearer API Key (optional)</label>
+            <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Bearer API Key (optional)</label>
             <input
               value={form.apiKey}
               onChange={(e) => setForm((f) => ({ ...f, apiKey: e.target.value }))}
               type="password"
               placeholder="sk-... or token"
-              className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-white/5 px-3 py-1.5 text-xs font-mono text-[#1c1b18] dark:text-white outline-none focus:border-[#1c1b18]"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 px-3 py-1.5 text-xs font-mono text-[var(--text)] outline-none focus:border-[var(--border-hover)]"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#706c64]">Available Models</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Available Models</span>
               <button
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, models: [...f.models, { id: "" }] }))}
@@ -246,7 +246,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
                       }))
                     }
                     placeholder="model-id (e.g. meta-llama/Llama-3-70b)"
-                    className="flex-1 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-white/5 px-3 py-1.5 text-xs font-mono text-[#1c1b18] dark:text-white outline-none focus:border-[#1c1b18]"
+                    className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 px-3 py-1.5 text-xs font-mono text-[var(--text)] outline-none focus:border-[var(--border-hover)]"
                   />
                   <input
                     value={m.name || ""}
@@ -257,7 +257,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
                       }))
                     }
                     placeholder="Display Name"
-                    className="w-32 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-white/5 px-3 py-1.5 text-xs text-[#1c1b18] dark:text-white outline-none focus:border-[#1c1b18]"
+                    className="w-32 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 px-3 py-1.5 text-xs text-[var(--text)] outline-none focus:border-[var(--border-hover)]"
                   />
                   {form.defaultModel === m.id || (!form.defaultModel && i === 0) ? (
                     <span className="text-[9px] font-bold uppercase text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg shrink-0">
@@ -268,7 +268,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
                       type="button"
                       title="Set as default model"
                       onClick={() => setForm((f) => ({ ...f, defaultModel: m.id }))}
-                      className="p-1.5 rounded-lg text-[#706c64] hover:text-emerald-600 hover:bg-[#ede8df] cursor-pointer"
+                      className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-emerald-600 hover:bg-[var(--surface-2)] cursor-pointer"
                     >
                       <Check size={13} />
                     </button>
@@ -277,7 +277,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
                     <button
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, models: f.models.filter((_, j) => j !== i) }))}
-                      className="p-1.5 rounded-lg text-[#706c64] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                     >
                       <X size={13} />
                     </button>
@@ -287,12 +287,12 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-2 border-t border-[#e8e4db] dark:border-white/10">
+          <div className="flex items-center gap-2 pt-2 border-t border-[var(--border)]">
             <button
               type="button"
               onClick={save}
               disabled={saving}
-              className="flex items-center gap-1.5 rounded-xl bg-[#1c1b18] hover:bg-black text-white px-4 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-xl bg-[var(--text)] hover:bg-black text-white px-4 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
             >
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
               <span>Save Provider</span>
@@ -300,7 +300,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
             <button
               type="button"
               onClick={() => setEditingId(null)}
-              className="px-3.5 py-1.5 rounded-xl border border-[#e8e4db] hover:bg-[#ede8df] text-xs font-semibold text-[#706c64] transition cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-[var(--border)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--text-secondary)] transition cursor-pointer"
             >
               Cancel
             </button>

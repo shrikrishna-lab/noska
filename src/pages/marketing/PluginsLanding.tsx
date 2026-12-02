@@ -24,7 +24,7 @@ type PluginItem = {
   perms: string[];
 };
 
-/* ─── Synced with live Noska app connectors (31 live + Sentry) ─── */
+/* ─── Connector catalog view (32 ecosystem integrations) ─── */
 const INITIAL_PLUGINS: PluginItem[] = [
   { id: 'google-workspace', name: 'Google Workspace', icon: Globe, tint: 'blue', state: 'live',
     blurb: 'Gmail, Drive, Calendar, Docs & Sheets — read emails, docs, events, and spreadsheets.',
@@ -281,7 +281,7 @@ export default function PluginsLanding() {
             {[
               { icon: Lock, t: 'No silent access', d: 'Declared ≠ granted. Installation grants exactly the permissions you accepted — defaulting to nothing more than declared.' },
               { icon: ShieldCheck, t: 'Verified registry', d: 'Only manifests with verified status can be installed. Registry writes are service-side, never client-side.' },
-              { icon: RotateCcw, t: 'Auditable & revocable', d: 'Every execution writes an auditable plugin_run record. Revocation wipes grants and tokens — the audit trail stays.' },
+              { icon: RotateCcw, t: 'Auditable & revocable', d: 'Every connector call is logged by the gateway. Revocation wipes grants and tokens — the audit trail stays.' },
             ].map((p) => (
               <motion.div key={p.t} className="pgl-principle" variants={staggerItem}>
                 <p.icon size={18} strokeWidth={1.8} />

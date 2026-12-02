@@ -191,7 +191,7 @@ export function GenZBento() {
               <span className="nl-bento-num">04</span>
               <Plug size={16} />
             </div>
-            <h3>31+ connectors live today.</h3>
+            <h3>17+ connectors &amp; MCP integrations.</h3>
             <div className="nl-bento-cmd-row">
               {(['All', 'Dev', 'Workspace', 'Data'] as const).map((tab) => (
                 <button

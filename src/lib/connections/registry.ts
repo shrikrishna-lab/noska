@@ -285,6 +285,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Assignees and due date milestones",
     ],
     status: "coming_soon",
+    comingSoonReason: "Asana OAuth app credentials not yet configured — coming soon",
     websiteUrl: "https://asana.com",
   },
   {
@@ -313,6 +314,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Send messages and bot integrations",
     ],
     status: "coming_soon",
+    comingSoonReason: "Discord MCP/bot integration & OAuth credentials not yet configured — coming soon",
     websiteUrl: "https://discord.com",
   },
   {
@@ -370,6 +372,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Account team folder references",
     ],
     status: "coming_soon",
+    comingSoonReason: "Dropbox OAuth app credentials not yet configured — coming soon",
     websiteUrl: "https://dropbox.com",
   },
   {
@@ -398,6 +401,7 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       "Requester and agent assignments",
     ],
     status: "coming_soon",
+    comingSoonReason: "Per-subdomain Zendesk OAuth app not yet configured — coming soon",
     websiteUrl: "https://zendesk.com",
   },
   {
@@ -495,13 +499,13 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
     id: "higgsfield",
     slug: "higgsfield",
     name: "Higgsfield",
-    description: "BYOK AI video generation (Kling 4.0, Seedance 2.5, LTX-2.5) for image-to-video and page-outline storyboards.",
+    description: "AI image & video generation, Soul characters, and status polling via Higgsfield's official MCP server (plan credits) or BYOK REST API (prepaid USD).",
     category: "Design",
     icon: "higgsfield",
     brandColor: "#111110",
-    aliases: ["video", "ai video", "kling", "seedance", "ltx", "storyboard", "higgsfield", "byok"],
+    aliases: ["video", "image", "ai video", "kling", "seedance", "ltx", "soul", "veo", "flux", "storyboard", "higgsfield", "byok"],
     capabilities: {
-      oauth: false,
+      oauth: true,
       token: true,
       multiAccount: false,
       linkPreview: false,
@@ -511,14 +515,14 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
       webhooks: false,
       syncedDatabase: false,
     },
-    authModes: ["token"],
+    authModes: ["oauth", "token"],
     permissions: [
-      "Submit, poll, finalize, and cancel video generation jobs using your own API key",
+      "Generate images, videos, and Soul characters via Higgsfield MCP (billed to your Higgsfield plan credits)",
+      "Submit, poll, finalize, and cancel BYOK REST video jobs using your own API key (billed to prepaid USD balance)",
       "Store generated MP4/MOV previews and finalized clips in your Noska media storage",
     ],
-    status: "coming_soon",
-    comingSoonReason: "Higgsfield MCP server coming soon — BYOK REST video generation is active in editor",
-    websiteUrl: "https://open.higgsfield.ai",
+    status: "live",
+    websiteUrl: "https://higgsfield.ai",
   },
 ];
 

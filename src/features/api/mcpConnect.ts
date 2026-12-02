@@ -32,6 +32,7 @@ export function isValidKeyInput(s: string): boolean {
 
 /** Canonical production project — the MCP URL external clients must use. */
 export const PROD_SUPABASE_URL = "https://yxgtmzksnyarlivgxujf.supabase.co";
+export const PROD_MCP_URL = "https://mcp.noska.me/mcp";
 
 /** true for localhost / 127.0.0.1 / [::1] (any port). */
 export function isLoopbackUrl(u: string): boolean {
@@ -66,9 +67,11 @@ export function resolvePublicSupabaseUrl(
   return raw;
 }
 
-/** https://xxx.supabase.co → https://xxx.supabase.co/functions/v1/mcp */
+/** Canonical public MCP endpoint for prod; loopback/custom Supabase URLs keep /functions/v1/mcp. */
 export function mcpEndpoint(supabaseUrl: string): string {
-  return `${supabaseUrl.replace(/\/$/, "")}/functions/v1/mcp`;
+  const clean = supabaseUrl.replace(/\/$/, "");
+  if (clean === PROD_SUPABASE_URL) return PROD_MCP_URL;
+  return `${clean}/functions/v1/mcp`;
 }
 
 /** One-shot MCP endpoint for the current build (prod-safe). */
@@ -197,14 +200,15 @@ export function clientConfig(
         `curl -X POST "${url}" \\\n` +
         `  -H "Authorization: Bearer ${key ?? "nsk_…"}" \\\n` +
         `  -H "Content-Type: application/json" \\\n` +
-        `  -H "MCP-Protocol-Version: 2025-06-18" \\\n` +
-        `  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`;
+        `  -H "MCP-Protocol-Version: 2026-07-28" \\\n` +
+        `  -H "Mcp-Method: tools/list" \\\n` +
+        `  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}'`;
       return {
         id: client,
         name: "Custom agents",
         steps: [
           "Any runtime speaking JSON-RPC 2.0 over streamable HTTP works",
-          "Send MCP-Protocol-Version + Bearer key; keep the Mcp-Session-Id response header",
+          "Send MCP-Protocol-Version: 2026-07-28 + Mcp-Method + Bearer key (stateless; legacy 2025 clients use Mcp-Session-Id)",
           "Tools also accept the key as ?key= when headers are unavailable",
         ],
         copy,

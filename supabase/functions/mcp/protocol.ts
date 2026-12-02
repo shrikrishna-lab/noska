@@ -21,7 +21,14 @@ export type Row = Record<string, unknown>;
  * Newest first. Older clients (Notion-era agents, custom runtimes stuck on
  * 2024-11-05) negotiate down gracefully instead of failing the handshake. */
 
-export const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const SUPPORTED_PROTOCOLS = [
+  "2026-07-28",
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+] as const;
+export const LATEST_PROTOCOL_VERSION = "2026-07-28";
 export const PROTOCOL_VERSION_DEFAULT = SUPPORTED_PROTOCOLS[0];
 
 export function negotiateProtocol(requested: unknown): string {
@@ -238,7 +245,7 @@ export function parseResourceUri(uri: unknown): ResourceRef | null {
  * they never embed a credential. */
 
 export const CORS_ALLOW_HEADERS =
-  "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID, baggage, traceparent, sentry-trace";
+  "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Last-Event-ID, baggage, traceparent, sentry-trace";
 
 export const DISCOVERY_SCOPES = [
   "pages:read", "pages:write", "tasks:read", "tasks:write",
@@ -248,6 +255,38 @@ export const DISCOVERY_SCOPES = [
   "agents:read", "agents:run", "automations:read", "automations:run",
   "webhooks:manage", "events:read", "connections:manage", "intelligence:execute",
 ];
+
+export function resolveDiscoveryBases(
+  reqUrl: string,
+  mcpPublicUrl?: string | null,
+): { mcpBase: string; oauthBase: string } {
+  const configured = (mcpPublicUrl ?? "").trim().replace(/\/+$/, "");
+  if (configured) {
+    const parsed = new URL(configured);
+    const protocol =
+      parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1"
+        ? parsed.protocol
+        : "https:";
+    const origin = `${protocol}//${parsed.host}`;
+    const pathname = parsed.pathname.replace(/\/+$/, "");
+    const mcpBase = `${origin}${pathname || "/mcp"}`;
+    const oauthBase = pathname.startsWith("/functions/v1/")
+      ? `${origin}/functions/v1/oauth`
+      : `${origin}/oauth`;
+    return { mcpBase, oauthBase };
+  }
+
+  const url = new URL(reqUrl);
+  const protocol =
+    url.hostname === "localhost" || url.hostname === "127.0.0.1"
+      ? url.protocol
+      : "https:";
+  const origin = `${protocol}//${url.host}`;
+  return {
+    mcpBase: `${origin}/functions/v1/mcp`,
+    oauthBase: `${origin}/functions/v1/oauth`,
+  };
+}
 
 export function buildDiscoveryDocs(mcpBase: string, oauthBase: string): {
   authorizationServer: Row;
@@ -276,7 +315,8 @@ export function buildDiscoveryDocs(mcpBase: string, oauthBase: string): {
       protocolVersions: [...SUPPORTED_PROTOCOLS],
       transport: "streamable-http",
       endpoint: mcpBase,
-      capabilities: { tools: {}, resources: {}, prompts: {} },
+      capabilities: { tools: {}, resources: {}, prompts: {}, completions: {} },
+      mcp2026: { stateless: true, serverDiscover: true, subscriptions: true },
       auth: {
         type: "oauth+apikey",
         oauth: { authorization_endpoint: `${oauthBase}/authorize`, token_endpoint: `${oauthBase}/token` },

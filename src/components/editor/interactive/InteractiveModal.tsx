@@ -296,14 +296,14 @@ export default function InteractiveModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ type: "spring", stiffness: 360, damping: 32, mass: 0.8 }}
-        className={`bg-white text-[#1c1b18] border border-[#e8e4db] rounded-3xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] flex flex-col overflow-hidden font-sans ${isFullscreen ? "w-full h-full rounded-none" : "w-full max-w-[1220px] h-[min(calc(100vh-40px),820px)]"
+        className={`bg-[var(--surface-1)] text-[var(--text)] border border-[var(--border)] rounded-3xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] flex flex-col overflow-hidden font-sans ${isFullscreen ? "w-full h-full rounded-none" : "w-full max-w-[1220px] h-[min(calc(100vh-40px),820px)]"
           }`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Top App Header */}
-        <header className="h-14 px-4 sm:px-6 bg-[#f8f6f0] border-b border-[#e8e4db] flex items-center justify-between shrink-0">
+        <header className="h-14 px-4 sm:px-6 bg-[var(--surface-1)] border-b border-[var(--border)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-8 w-8 rounded-xl bg-[#1c1b18] flex items-center justify-center text-white font-bold shadow-xs shrink-0">
+            <div className="h-8 w-8 rounded-xl bg-[var(--text)] flex items-center justify-center text-white font-bold shadow-xs shrink-0">
               <Sparkles size={15} />
             </div>
             <div className="min-w-0">
@@ -315,9 +315,9 @@ export default function InteractiveModal({
                     setBlockTitle(e.target.value);
                     setSaveStatus("unsaved");
                   }}
-                  className="font-semibold text-sm bg-transparent border-none outline-none text-[#1c1b18] focus:ring-1 focus:ring-[#1c1b18]/30 rounded px-1.5 py-0.5 truncate max-w-[200px]"
+                  className="font-semibold text-sm bg-transparent border-none outline-none text-[var(--text)] focus:ring-1 focus:ring-[#1c1b18]/30 rounded px-1.5 py-0.5 truncate max-w-[200px]"
                 />
-                <span className="text-[10px] px-2 py-0.5 rounded-lg bg-white text-[#706c64] font-mono font-semibold border border-[#e8e4db]">
+                <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-1)] text-[var(--text-secondary)] font-mono font-semibold border border-[var(--border)]">
                   Interactive Studio
                 </span>
               </div>
@@ -325,12 +325,12 @@ export default function InteractiveModal({
           </div>
 
           {/* Primary Top Nav Tabs */}
-          <div className="flex items-center gap-1 bg-[#ede8df] p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-[var(--surface-2)] p-1 rounded-xl">
             <button
               onClick={() => setActiveTab("ai")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${activeTab === "ai"
-                  ? "bg-white text-[#1c1b18] shadow-xs"
-                  : "text-[#706c64] hover:text-[#1c1b18]"
+                  ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
             >
               <Sparkles size={13} />
@@ -339,8 +339,8 @@ export default function InteractiveModal({
             <button
               onClick={() => setActiveTab("code")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${activeTab === "code"
-                  ? "bg-white text-[#1c1b18] shadow-xs"
-                  : "text-[#706c64] hover:text-[#1c1b18]"
+                  ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
             >
               <Code2 size={13} />
@@ -349,8 +349,8 @@ export default function InteractiveModal({
             <button
               onClick={() => setActiveTab("import")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${activeTab === "import"
-                  ? "bg-white text-[#1c1b18] shadow-xs"
-                  : "text-[#706c64] hover:text-[#1c1b18]"
+                  ? "bg-[var(--surface-1)] text-[var(--text)] shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
             >
               <Upload size={13} />
@@ -362,14 +362,14 @@ export default function InteractiveModal({
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsFullscreen(!isFullscreen)}
-              className="grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
+              className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text)] transition cursor-pointer"
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
               {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
             <button
               onClick={handleSaveBlock}
-              className="px-4 py-1.5 rounded-xl bg-[#1c1b18] hover:bg-[#33312c] text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="px-4 py-1.5 rounded-xl bg-[var(--text)] hover:bg-[#33312c] text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95"
             >
               <Check size={14} />
               <span>Save & Insert</span>
@@ -377,7 +377,7 @@ export default function InteractiveModal({
             <button
               onClick={onClose}
               aria-label="Close interactive studio"
-              className="grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
+              className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text)] transition cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -388,31 +388,31 @@ export default function InteractiveModal({
             TAB 1: CREATE WITH AI
            ========================================================================= */}
         {activeTab === "ai" && (
-          <div className="flex-1 p-6 overflow-y-auto space-y-6 bg-white">
+          <div className="flex-1 p-6 overflow-y-auto space-y-6 bg-[var(--surface-1)]">
             <div className="max-w-3xl mx-auto space-y-6 text-center">
               <div>
-                <h3 className="text-[28px] font-normal font-serif text-[#1c1b18] tracking-tight">Create interactive block</h3>
-                <p className="text-xs text-[#706c64] mt-1">
+                <h3 className="text-[28px] font-normal font-serif text-[var(--text)] tracking-tight">Create interactive block</h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
                   Describe what you want or select a template to start instantly.
                 </p>
               </div>
 
               {/* Prompt Composer */}
-              <div className="relative rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] p-2.5 focus-within:border-[#1c1b18]/40 transition">
+              <div className="relative rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-2.5 focus-within:border-[var(--text)]/40 transition">
                 <div className="flex items-center gap-2 px-2">
-                  <Wand2 size={16} className="text-[#706c64] shrink-0" />
+                  <Wand2 size={16} className="text-[var(--text-secondary)] shrink-0" />
                   <input
                     type="text"
                     value={aiPrompt}
                     onChange={(e) => setAiPrompt(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleGenerateAI()}
                     placeholder="Describe what you want (e.g. attendance calculator, interactive project dashboard, quiz)..."
-                    className="w-full bg-transparent text-sm text-[#1c1b18] placeholder-[#8c887f] outline-none py-2"
+                    className="w-full bg-transparent text-sm text-[var(--text)] placeholder-[#8c887f] outline-none py-2"
                   />
                   <button
                     onClick={handleGenerateAI}
                     disabled={isGenerating || !aiPrompt.trim()}
-                    className="px-4 py-2 rounded-xl bg-[#1c1b18] hover:bg-[#33312c] disabled:opacity-40 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 active:scale-95"
+                    className="px-4 py-2 rounded-xl bg-[var(--text)] hover:bg-[#33312c] disabled:opacity-40 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 active:scale-95"
                   >
                     {isGenerating ? <RotateCcw size={14} className="animate-spin" /> : <Sparkles size={14} />}
                     <span>{isGenerating ? "Generating..." : "Generate"}</span>
@@ -420,8 +420,8 @@ export default function InteractiveModal({
                 </div>
 
                 {/* Example Quick Prompts */}
-                <div className="flex items-center gap-2 pt-2.5 px-2 border-t border-[#e8e4db] overflow-x-auto text-[11px] text-[#706c64]">
-                  <span className="shrink-0 font-semibold text-[#8c887f]">Examples:</span>
+                <div className="flex items-center gap-2 pt-2.5 px-2 border-t border-[var(--border)] overflow-x-auto text-[11px] text-[var(--text-secondary)]">
+                  <span className="shrink-0 font-semibold text-[var(--text-muted)]">Examples:</span>
                   {[
                     "Create an interactive project dashboard with charts",
                     "Create a student attendance calculator",
@@ -431,7 +431,7 @@ export default function InteractiveModal({
                     <button
                       key={ex}
                       onClick={() => setAiPrompt(ex)}
-                      className="px-2.5 py-1 rounded-full bg-white hover:bg-[#ede8df] text-[#1c1b18] shrink-0 transition cursor-pointer border border-[#e8e4db]"
+                      className="px-2.5 py-1 rounded-full bg-white hover:bg-[var(--surface-2)] text-[var(--text)] shrink-0 transition cursor-pointer border border-[var(--border)]"
                     >
                       {ex}
                     </button>

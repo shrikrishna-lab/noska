@@ -1,28 +1,45 @@
 // ============================================================================
-// Noska MCP v5.1 — production choke point.
+// Noska MCP v6.0 — dual-era MCP 2.0 (2026-07-28 + 2025-11-25/06-18/03-26/2024-11-05)
+// on @modelcontextprotocol/server@2.4.0.
 //
 // Every JSON-RPC request flows through, in order:
-//   authenticate → resolve tool → POLICY → RATE LIMIT → EXECUTION BUDGET
-//   → handler → VERIFY → AUDIT
+//   authenticate → SDK transport/protocol → resolve tool → POLICY → RATE LIMIT
+//   → EXECUTION BUDGET → WORKSPACE GUARD → handler → VERIFY → AUDIT
 //
 // Policy decisions live in _shared/mcp/policy.ts — never in tools.
 // Audit rows never contain secrets or full arguments.
 //
-// Transport: Streamable HTTP (MCP 2025-06-18, with graceful fallback to
-// 2025-03-26 / 2024-11-05 for older clients — Notion-era agents, custom
-// runtimes). Supports:
+// Transport: Streamable HTTP via SDK v2 `createMcpHandler` (stateless per-request
+// _meta envelope + `server/discover` + `subscriptions/listen` on 2026-07-28,
+// with graceful legacy support for 2025-11-25 / 2025-06-18 / 2025-03-26 / 2024-11-05).
+// Supports:
 //   - Authorization: Bearer nsk_… (API key) AND Bearer noska_at_… (OAuth)
-//   - ?key=nsk_… one-link fallback for header-less clients (ChatGPT
-//     connectors, some agent runtimes) — never logged
-//   - Mcp-Session-Id lifecycle (initialize → POST/GET → DELETE)
+//   - ?key=nsk_… one-link fallback for header-less clients — never logged
+//   - Mcp-Session-Id lifecycle (initialize → POST/GET → DELETE) for legacy clients
 //   - GET SSE keepalive for stateful clients, DELETE session close
-//   - JSON-RPC batch arrays, ping, notifications/* (202)
 //   - RFC 8414 / RFC 9728 discovery for ChatGPT + Claude connectors
 // ============================================================================
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { authenticate, McpError, type KeyRow } from "./shared.ts";
+import {
+  Server,
+  createMcpHandler,
+  ResourceNotFoundError,
+  ProtocolError,
+  INVALID_PARAMS,
+  isLegacyRequest,
+  type McpRequestContext,
+  type CallToolResult,
+  type ListToolsResult,
+  type ListResourcesResult,
+  type ListResourceTemplatesResult,
+  type ReadResourceResult,
+  type ListPromptsResult,
+  type GetPromptResult,
+  type CompleteResult,
+} from "npm:@modelcontextprotocol/server@2.4.0";
+import { authenticate, McpError, db as _db, type KeyRow } from "./shared.ts";
 import { PlatformError } from "../_shared/core/pure.ts";
 import { assertWorkspaceAccess } from "../_shared/capabilities/platform.ts";
 import {
@@ -31,10 +48,10 @@ import {
 } from "../_shared/mcp/policy.ts";
 import {
   SUPPORTED_PROTOCOLS, PROTOCOL_VERSION_DEFAULT,
-  RATE_LIMIT_PER_MINUTE, EXECUTIONS_PER_HOUR, SESSION_TTL_MS,
+  RATE_LIMIT_PER_MINUTE, EXECUTIONS_PER_HOUR,
   CORS_ALLOW_HEADERS, MAX_BATCH_SIZE,
   negotiateProtocol, annotationsFor, toolVisibleToKey,
-  newSessionId, isSessionExpired, buildDiscoveryDocs, isBatchTooLarge,
+  newSessionId, isSessionExpired, resolveDiscoveryBases, buildDiscoveryDocs, isBatchTooLarge,
   awaitingConfirmationPayload, awaitingConfirmationStructured,
   idempotencyRecordKey, isIdempotencyReplayable,
   buildToolResult, buildToolErrorResult,
@@ -46,7 +63,15 @@ import { TOOLS_V7 } from "./tools-v7.ts";
 
 const PROTOCOL_VERSION = PROTOCOL_VERSION_DEFAULT;
 const SERVER_NAME = "noska";
-const SERVER_VERSION = "5.2.0";
+const SERVER_VERSION = "6.0.0";
+
+const SERVER_INSTRUCTIONS =
+  "You are operating Noska — the user's personal knowledge workspace — through its native MCP control layer. " +
+  "Discover with search/get-workspace-context, read via fetch/resources, write with create-pages/append-blocks/execute-command, " +
+  "manage rich tasks, spaced repetition, databases, workspaces, templates and dashboards, " +
+  "execute agents and automations server-side (run-agent/run-automation with inspect/cancel/retry), " +
+  "and use noska_execute for bounded multi-step goals. Every mutation is verified against persisted state; " +
+  "destructive tools require confirm:true.";
 
 /* Dedupe by name — LAST registry wins. (V4 registered run-agent /
  * run-automation as honest UNSUPPORTED stubs; V5 registers the real
@@ -56,10 +81,8 @@ const _ALL = [...TOOLS, ...TOOLS_V5, ...TOOLS_V6, ...TOOLS_V7];
 const _byName = new Map<string, (typeof _ALL)[number]>();
 for (const t of _ALL) _byName.set(t.name, t);
 const ALL_TOOLS = [..._byName.values()];
-const RATE_LIMIT_PER_MINUTE = 120;
-const EXECUTIONS_PER_HOUR = 20;
 
-/* ─── Session store (per-isolate; sessions are opaque + short-lived) ─── */
+/* ─── Session store (per-isolate; legacy Mcp-Session-Id support) ─── */
 const sessions = new Map<string, { created: number; client: string; protocol: string }>();
 function pruneSessions(): void {
   const now = Date.now();
@@ -82,7 +105,7 @@ function cors(origin: string): Record<string, string> {
     "Access-Control-Allow-Origin": origin.includes("localhost") || origin.includes("127.0.0.1") ? origin : "*",
     "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": CORS_ALLOW_HEADERS,
-    "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
+    "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version, Mcp-Method, Mcp-Name",
     "Content-Type": "application/json",
   };
 }
@@ -93,7 +116,6 @@ interface RpcRequest {
   method?: string;
   params?: Record<string, unknown>;
 }
-const rpcOk = (id: RpcRequest["id"], result: unknown) => ({ jsonrpc: "2.0", id, result });
 const rpcErr = (id: RpcRequest["id"], code: number | string, message: string, data?: unknown) =>
   ({ jsonrpc: "2.0", id, error: { code, message, ...(data ? { data } : {}) } });
 
@@ -103,9 +125,6 @@ function authCodeFromMessage(message: string): string {
   if (/expired/i.test(message)) return "TOKEN_EXPIRED";
   return "AUTH_REQUIRED";
 }
-
-/** tools/list visibility + MCP annotations now live in protocol.ts
- *  (single source of truth, covered by unit tests). */
 
 /** Fixed-window rate limit, shared with the REST API budget. */
 async function rateLimit(key: KeyRow): Promise<void> {
@@ -139,7 +158,7 @@ async function executionBudget(key: KeyRow): Promise<void> {
 }
 
 /** Workspace tools validate the requested workspace and map risk→action. */
-async function workspaceGuard(tool: PolicyTool, args: Record<string, unknown>): Promise<void> {
+async function workspaceGuard(tool: (typeof ALL_TOOLS)[number], args: Record<string, unknown>): Promise<void> {
   if (tool.group !== "workspace") return;
   const wsId = typeof args.workspace_id === "string" && args.workspace_id.trim()
     ? args.workspace_id.trim()
@@ -176,6 +195,241 @@ async function audit(entry: {
   }).then(undefined, () => {});
 }
 
+interface RequestAuthExtra {
+  key: KeyRow;
+  client: string;
+  requestId: string;
+  httpStatus?: number;
+  retryAfter?: string;
+}
+
+function buildNoskaServer(ctx: McpRequestContext): Server {
+  const extra = ctx.authInfo?.extra as RequestAuthExtra | undefined;
+  const KEY = extra?.key;
+  const client = extra?.client ?? "unknown";
+  const requestId = extra?.requestId ?? crypto.randomUUID();
+
+  const server = new Server(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    {
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { subscribe: false, listChanged: false },
+        prompts: { listChanged: false },
+        completions: {},
+      },
+      instructions: SERVER_INSTRUCTIONS,
+      cacheHints: {
+        "tools/list": { ttlMs: 300_000, cacheScope: "private" },
+        "resources/list": { ttlMs: 60_000, cacheScope: "private" },
+        "resources/templates/list": { ttlMs: 300_000, cacheScope: "public" },
+        "prompts/list": { ttlMs: 300_000, cacheScope: "public" },
+        "server/discover": { ttlMs: 300_000, cacheScope: "public" },
+      },
+    },
+  );
+
+  server.setRequestHandler("tools/list", (request) => {
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
+    const cursor = typeof request.params?.cursor === "string" ? request.params.cursor : "";
+    const visible = ALL_TOOLS.filter((t) => toolVisibleToKey(KEY, t));
+    const PAGE = 100;
+    let start = 0;
+    if (cursor) {
+      const n = Number.parseInt(cursor, 10);
+      if (Number.isFinite(n) && n >= 0) start = n;
+    }
+    const slice = visible.slice(start, start + PAGE);
+    const result: ListToolsResult = {
+      tools: slice.map((t) => ({
+        name: t.name,
+        description: `[${t.risk}] [${t.scope}] ${t.description}`,
+        inputSchema: t.inputSchema as ListToolsResult["tools"][number]["inputSchema"],
+        annotations: annotationsFor(t.risk),
+        _meta: { scope: t.scope, risk: t.risk, group: t.group },
+        "x-group": t.group,
+        "x-risk": t.risk,
+        "x-scope": t.scope,
+      })),
+      ...(start + PAGE < visible.length ? { nextCursor: String(start + PAGE) } : {}),
+      _meta: { total: visible.length, hidden: ALL_TOOLS.length - visible.length },
+    };
+    return result;
+  });
+
+  server.setRequestHandler("resources/list", () => {
+    const result: ListResourcesResult & { resourceTemplates?: typeof RESOURCES } = {
+      resources: [{
+        uri: "noska://workspace/current",
+        name: "Current workspace context",
+        description: "Compact snapshot: pages, open tasks, due reviews, agents, automations.",
+        mimeType: "application/json",
+      }],
+      resourceTemplates: RESOURCES,
+    };
+    return result;
+  });
+
+  server.setRequestHandler("resources/templates/list", () => {
+    const result: ListResourceTemplatesResult = {
+      resourceTemplates: RESOURCES as ListResourceTemplatesResult["resourceTemplates"],
+    };
+    return result;
+  });
+
+  server.setRequestHandler("resources/read", async (request) => {
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
+    const uri = String(request.params?.uri ?? "");
+    await rateLimit(KEY);
+    try {
+      const contents = await readResource(uri, KEY);
+      const result: ReadResourceResult = {
+        contents: contents as ReadResourceResult["contents"],
+      };
+      return result;
+    } catch (err) {
+      if (err instanceof McpError && (err.status === 404 || err.code === "NOT_FOUND")) {
+        throw new ResourceNotFoundError(uri, err.message);
+      }
+      throw err;
+    }
+  });
+
+  server.setRequestHandler("prompts/list", () => {
+    const result: ListPromptsResult = {
+      prompts: PROMPTS as ListPromptsResult["prompts"],
+    };
+    return result;
+  });
+
+  server.setRequestHandler("prompts/get", async (request) => {
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
+    const name = String(request.params?.name ?? "");
+    const args = (request.params?.arguments ?? {}) as Record<string, unknown>;
+    await rateLimit(KEY);
+    try {
+      const prompt = await getPrompt(name, args, KEY);
+      return prompt as GetPromptResult;
+    } catch (err) {
+      if (err instanceof McpError && err.status === 404) {
+        throw new ProtocolError(INVALID_PARAMS, err.message);
+      }
+      throw err;
+    }
+  });
+
+  server.setRequestHandler("completion/complete", () => {
+    const result: CompleteResult = { completion: { values: [], hasMore: false } };
+    return result;
+  });
+
+  server.setRequestHandler("tools/call", async (request) => {
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
+    const name = String(request.params?.name ?? "");
+    const tool = ALL_TOOLS.find((t) => t.name === name);
+    if (!tool) {
+      throw new ProtocolError(INVALID_PARAMS, `Unknown tool "${name}"`);
+    }
+
+    const args = { ...((request.params?.arguments ?? {}) as Record<string, unknown>) };
+    args.__userId = KEY.user_id;
+
+    /* Confirmation gate for destructive (RED) capabilities (§12). */
+    if (tool.risk === "RED") {
+      const confirm = args.confirm === true;
+      delete args.confirm;
+      if (!confirm) {
+        return {
+          content: [{ type: "text", text: JSON.stringify(awaitingConfirmationPayload(name)) }],
+          structuredContent: awaitingConfirmationStructured(name),
+          isError: true,
+        } satisfies CallToolResult;
+      }
+    }
+
+    const t0 = Date.now();
+    try {
+      /* ── POLICY (single choke point) ── */
+      const policyTool: PolicyTool = {
+        name: tool.name, scope: tool.scope, risk: tool.risk,
+        executes: tool.group === "agents" && name.startsWith("run-")
+          || tool.group === "automations" && name.startsWith("run-")
+          || name === "noska_execute",
+      };
+      authorizeTool(KEY, policyTool);
+
+      /* ── RATE LIMIT ── */
+      await rateLimit(KEY);
+
+      /* ── EXECUTION BUDGET ── */
+      if (policyTool.executes) await executionBudget(KEY);
+
+      /* ── WORKSPACE GUARD ── */
+      await workspaceGuard(tool, args);
+      delete args.__userId;
+
+      /* Idempotency replay (optional idempotency_key argument). */
+      const idemKey = typeof args.idempotency_key === "string" ? args.idempotency_key.trim() : "";
+      delete args.idempotency_key;
+
+      let payload: unknown;
+      if (idemKey) {
+        const { data: prior } = await svc.from("api_idempotency_keys")
+          .select("response_body,created_at")
+          .eq("api_key_id", KEY.id)
+          .eq("idempotency_key", idempotencyRecordKey(name, idemKey))
+          .maybeSingle();
+        if (prior?.response_body && isIdempotencyReplayable(new Date((prior as { created_at: string }).created_at).getTime(), Date.now())) {
+          payload = { ...(prior.response_body as object), idempotency_replayed: true };
+        }
+      }
+
+      if (payload === undefined) {
+        const output = await tool.handler(args, KEY);
+        payload = tool.verifyTable
+          ? await attachVerification(KEY, name, args, output, tool.verifyTable)
+          : output;
+
+        if (idemKey && !KEY.id.startsWith("oauth:")) {
+          await svc.from("api_idempotency_keys").upsert({
+            api_key_id: KEY.id, idempotency_key: idempotencyRecordKey(name, idemKey),
+            endpoint: `mcp:${name}`, response_status: 200,
+            response_body: payload as never,
+          }, { onConflict: "api_key_id,idempotency_key" }).then(undefined, () => {});
+        }
+      }
+
+      if (!KEY.id.startsWith("oauth:")) {
+        svc.from("user_api_keys").update({ last_used_at: new Date().toISOString() })
+          .eq("id", KEY.id).then(undefined, () => {});
+      }
+      audit({ key: KEY, tool: name, ok: true, latencyMs: Date.now() - t0, client, requestId });
+
+      return buildToolResult(payload) as unknown as CallToolResult;
+    } catch (err) {
+      const code = err instanceof PolicyError ? err.code
+        : err instanceof McpError || err instanceof PlatformError ? err.code : "TOOL_FAILED";
+      const message = err instanceof Error ? err.message : "Tool execution failed";
+      audit({ key: KEY, tool: name, ok: false, code, latencyMs: Date.now() - t0, client, requestId });
+      const status = err instanceof PolicyError ? err.status : err instanceof McpError || err instanceof PlatformError ? err.status : 500;
+      if (extra && status < 500) {
+        extra.httpStatus = status;
+        if (status === 429) extra.retryAfter = "60";
+      }
+      return buildToolErrorResult(code, message, err instanceof PolicyError ? err.extra : {}) as unknown as CallToolResult;
+    }
+  });
+
+  return server;
+}
+
+const mcpHandler = createMcpHandler(buildNoskaServer, {
+  legacy: "stateless",
+  onerror: (err: Error) => {
+    console.error("[mcp] sdk:", err.message);
+  },
+});
+
 /* ─── OAuth / MCP discovery (public — no auth) ───
  * ChatGPT + Claude connectors probe these before registering a remote
  * MCP server. Served from the same function so the server URL never
@@ -183,10 +437,7 @@ async function audit(entry: {
 function discoveryResponse(req: Request, headers: Record<string, string>): Response | null {
   const url = new URL(req.url);
   const path = url.pathname;
-  const origin = `${url.protocol}//${url.host}`;
-  // Supabase serves this fn at /functions/v1/mcp; extra path may follow.
-  const mcpBase = `${origin}/functions/v1/mcp`;
-  const oauthBase = `${origin}/functions/v1/oauth`;
+  const { mcpBase, oauthBase } = resolveDiscoveryBases(req.url, Deno.env.get("MCP_PUBLIC_URL"));
   const docs = buildDiscoveryDocs(mcpBase, oauthBase);
 
   if (path.endsWith("/.well-known/oauth-authorization-server")) {
@@ -217,7 +468,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET") {
     const sessionId = req.headers.get("Mcp-Session-Id") ?? "";
     const accept = req.headers.get("Accept") ?? "";
-    // Stateful clients open a long-lived SSE stream after initialize.
+    // Stateful legacy clients open a long-lived SSE stream after initialize.
     if (sessionId && sessions.has(sessionId) && accept.includes("text/event-stream")) {
       const stream = new ReadableStream({
         start(controller) {
@@ -248,24 +499,30 @@ Deno.serve(async (req: Request) => {
       capabilities: ALL_TOOLS.length,
       toolCount: ALL_TOOLS.length,
       groups: [...new Set(ALL_TOOLS.map((t) => t.group))],
-      features: ["tools", "resources", "prompts"],
+      features: ["tools", "resources", "prompts", "completions", "subscriptions"],
       auth: ["Authorization: Bearer nsk_…", "Authorization: Bearer noska_at_… (OAuth)", "?key=nsk_… (header-less clients)"],
       discovery: ["./.well-known/oauth-authorization-server", "./.well-known/oauth-protected-resource", "./.well-known/mcp.json"],
       usage: "JSON-RPC 2.0 POSTs here · Authorization: Bearer nsk_… (or ?key=)",
     }), { headers });
   }
+
   if (req.method === "DELETE") {
     const sid = req.headers.get("Mcp-Session-Id") ?? "";
     if (sid) sessions.delete(sid);
     return new Response(null, { status: 204, headers });
   }
-  if (req.method !== "POST")
+
+  if (req.method !== "POST") {
     return new Response(JSON.stringify(rpcErr(null, -32600, "Method not allowed")), { status: 405, headers });
+  }
 
   let rawBody: unknown;
-  try { rawBody = await req.json(); } catch {
+  try {
+    rawBody = await req.json();
+  } catch {
     return new Response(JSON.stringify(rpcErr(null, -32700, "Parse error")), { status: 400, headers });
   }
+
   const batch = Array.isArray(rawBody) ? rawBody as RpcRequest[] : [rawBody as RpcRequest];
   if (isBatchTooLarge(batch.length)) {
     return new Response(JSON.stringify(rpcErr(null, -32600, `Batch too large (max ${MAX_BATCH_SIZE})`)), { status: 400, headers });
@@ -285,7 +542,7 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify(rpcErr((batch[0] as RpcRequest).id ?? null, code, e.message)), { status: e.status ?? 401, headers });
   }
 
-  // Session validation: unknown session ids ask the client to re-initialize
+  // Legacy session validation: unknown session ids ask the client to re-initialize
   // (404 per the Streamable HTTP spec) rather than failing opaquely.
   const reqSession = req.headers.get("Mcp-Session-Id") ?? "";
   if (reqSession && !sessions.has(reqSession) && batch.some((m) => m.method !== "initialize")) {
@@ -295,251 +552,54 @@ Deno.serve(async (req: Request) => {
 
   const client = (req.headers.get("user-agent") ?? "unknown").split("/")[0];
   const requestId = crypto.randomUUID();
+  const extra: RequestAuthExtra = { key: KEY, client, requestId };
 
-  async function handleOne(body: RpcRequest): Promise<unknown> {
-    if (body.method?.startsWith("notifications/")) return null;
-    switch (body.method) {
-      case "initialize": {
-        const protocol = negotiateProtocol((body.params as Record<string, unknown> | undefined)?.protocolVersion);
-        const sid = newSessionId();
-        sessions.set(sid, { created: Date.now(), client, protocol });
-        (handleOne as { _sid?: string })._sid = sid;
-        return rpcOk(body.id, {
-          protocolVersion: protocol,
-          capabilities: {
-            tools: { listChanged: false },
-            resources: { subscribe: false, listChanged: false },
-            prompts: { listChanged: false },
-            logging: {},
-            completions: {},
-          },
-          serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
-          instructions:
-            "You are operating Noska — the user's personal knowledge workspace — through its native MCP control layer. " +
-            "Discover with search/get-workspace-context, read via fetch/resources, write with create-pages/append-blocks/execute-command, " +
-            "manage rich tasks, spaced repetition, databases, workspaces, templates and dashboards, " +
-            "execute agents and automations server-side (run-agent/run-automation with inspect/cancel/retry), " +
-            "and use noska_execute for bounded multi-step goals. Every mutation is verified against persisted state; " +
-            "destructive tools require confirm:true.",
-        });
-      }
+  const legacyInit = batch.length === 1 && batch[0].method === "initialize";
+  const legacyReq = await isLegacyRequest(req, { parsedBody: rawBody });
 
-      case "ping":
-        return rpcOk(body.id, {});
+  // SDK v2 `createMcpHandler` expects `Accept` to include `application/json` (or `text/event-stream` for SSE).
+  // Ensure legacy clients that omit `Accept` are still served cleanly.
+  const sdkReq = req.headers.get("accept")
+    ? req
+    : new Request(req, {
+        headers: new Headers([
+          ...req.headers.entries(),
+          ["accept", "application/json, text/event-stream"],
+        ]),
+      });
 
-      case "tools/list": {
-        const params = (body.params ?? {}) as { cursor?: unknown };
-        const cursor = typeof params.cursor === "string" ? params.cursor : "";
-        const visible = ALL_TOOLS.filter((t) => toolVisibleToKey(KEY, t));
-        // Simple opaque pagination (page size 100) for strict clients.
-        const PAGE = 100;
-        let start = 0;
-        if (cursor) {
-          const n = Number.parseInt(cursor, 10);
-          if (Number.isFinite(n) && n >= 0) start = n;
-        }
-        const slice = visible.slice(start, start + PAGE);
-        return rpcOk(body.id, {
-          tools: slice.map((t) => ({
-            name: t.name,
-            // Keep the human-readable risk/scope prefix for older clients,
-            // but ALSO expose machine-readable annotations + _meta so
-            // ChatGPT/Claude/agents can gate without parsing strings.
-            description: `[${t.risk}] [${t.scope}] ${t.description}`,
-            inputSchema: t.inputSchema,
-            annotations: annotationsFor(t.risk),
-            _meta: { scope: t.scope, risk: t.risk, group: t.group },
-            "x-group": t.group,
-            "x-risk": t.risk,
-            "x-scope": t.scope,
-          })),
-          ...(start + PAGE < visible.length ? { nextCursor: String(start + PAGE) } : {}),
-          _meta: { total: visible.length, hidden: ALL_TOOLS.length - visible.length },
-        });
-      }
+  const sdkResp = await mcpHandler.fetch(sdkReq, {
+    authInfo: {
+      token: "noska",
+      clientId: client,
+      scopes: KEY.scopes,
+      extra: extra as unknown as Record<string, unknown>,
+    },
+    parsedBody: rawBody,
+  });
 
-      /* ── MCP Resources (§16) ── */
-      case "resources/list":
-        return rpcOk(body.id, {
-          resources: [{
-            uri: "noska://workspace/current",
-            name: "Current workspace context",
-            description: "Compact snapshot: pages, open tasks, due reviews, agents, automations.",
-            mimeType: "application/json",
-          }],
-          resourceTemplates: RESOURCES,
-        });
+  const outHeaders = new Headers(sdkResp.headers);
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === "content-type" && outHeaders.has("content-type")) continue;
+    outHeaders.set(k, v);
+  }
+  if (extra.retryAfter) outHeaders.set("Retry-After", extra.retryAfter);
 
-      case "resources/read": {
-        const uri = String(body.params?.uri ?? "");
-        await rateLimit(KEY);
-        const contents = await readResource(uri, KEY);
-        return rpcOk(body.id, { contents });
-      }
-
-      /* ── MCP Prompts (§17) ── */
-      case "prompts/list":
-        return rpcOk(body.id, { prompts: PROMPTS });
-
-      case "prompts/get": {
-        const name = String(body.params?.name ?? "");
-        const args = (body.params?.arguments ?? {}) as Record<string, unknown>;
-        await rateLimit(KEY);
-        const prompt = await getPrompt(name, args, KEY);
-        return rpcOk(body.id, prompt);
-      }
-
-      case "completion/complete":
-        return rpcOk(body.id, { completion: { values: [], hasMore: false } });
-
-      case "tools/call": {
-        const name = String(body.params?.name ?? "");
-        const tool = ALL_TOOLS.find((t) => t.name === name);
-        if (!tool) return rpcErr(body.id, -32602, `Unknown tool "${name}"`, { code: "TOOL_NOT_FOUND" });
-
-        const args = { ...((body.params?.arguments ?? {}) as Record<string, unknown>) };
-        (args as Record<string, unknown>).__userId = KEY.user_id;
-
-        /* Confirmation gate for destructive (RED) capabilities (§12). */
-        let confirm = false;
-        if (tool.risk === "RED") {
-          confirm = args.confirm === true;
-          delete args.confirm;
-          if (!confirm) {
-            return rpcOk(body.id, {
-              content: [{ type: "text", text: JSON.stringify(awaitingConfirmationPayload(name)) }],
-              structuredContent: awaitingConfirmationStructured(name),
-              isError: true,
-            });
-          }
-        }
-
-        const t0 = Date.now();
-        try {
-          /* ── POLICY (single choke point) ── */
-          const policyTool: PolicyTool = {
-            name: tool.name, scope: tool.scope, risk: tool.risk,
-            executes: tool.group === "agents" && name.startsWith("run-")
-              || tool.group === "automations" && name.startsWith("run-")
-              || name === "noska_execute",
-          };
-          authorizeTool(KEY, policyTool);
-
-          /* ── RATE LIMIT ── */
-          await rateLimit(KEY);
-
-          /* ── EXECUTION BUDGET ── */
-          if (policyTool.executes) await executionBudget(KEY);
-
-          /* ── WORKSPACE GUARD ── */
-          await workspaceGuard(tool, args);
-          delete (args as Record<string, unknown>).__userId;
-
-          /* Idempotency replay (optional idempotency_key argument). */
-          const idemKey = typeof args.idempotency_key === "string" ? args.idempotency_key.trim() : "";
-          delete args.idempotency_key;
-
-          let payload: unknown;
-          if (idemKey) {
-            const { data: prior } = await svc.from("api_idempotency_keys")
-              .select("response_body,created_at").eq("api_key_id", KEY.id).eq("idempotency_key", idempotencyRecordKey(name, idemKey)).maybeSingle();
-            if (prior?.response_body && isIdempotencyReplayable(new Date((prior as { created_at: string }).created_at).getTime(), Date.now())) {
-              payload = { ...(prior.response_body as object), idempotency_replayed: true };
-            }
-          }
-
-          if (payload === undefined) {
-            const output = await tool.handler(args, KEY);
-            payload = tool.verifyTable
-              ? await attachVerification(KEY, name, args, output, tool.verifyTable)
-              : output;
-
-            if (idemKey && !KEY.id.startsWith("oauth:")) {
-              await svc.from("api_idempotency_keys").upsert({
-                api_key_id: KEY.id, idempotency_key: idempotencyRecordKey(name, idemKey),
-                endpoint: `mcp:${name}`, response_status: 200,
-                response_body: payload as never,
-              }, { onConflict: "api_key_id,idempotency_key" }).then(undefined, () => {});
-            }
-          }
-
-          if (!KEY.id.startsWith("oauth:")) {
-            svc.from("user_api_keys").update({ last_used_at: new Date().toISOString() })
-              .eq("id", KEY.id).then(undefined, () => {});
-          }
-          audit({ key: KEY, tool: name, ok: true, latencyMs: Date.now() - t0, client, requestId });
-
-          // Newer clients (ChatGPT agents, Claude Code) read the
-          // machine-readable structuredContent alongside the text payload.
-          return rpcOk(body.id, buildToolResult(payload));
-        } catch (err) {
-          const code = err instanceof PolicyError ? err.code
-            : err instanceof McpError || err instanceof PlatformError ? err.code : "TOOL_FAILED";
-          const message = err instanceof Error ? err.message : "Tool execution failed";
-          audit({ key: KEY, tool: name, ok: false, code, latencyMs: Date.now() - t0, client, requestId });
-          const status = err instanceof PolicyError ? err.status : err instanceof McpError || err instanceof PlatformError ? err.status : 500;
-          const result = {
-            jsonrpc: "2.0", id: body.id,
-            result: buildToolErrorResult(code, message, err instanceof PolicyError ? err.extra : {}),
-          };
-          // Preserve the pre-5.1 status contract: client errors (403 scope
-          // denials, 429 budgets) keep their HTTP status so existing
-          // integrations keep working; 5xx stays inside JSON-RPC 200 so
-          // strict MCP clients (ChatGPT/Claude) can read the payload.
-          // handleOne callers detect the marker and build the Response.
-          return { __httpStatus: status >= 500 ? 200 : status, __rpc: result };
-        }
-      }
-
-      default:
-        return rpcErr(body.id, -32601, `Method not found: ${body.method}`);
-    }
+  if (legacyReq && legacyInit && sdkResp.ok && !outHeaders.has("Mcp-Session-Id")) {
+    const protocol = negotiateProtocol((batch[0].params as Record<string, unknown> | undefined)?.protocolVersion);
+    const sid = newSessionId();
+    sessions.set(sid, { created: Date.now(), client, protocol });
+    outHeaders.set("Mcp-Session-Id", sid);
   }
 
-  try {
-    if (batch.length > 1 || (batch[0] as RpcRequest).id === undefined) {
-      const out: unknown[] = [];
-      let batchStatus = 200;
-      for (const m of batch) {
-        const r = await handleOne(m);
-        if (r === null) continue;
-        const marked = r as { __httpStatus?: number; __rpc?: unknown };
-        if (marked && typeof marked.__httpStatus === "number" && marked.__rpc) {
-          out.push(marked.__rpc);
-          if (marked.__httpStatus !== 200) batchStatus = marked.__httpStatus;
-        } else {
-          out.push(r);
-        }
-      }
-      // All-notifications batch → 202 with no body.
-      if (!out.length) return new Response(null, { status: 202, headers });
-      const sid = (handleOne as { _sid?: string })._sid;
-      const h = sid ? { ...headers, "Mcp-Session-Id": sid } : headers;
-      if (batchStatus === 429) h["Retry-After"] = "60";
-      return new Response(JSON.stringify(out), { status: batchStatus === 200 ? 200 : batchStatus, headers: h });
-    }
-    const res = await handleOne(batch[0]);
-    if (res === null) return new Response(null, { status: 202, headers });
-    const marked = res as { __httpStatus?: number; __rpc?: unknown };
-    const outSid = (handleOne as { _sid?: string })._sid;
-    const h = outSid ? { ...headers, "Mcp-Session-Id": outSid } : headers;
-    if (marked && typeof marked.__httpStatus === "number" && marked.__rpc) {
-      if (marked.__httpStatus === 429) h["Retry-After"] = "60";
-      return new Response(JSON.stringify(marked.__rpc), { status: marked.__httpStatus, headers: h });
-    }
-    return new Response(JSON.stringify(res), { headers: h });
-  } catch (err) {
-    if (err instanceof PolicyError) {
-      if (err.code === "RATE_LIMITED") headers["Retry-After"] = "60";
-      return new Response(JSON.stringify(rpcErr(batch[0].id, err.code, err.message, err.extra)), { status: err.status, headers });
-    }
-    console.error("[mcp] unhandled:", err);
-    return new Response(JSON.stringify(rpcErr(batch[0].id, -32603, "Internal error")), { status: 500, headers });
-  }
+  return new Response(sdkResp.body, {
+    status: extra.httpStatus ?? sdkResp.status,
+    statusText: sdkResp.statusText,
+    headers: outHeaders,
+  });
 });
 
 /* Post-mutation verification: re-read the row(s) and confirm persistence. */
-import { db as _db } from "./shared.ts";
 async function attachVerification(
   key: { user_id: string },
   _toolName: string,
@@ -548,9 +608,6 @@ async function attachVerification(
   vt: { table: string; ownerCol: "user_id" | "owner_id" },
 ): Promise<unknown> {
   const out = (output ?? {}) as Record<string, unknown>;
-  // Collect every id the mutation claims to have created/touched:
-  // single refs (page_id_or_url / agent_id / …) plus created[] arrays
-  // (create-pages returns one row per page).
   const candidates: string[] = [];
   const pushId = (v: unknown) => {
     if (typeof v !== "string") return;
@@ -567,7 +624,6 @@ async function attachVerification(
   if (ws) pushId(ws.id);
 
   if (!candidates.length) return output;
-  // Verify the FIRST claimed id; report how many were checked.
   const id = candidates[0];
   const { data } = await _db.from(vt.table).select("id").eq(vt.ownerCol, key.user_id).eq("id", id).maybeSingle();
   return { ...(out as object), verified: Boolean(data), verified_count: data ? candidates.length : 0 };

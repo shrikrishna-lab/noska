@@ -113,3 +113,20 @@ export async function idbGetCachedPage(pageId: string): Promise<{ page: Page; ca
     return null;
   }
 }
+
+export async function idbGetAllCachedPages(): Promise<Page[]> {
+  try {
+    const db = await openOfflineDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_PAGES, "readonly");
+      const req = tx.objectStore(STORE_PAGES).getAll();
+      req.onsuccess = () => {
+        const rows = (req.result as Array<{ page?: Page }> | undefined) ?? [];
+        resolve(rows.map((r) => r.page).filter((p): p is Page => Boolean(p && p.id)));
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return [];
+  }
+}

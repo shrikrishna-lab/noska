@@ -166,15 +166,15 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
   const previewRadiusInner = displayConfig.radius === "sharp" ? "rounded-[6px]" : displayConfig.radius === "subtle" ? "rounded-[14px]" : displayConfig.radius === "squircle" ? "rounded-[20px]" : "rounded-[26px]";
 
   return (
-    <div className="space-y-6 text-[#1c1b18] pb-12 font-sans">
+    <div className="space-y-6 text-[var(--text)] pb-12 font-sans">
       {/* Top Header Bar */}
       <div className="flex items-center justify-between pt-1 flex-wrap gap-4">
         <div>
-          <h2 className="text-[26px] font-normal tracking-tight font-serif text-[#1c1b18] flex items-center gap-2.5">
+          <h2 className="text-[26px] font-normal tracking-tight font-serif text-[var(--text)] flex items-center gap-2.5">
             <Palette className="text-[#a8824b]" size={24} />
             <span>Sidebar Customizer</span>
           </h2>
-          <p className="text-xs text-[#706c64] mt-1">
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
             Personalize sidebar aesthetics, soft luxury palettes, textures, drag-to-place arrangements, and individual items.
           </p>
         </div>
@@ -187,7 +187,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               setHoveredTemplateId(null);
               onToast?.("Sidebar reset to default layout");
             }}
-            className="h-8 px-3 rounded-xl border border-[#e8e4db] bg-white hover:bg-[#ede8df] text-xs font-semibold text-[#706c64] hover:text-[#1c1b18] shadow-2xs transition cursor-pointer flex items-center gap-1.5"
+            className="h-8 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text)] shadow-2xs transition cursor-pointer flex items-center gap-1.5"
             title="Reset to default layout"
           >
             <RotateCcw size={13} />
@@ -196,14 +196,14 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
 
           <button
             onClick={handleExportConfig}
-            className="h-8 px-3 rounded-xl border border-[#e8e4db] bg-white hover:bg-[#ede8df] text-xs font-semibold text-[#706c64] hover:text-[#1c1b18] shadow-2xs transition cursor-pointer flex items-center gap-1.5"
+            className="h-8 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text)] shadow-2xs transition cursor-pointer flex items-center gap-1.5"
             title="Export Theme JSON"
           >
             <Download size={13} />
             <span>Export</span>
           </button>
 
-          <label className="h-8 px-3 rounded-xl border border-[#e8e4db] bg-white hover:bg-[#ede8df] text-xs font-semibold text-[#706c64] hover:text-[#1c1b18] shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+          <label className="h-8 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text)] shadow-2xs transition cursor-pointer flex items-center gap-1.5">
             <Upload size={13} />
             <span>Import</span>
             <input type="file" accept=".json" onChange={handleImportConfig} className="hidden" />
@@ -217,21 +217,21 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
         {/* =========================================================================
             LEFT COLUMN: REAL-TIME ACCURATE MINIATURE SIMULATOR
            ========================================================================= */}
-        <div className="rounded-3xl bg-[#f8f6f0] border border-[#e8e4db] p-4 sticky top-2 shadow-sm space-y-3 select-none">
-          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#8c887f]">
+        <div className="rounded-3xl bg-[var(--surface-1)] border border-[var(--border)] p-4 sticky top-2 shadow-sm space-y-3 select-none">
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             <div className="flex items-center gap-1.5 min-w-0">
               <span>Live Simulator</span>
               {activeTemplate && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[#1c1b18] text-white text-[8.5px] font-bold tracking-tight lowercase truncate">
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-[8.5px] font-bold tracking-tight lowercase truncate">
                   preview: {activeTemplate.name}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 bg-[#ede8df] p-0.5 rounded-lg">
+            <div className="flex items-center gap-1 bg-[var(--surface-2)] p-0.5 rounded-lg">
               <button
                 onClick={() => setPreviewThemeMode("light")}
                 className={`p-1 rounded-md transition cursor-pointer ${
-                  previewThemeMode === "light" ? "bg-white shadow-xs text-neutral-900" : "text-neutral-500"
+                  previewThemeMode === "light" ? "bg-[var(--surface-1)] shadow-xs text-neutral-900" : "text-neutral-500"
                 }`}
                 title="Light Preview"
               >
@@ -251,10 +251,10 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
 
           {/* Active Template Notice Bar if previewing */}
           {activeTemplate && (
-            <div className="p-2 rounded-xl bg-white border border-[#e8e4db] text-xs flex items-center justify-between gap-2 shadow-2xs">
+            <div className="p-2 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] text-xs flex items-center justify-between gap-2 shadow-2xs">
               <div className="min-w-0">
-                <div className="font-bold text-[#1c1b18] truncate text-[11px]">{activeTemplate.name}</div>
-                <div className="text-[9.5px] text-[#706c64] truncate">Previewing template</div>
+                <div className="font-bold text-[var(--text)] truncate text-[11px]">{activeTemplate.name}</div>
+                <div className="text-[9.5px] text-[var(--text-secondary)] truncate">Previewing template</div>
               </div>
               <div className="flex items-center gap-1">
                 <button
@@ -264,7 +264,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                     setHoveredTemplateId(null);
                     onToast?.(`Applied "${activeTemplate.name}" template!`);
                   }}
-                  className="px-2 py-1 rounded-lg bg-[#1c1b18] text-white text-[10px] font-bold hover:bg-[#333] transition cursor-pointer shadow-2xs"
+                  className="px-2 py-1 rounded-lg bg-[var(--text)] text-[var(--bg)] text-[10px] font-bold hover:bg-[#333] transition cursor-pointer shadow-2xs"
                 >
                   Apply
                 </button>
@@ -273,7 +273,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                     setPreviewingTemplateId(null);
                     setHoveredTemplateId(null);
                   }}
-                  className="px-1.5 py-1 rounded-lg text-[10px] font-semibold text-[#706c64] hover:bg-[#f8f6f0] transition cursor-pointer"
+                  className="px-1.5 py-1 rounded-lg text-[10px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-1)] transition cursor-pointer"
                   title="Exit Preview"
                 >
                   ✕
@@ -334,7 +334,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                 {displayConfig.showQuickNav && (
                   <div className="p-0.5 rounded-full bg-black/5 dark:bg-white/10 border border-black/5 dark:border-white/10 flex items-center justify-between px-1.5 py-0.5">
                     {displayConfig.quickTabs?.home && (
-                      <div className="p-1 rounded-full bg-white dark:bg-neutral-800 shadow-2xs">
+                      <div className="p-1 rounded-full bg-[var(--surface-1)] dark:bg-neutral-800 shadow-2xs">
                         <Folder size={10} style={{ color: displayConfig.accentColor }} />
                       </div>
                     )}
@@ -437,8 +437,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
             </div>
           </div>
 
-          <div className="text-[11px] text-[#706c64] text-center italic">
-            Theme: <span className="font-semibold text-[#1c1b18]">{displayConfig.themePreset}</span> · Texture: <span className="font-semibold text-[#1c1b18]">{displayConfig.texture}</span>
+          <div className="text-[11px] text-[var(--text-secondary)] text-center italic">
+            Theme: <span className="font-semibold text-[var(--text)]">{displayConfig.themePreset}</span> · Texture: <span className="font-semibold text-[var(--text)]">{displayConfig.texture}</span>
           </div>
         </div>
 
@@ -447,7 +447,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
            ========================================================================= */}
         <div className="space-y-5">
           {/* Main Top Navigation Sub-Tabs */}
-          <div className="grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] w-full">
+          <div className="grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] w-full">
             {[
               { id: "templates", label: "Templates", icon: Layout },
               { id: "aesthetics", label: "Aesthetics", icon: Palette },
@@ -463,13 +463,13 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                   key={tabItem.id}
                   onClick={() => setActiveTab(tabItem.id as typeof activeTab)}
                   className={`relative py-2 px-1 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer select-none text-center min-w-0 ${
-                    isSelected ? "text-[#1c1b18]" : "text-[#706c64] hover:text-[#1c1b18]"
+                    isSelected ? "text-[var(--text)]" : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   {isSelected && (
                     <motion.div
                       layoutId="sidebarCustomizerTabActive"
-                      className="absolute inset-0 rounded-xl bg-white shadow-xs border border-[#e8e4db]"
+                      className="absolute inset-0 rounded-xl bg-[var(--surface-1)] shadow-xs border border-[var(--border)]"
                       transition={{ type: "spring", stiffness: 440, damping: 32 }}
                     />
                   )}
@@ -487,18 +487,18 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
              ═══════════════════════════════════════════════════════════════════════ */}
           {activeTab === "templates" && (
             <div className="space-y-6">
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-4">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Complete Sidebar Layout Templates</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Complete Sidebar Layout Templates</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       Hover over any template to preview it live in the simulator, or click to apply.
                     </div>
                   </div>
                   {previewingTemplateId && (
                     <button
                       onClick={() => setPreviewingTemplateId(null)}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#e8e4db] bg-white text-[#706c64] hover:text-[#1c1b18] transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
                     >
                       Clear Preview
                     </button>
@@ -518,12 +518,12 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         onMouseEnter={() => setHoveredTemplateId(tpl.id)}
                         onMouseLeave={() => setHoveredTemplateId(null)}
                         onClick={() => setPreviewingTemplateId(tpl.id)}
-                        className={`rounded-2xl border p-4 transition-all flex flex-col justify-between gap-3 bg-white cursor-pointer ${
+                        className={`rounded-2xl border p-4 transition-all flex flex-col justify-between gap-3 bg-[var(--surface-1)] cursor-pointer ${
                           isCurrent
                             ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/30 shadow-md"
                             : isPreviewing
-                            ? "border-[#1c1b18] ring-2 ring-[#1c1b18]/15 shadow-sm"
-                            : "border-[#e8e4db] hover:border-[#1c1b18]/40 hover:shadow-xs"
+                            ? "border-[var(--text)] ring-2 ring-[#1c1b18]/15 shadow-sm"
+                            : "border-[var(--border)] hover:border-[var(--text)]/40 hover:shadow-xs"
                         }`}
                       >
                         <div className="space-y-3">
@@ -581,7 +581,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
 
                           <div>
                             <div className="flex items-center justify-between">
-                              <div className="text-xs font-bold text-[#1c1b18]">{tpl.name}</div>
+                              <div className="text-xs font-bold text-[var(--text)]">{tpl.name}</div>
                               {isPreviewing && !isCurrent && (
                                 <span className="text-[9.5px] font-bold text-[#a8824b] uppercase tracking-wide">
                                   Live in Simulator
@@ -589,18 +589,18 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                               )}
                             </div>
                             <div className="text-[11px] font-medium text-[#a8824b] mt-0.5">{tpl.tagline}</div>
-                            <p className="text-[11px] text-[#706c64] mt-1 leading-relaxed">{tpl.description}</p>
+                            <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-relaxed">{tpl.description}</p>
                           </div>
 
                           {/* Quick spec badges */}
                           <div className="flex flex-wrap gap-1 pt-0.5">
-                            <span className="px-1.5 py-0.5 rounded-md bg-[#f8f6f0] text-[9.5px] font-mono text-[#706c64] border border-[#e8e4db]">
+                            <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface-1)] text-[9.5px] font-mono text-[var(--text-secondary)] border border-[var(--border)]">
                               {tpl.config.radius}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded-md bg-[#f8f6f0] text-[9.5px] font-mono text-[#706c64] border border-[#e8e4db]">
+                            <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface-1)] text-[9.5px] font-mono text-[var(--text-secondary)] border border-[var(--border)]">
                               {tpl.config.texture}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded-md bg-[#f8f6f0] text-[9.5px] font-mono text-[#706c64] border border-[#e8e4db]">
+                            <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface-1)] text-[9.5px] font-mono text-[var(--text-secondary)] border border-[var(--border)]">
                               blur: {tpl.config.blur}
                             </span>
                           </div>
@@ -616,8 +616,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                           }}
                           className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                             isCurrent
-                              ? "bg-[#1c1b18] text-white shadow-xs"
-                              : "bg-[#f8f6f0] hover:bg-[#ede8df] text-[#1c1b18] border border-[#e8e4db]"
+                              ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
+                              : "bg-[var(--surface-1)] hover:bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)]"
                           }`}
                         >
                           {isCurrent ? (
@@ -643,17 +643,17 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
           {activeTab === "aesthetics" && (
             <div className="space-y-6">
               {/* Theme Palettes (Soft Gradients & Soft Solids) */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-4">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Soft Aesthetic Color Palettes</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Soft Aesthetic Color Palettes</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       Curated smooth, calming luxury tones with zero harsh or punchy colors.
                     </div>
                   </div>
 
                   {/* Filter switcher */}
-                  <div className="flex items-center gap-1 bg-[#ede8df] p-0.5 rounded-xl text-xs flex-wrap">
+                  <div className="flex items-center gap-1 bg-[var(--surface-2)] p-0.5 rounded-xl text-xs flex-wrap">
                     {([
                       { id: "all", label: "All Palettes" },
                       { id: "gradient", label: "Luxury Gradients" },
@@ -666,8 +666,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         onClick={() => setThemeFilter(filter.id)}
                         className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
                           themeFilter === filter.id
-                            ? "bg-white shadow-xs text-[#1c1b18]"
-                            : "text-[#706c64] hover:text-[#1c1b18]"
+                            ? "bg-[var(--surface-1)] shadow-xs text-[var(--text)]"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                         }`}
                       >
                         {filter.label}
@@ -696,8 +696,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         }}
                         className={`relative p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2.5 ${
                           isSelected
-                            ? "border-[#1c1b18] bg-white ring-2 ring-[#1c1b18]/15 shadow-sm"
-                            : "border-[#e8e4db] bg-white hover:border-[#1c1b18]/30"
+                            ? "border-[var(--text)] bg-[var(--surface-1)] ring-2 ring-[#1c1b18]/15 shadow-sm"
+                            : "border-[var(--border)] bg-[var(--surface-1)] hover:border-[var(--text)]/30"
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -707,15 +707,15 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                               style={{ background: preset.previewGradient }}
                             />
                             <div className="min-w-0">
-                              <span className="text-xs font-bold text-[#1c1b18] truncate block">{preset.name}</span>
-                              <span className="text-[10px] text-[#8c887f] font-medium uppercase tracking-wider">
+                              <span className="text-xs font-bold text-[var(--text)] truncate block">{preset.name}</span>
+                              <span className="text-[10px] text-[var(--text-muted)] font-medium uppercase tracking-wider">
                                 {preset.type === "gradient" ? "Soft Gradient" : "Smooth Solid"}
                               </span>
                             </div>
                           </div>
-                          {isSelected && <Check size={14} className="text-[#1c1b18] shrink-0" />}
+                          {isSelected && <Check size={14} className="text-[var(--text)] shrink-0" />}
                         </div>
-                        <p className="text-[11px] text-[#706c64] leading-relaxed line-clamp-2">
+                        <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed line-clamp-2">
                           {preset.description}
                         </p>
                       </button>
@@ -725,10 +725,10 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               </div>
 
               {/* Soft Muted Accent Colors */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-3">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-3">
                 <div>
-                  <div className="text-sm font-semibold text-[#1c1b18]">Soft Accent & Highlight Colors</div>
-                  <div className="text-xs text-[#706c64] mt-0.5">
+                  <div className="text-sm font-semibold text-[var(--text)]">Soft Accent & Highlight Colors</div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                     Muted, calming accent highlights for active badges, pills, and indicators.
                   </div>
                 </div>
@@ -746,8 +746,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         }}
                         className={`flex items-center gap-2 p-2 rounded-xl border transition cursor-pointer text-xs font-semibold ${
                           isSelected
-                            ? "border-[#1c1b18] bg-white shadow-xs text-[#1c1b18] ring-1 ring-[#1c1b18]/20"
-                            : "border-[#e8e4db] bg-white text-[#706c64] hover:text-[#1c1b18]"
+                            ? "border-[var(--text)] bg-[var(--surface-1)] shadow-xs text-[var(--text)] ring-1 ring-[#1c1b18]/20"
+                            : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                         }`}
                       >
                         <span className="h-3.5 w-3.5 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: pal.value }} />
@@ -759,7 +759,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
 
                 {/* Custom Hex Color Picker */}
                 <div className="pt-2 flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#706c64]">Custom Accent:</span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">Custom Accent:</span>
                   <input
                     type="color"
                     value={customAccent}
@@ -767,30 +767,30 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       setCustomAccent(e.target.value);
                       updateConfig({ accentColor: e.target.value });
                     }}
-                    className="h-8 w-8 rounded-xl border border-[#e8e4db] bg-white cursor-pointer p-0.5"
+                    className="h-8 w-8 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] cursor-pointer p-0.5"
                     title="Pick custom color"
                   />
-                  <span className="text-xs font-mono text-[#706c64]">{customAccent}</span>
+                  <span className="text-xs font-mono text-[var(--text-secondary)]">{customAccent}</span>
                 </div>
               </div>
 
               {/* Density & Curvature Settings */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-4">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-4">
                 <div>
-                  <div className="text-sm font-semibold text-[#1c1b18]">Curvature, Density & Glass Physics</div>
-                  <div className="text-xs text-[#706c64] mt-0.5">Fine-tune corner rounding, item compactness, and glass effects.</div>
+                  <div className="text-sm font-semibold text-[var(--text)]">Curvature, Density & Glass Physics</div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">Fine-tune corner rounding, item compactness, and glass effects.</div>
                 </div>
 
                 <div className="space-y-4 pt-1">
                   {/* Curvature */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-[#1c1b18]">Border Curvature</label>
-                      <span className="text-[11px] font-mono font-medium text-[#8c887f]">
+                      <label className="text-xs font-semibold text-[var(--text)]">Border Curvature</label>
+                      <span className="text-[11px] font-mono font-medium text-[var(--text-muted)]">
                         {config.radius === "apple-curved" ? "Apple (30px)" : config.radius === "squircle" ? "Squircle (20px)" : config.radius === "subtle" ? "Subtle (12px)" : "Sharp (4px)"}
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-white border border-[#e8e4db] shadow-2xs">
+                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] shadow-2xs">
                       {[
                         { id: "apple-curved", label: "Apple" },
                         { id: "squircle", label: "Squircle" },
@@ -804,8 +804,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                             onClick={() => updateConfig({ radius: r.id as SidebarRadiusPreset })}
                             className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer select-none text-center ${
                               isSelected
-                                ? "bg-[#1c1b18] text-white shadow-xs font-bold"
-                                : "text-[#706c64] hover:text-[#1c1b18] hover:bg-[#f8f6f0]"
+                                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs font-bold"
+                                : "text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-1)]"
                             }`}
                           >
                             {r.label}
@@ -818,12 +818,12 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                   {/* Density */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-[#1c1b18]">Row Density</label>
-                      <span className="text-[11px] font-mono font-medium text-[#8c887f]">
+                      <label className="text-xs font-semibold text-[var(--text)]">Row Density</label>
+                      <span className="text-[11px] font-mono font-medium text-[var(--text-muted)]">
                         {config.density === "ultra-compact" ? "Ultra (24px)" : config.density === "compact" ? "Compact (26px)" : config.density === "standard" ? "Standard (32px)" : "Spacious (38px)"}
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-white border border-[#e8e4db] shadow-2xs">
+                    <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] shadow-2xs">
                       {[
                         { id: "ultra-compact", label: "Ultra" },
                         { id: "compact", label: "Compact" },
@@ -837,8 +837,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                             onClick={() => updateConfig({ density: d.id as SidebarDensityPreset })}
                             className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer select-none text-center ${
                               isSelected
-                                ? "bg-[#1c1b18] text-white shadow-xs font-bold"
-                                : "text-[#706c64] hover:text-[#1c1b18] hover:bg-[#f8f6f0]"
+                                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs font-bold"
+                                : "text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-1)]"
                             }`}
                           >
                             {d.label}
@@ -850,7 +850,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                 </div>
 
                 {/* Surface Texture & Specular Bezel Toggles */}
-                <div className="pt-3 border-t border-[#e8e4db] flex items-center justify-between flex-wrap gap-3">
+                <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between flex-wrap gap-3">
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
@@ -858,7 +858,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       onChange={(e) => updateConfig({ specularBezel: e.target.checked })}
                       className="h-4 w-4 rounded accent-[#1c1b18]"
                     />
-                    <span className="text-xs font-semibold text-[#1c1b18]">Specular Double Bezel Shell</span>
+                    <span className="text-xs font-semibold text-[var(--text)]">Specular Double Bezel Shell</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -868,7 +868,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       onChange={(e) => updateConfig({ glowEffect: e.target.checked })}
                       className="h-4 w-4 rounded accent-[#1c1b18]"
                     />
-                    <span className="text-xs font-semibold text-[#1c1b18]">Ambient Luminosity Glow</span>
+                    <span className="text-xs font-semibold text-[var(--text)]">Ambient Luminosity Glow</span>
                   </label>
                 </div>
               </div>
@@ -879,10 +879,10 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               TAB 2: TEXTURES & MATERIALS (Physical tactile micro textures)
              ═══════════════════════════════════════════════════════════════════════ */}
           {activeTab === "textures" && (
-            <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-4">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-4">
               <div>
-                <div className="text-sm font-semibold text-[#1c1b18]">Tactile Textures & Glass Finishes</div>
-                <div className="text-xs text-[#706c64] mt-0.5">
+                <div className="text-sm font-semibold text-[var(--text)]">Tactile Textures & Glass Finishes</div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Apply genuine microscopic physical texture overlays to add depth and luxury feel.
                 </div>
               </div>
@@ -900,8 +900,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       }}
                       className={`relative p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2.5 ${
                         isSelected
-                          ? "border-[#1c1b18] bg-white ring-2 ring-[#1c1b18]/15 shadow-sm"
-                          : "border-[#e8e4db] bg-white hover:border-[#1c1b18]/30"
+                          ? "border-[var(--text)] bg-[var(--surface-1)] ring-2 ring-[#1c1b18]/15 shadow-sm"
+                          : "border-[var(--border)] bg-[var(--surface-1)] hover:border-[var(--text)]/30"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -910,11 +910,11 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                             className="h-6 w-6 rounded-lg shrink-0 border border-black/10 shadow-2xs relative overflow-hidden bg-neutral-100"
                             style={{ background: tex.preview }}
                           />
-                          <span className="text-xs font-bold text-[#1c1b18] truncate">{tex.name}</span>
+                          <span className="text-xs font-bold text-[var(--text)] truncate">{tex.name}</span>
                         </div>
-                        {isSelected && <Check size={14} className="text-[#1c1b18] shrink-0" />}
+                        {isSelected && <Check size={14} className="text-[var(--text)] shrink-0" />}
                       </div>
-                      <p className="text-[11px] text-[#706c64] leading-relaxed">
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
                         {tex.description}
                       </p>
                     </button>
@@ -928,11 +928,11 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               TAB 3: ARRANGEMENTS (Drag to Place Reordering)
              ═══════════════════════════════════════════════════════════════════════ */}
           {activeTab === "arrangements" && (
-            <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-4">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-4">
               <div>
-                <div className="text-sm font-semibold text-[#1c1b18]">Drag to Place Section Arrangement</div>
-                <div className="text-xs text-[#706c64] mt-0.5">
-                  Click and drag the handle <span className="font-semibold text-[#1c1b18]">⋮⋮</span> to reorder sections anywhere in the sidebar, or use the Up/Down buttons.
+                <div className="text-sm font-semibold text-[var(--text)]">Drag to Place Section Arrangement</div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Click and drag the handle <span className="font-semibold text-[var(--text)]">⋮⋮</span> to reorder sections anywhere in the sidebar, or use the Up/Down buttons.
                 </div>
               </div>
 
@@ -956,21 +956,21 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       value={secKey}
                       className={`flex items-center justify-between p-3 rounded-2xl border transition-all cursor-grab active:cursor-grabbing ${
                         isVisible
-                          ? "bg-white border-[#e8e4db] shadow-2xs hover:shadow-md"
-                          : "bg-[#ede8df]/50 border-transparent opacity-60"
+                          ? "bg-[var(--surface-1)] border-[var(--border)] shadow-2xs hover:shadow-md"
+                          : "bg-[var(--surface-2)]/50 border-transparent opacity-60"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="text-[#a09c94] hover:text-[#1c1b18] cursor-grab active:cursor-grabbing p-1">
+                        <div className="text-[#a09c94] hover:text-[var(--text)] cursor-grab active:cursor-grabbing p-1">
                           <GripVertical size={16} />
                         </div>
-                        <span className="w-5 text-center text-xs font-mono font-bold text-[#8c887f]">
+                        <span className="w-5 text-center text-xs font-mono font-bold text-[var(--text-muted)]">
                           {index + 1}
                         </span>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#1c1b18] flex items-center gap-2">
+                          <div className="text-xs font-bold text-[var(--text)] flex items-center gap-2">
                             <span>{meta.label}</span>
-                            <span className="text-[10px] font-medium text-[#8c887f] bg-[#ede8df] px-1.5 py-0.2 rounded">
+                            <span className="text-[10px] font-medium text-[var(--text-muted)] bg-[var(--surface-2)] px-1.5 py-0.2 rounded">
                               {meta.category}
                             </span>
                             {!isVisible && (
@@ -979,7 +979,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-[#706c64] truncate mt-0.5">
+                          <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                             {meta.description}
                           </div>
                         </div>
@@ -990,7 +990,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         <button
                           onClick={() => handleMoveSection(index, "up")}
                           disabled={index === 0}
-                          className="h-7 w-7 rounded-lg border border-[#e8e4db] bg-white hover:bg-[#ede8df] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] transition cursor-pointer"
+                          className="h-7 w-7 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
                           title="Move up"
                         >
                           <ArrowUp size={13} />
@@ -1000,7 +1000,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         <button
                           onClick={() => handleMoveSection(index, "down")}
                           disabled={index === config.sectionOrder.length - 1}
-                          className="h-7 w-7 rounded-lg border border-[#e8e4db] bg-white hover:bg-[#ede8df] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] transition cursor-pointer"
+                          className="h-7 w-7 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
                           title="Move down"
                         >
                           <ArrowDown size={13} />
@@ -1012,7 +1012,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                           className={`h-7 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
                             isVisible
                               ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                              : "border-[#e8e4db] bg-white text-[#706c64] hover:bg-[#ede8df]"
+                              : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)]"
                           }`}
                         >
                           {isVisible ? <Eye size={12} /> : <EyeOff size={12} />}
@@ -1030,17 +1030,17 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               TAB 4: WHATS NEED (Granular checklist of what to show in Sidebar)
              ═══════════════════════════════════════════════════════════════════════ */}
           {activeTab === "whatsNeed" && (
-            <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-5">
+            <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-5">
               <div>
-                <div className="text-sm font-semibold text-[#1c1b18]">Whats Need · Sidebar Feature Checklist</div>
-                <div className="text-xs text-[#706c64] mt-0.5">
+                <div className="text-sm font-semibold text-[var(--text)]">Whats Need · Sidebar Feature Checklist</div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Pick and customize exact components, pages, widgets, and tools you want visible in your sidebar.
                 </div>
               </div>
 
               {/* Group 1: Core Navigation & Hubs */}
               <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#8c887f]">1. Workspace Hub Items</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">1. Workspace Hub Items</div>
                 <div className="grid grid-cols-3 gap-2 max-[640px]:grid-cols-1">
                   {[
                     { key: "dailyJournal", label: "Daily Journal", desc: "Notes & day logs" },
@@ -1054,13 +1054,13 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         onClick={() => handleToggleItem(item.key as keyof SidebarItemVisibility)}
                         className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
                           isChecked
-                            ? "bg-white border-[#e8e4db] shadow-2xs"
-                            : "bg-[#ede8df]/50 border-transparent opacity-60"
+                            ? "bg-[var(--surface-1)] border-[var(--border)] shadow-2xs"
+                            : "bg-[var(--surface-2)]/50 border-transparent opacity-60"
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#1c1b18] truncate">{item.label}</div>
-                          <div className="text-[10px] text-[#706c64] truncate">{item.desc}</div>
+                          <div className="text-xs font-bold text-[var(--text)] truncate">{item.label}</div>
+                          <div className="text-[10px] text-[var(--text-secondary)] truncate">{item.desc}</div>
                         </div>
                         {isChecked ? <CheckSquare size={16} className="text-emerald-600 shrink-0" /> : <Square size={16} className="text-neutral-400 shrink-0" />}
                       </button>
@@ -1069,14 +1069,14 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                 </div>
 
                 {/* Add to Calendar in Topbar setting */}
-                <div className="flex items-center justify-between p-3 rounded-xl border border-[#e8e4db] bg-white shadow-2xs mt-2.5">
+                <div className="flex items-center justify-between p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xs mt-2.5">
                   <div className="flex items-center gap-2.5">
                     <div className="h-7 w-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                       <Calendar size={14} />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-[#1c1b18]">Add to Calendar in Topbar</div>
-                      <div className="text-[10px] text-[#706c64]">Show quick calendar sync icon in workspace page topbar</div>
+                      <div className="text-xs font-bold text-[var(--text)]">Add to Calendar in Topbar</div>
+                      <div className="text-[10px] text-[var(--text-secondary)]">Show quick calendar sync icon in workspace page topbar</div>
                     </div>
                   </div>
                   <button
@@ -1086,25 +1086,25 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       onToast?.(next ? "Calendar icon enabled in topbar" : "Calendar icon hidden from topbar");
                     }}
                     className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
-                      calendarTopbarEnabled ? "bg-[#1c1b18]" : "bg-[#e8e4db]"
+                      calendarTopbarEnabled ? "bg-[var(--text)]" : "bg-[#e8e4db]"
                     }`}
                   >
                     <span
-                      className={`inline-block size-4 rounded-full bg-white shadow-xs transition-transform ${
+                      className={`inline-block size-4 rounded-full bg-[var(--surface-1)] shadow-xs transition-transform ${
                         calendarTopbarEnabled ? "translate-x-4" : "translate-x-0"
                       }`}
                     />
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-white border border-[#e8e4db] shadow-xs">
+                <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] shadow-xs">
                   <div className="flex items-center gap-2.5">
                     <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
                       <FileText size={16} />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-[#1c1b18]">Auto-Show Created Pages in Calendar</div>
-                      <div className="text-[10px] text-[#706c64]">Automatically include newly created workspace pages in timetable (Default: Off)</div>
+                      <div className="text-xs font-bold text-[var(--text)]">Auto-Show Created Pages in Calendar</div>
+                      <div className="text-[10px] text-[var(--text-secondary)]">Automatically include newly created workspace pages in timetable (Default: Off)</div>
                     </div>
                   </div>
                   <button
@@ -1118,7 +1118,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                     }`}
                   >
                     <span
-                      className={`inline-block size-4 rounded-full bg-white shadow-xs transition-transform ${
+                      className={`inline-block size-4 rounded-full bg-[var(--surface-1)] shadow-xs transition-transform ${
                         autoPagesEnabled ? "translate-x-4" : "translate-x-0"
                       }`}
                     />
@@ -1127,8 +1127,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               </div>
 
               {/* Group 2: Organization & Teams */}
-              <div className="space-y-2 pt-2 border-t border-[#e8e4db]">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#8c887f]">2. Organization & Teams</div>
+              <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">2. Organization & Teams</div>
                 <div className="grid grid-cols-3 gap-2 max-[640px]:grid-cols-1">
                   {[
                     { key: "companySwitcher", label: "Company Switcher", desc: "Workspace organization dropdown" },
@@ -1143,13 +1143,13 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         onClick={() => handleToggleItem(item.key as keyof SidebarItemVisibility)}
                         className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
                           isChecked
-                            ? "bg-white border-[#e8e4db] shadow-2xs"
-                            : "bg-[#ede8df]/50 border-transparent opacity-60"
+                            ? "bg-[var(--surface-1)] border-[var(--border)] shadow-2xs"
+                            : "bg-[var(--surface-2)]/50 border-transparent opacity-60"
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#1c1b18] truncate">{item.label}</div>
-                          <div className="text-[10px] text-[#706c64] truncate">{item.desc}</div>
+                          <div className="text-xs font-bold text-[var(--text)] truncate">{item.label}</div>
+                          <div className="text-[10px] text-[var(--text-secondary)] truncate">{item.desc}</div>
                         </div>
                         {isChecked ? <CheckSquare size={16} className="text-emerald-600 shrink-0" /> : <Square size={16} className="text-neutral-400 shrink-0" />}
                       </button>
@@ -1159,8 +1159,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               </div>
 
               {/* Group 3: AI Intelligence & Automation */}
-              <div className="space-y-2 pt-2 border-t border-[#e8e4db]">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#8c887f]">3. AI Intelligence & Agents</div>
+              <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">3. AI Intelligence & Agents</div>
                 <div className="grid grid-cols-3 gap-2 max-[640px]:grid-cols-1">
                   {[
                     { key: "commandCenter", label: "Command Center", desc: "AI operations hub" },
@@ -1175,13 +1175,13 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         onClick={() => handleToggleItem(item.key as keyof SidebarItemVisibility)}
                         className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
                           isChecked
-                            ? "bg-white border-[#e8e4db] shadow-2xs"
-                            : "bg-[#ede8df]/50 border-transparent opacity-60"
+                            ? "bg-[var(--surface-1)] border-[var(--border)] shadow-2xs"
+                            : "bg-[var(--surface-2)]/50 border-transparent opacity-60"
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#1c1b18] truncate">{item.label}</div>
-                          <div className="text-[10px] text-[#706c64] truncate">{item.desc}</div>
+                          <div className="text-xs font-bold text-[var(--text)] truncate">{item.label}</div>
+                          <div className="text-[10px] text-[var(--text-secondary)] truncate">{item.desc}</div>
                         </div>
                         {isChecked ? <CheckSquare size={16} className="text-emerald-600 shrink-0" /> : <Square size={16} className="text-neutral-400 shrink-0" />}
                       </button>
@@ -1191,8 +1191,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               </div>
 
               {/* Group 4: Developer Tools & System */}
-              <div className="space-y-2 pt-2 border-t border-[#e8e4db]">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#8c887f]">4. Marketplace & Power Tools</div>
+              <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">4. Marketplace & Power Tools</div>
                 <div className="grid grid-cols-3 gap-2 max-[640px]:grid-cols-1">
                   {[
                     { key: "templates", label: "Templates Library", desc: "Community template gallery" },
@@ -1209,13 +1209,13 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                         onClick={() => handleToggleItem(item.key as keyof SidebarItemVisibility)}
                         className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
                           isChecked
-                            ? "bg-white border-[#e8e4db] shadow-2xs"
-                            : "bg-[#ede8df]/50 border-transparent opacity-60"
+                            ? "bg-[var(--surface-1)] border-[var(--border)] shadow-2xs"
+                            : "bg-[var(--surface-2)]/50 border-transparent opacity-60"
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#1c1b18] truncate">{item.label}</div>
-                          <div className="text-[10px] text-[#706c64] truncate">{item.desc}</div>
+                          <div className="text-xs font-bold text-[var(--text)] truncate">{item.label}</div>
+                          <div className="text-[10px] text-[var(--text-secondary)] truncate">{item.desc}</div>
                         </div>
                         {isChecked ? <CheckSquare size={16} className="text-emerald-600 shrink-0" /> : <Square size={16} className="text-neutral-400 shrink-0" />}
                       </button>
@@ -1232,10 +1232,10 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
           {activeTab === "bottom" && (
             <div className="space-y-6">
               {/* Workspace Topbar "Add to Calendar" Button */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-3">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="relative w-9 h-9 rounded-xl bg-white border border-[#e8e4db] shadow-2xs flex items-center justify-center shrink-0">
+                    <div className="relative w-9 h-9 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] shadow-2xs flex items-center justify-center shrink-0">
                       <div className="relative w-[18px] h-[18px] rounded-[5px] overflow-hidden border border-black/10 shadow-xs">
                         <div className="h-[6px] w-full bg-gradient-to-r from-[#f59e0b] via-[#fb923c] to-[#38bdf8]" />
                         <div className="h-[12px] w-full bg-gradient-to-b from-white to-white/70 backdrop-blur-md flex items-center justify-center">
@@ -1246,8 +1246,8 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       <div className="absolute top-[7px] right-[11.5px] w-[2px] h-[3.5px] rounded-full bg-neutral-700/80 border border-black/10 shadow-2xs" />
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-[#1c1b18]">Add to Calendar Topbar Icon</div>
-                      <div className="text-xs text-[#706c64] mt-0.5">
+                      <div className="text-sm font-semibold text-[var(--text)]">Add to Calendar Topbar Icon</div>
+                      <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                         Shows the quick frosted calendar icon in the workspace page topbar. Click it to add pages to My Calendar.
                       </div>
                     </div>
@@ -1262,7 +1262,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       }}
                       className="h-4 w-4 rounded accent-[#1c1b18] cursor-pointer"
                     />
-                    <span className="text-xs font-semibold text-[#1c1b18]">
+                    <span className="text-xs font-semibold text-[var(--text)]">
                       {calendarTopbarEnabled ? "Visible" : "Hidden"}
                     </span>
                   </label>
@@ -1270,11 +1270,11 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               </div>
 
               {/* Quick Navigation Capsule Bar */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-4">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">Quick Navigation Capsule Bar</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">
+                    <div className="text-sm font-semibold text-[var(--text)]">Quick Navigation Capsule Bar</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                       Apple-styled fluid sliding capsule above the search bar.
                     </div>
                   </div>
@@ -1285,13 +1285,13 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       onChange={(e) => updateConfig({ showQuickNav: e.target.checked })}
                       className="h-4 w-4 rounded accent-[#1c1b18]"
                     />
-                    <span className="text-xs font-semibold text-[#1c1b18]">Enable Bar</span>
+                    <span className="text-xs font-semibold text-[var(--text)]">Enable Bar</span>
                   </label>
                 </div>
 
                 {config.showQuickNav && (
-                  <div className="pt-2 border-t border-[#e8e4db] space-y-2">
-                    <div className="text-xs font-semibold text-[#706c64] mb-2">Individual Capsule Tabs</div>
+                  <div className="pt-2 border-t border-[var(--border)] space-y-2">
+                    <div className="text-xs font-semibold text-[var(--text-secondary)] mb-2">Individual Capsule Tabs</div>
                     {[
                       { key: "home", label: "Home", icon: Folder },
                       { key: "aiSpace", label: "AI Space", icon: Brain },
@@ -1304,18 +1304,18 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       return (
                         <div
                           key={t.key}
-                          className="flex items-center justify-between p-3 rounded-xl bg-white border border-[#e8e4db]"
+                          className="flex items-center justify-between p-3 rounded-xl bg-[var(--surface-1)] border border-[var(--border)]"
                         >
                           <div className="flex items-center gap-2.5">
                             <Icon size={15} style={{ color: config.accentColor }} />
-                            <span className="text-xs font-semibold text-[#1c1b18]">{t.label}</span>
+                            <span className="text-xs font-semibold text-[var(--text)]">{t.label}</span>
                           </div>
                           <button
                             onClick={() => handleToggleQuickTab(t.key as keyof typeof config.quickTabs)}
                             className={`px-3 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                               isEnabled
                                 ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                                : "bg-[#f8f6f0] border-[#e8e4db] text-[#706c64]"
+                                : "bg-[var(--surface-1)] border-[var(--border)] text-[var(--text-secondary)]"
                             }`}
                           >
                             {isEnabled ? "Shown" : "Hidden"}
@@ -1328,10 +1328,10 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               </div>
 
               {/* Search Workspace Bar */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] flex items-center justify-between">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-semibold text-[#1c1b18]">Search Workspace Bar</div>
-                  <div className="text-xs text-[#706c64] mt-0.5">Quick search shortcut capsule (`CTRL+K`)</div>
+                  <div className="text-sm font-semibold text-[var(--text)]">Search Workspace Bar</div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">Quick search shortcut capsule (`CTRL+K`)</div>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -1340,18 +1340,18 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                     onChange={(e) => updateConfig({ showSearch: e.target.checked })}
                     className="h-4 w-4 rounded accent-[#1c1b18]"
                   />
-                  <span className="text-xs font-semibold text-[#1c1b18]">
+                  <span className="text-xs font-semibold text-[var(--text)]">
                     {config.showSearch ? "Visible" : "Hidden"}
                   </span>
                 </label>
               </div>
 
               {/* New Creation Button */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] space-y-4">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-[#1c1b18]">New Creation Button (`CTRL+P`)</div>
-                    <div className="text-xs text-[#706c64] mt-0.5">High-visibility action trigger at bottom of sidebar.</div>
+                    <div className="text-sm font-semibold text-[var(--text)]">New Creation Button (`CTRL+P`)</div>
+                    <div className="text-xs text-[var(--text-secondary)] mt-0.5">High-visibility action trigger at bottom of sidebar.</div>
                   </div>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1360,15 +1360,15 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                       onChange={(e) => updateConfig({ showNewCreationButton: e.target.checked })}
                       className="h-4 w-4 rounded accent-[#1c1b18]"
                     />
-                    <span className="text-xs font-semibold text-[#1c1b18]">
+                    <span className="text-xs font-semibold text-[var(--text)]">
                       {config.showNewCreationButton ? "Visible" : "Hidden"}
                     </span>
                   </label>
                 </div>
 
                 {config.showNewCreationButton && (
-                  <div className="pt-2 border-t border-[#e8e4db]">
-                    <label className="text-xs font-semibold text-[#706c64] block mb-2">Button Color Style</label>
+                  <div className="pt-2 border-t border-[var(--border)]">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-2">Button Color Style</label>
                     <div className="grid grid-cols-3 gap-2 max-[640px]:grid-cols-2">
                       {[
                         { id: "amber-gold", label: "Amber Gold", bg: "bg-gradient-to-r from-[#E6CA9E] to-[#D5B584]" },
@@ -1384,15 +1384,15 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                           onClick={() => updateConfig({ newCreationColor: btnStyle.id as typeof config.newCreationColor })}
                           className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition cursor-pointer ${
                             config.newCreationColor === btnStyle.id
-                              ? "border-[#1c1b18] bg-white ring-1 ring-[#1c1b18]/20 shadow-xs"
-                              : "border-[#e8e4db] bg-white text-[#706c64]"
+                              ? "border-[var(--text)] bg-[var(--surface-1)] ring-1 ring-[#1c1b18]/20 shadow-xs"
+                              : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)]"
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={`h-3.5 w-3.5 rounded-full ${btnStyle.bg} shrink-0 shadow-2xs`} />
                             <span className="truncate">{btnStyle.label}</span>
                           </div>
-                          {config.newCreationColor === btnStyle.id && <Check size={13} className="text-[#1c1b18]" />}
+                          {config.newCreationColor === btnStyle.id && <Check size={13} className="text-[var(--text)]" />}
                         </button>
                       ))}
                     </div>
@@ -1401,10 +1401,10 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
               </div>
 
               {/* Dynamic User Sidebar Info Card */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] flex items-center justify-between">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-semibold text-[#1c1b18]">User Promotional Info Card</div>
-                  <div className="text-xs text-[#706c64] mt-0.5">Dynamic promotional on-boarding & announcements card on sidebar.</div>
+                  <div className="text-sm font-semibold text-[var(--text)]">User Promotional Info Card</div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">Dynamic promotional on-boarding & announcements card on sidebar.</div>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -1413,17 +1413,17 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                     onChange={(e) => updateConfig({ showUserInfoCard: e.target.checked })}
                     className="h-4 w-4 rounded accent-[#1c1b18]"
                   />
-                  <span className="text-xs font-semibold text-[#1c1b18]">
+                  <span className="text-xs font-semibold text-[var(--text)]">
                     {config.showUserInfoCard ? "Visible" : "Hidden"}
                   </span>
                 </label>
               </div>
 
               {/* More Button */}
-              <div className="rounded-2xl bg-[#f8f6f0] p-5 shadow-sm border border-[#e8e4db] flex items-center justify-between">
+              <div className="rounded-2xl bg-[var(--surface-1)] p-5 shadow-sm border border-[var(--border)] flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-semibold text-[#1c1b18]">Bottom `⋮ More` Options Menu</div>
-                  <div className="text-xs text-[#706c64] mt-0.5">Quick account, switch workspace, and modal actions button.</div>
+                  <div className="text-sm font-semibold text-[var(--text)]">Bottom `⋮ More` Options Menu</div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">Quick account, switch workspace, and modal actions button.</div>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -1432,7 +1432,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
                     onChange={(e) => updateConfig({ showMoreButton: e.target.checked })}
                     className="h-4 w-4 rounded accent-[#1c1b18]"
                   />
-                  <span className="text-xs font-semibold text-[#1c1b18]">
+                  <span className="text-xs font-semibold text-[var(--text)]">
                     {config.showMoreButton ? "Visible" : "Hidden"}
                   </span>
                 </label>

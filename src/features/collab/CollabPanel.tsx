@@ -97,16 +97,16 @@ notificationCommentId, locked = false }: CollabPanelProps) {
   ];
 
   return (
-    <div className={`flex flex-col h-full bg-white text-[#1c1b18] border-l border-[#e8e4db] ${className || ''}`} style={{ width: 340 }}>
+    <div className={`flex flex-col h-full bg-[var(--surface-1)] text-[#1c1b18] border-l border-[#e8e4db] ${className || ''}`} style={{ width: 340 }}>
       <div className="px-4 pt-3.5 pb-2.5 bg-[#f8f6f0] border-b border-[#e8e4db]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="grid h-6 w-6 place-items-center rounded-lg border border-[#e8e4db] bg-white text-[#1c1b18]">
+            <span className="grid h-6 w-6 place-items-center rounded-lg border border-[#e8e4db] bg-[var(--surface-1)] text-[#1c1b18]">
               <Users size={12} />
             </span>
             <h2 className="text-base font-normal font-serif text-[#1c1b18]">Collaboration Hub</h2>
           </div>
-          <span className="rounded-full border border-[#e8e4db] bg-white px-2 py-0.5 font-mono text-[10px] text-[#706c64]">
+          <span className="rounded-full border border-[#e8e4db] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[10px] text-[#706c64]">
             {mergedSessions.length} active
           </span>
         </div>
@@ -118,7 +118,7 @@ notificationCommentId, locked = false }: CollabPanelProps) {
               type="button"
               onClick={() => setTab(t.key)}
               className={`flex-1 py-1.5 px-1.5 rounded-lg text-[11px] font-medium transition-colors relative cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
-                tab === t.key ? 'bg-white text-[#1c1b18] shadow-2xs' : 'text-[#706c64] hover:text-[#1c1b18]'
+                tab === t.key ? 'bg-[var(--surface-1)] text-[#1c1b18] shadow-2xs' : 'text-[#706c64] hover:text-[#1c1b18]'
               }`}
             >
               <span>{t.label}</span>

@@ -59,7 +59,7 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center bg-[#1c1b18]/35 backdrop-blur-sm p-4 select-none"
+        className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center bg-[var(--text)]/35 backdrop-blur-sm p-4 select-none"
         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       >
         <motion.div
@@ -68,19 +68,19 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
           exit={{ opacity: 0, scale: 0.96, y: 8 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
           onMouseDown={(e) => e.stopPropagation()}
-          className="w-full max-w-[500px] bg-white border border-[#e8e4db] rounded-3xl shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] overflow-hidden flex flex-col text-[#1c1b18]"
+          className="w-full max-w-[500px] bg-[var(--surface-1)] border border-[var(--border)] rounded-3xl shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] overflow-hidden flex flex-col text-[var(--text)]"
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[#e8e4db] bg-[#f8f6f0]/70">
+          <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-[var(--border)] bg-[var(--surface-1)]/70">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#ede8df] border border-[#e8e4db] flex items-center justify-center text-[#1c1b18]">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
                 <Building2 size={18} />
               </div>
               <div>
-                <h2 className="font-serif text-xl font-normal text-[#1c1b18] leading-tight">
+                <h2 className="font-serif text-xl font-normal text-[var(--text)] leading-tight">
                   Join Organization
                 </h2>
-                <p className="text-xs text-[#706c64] mt-0.5">
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                   Select an organization workspace or create your own
                 </p>
               </div>
@@ -88,20 +88,20 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
             <button
               onClick={onClose}
               aria-label="Close modal"
-              className="w-8 h-8 rounded-full hover:bg-[#ede8df] flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+              className="w-8 h-8 rounded-full hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
               <X size={15} />
             </button>
           </div>
 
           {/* Sub tabs */}
-          <div className="px-6 pt-3 pb-2 flex items-center gap-2 border-b border-[#e8e4db] bg-white">
+          <div className="px-6 pt-3 pb-2 flex items-center gap-2 border-b border-[var(--border)] bg-[var(--surface-1)]">
             <button
               onClick={() => setActiveTab("directory")}
               className={`text-xs font-medium px-3 py-1.5 rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
                 activeTab === "directory"
-                  ? "bg-[#ede8df] text-[#1c1b18]"
-                  : "text-[#706c64] hover:text-[#1c1b18] hover:bg-[#f8f6f0]"
+                  ? "bg-[var(--surface-2)] text-[var(--text)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-1)]"
               }`}
             >
               Directory ({companies.length})
@@ -110,8 +110,8 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
               onClick={() => setActiveTab("code")}
               className={`text-xs font-medium px-3 py-1.5 rounded-xl transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
                 activeTab === "code"
-                  ? "bg-[#ede8df] text-[#1c1b18]"
-                  : "text-[#706c64] hover:text-[#1c1b18] hover:bg-[#f8f6f0]"
+                  ? "bg-[var(--surface-2)] text-[var(--text)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-1)]"
               }`}
             >
               Enter Invite Code
@@ -122,14 +122,14 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
           {activeTab === "directory" ? (
             <div className="p-6 space-y-4">
               {/* Search */}
-              <div className="flex items-center gap-2.5 px-3.5 py-2.5 bg-[#f8f6f0] rounded-xl border border-[#e8e4db] focus-within:border-[#1c1b18] focus-within:bg-white transition-colors">
-                <Search size={14} className="text-[#8c887f] shrink-0" />
+              <div className="flex items-center gap-2.5 px-3.5 py-2.5 bg-[var(--surface-1)] rounded-xl border border-[var(--border)] focus-within:border-[var(--text)] focus-within:bg-[var(--surface-1)] transition-colors">
+                <Search size={14} className="text-[var(--text-muted)] shrink-0" />
                 <input
                   type="text"
                   placeholder="Search organizations..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="flex-1 bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+                  className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none"
                 />
               </div>
 
@@ -145,26 +145,26 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
                       key={company.id}
                       className={`flex items-center justify-between p-3.5 rounded-2xl border transition-colors ${
                         isCurrent
-                          ? "bg-[#f8f6f0] border-[#1c1b18]/30"
-                          : "bg-white hover:bg-[#f8f6f0]/70 border-[#e8e4db]"
+                          ? "bg-[var(--surface-1)] border-[var(--text)]/30"
+                          : "bg-[var(--surface-1)] hover:bg-[var(--surface-1)]/70 border-[var(--border)]"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0 pr-3">
-                        <div className="w-10 h-10 rounded-xl bg-[#ede8df]/60 border border-[#e8e4db] flex items-center justify-center text-lg shrink-0 text-[#1c1b18]">
-                          {company.logo_url || <Building2 size={16} className="text-[#706c64]" />}
+                        <div className="w-10 h-10 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)] flex items-center justify-center text-lg shrink-0 text-[var(--text)]">
+                          {company.logo_url || <Building2 size={16} className="text-[var(--text-secondary)]" />}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-[#1c1b18] truncate">
+                            <span className="text-xs font-semibold text-[var(--text)] truncate">
                               {company.name}
                             </span>
                             {isNoskaHub && (
-                              <span className="text-[10px] font-medium text-[#1c1b18] bg-[#E3CFB3]/60 px-2 py-0.5 rounded-full border border-[#e8e4db]">
+                              <span className="text-[10px] font-medium text-[var(--text)] bg-[#E3CFB3]/60 px-2 py-0.5 rounded-full border border-[var(--border)]">
                                 Official
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#706c64] truncate mt-0.5 max-w-[240px]">
+                          <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5 max-w-[240px]">
                             {company.description || `/${company.slug}`}
                           </p>
                         </div>
@@ -175,8 +175,8 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
                         disabled={isCurrent || isJoining}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-medium shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
                           isCurrent
-                            ? "bg-[#ede8df] text-[#1c1b18] cursor-default"
-                            : "bg-[#1c1b18] hover:bg-[#33312b] text-white"
+                            ? "bg-[var(--surface-2)] text-[var(--text)] cursor-default"
+                            : "bg-[var(--text)] hover:bg-[#33312b] text-white"
                         }`}
                       >
                         {isCurrent ? (
@@ -201,17 +201,17 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
           ) : (
             <div className="p-6 space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[#1c1b18]">
+                <label className="text-xs font-medium text-[var(--text)]">
                   Organization Slug or Invite Code
                 </label>
-                <div className="flex items-center gap-2.5 px-3.5 py-2.5 bg-[#f8f6f0] rounded-xl border border-[#e8e4db] focus-within:border-[#1c1b18] focus-within:bg-white transition-colors outline-none">
-                  <Key size={14} className="text-[#8c887f] shrink-0" />
+                <div className="flex items-center gap-2.5 px-3.5 py-2.5 bg-[var(--surface-1)] rounded-xl border border-[var(--border)] focus-within:border-[var(--text)] focus-within:bg-[var(--surface-1)] transition-colors outline-none">
+                  <Key size={14} className="text-[var(--text-muted)] shrink-0" />
                   <input
                     type="text"
                     placeholder="e.g. noska-learning-hub or code"
                     value={inviteCode}
                     onChange={(e) => setInviteCode(e.target.value)}
-                    className="flex-1 bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none border-none ring-0 focus:ring-0 focus:outline-none focus-visible:outline-none"
+                    className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none border-none ring-0 focus:ring-0 focus:outline-none focus-visible:outline-none"
                     style={{ boxShadow: "none", outline: "none" }}
                     autoFocus
                   />
@@ -227,7 +227,7 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
               <button
                 onClick={handleJoinByCode}
                 disabled={!inviteCode.trim()}
-                className="w-full py-2.5 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                className="w-full py-2.5 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
               >
                 Join Organization by Code
               </button>
@@ -235,13 +235,13 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
           )}
 
           {/* Footer with Create Company */}
-          <div className="flex items-center justify-between px-6 py-4 border-t border-[#e8e4db] bg-[#f8f6f0]">
-            <span className="text-xs text-[#706c64]">Want to start your own?</span>
+          <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--border)] bg-[var(--surface-1)]">
+            <span className="text-xs text-[var(--text-secondary)]">Want to start your own?</span>
             <button
               onClick={() => {
                 setShowCreate(true)
               }}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#ede8df] border border-[#e8e4db] text-[#1c1b18] text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--surface-1)] hover:bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
               <Plus size={13} strokeWidth={2.2} />
               <span>Create Teamspace</span>

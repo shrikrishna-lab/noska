@@ -402,7 +402,7 @@ export async function executeVisualOrConnectorTool(
 
     case "manage_mcp_and_keys": {
       const client = String(params.client || "claude").toLowerCase();
-      const mcpUrl = "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/mcp";
+      const mcpUrl = "https://mcp.noska.me/mcp";
       const snippet =
         client === "vscode"
           ? { servers: { noska: { type: "http", url: mcpUrl, headers: { Authorization: "Bearer ${env:NOSKA_API_KEY}" } } } }

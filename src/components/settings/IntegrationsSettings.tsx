@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { BrandIcon, hasBrandIcon, normalizeBrandKey } from "../../components/BrandIcon";
 import { IntegrationRegistry } from "../../lib/connections/registry";
+import { computeMoreIntegrationsExtras } from "../../lib/connections/catalogMerge";
 import { openExternal } from "../../lib/desktop/links";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
 import { InlineAction } from "../ui/inline-action";
@@ -83,7 +84,7 @@ function EcosystemLogo({ id, name, size = "md" }: { id: string; name?: string; s
   if (!hasBrandIcon(id, name)) {
     return (
       <div
-        className={`grid ${sizeClasses} shrink-0 place-items-center bg-[#ede8df] text-[#1c1b18] shadow-2xs border border-[#e8e4db]`}
+        className={`grid ${sizeClasses} shrink-0 place-items-center bg-[var(--surface-2)] text-[var(--text)] shadow-2xs border border-[var(--border)]`}
       >
         <Plug className={iconSizeClass} />
       </div>
@@ -91,12 +92,12 @@ function EcosystemLogo({ id, name, size = "md" }: { id: string; name?: string; s
   }
 
   const tileStyle = brandKey.includes("github")
-    ? "bg-[#18181b] text-white ring-1 ring-black/10"
+    ? "bg-[var(--text)] text-[var(--bg)] ring-1 ring-black/10"
     : brandKey.includes("vercel")
       ? "bg-black text-white ring-1 ring-black/10"
       : brandKey.includes("mcp") || brandKey.includes("custom")
-        ? "bg-[#1c1b18] text-[#fbf9f5] ring-1 ring-black/10"
-        : "bg-white border border-[#e8e4db] text-[#1c1b18] shadow-2xs";
+        ? "bg-[var(--text)] text-[var(--bg)] ring-1 ring-black/10"
+        : "bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] shadow-2xs";
 
   return (
     <div className={`grid ${sizeClasses} shrink-0 place-items-center ${tileStyle}`}>
@@ -392,24 +393,24 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
   }, [connections]);
 
   return (
-    <div className="space-y-4 text-[#1c1b18] font-sans">
+    <div className="space-y-4 text-[var(--text)] font-sans">
       {/* ── Toolbar: Search & Live Stats ────────────────────────── */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         {/* Search input with sleek styling */}
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#a8a29e]" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search ecosystems or child services (Gmail, Jira, Drive, Outlook, Sheets)..."
-            className="w-full rounded-2xl border border-[#e8e4db] bg-white py-2.5 pl-10 pr-9 text-xs text-[#1c1b18] placeholder-[#a8a29e] shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus:border-[#1c1b18] focus:outline-none focus:ring-2 focus:ring-[#1c1b18]/10 transition-all"
+            className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] py-2.5 pl-10 pr-9 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus:border-[var(--border-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--border-hover)] transition-all"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#a8a29e] hover:bg-[#ede8df] hover:text-[#1c1b18] transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -418,21 +419,21 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
         {/* Live status badge & sync action */}
         <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-          <div className="flex items-center gap-3 rounded-2xl border border-[#e8e4db] bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-[11px] font-medium text-[#57534e]">
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-[11px] font-medium text-[var(--text-secondary)]">
             <div className="flex items-center gap-1.5">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
               <span>
-                <strong className="text-[#1c1b18]">{connectedEcosystemsCount}</strong> Connected
+                <strong className="text-[var(--text)]">{connectedEcosystemsCount}</strong> Connected
               </span>
             </div>
-            <div className="h-2.5 w-px bg-[#e8e4db]" />
+            <div className="h-2.5 w-px bg-[var(--surface-3)]" />
             <div className="flex items-center gap-1">
               <Sparkles className="h-3 w-3 text-amber-600" />
               <span>
-                <strong className="text-[#1c1b18]">{toolCount}</strong> Tools
+                <strong className="text-[var(--text)]">{toolCount}</strong> Tools
               </span>
             </div>
           </div>
@@ -460,10 +461,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
           type="button"
           onClick={() => scrollCategoryTrack("left")}
           disabled={!canScrollLeft}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#e8e4db] bg-white shadow-2xs transition-all duration-150 ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xs transition-all duration-150 ${
             canScrollLeft
-              ? "hover:bg-[#f4efe6] hover:border-[#d8d3c5] active:scale-90 cursor-pointer text-[#1c1b18]"
-              : "opacity-40 cursor-not-allowed text-[#a8a29e] border-[#eeeae1] bg-[#fbf9f5]"
+              ? "hover:bg-[var(--surface-2)] hover:border-[var(--border-hover)] active:scale-90 cursor-pointer text-[var(--text)]"
+              : "opacity-40 cursor-not-allowed text-[var(--text-muted)] border-[var(--border)] bg-[var(--surface-1)]"
           }`}
           title="Scroll left"
         >
@@ -471,7 +472,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
         </button>
 
         {/* Center Category Track */}
-        <div className="relative flex-1 overflow-hidden rounded-2xl bg-[#f4efe6] p-1 shadow-inner">
+        <div className="relative flex-1 overflow-hidden rounded-2xl bg-[var(--surface-2)] p-1 shadow-inner">
           <div
             ref={categoryScrollRef}
             className="flex items-center gap-1 overflow-x-auto scrollbar-none scroll-smooth px-0.5"
@@ -487,14 +488,14 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                     setTimeout(checkCategoryScroll, 100);
                   }}
                   className={`relative whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium transition-all duration-150 cursor-pointer ${
-                    active ? "text-[#1c1b18] font-semibold" : "text-[#78716c] hover:text-[#1c1b18] hover:bg-white/40"
+                    active ? "text-[var(--text)] font-semibold" : "text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-white/40"
                   }`}
                 >
                   {active && (
                     <motion.div
                       layoutId="activeCategoryPill"
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 rounded-xl bg-white shadow-xs"
+                      className="absolute inset-0 rounded-xl bg-[var(--surface-1)] shadow-xs"
                     />
                   )}
                   <span className="relative z-10">{cat}</span>
@@ -509,10 +510,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
           type="button"
           onClick={() => scrollCategoryTrack("right")}
           disabled={!canScrollRight}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#e8e4db] bg-white shadow-2xs transition-all duration-150 ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xs transition-all duration-150 ${
             canScrollRight
-              ? "hover:bg-[#f4efe6] hover:border-[#d8d3c5] active:scale-90 cursor-pointer text-[#1c1b18]"
-              : "opacity-40 cursor-not-allowed text-[#a8a29e] border-[#eeeae1] bg-[#fbf9f5]"
+              ? "hover:bg-[var(--surface-2)] hover:border-[var(--border-hover)] active:scale-90 cursor-pointer text-[var(--text)]"
+              : "opacity-40 cursor-not-allowed text-[var(--text-muted)] border-[var(--border)] bg-[var(--surface-1)]"
           }`}
           title="Scroll right"
         >
@@ -554,19 +555,19 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
           <section
             key={pinned.id}
             data-testid={`pinned-connector-${pinned.id}`}
-            className="mb-6 rounded-2xl border border-[#e8e4db] bg-white p-5 shadow-2xs space-y-4"
+            className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 shadow-2xs space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <EcosystemLogo id={pinned.id} name={pinned.name} size="md" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="font-serif text-base font-medium text-[#1c1b18]">{pinned.name}</h2>
-                    <span className="rounded-full bg-[#f4efe6] px-2 py-0.5 text-[10px] font-medium text-[#57534e]">
+                    <h2 className="font-serif text-base font-medium text-[var(--text)]">{pinned.name}</h2>
+                    <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                       Pinned
                     </span>
                   </div>
-                  <p className="text-xs text-[#57534e] mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     Connect any remote MCP server by HTTPS URL and optional bearer token. Its tools become available to Noska AI automatically.
                   </p>
                 </div>
@@ -575,41 +576,41 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
             <form onSubmit={handlePinnedConnect} className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 items-end">
               <div className="sm:col-span-5">
-                <label className="block text-[10px] font-semibold text-[#78716c] mb-1">Server URL</label>
+                <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Server URL</label>
                 <input
                   type="url"
                   required
                   value={customMcpUrl}
                   onChange={(e) => setCustomMcpUrl(e.target.value)}
                   placeholder="https://your-mcp-server.example.com/mcp"
-                  className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3 py-2 text-xs text-[#1c1b18] placeholder-[#a8a29e] outline-none focus:border-[#1c1b18] transition"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)] transition"
                 />
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-[10px] font-semibold text-[#78716c] mb-1">Bearer token (optional)</label>
+                <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Bearer token (optional)</label>
                 <input
                   type="password"
                   value={customMcpToken}
                   onChange={(e) => setCustomMcpToken(e.target.value)}
                   placeholder="Bearer token..."
-                  className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3 py-2 text-xs font-mono text-[#1c1b18] placeholder-[#a8a29e] outline-none focus:border-[#1c1b18] transition"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs font-mono text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)] transition"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-semibold text-[#78716c] mb-1">Label (optional)</label>
+                <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Label (optional)</label>
                 <input
                   type="text"
                   value={customMcpLabel}
                   onChange={(e) => setCustomMcpLabel(e.target.value)}
                   placeholder="e.g. Internal"
-                  className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3 py-2 text-xs text-[#1c1b18] placeholder-[#a8a29e] outline-none focus:border-[#1c1b18] transition"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)] transition"
                 />
               </div>
               <div className="sm:col-span-2">
                 <button
                   type="submit"
                   disabled={customMcpBusy || !customMcpUrl.trim()}
-                  className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-[#1c1b18] px-3.5 py-2 text-xs font-medium text-white shadow-xs hover:bg-[#33312e] disabled:opacity-50 transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-[var(--text)] px-3.5 py-2 text-xs font-medium text-white shadow-xs hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
                 >
                   {customMcpBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
                   <span>{customMcpBusy ? "Connecting..." : "Connect"}</span>
@@ -624,24 +625,24 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
             )}
 
             {pinnedConn && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs text-[#1c1b18]">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs text-[var(--text)]">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   <span className="font-semibold">{pinnedConn.displayName || pinnedConn.accountUsername || "Connected MCP Server"}</span>
-                  <span className="text-[#78716c]">· {Object.values(pinnedConn.services).filter((s) => s.enabled).length} tools enabled</span>
+                  <span className="text-[var(--text-secondary)]">· {Object.values(pinnedConn.services).filter((s) => s.enabled).length} tools enabled</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setSelectedConnectorForManage(pinned)}
-                    className="rounded-lg border border-[#e8e4db] bg-white px-2.5 py-1 text-[11px] font-medium text-[#1c1b18] hover:bg-[#f4efe6] transition cursor-pointer"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
                   >
                     Manage
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDisconnect(pinned.id, pinned.name)}
-                    className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
+                    className="rounded-lg border border-red-200 bg-[var(--surface-1)] px-2.5 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
                   >
                     Disconnect
                   </button>
@@ -654,15 +655,15 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
       {/* ── Modern Ecosystem Cards Grid (Responsive 3-Column) ───── */}
       {loading ? (
-        <div className="flex h-56 flex-col items-center justify-center gap-2.5 text-[#78716c]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#1c1b18]" />
+        <div className="flex h-56 flex-col items-center justify-center gap-2.5 text-[var(--text-secondary)]">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--text)]" />
           <p className="text-xs">Loading ecosystem connectors...</p>
         </div>
       ) : filteredConnectors.length === 0 ? (
-        <div className="flex h-48 flex-col items-center justify-center rounded-3xl border border-dashed border-[#e8e4db] bg-white/60 p-6 text-center">
-          <Plug className="h-7 w-7 text-[#a8a29e] mb-2" />
-          <h3 className="font-serif text-sm font-medium text-[#1c1b18]">No ecosystems found</h3>
-          <p className="mt-0.5 text-xs text-[#78716c]">
+        <div className="flex h-48 flex-col items-center justify-center rounded-3xl border border-dashed border-[var(--border)] bg-white/60 p-6 text-center">
+          <Plug className="h-7 w-7 text-[var(--text-muted)] mb-2" />
+          <h3 className="font-serif text-sm font-medium text-[var(--text)]">No ecosystems found</h3>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
             No connectors matched &quot;{searchQuery}&quot; in &quot;{selectedCategory}&quot;.
           </p>
           <button
@@ -671,7 +672,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
               setSearchQuery("");
               setSelectedCategory("All");
             }}
-            className="mt-3 rounded-xl bg-[#ede8df] px-3 py-1.5 text-xs font-medium text-[#1c1b18] hover:bg-[#e3ded4] transition-all cursor-pointer"
+            className="mt-3 rounded-xl bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-3)] transition-all cursor-pointer"
           >
             Clear filters
           </button>
@@ -709,8 +710,8 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 key={connector.id}
                 className={`group relative flex flex-col justify-between rounded-2xl border p-4.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.05)] ${
                   isConnected
-                    ? "border-[#d8d3c5] bg-white shadow-xs ring-1 ring-[#e8e4db]"
-                    : "border-[#e8e4db] bg-white hover:border-[#d4cebe]"
+                    ? "border-[var(--border-hover)] bg-[var(--surface-1)] shadow-xs ring-1 ring-[var(--border)]"
+                    : "border-[var(--border)] bg-[var(--surface-1)] hover:border-[var(--border-hover)]"
                 }`}
               >
                 <div>
@@ -720,14 +721,14 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                       <EcosystemLogo id={connector.id} name={connector.name} size="md" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="font-semibold text-[#1c1b18] text-sm truncate">{connector.name}</h3>
+                          <h3 className="font-semibold text-[var(--text)] text-sm truncate">{connector.name}</h3>
                           {connector.isRecommended && (
                             <span className="rounded-full bg-amber-50 px-1.5 py-0.2 text-[9px] font-semibold text-amber-700 border border-amber-200/60 shrink-0">
                               Featured
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#78716c] truncate mt-0.5">{connector.tagline}</p>
+                        <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">{connector.tagline}</p>
                       </div>
                     </div>
 
@@ -746,14 +747,14 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                   </div>
 
                   {/* Description */}
-                  <p className="mt-2.5 text-xs text-[#57534e] line-clamp-2 leading-relaxed">
+                  <p className="mt-2.5 text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
                     {connector.description}
                   </p>
 
                   {/* Included Services Section */}
-                  <div className="mt-3.5 pt-2.5 border-t border-[#f4efe6]">
-                    <div className="flex items-center justify-between text-[10px] font-medium text-[#78716c] mb-1.5">
-                      <span className="uppercase tracking-wider text-[9px] text-[#a8a29e] font-semibold">
+                  <div className="mt-3.5 pt-2.5 border-t border-[var(--border)]">
+                    <div className="flex items-center justify-between text-[10px] font-medium text-[var(--text-secondary)] mb-1.5">
+                      <span className="uppercase tracking-wider text-[9px] text-[var(--text-muted)] font-semibold">
                         {connector.category}
                       </span>
                       {isConnected ? (
@@ -761,7 +762,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                           {enabledServicesCount}/{connector.services.length} active
                         </span>
                       ) : (
-                        <span className="text-[10px] text-[#a8a29e]">{connector.services.length} services</span>
+                        <span className="text-[10px] text-[var(--text-muted)]">{connector.services.length} services</span>
                       )}
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -773,7 +774,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                             className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                               isServiceActive
                                 ? "bg-emerald-50 text-emerald-800 border border-emerald-200/60 font-semibold"
-                                : "bg-[#f4efe6] text-[#78716c]"
+                                : "bg-[var(--surface-2)] text-[var(--text-secondary)]"
                             }`}
                           >
                             <BrandIcon id={service.icon || service.id || connector.id} name={service.name || connector.name} className="h-2.5 w-2.5 shrink-0" />
@@ -782,7 +783,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         );
                       })}
                       {connector.services.length > 4 && (
-                        <span className="rounded-md bg-[#ede8df] px-1 py-0.5 text-[9px] font-medium text-[#78716c]">
+                        <span className="rounded-md bg-[var(--surface-2)] px-1 py-0.5 text-[9px] font-medium text-[var(--text-secondary)]">
                           +{connector.services.length - 4}
                         </span>
                       )}
@@ -791,10 +792,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 </div>
 
                 {/* Bottom Action Row */}
-                <div className="mt-3.5 pt-3 border-t border-[#f4efe6] flex items-center justify-between gap-2">
+                <div className="mt-3.5 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
                   {isConnected ? (
                     <div className="flex w-full items-center justify-between gap-2">
-                      <div className="text-[10px] text-[#78716c] truncate max-w-[130px]">
+                      <div className="text-[10px] text-[var(--text-secondary)] truncate max-w-[130px]">
                         {conn?.accountEmail || conn?.accountUsername || "Connected"}
                       </div>
                       <button
@@ -803,7 +804,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                           setSelectedConnectorForManage(connector);
                           setManageTab("services");
                         }}
-                        className="flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#33312e] active:scale-95 transition-all cursor-pointer"
+                        className="flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
                       >
                         <SlidersHorizontal className="h-3 w-3" />
                         <span>Manage</span>
@@ -815,7 +816,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         <button
                           type="button"
                           onClick={() => openExternal(connector.websiteUrl!)}
-                          className="text-[11px] font-medium text-[#78716c] hover:text-[#1c1b18] flex items-center gap-1 cursor-pointer transition-colors"
+                          className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <span>Docs</span>
                           <ExternalLink className="h-2.5 w-2.5" />
@@ -828,7 +829,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         {isUnavailable && !isConnected ? (
                           <div className="flex items-center gap-1.5">
                             <span
-                              className="flex items-center gap-1.5 rounded-xl bg-[#ede8df] px-3 py-1.5 text-xs font-medium text-[#a8a29e] cursor-not-allowed"
+                              className="flex items-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] cursor-not-allowed"
                               title="This connector isn't in your workspace's gateway catalog yet."
                             >
                               <Lock className="h-3 w-3" />
@@ -839,7 +840,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                           <button
                             type="button"
                             onClick={openTokenModal}
-                            className="flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#33312e] active:scale-95 transition-all cursor-pointer"
+                            className="flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
                           >
                             <KeyRound className="h-3 w-3" />
                             <span>Connect Key</span>
@@ -848,7 +849,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                           <div className="flex items-center gap-1.5">
                             {oauthNeedsSetup ? (
                               <span
-                                className="flex items-center gap-1.5 rounded-xl bg-[#ede8df] px-3 py-1.5 text-xs font-medium text-[#a8a29e] cursor-not-allowed"
+                                className="flex items-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] cursor-not-allowed"
                                 title="This connector isn't set up yet — coming soon."
                               >
                                 <Lock className="h-3 w-3" />
@@ -858,7 +859,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                               <button
                                 type="button"
                                 onClick={() => handleOAuthConnect(connector)}
-                                className="flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-[#33312e] active:scale-95 transition-all cursor-pointer"
+                                className="flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
                               >
                                 <Plug className="h-3 w-3" />
                                 <span>Connect</span>
@@ -869,7 +870,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                                 type="button"
                                 onClick={openTokenModal}
                                 title="Connect with a personal access token or API key instead"
-                                className="flex items-center rounded-xl border border-[#e8e4db] bg-white p-1.5 text-[#57534e] shadow-xs hover:bg-[#f4efe6] active:scale-95 transition-all cursor-pointer"
+                                className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-1.5 text-[var(--text-secondary)] shadow-xs hover:bg-[var(--surface-2)] active:scale-95 transition-all cursor-pointer"
                               >
                                 <KeyRound className="h-3.5 w-3.5" />
                               </button>
@@ -892,48 +893,35 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
         // their service ids (jira/confluence live under "atlassian") and
         // gateway slugs (drive/sheets live under "google-workspace") — so a
         // covered provider never ALSO renders as a "coming soon" duplicate.
-        const catalogSlugs = new Set<string>();
-        for (const c of connectors) {
-          catalogSlugs.add((c.slug || c.id || "").toLowerCase());
-          for (const s of c.services ?? []) catalogSlugs.add((s.id || "").toLowerCase());
-          for (const g of (c as { gatewaySlugs?: string[] }).gatewaySlugs ?? []) {
-            catalogSlugs.add(g.toLowerCase());
-          }
-        }
-        // A provider is only "coming soon" when NEITHER the ecosystem list
-        // (above) NOR the live gateway catalog has it — otherwise a live
-        // gateway row (e.g. sentry, vercel) would render a stale Soon badge.
-        const extras = IntegrationRegistry.getAll().filter(
-          (p) =>
-            !catalogSlugs.has(p.slug.toLowerCase()) &&
-            !catalogSlugs.has(p.id.toLowerCase()) &&
-            (p.status === "coming_soon" ||
-              (!ecosystemManager.isGatewaySlugLive(p.slug) && !ecosystemManager.isGatewaySlugLive(p.id))),
+        const extras = computeMoreIntegrationsExtras(
+          IntegrationRegistry.getAll(),
+          connectors,
+          (slug) => ecosystemManager.isGatewaySlugLive(slug),
         );
         if (extras.length === 0) return null;
         return (
           <div className="mt-8">
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="font-serif text-lg font-medium text-[#1c1b18]">More integrations</h2>
-              <span className="text-[11px] text-[#78716c]">Defined in Noska — gateway connection coming soon</span>
+              <h2 className="font-serif text-lg font-medium text-[var(--text)]">More integrations</h2>
+              <span className="text-[11px] text-[var(--text-secondary)]">Defined in Noska — gateway connection coming soon</span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {extras.map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center gap-3 rounded-2xl border border-[#e8e4db] bg-white/60 p-3.5 opacity-90"
+                  className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-white/60 p-3.5 opacity-90"
                 >
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#e8e4db] bg-white">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)]">
                     <BrandIcon id={p.slug || p.id} name={p.name} className="h-4.5 w-4.5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <p className="truncate text-xs font-semibold text-[#1c1b18]">{p.name}</p>
-                      <span className="shrink-0 rounded-full bg-[#ede8df] px-1.5 py-0.5 text-[9px] font-medium text-[#57534e]">
+                      <p className="truncate text-xs font-semibold text-[var(--text)]">{p.name}</p>
+                      <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--text-secondary)]">
                         Soon
                       </span>
                     </div>
-                    <p className="truncate text-[11px] text-[#78716c]">{p.comingSoonReason || p.description}</p>
+                    <p className="text-[11px] leading-snug text-[var(--text-secondary)]">{p.comingSoonReason || p.description}</p>
                   </div>
                 </div>
               ))}
@@ -952,23 +940,23 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
             }}
           >
             <div
-              className="relative flex h-[82vh] max-h-[720px] w-full max-w-2xl flex-col rounded-3xl border border-[#e8e4db] bg-[#fbf9f5] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+              className="relative flex h-[82vh] max-h-[720px] w-full max-w-2xl flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-[#e8e4db] bg-white px-6 py-4">
+              <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-6 py-4">
                 <div className="flex items-center gap-3">
                   <EcosystemLogo id={selectedConnectorForManage.id} name={selectedConnectorForManage.name} size="md" />
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="font-serif text-lg font-medium text-[#1c1b18]">
+                      <h2 className="font-serif text-lg font-medium text-[var(--text)]">
                         {selectedConnectorForManage.name}
                       </h2>
                       <span className="rounded-full bg-emerald-50 px-2 py-0.2 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
                         Connected
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#78716c]">
+                    <p className="text-[11px] text-[var(--text-secondary)]">
                       Configure enabled services, selected resources, and scopes.
                     </p>
                   </div>
@@ -977,14 +965,14 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 <button
                   type="button"
                   onClick={() => setSelectedConnectorForManage(null)}
-                  className="rounded-full p-1.5 text-[#78716c] hover:bg-[#ede8df] hover:text-[#1c1b18] transition-colors cursor-pointer"
+                  className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               {/* Modal Tabs */}
-              <div className="flex items-center gap-1 border-b border-[#e8e4db] bg-[#fbf9f5] px-6 pt-2">
+              <div className="flex items-center gap-1 border-b border-[var(--border)] bg-[var(--surface-1)] px-6 pt-2">
                 {[
                   { id: "services", label: "Services", count: selectedConnectorForManage.services.length },
                   {
@@ -1003,13 +991,13 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                       onClick={() => setManageTab(tab.id as any)}
                       className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
                         active
-                          ? "border-[#1c1b18] text-[#1c1b18] font-semibold"
-                          : "border-transparent text-[#78716c] hover:text-[#1c1b18]"
+                          ? "border-[var(--text)] text-[var(--text)] font-semibold"
+                          : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text)]"
                       }`}
                     >
                       <span>{tab.label}</span>
                       {tab.count !== undefined && (
-                        <span className="rounded-full bg-[#ede8df] px-1.5 py-0.2 text-[9px] text-[#57534e]">
+                        <span className="rounded-full bg-[var(--surface-2)] px-1.5 py-0.2 text-[9px] text-[var(--text-secondary)]">
                           {tab.count}
                         </span>
                       )}
@@ -1038,28 +1026,28 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         return (
                           <div
                             key={service.id}
-                            className="flex items-start justify-between gap-3 rounded-2xl border border-[#e8e4db] bg-white p-3.5 shadow-xs"
+                            className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5 shadow-xs"
                           >
                             <div className="flex items-start gap-3">
-                              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#f4efe6] text-[#1c1b18]">
+                              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text)]">
                                 <BrandIcon id={service.icon || service.id || selectedConnectorForManage.id} name={service.name || selectedConnectorForManage.name} className="h-4 w-4" />
                               </div>
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <h4 className="text-xs font-semibold text-[#1c1b18]">{service.name}</h4>
+                                  <h4 className="text-xs font-semibold text-[var(--text)]">{service.name}</h4>
                                   {isEnabled && (
                                     <span className="rounded-full bg-emerald-50 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-700 border border-emerald-200/60">
                                       Active
                                     </span>
                                   )}
                                 </div>
-                                <p className="mt-0.5 text-[11px] text-[#78716c]">{service.description}</p>
+                                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{service.description}</p>
 
                                 <div className="mt-2 flex flex-wrap gap-1">
                                   {service.toolNames.map((tn) => (
                                     <span
                                       key={tn}
-                                      className="rounded bg-[#f4efe6] px-1.5 py-0.2 text-[9px] font-mono text-[#57534e]"
+                                      className="rounded bg-[var(--surface-2)] px-1.5 py-0.2 text-[9px] font-mono text-[var(--text-secondary)]"
                                     >
                                       {tn}
                                     </span>
@@ -1080,11 +1068,11 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                                 await refreshIntegrationTools(true);
                               }}
                               className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                isEnabled ? "bg-[#1c1b18]" : "bg-[#e8e4db]"
+                                isEnabled ? "bg-[var(--text)]" : "bg-[var(--surface-3)]"
                               }`}
                             >
                               <span
-                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-[var(--surface-1)] shadow ring-0 transition duration-200 ease-in-out ${
                                   isEnabled ? "translate-x-4" : "translate-x-0"
                                 }`}
                               />
@@ -1101,8 +1089,8 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                   <div className="space-y-3">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <h4 className="text-xs font-semibold text-[#1c1b18]">Granular Resource Access</h4>
-                        <p className="text-[11px] text-[#78716c]">
+                        <h4 className="text-xs font-semibold text-[var(--text)]">Granular Resource Access</h4>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
                           Select which repositories, drives, or calendars agents can inspect.
                         </p>
                       </div>
@@ -1113,7 +1101,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                           onClick={() =>
                             ecosystemManager.selectAllResources(selectedConnectorForManage.id, undefined, true)
                           }
-                          className="rounded-xl border border-[#e8e4db] bg-white px-2 py-1 text-[11px] font-medium text-[#1c1b18] hover:bg-[#ede8df] cursor-pointer"
+                          className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
                         >
                           Select All
                         </button>
@@ -1122,7 +1110,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                           onClick={() =>
                             ecosystemManager.selectAllResources(selectedConnectorForManage.id, undefined, false)
                           }
-                          className="rounded-xl border border-[#e8e4db] bg-white px-2 py-1 text-[11px] font-medium text-[#1c1b18] hover:bg-[#ede8df] cursor-pointer"
+                          className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
                         >
                           Deselect All
                         </button>
@@ -1139,13 +1127,13 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
                     {/* Resource Search */}
                     <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#a8a29e]" />
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
                       <input
                         type="text"
                         value={resourceSearch}
                         onChange={(e) => setResourceSearch(e.target.value)}
                         placeholder="Filter resources by name..."
-                        className="w-full rounded-xl border border-[#e8e4db] bg-white py-1.5 pl-9 pr-3 text-xs text-[#1c1b18] placeholder-[#a8a29e] focus:border-[#1c1b18] focus:outline-none"
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-9 pr-3 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] focus:outline-none"
                       />
                     </div>
 
@@ -1162,10 +1150,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
                       if (filtered.length === 0) {
                         return (
-                          <div className="rounded-2xl border border-dashed border-[#e8e4db] bg-white p-6 text-center">
-                            <Layers className="h-5 w-5 mx-auto text-[#a8a29e] mb-2" />
-                            <p className="text-xs font-medium text-[#1c1b18]">No resources discovered yet</p>
-                            <p className="mt-1 text-[11px] text-[#78716c] leading-relaxed">
+                          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-1)] p-6 text-center">
+                            <Layers className="h-5 w-5 mx-auto text-[var(--text-muted)] mb-2" />
+                            <p className="text-xs font-medium text-[var(--text)]">No resources discovered yet</p>
+                            <p className="mt-1 text-[11px] text-[var(--text-secondary)] leading-relaxed">
                               Use &quot;Sync Now&quot; to verify the connection and pull what it exposes. Until
                               resources are listed here, everything the connected account can reach is governed
                               by the Services toggles.
@@ -1175,12 +1163,12 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                       }
 
                       return (
-                        <div className="divide-y divide-[#f4efe6] rounded-2xl border border-[#e8e4db] bg-white overflow-hidden">
+                        <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] overflow-hidden">
                           {filtered.map((resource) => {
                             return (
                               <label
                                 key={resource.id}
-                                className="flex items-center justify-between p-3 hover:bg-[#fbf9f5] cursor-pointer transition-colors"
+                                className="flex items-center justify-between p-3 hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
                               >
                                 <div className="flex items-center gap-2.5">
                                   <input
@@ -1193,22 +1181,22 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                                         e.target.checked
                                       )
                                     }
-                                    className="h-3.5 w-3.5 rounded border-[#d8d3c5] text-[#1c1b18] focus:ring-[#1c1b18] cursor-pointer"
+                                    className="h-3.5 w-3.5 rounded border-[var(--border-hover)] text-[var(--text)] focus:ring-[var(--border-hover)] cursor-pointer"
                                   />
                                   <div>
                                     <div className="flex items-center gap-1.5">
-                                      <span className="text-xs font-medium text-[#1c1b18]">{resource.name}</span>
-                                      <span className="rounded bg-[#f4efe6] px-1.5 py-0.2 text-[9px] text-[#78716c]">
+                                      <span className="text-xs font-medium text-[var(--text)]">{resource.name}</span>
+                                      <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.2 text-[9px] text-[var(--text-secondary)]">
                                         {resource.resourceType}
                                       </span>
                                     </div>
                                     {resource.parentName && (
-                                      <span className="text-[10px] text-[#a8a29e]">{resource.parentName}</span>
+                                      <span className="text-[10px] text-[var(--text-muted)]">{resource.parentName}</span>
                                     )}
                                   </div>
                                 </div>
 
-                                <span className="text-[10px] text-[#a8a29e]">
+                                <span className="text-[10px] text-[var(--text-muted)]">
                                   {resource.lastSyncedAt
                                     ? `Synced ${new Date(resource.lastSyncedAt).toLocaleDateString()}`
                                     : "Cached"}
@@ -1225,26 +1213,26 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 {/* ── TAB 3: Permissions & Scopes ──────────────────── */}
                 {manageTab === "permissions" && (
                   <div className="space-y-3">
-                    <div className="rounded-2xl bg-white border border-[#e8e4db] p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#1c1b18] mb-2">
+                    <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)] mb-2">
                         <ShieldCheck className="h-4 w-4 text-emerald-600" />
                         <span>Security & Permissions</span>
                       </div>
-                      <p className="text-[11px] text-[#78716c] leading-relaxed mb-3">
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed mb-3">
                         Tokens are encrypted at rest via AES-GCM. Noska strictly protects external access tokens.
                       </p>
 
                       <div className="space-y-2.5">
                         {selectedConnectorForManage.services.map((s) => (
-                          <div key={s.id} className="rounded-xl bg-[#fbf9f5] p-3 border border-[#e8e4db]">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1c1b18]">
+                          <div key={s.id} className="rounded-xl bg-[var(--surface-1)] p-3 border border-[var(--border)]">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
                               <BrandIcon id={s.icon || s.id || selectedConnectorForManage.id} name={s.name || selectedConnectorForManage.name} className="h-3.5 w-3.5" />
                               <span>{s.name}</span>
                             </div>
                             <div className="mt-2 space-y-1">
                               {s.permissions.map((p) => (
                                 <div key={p.id} className="flex items-center justify-between text-[11px]">
-                                  <span className="text-[#57534e]">{p.label}</span>
+                                  <span className="text-[var(--text-secondary)]">{p.label}</span>
                                   <span
                                     className={`rounded px-1.5 py-0.2 text-[9px] font-medium uppercase ${
                                       p.type === "admin"
@@ -1269,15 +1257,15 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 {/* ── TAB 4: Connection & Danger Zone ───────────────── */}
                 {manageTab === "danger" && (
                   <div className="space-y-4">
-                    <div className="rounded-2xl bg-white border border-[#e8e4db] p-4">
-                      <h4 className="text-xs font-semibold text-[#1c1b18] mb-1">Re-authenticate Ecosystem</h4>
-                      <p className="text-[11px] text-[#78716c] mb-3">
+                    <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4">
+                      <h4 className="text-xs font-semibold text-[var(--text)] mb-1">Re-authenticate Ecosystem</h4>
+                      <p className="text-[11px] text-[var(--text-secondary)] mb-3">
                         Refresh authorization tokens or request updated scopes.
                       </p>
                       <button
                         type="button"
                         onClick={() => handleOAuthConnect(selectedConnectorForManage)}
-                        className="rounded-xl border border-[#e8e4db] bg-[#fbf9f5] px-3.5 py-1.5 text-xs font-medium text-[#1c1b18] hover:bg-[#ede8df] transition-all cursor-pointer"
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition-all cursor-pointer"
                       >
                         Re-authorize with {selectedConnectorForManage.name}
                       </button>
@@ -1320,18 +1308,18 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
             }}
           >
             <div
-              className="relative w-full max-w-md rounded-2xl border border-[#e8e4db] bg-white p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+              className="relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-150"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-[#e8e4db]">
+              <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-[var(--border)]">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <EcosystemLogo id={tokenModalConnector.id} name={tokenModalConnector.name} size="md" />
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-serif text-base font-semibold text-[#1c1b18] truncate">
+                    <h3 className="font-serif text-base font-semibold text-[var(--text)] truncate">
                       Connect {tokenModalConnector.name}
                     </h3>
-                    <p className="text-xs text-[#78716c] truncate mt-0.5">
+                    <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
                       {tokenModalConnector.id === "custom-mcp"
                         ? "Connect a remote Model Context Protocol server"
                         : "Provide a Personal Access Token or API Key"}
@@ -1344,7 +1332,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                     setTokenModalConnector(null);
                     setTokenError(null);
                   }}
-                  className="rounded-lg p-1.5 text-[#78716c] hover:bg-[#ede8df] hover:text-[#1c1b18] transition-colors cursor-pointer shrink-0"
+                  className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1360,11 +1348,11 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
               >
                 {tokenModalConnector.id === "custom-mcp" && (
                   <div>
-                    <label className="block text-xs font-medium text-[#1c1b18] mb-1">
+                    <label className="block text-xs font-medium text-[var(--text)] mb-1">
                       Server Endpoint URL <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative flex items-center">
-                      <Globe className="absolute left-3 h-3.5 w-3.5 text-[#a8a29e]" />
+                      <Globe className="absolute left-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
                       <input
                         type="url"
                         required
@@ -1372,10 +1360,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         value={serverUrlInput}
                         onChange={(e) => setServerUrlInput(e.target.value)}
                         placeholder="https://mcp.yourdomain.com/sse"
-                        className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] pl-9 pr-3 py-2 text-xs text-[#1c1b18] placeholder-[#a8a29e] focus:border-[#1c1b18] focus:bg-white focus:ring-2 focus:ring-[#1c1b18]/10 focus:outline-none transition-all"
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] pl-9 pr-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] focus:bg-[var(--surface-1)] focus:ring-2 focus:ring-[var(--border-hover)] focus:outline-none transition-all"
                       />
                     </div>
-                    <p className="mt-1 text-[11px] text-[#78716c]">
+                    <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
                       HTTPS endpoint exposing MCP tools via Server-Sent Events or Stream.
                     </p>
                   </div>
@@ -1383,7 +1371,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-medium text-[#1c1b18]">
+                    <label className="block text-xs font-medium text-[var(--text)]">
                       {tokenModalConnector.id === "custom-mcp" ? "Bearer Token (optional for open servers)" : "API Token / Key"}{" "}
                       <span className="text-rose-500">*</span>
                     </label>
@@ -1391,7 +1379,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                       <button
                         type="button"
                         onClick={() => openExternal(tokenModalConnector.docsUrl!)}
-                        className="text-[11px] font-medium text-[#78716c] hover:text-[#1c1b18] flex items-center gap-0.5 cursor-pointer"
+                        className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] flex items-center gap-0.5 cursor-pointer"
                       >
                         <span>Docs</span>
                         <ArrowUpRight className="h-3 w-3" />
@@ -1399,7 +1387,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                     )}
                   </div>
                   <div className="relative flex items-center">
-                    <KeyRound className="absolute left-3 h-3.5 w-3.5 text-[#a8a29e]" />
+                    <KeyRound className="absolute left-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
                     <input
                       type={showTokenSecret ? "text" : "password"}
                       required={tokenModalConnector.id !== "custom-mcp"}
@@ -1407,12 +1395,12 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                       value={tokenInput}
                       onChange={(e) => setTokenInput(e.target.value)}
                       placeholder="Paste token or API key..."
-                      className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] pl-9 pr-10 py-2 text-xs text-[#1c1b18] placeholder-[#a8a29e] focus:border-[#1c1b18] focus:bg-white focus:ring-2 focus:ring-[#1c1b18]/10 focus:outline-none transition-all font-mono text-[11px]"
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] pl-9 pr-10 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] focus:bg-[var(--surface-1)] focus:ring-2 focus:ring-[var(--border-hover)] focus:outline-none transition-all font-mono text-[11px]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowTokenSecret(!showTokenSecret)}
-                      className="absolute right-2.5 p-1 text-[#a8a29e] hover:text-[#1c1b18] cursor-pointer rounded-lg hover:bg-[#ede8df]/60"
+                      className="absolute right-2.5 p-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer rounded-lg hover:bg-[var(--surface-2)]/60"
                       tabIndex={-1}
                     >
                       {showTokenSecret ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -1421,17 +1409,17 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#1c1b18] mb-1">
-                    Account Label <span className="text-[#a8a29e] font-normal">(Optional)</span>
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1">
+                    Account Label <span className="text-[var(--text-muted)] font-normal">(Optional)</span>
                   </label>
                   <div className="relative flex items-center">
-                    <Tag className="absolute left-3 h-3.5 w-3.5 text-[#a8a29e]" />
+                    <Tag className="absolute left-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
                     <input
                       type="text"
                       value={tokenLabelInput}
                       onChange={(e) => setTokenLabelInput(e.target.value)}
                       placeholder="e.g., Personal / Work / Staging"
-                      className="w-full rounded-xl border border-[#e8e4db] bg-[#fbf9f5] pl-9 pr-3 py-2 text-xs text-[#1c1b18] placeholder-[#a8a29e] focus:border-[#1c1b18] focus:bg-white focus:ring-2 focus:ring-[#1c1b18]/10 focus:outline-none transition-all"
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] pl-9 pr-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] focus:bg-[var(--surface-1)] focus:ring-2 focus:ring-[var(--border-hover)] focus:outline-none transition-all"
                     />
                   </div>
                 </div>
@@ -1444,21 +1432,21 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 )}
 
                 {/* Footer Actions */}
-                <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-[#e8e4db]">
+                <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
                   <button
                     type="button"
                     onClick={() => {
                       setTokenModalConnector(null);
                       setTokenError(null);
                     }}
-                    className="rounded-xl px-3.5 py-1.5 text-xs font-medium text-[#78716c] hover:bg-[#ede8df] hover:text-[#1c1b18] transition-colors cursor-pointer"
+                    className="rounded-xl px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isConnectingToken}
-                    className="flex items-center gap-1.5 rounded-xl bg-[#1c1b18] px-4 py-2 text-xs font-medium text-white shadow-xs hover:bg-[#33312e] active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-4 py-2 text-xs font-medium text-white shadow-xs hover:opacity-90 active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
                   >
                     {isConnectingToken ? (
                       <>

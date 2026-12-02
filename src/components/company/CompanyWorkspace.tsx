@@ -77,10 +77,10 @@ function SidebarSection({ title, children, defaultExpanded = true }: {
     <div className="mb-2">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-medium text-[#8c887f] hover:text-[#1c1b18] transition-colors cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-[#1c1b18] rounded-lg"
+        className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-[#1c1b18] rounded-lg"
       >
         <span>{title}</span>
-        <ChevronRight size={11} className={`transition-transform duration-200 ${expanded ? "rotate-90 text-[#1c1b18]" : ""}`} />
+        <ChevronRight size={11} className={`transition-transform duration-200 ${expanded ? "rotate-90 text-[var(--text)]" : ""}`} />
       </button>
       <AnimatePresence initial={false}>
         {expanded && (
@@ -116,22 +116,22 @@ function SidebarNavItem({ icon: Icon, label, active, onClick, badge, compact, co
       title={collapsed ? label : undefined}
       className={`relative w-full flex items-center ${collapsed ? "justify-center px-2 py-2" : compact ? "gap-2.5 px-2.5 py-1.5" : "gap-2.5 px-2.5 py-1.5"} rounded-lg text-[12px] select-none cursor-pointer transition-colors duration-150 text-left group z-10 focus-visible:outline-2 focus-visible:outline-[#1c1b18] ${
         active
-          ? "text-[#1c1b18] font-medium"
-          : "text-[#706c64] hover:text-[#1c1b18] hover:bg-[#ede8df]/60"
+          ? "text-[var(--text)] font-medium"
+          : "text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]/60"
       }`}
     >
       {active && (
         <motion.div
           layoutId="companySidebarActive"
-          className="absolute inset-0 rounded-lg bg-white border border-[#e8e4db] -z-10"
+          className="absolute inset-0 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] -z-10"
           transition={{ duration: 0.16, ease: "easeOut" }}
         />
       )}
-      <Icon size={14} className={active ? "text-[#1c1b18] shrink-0" : "text-[#8c887f] group-hover:text-[#1c1b18] shrink-0"} />
+      <Icon size={14} className={active ? "text-[var(--text)] shrink-0" : "text-[var(--text-muted)] group-hover:text-[var(--text)] shrink-0"} />
       {!collapsed && <span className="flex-1 truncate">{label}</span>}
       {!collapsed && badge !== undefined && (
         <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full leading-none transition-colors ${
-          active ? "bg-[#ede8df] text-[#1c1b18]" : "bg-[#ede8df]/70 text-[#706c64]"
+          active ? "bg-[var(--surface-2)] text-[var(--text)]" : "bg-[var(--surface-2)]/70 text-[var(--text-secondary)]"
         }`}>
           {badge}
         </span>
@@ -150,16 +150,16 @@ function EmptyState({ icon: Icon, title, description, action, onAction }: {
   onAction?: () => void
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-14 px-8 text-center rounded-2xl border border-dashed border-[#dcd7cb] bg-[#f8f6f0]">
-      <div className="w-12 h-12 rounded-2xl bg-white border border-[#e8e4db] flex items-center justify-center mb-3.5 text-[#706c64]">
+    <div className="flex flex-col items-center justify-center py-14 px-8 text-center rounded-2xl border border-dashed border-[#dcd7cb] bg-[var(--surface-1)]">
+      <div className="w-12 h-12 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] flex items-center justify-center mb-3.5 text-[var(--text-secondary)]">
         <Icon size={20} />
       </div>
-      <h3 className="font-serif text-lg font-normal text-[#1c1b18] mb-1">{title}</h3>
-      <p className="text-xs text-[#706c64] max-w-[320px] mb-5 leading-relaxed">{description}</p>
+      <h3 className="font-serif text-lg font-normal text-[var(--text)] mb-1">{title}</h3>
+      <p className="text-xs text-[var(--text-secondary)] max-w-[320px] mb-5 leading-relaxed">{description}</p>
       {action && onAction && (
         <button
           onClick={onAction}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+          className="flex items-center gap-1.5 px-4 py-2 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
         >
           <Plus size={13} />
           <span>{action}</span>
@@ -413,7 +413,7 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
   const pendingInvites = companyInvitations.filter(i => i.status === "pending")
 
   return (
-    <div className="fixed inset-0 z-[100] flex bg-white text-[#1c1b18]">
+    <div className="fixed inset-0 z-[100] flex bg-[var(--surface-1)] text-[var(--text)]">
       {/* ─── Command Palette ─── */}
       <CompanyCommandPalette
         open={commandPaletteOpen}
@@ -461,14 +461,14 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
       )}
 
       {/* ─── Company Sidebar ─── */}
-      <div className={`${sidebarCollapsed ? "w-[56px]" : "w-[260px]"} h-full bg-[#f8f6f0] border-r border-[#e8e4db] flex flex-col shrink-0 transition-all duration-200 relative select-none`}>
+      <div className={`${sidebarCollapsed ? "w-[56px]" : "w-[260px]"} h-full bg-[var(--surface-1)] border-r border-[var(--border)] flex flex-col shrink-0 transition-all duration-200 relative select-none`}>
         {/* Company Header */}
-        <div className="p-3 border-b border-[#e8e4db]">
+        <div className="p-3 border-b border-[var(--border)]">
           <button
             onClick={onBack}
-            className="flex items-center gap-2 text-xs font-medium text-[#706c64] hover:text-[#1c1b18] transition-colors cursor-pointer mb-2.5 px-2 py-1.5 rounded-xl hover:bg-[#ede8df]/60 w-full group focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+            className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors cursor-pointer mb-2.5 px-2 py-1.5 rounded-xl hover:bg-[var(--surface-2)]/60 w-full group focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
           >
-            <ArrowLeft size={13} className="text-[#8c887f] group-hover:text-[#1c1b18] group-hover:-translate-x-0.5 transition-transform" />
+            <ArrowLeft size={13} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:-translate-x-0.5 transition-transform" />
             {!sidebarCollapsed && <span>Back to Workspace</span>}
           </button>
 
@@ -476,18 +476,18 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
           <div className="relative">
             <button
               onClick={() => setCompanySwitcherOpen(!companySwitcherOpen)}
-              className="w-full flex items-center gap-2.5 p-2 rounded-2xl bg-white hover:bg-[#ede8df]/40 border border-[#e8e4db] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+              className="w-full flex items-center gap-2.5 p-2 rounded-2xl bg-[var(--surface-1)] hover:bg-[var(--surface-2)]/40 border border-[var(--border)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
-              <div className="w-8 h-8 rounded-xl bg-[#ede8df] border border-[#e8e4db] flex items-center justify-center text-base shrink-0 text-[#1c1b18]">
-                {currentCompany.logo_url || <Building2 size={15} className="text-[#1c1b18]" />}
+              <div className="w-8 h-8 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-base shrink-0 text-[var(--text)]">
+                {currentCompany.logo_url || <Building2 size={15} className="text-[var(--text)]" />}
               </div>
               {!sidebarCollapsed && (
                 <>
                   <div className="flex-1 min-w-0 text-left">
-                    <div className="text-xs font-semibold text-[#1c1b18] truncate leading-tight">{currentCompany.name}</div>
-                    <div className="text-[10.5px] text-[#706c64] truncate mt-0.5">/{currentCompany.slug}</div>
+                    <div className="text-xs font-semibold text-[var(--text)] truncate leading-tight">{currentCompany.name}</div>
+                    <div className="text-[10.5px] text-[var(--text-secondary)] truncate mt-0.5">/{currentCompany.slug}</div>
                   </div>
-                  <ChevronDown size={13} className={`text-[#8c887f] transition-transform duration-200 ${companySwitcherOpen ? "rotate-180 text-[#1c1b18]" : ""}`} />
+                  <ChevronDown size={13} className={`text-[var(--text-muted)] transition-transform duration-200 ${companySwitcherOpen ? "rotate-180 text-[var(--text)]" : ""}`} />
                 </>
               )}
             </button>
@@ -500,7 +500,7 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.96, y: 4 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="absolute left-0 right-0 top-full mt-2 z-30 bg-white border border-[#e8e4db] rounded-2xl shadow-[0_20px_50px_-12px_rgba(28,27,24,0.16)] overflow-hidden min-w-[220px]"
+                  className="absolute left-0 right-0 top-full mt-2 z-30 bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[0_20px_50px_-12px_rgba(28,27,24,0.16)] overflow-hidden min-w-[220px]"
                 >
                   <div className="p-1.5 space-y-1">
                     {companies.map((c) => (
@@ -509,25 +509,25 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
                         onClick={() => { switchCompany(c.id); setCompanySwitcherOpen(false) }}
                         className={`w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-xl transition-colors cursor-pointer ${
                           c.id === currentCompany?.id
-                            ? "bg-[#f8f6f0] text-[#1c1b18] font-medium border border-[#e8e4db]"
-                            : "hover:bg-[#f8f6f0]/70 text-[#706c64] hover:text-[#1c1b18] border border-transparent"
+                            ? "bg-[var(--surface-1)] text-[var(--text)] font-medium border border-[var(--border)]"
+                            : "hover:bg-[var(--surface-1)]/70 text-[var(--text-secondary)] hover:text-[var(--text)] border border-transparent"
                         }`}
                       >
-                        <div className="w-7 h-7 rounded-lg bg-[#ede8df]/60 border border-[#e8e4db] flex items-center justify-center text-sm text-[#1c1b18]">
-                          {c.logo_url || <Building2 size={13} className="text-[#706c64]" />}
+                        <div className="w-7 h-7 rounded-lg bg-[var(--surface-2)]/60 border border-[var(--border)] flex items-center justify-center text-sm text-[var(--text)]">
+                          {c.logo_url || <Building2 size={13} className="text-[var(--text-secondary)]" />}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs font-medium text-[#1c1b18] truncate">{c.name}</div>
-                          <div className="text-[10px] text-[#706c64]">/{c.slug}</div>
+                          <div className="text-xs font-medium text-[var(--text)] truncate">{c.name}</div>
+                          <div className="text-[10px] text-[var(--text-secondary)]">/{c.slug}</div>
                         </div>
-                        {c.id === currentCompany?.id && <Check size={13} className="text-[#1c1b18] shrink-0" />}
+                        {c.id === currentCompany?.id && <Check size={13} className="text-[var(--text)] shrink-0" />}
                       </button>
                     ))}
                   </div>
 
                   {/* Resign / Leave Organization Action */}
                   {currentCompany && (
-                    <div className="border-t border-[#e8e4db] p-1.5 bg-[#f8f6f0]">
+                    <div className="border-t border-[var(--border)] p-1.5 bg-[var(--surface-1)]">
                       <button
                         onClick={async () => {
                           const confirmed = await window.noskaConfirm?.(
@@ -557,31 +557,31 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
               {currentMember && (
                 <div className="px-1 flex items-center gap-2">
                   <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
-                    isOwner ? "bg-[#E3CFB3]/55 text-[#1c1b18] border-[#dcd0bc]" :
-                    isAdmin ? "bg-[#ede8df] text-[#1c1b18] border-[#e8e4db]" :
-                    "bg-white text-[#706c64] border-[#e8e4db]"
+                    isOwner ? "bg-[#E3CFB3]/55 text-[var(--text)] border-[#dcd0bc]" :
+                    isAdmin ? "bg-[var(--surface-2)] text-[var(--text)] border-[var(--border)]" :
+                    "bg-[var(--surface-1)] text-[var(--text-secondary)] border-[var(--border)]"
                   }`}>
                     {isOwner ? "Owner" : isAdmin ? "Admin" : (currentMember.role_name || "Member")}
                   </span>
-                  <span className="text-[11px] text-[#706c64] truncate">{currentMember.job_title || "Team Member"}</span>
+                  <span className="text-[11px] text-[var(--text-secondary)] truncate">{currentMember.job_title || "Team Member"}</span>
                 </div>
               )}
 
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setCommandPaletteOpen(true)}
-                  className="flex-1 h-8 flex items-center gap-2 px-2.5 rounded-xl bg-white hover:bg-[#ede8df]/50 border border-[#e8e4db] text-[11px] text-[#706c64] transition-colors cursor-pointer"
+                  className="flex-1 h-8 flex items-center gap-2 px-2.5 rounded-xl bg-[var(--surface-1)] hover:bg-[var(--surface-2)]/50 border border-[var(--border)] text-[11px] text-[var(--text-secondary)] transition-colors cursor-pointer"
                 >
                   <Search size={12} className="shrink-0" />
                   <span className="flex-1 text-left truncate">Search...</span>
-                  <kbd className="text-[9.5px] bg-[#f8f6f0] px-1.5 py-0.5 rounded border border-[#e8e4db] font-mono">⌘K</kbd>
+                  <kbd className="text-[9.5px] bg-[var(--surface-1)] px-1.5 py-0.5 rounded border border-[var(--border)] font-mono">⌘K</kbd>
                 </button>
                 <CompanyNotificationBell />
               </div>
 
               <button
                 onClick={() => setPageCreatorOpen(true)}
-                className="w-full h-8 flex items-center justify-center gap-1.5 px-3 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                className="w-full h-8 flex items-center justify-center gap-1.5 px-3 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
               >
                 <Plus size={13} />
                 <span>New Page</span>
@@ -623,11 +623,11 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
               <SidebarSection title="Teams">
                 {companyTeams.length === 0 ? (
                   <div className="px-2.5 py-2 rounded-lg border border-dashed border-[#dcd7cb] flex items-center justify-between">
-                    <span className="text-[11px] text-[#706c64]">No teams yet</span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">No teams yet</span>
                     {isAdmin && (
                       <button
                         onClick={() => setView("teams")}
-                        className="text-[11px] font-medium text-[#1c1b18] hover:underline cursor-pointer"
+                        className="text-[11px] font-medium text-[var(--text)] hover:underline cursor-pointer"
                       >
                         + Create
                       </button>
@@ -647,7 +647,7 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
                 {isAdmin && companyTeams.length > 0 && (
                   <button
                     onClick={() => setView("teams")}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 text-[11.5px] font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-[#ede8df]/60 rounded-lg transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]/60 rounded-lg transition-colors cursor-pointer"
                   >
                     <Plus size={12} /> <span>Manage Teams</span>
                   </button>
@@ -693,8 +693,8 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
 
         {/* Footer Stats + Actions */}
         {!sidebarCollapsed && (
-          <div className="shrink-0 px-3 py-2.5 border-t border-[#e8e4db] bg-[#f8f6f0] space-y-1.5">
-            <div className="text-[10.5px] text-[#706c64] flex items-center justify-between px-1 gap-2">
+          <div className="shrink-0 px-3 py-2.5 border-t border-[var(--border)] bg-[var(--surface-1)] space-y-1.5">
+            <div className="text-[10.5px] text-[var(--text-secondary)] flex items-center justify-between px-1 gap-2">
               <span>{activeMembers.length} member{activeMembers.length !== 1 ? "s" : ""}</span>
               <span>{companyTeams.length} team{companyTeams.length !== 1 ? "s" : ""}</span>
               <span>{orgProjects.length} project{orgProjects.length !== 1 ? "s" : ""}</span>
@@ -702,14 +702,14 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
             <div className="flex items-center justify-between gap-1">
               <button
                 onClick={() => setShortcutsOpen(true)}
-                className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium text-[#706c64] hover:text-[#1c1b18] hover:bg-[#ede8df]/60 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]/60 transition-colors cursor-pointer"
               >
                 <Keyboard size={12} />
                 <span>Shortcuts</span>
               </button>
               <button
                 onClick={() => setTrashOpen(true)}
-                className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium text-[#706c64] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium text-[var(--text-secondary)] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
               >
                 <Trash2 size={12} />
                 <span>Trash</span>
@@ -722,7 +722,7 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
         <button
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
           aria-label="Toggle company sidebar"
-          className="absolute top-3 -right-3 w-6 h-6 bg-white border border-[#e8e4db] rounded-full flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] hover:bg-[#f8f6f0] transition-colors cursor-pointer z-20"
+          className="absolute top-3 -right-3 w-6 h-6 bg-[var(--surface-1)] border border-[var(--border)] rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-1)] transition-colors cursor-pointer z-20"
         >
           <ChevronRight size={11} className={`transition-transform ${sidebarCollapsed ? "" : "rotate-180"}`} />
         </button>
@@ -732,24 +732,24 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
       {trashOpen && (
         <FloatingPortal onClose={() => setTrashOpen(false)}>
         <div className="fixed inset-0 z-[9999] pointer-events-auto flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#1c1b18]/35 backdrop-blur-sm" onMouseDown={() => setTrashOpen(false)} />
+          <div className="absolute inset-0 bg-[var(--text)]/35 backdrop-blur-sm" onMouseDown={() => setTrashOpen(false)} />
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             onMouseDown={(e) => e.stopPropagation()}
-            className="relative z-10 w-[500px] max-w-[calc(100vw-32px)] max-h-[80vh] bg-white rounded-3xl border border-[#e8e4db] shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] flex flex-col overflow-hidden text-[#1c1b18]"
+            className="relative z-10 w-[500px] max-w-[calc(100vw-32px)] max-h-[80vh] bg-[var(--surface-1)] rounded-3xl border border-[var(--border)] shadow-[0_30px_70px_-15px_rgba(28,27,24,0.22)] flex flex-col overflow-hidden text-[var(--text)]"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e8e4db] bg-[#f8f6f0]">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--surface-1)]">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#1c1b18] text-white grid place-items-center">
+                <div className="w-8 h-8 rounded-xl bg-[var(--text)] text-[var(--bg)] grid place-items-center">
                   <Trash2 size={14} />
                 </div>
-                <h2 className="font-serif text-lg font-normal text-[#1c1b18]">Trash</h2>
+                <h2 className="font-serif text-lg font-normal text-[var(--text)]">Trash</h2>
               </div>
               <button
                 onClick={() => setTrashOpen(false)}
                 aria-label="Close company trash"
-                className="w-8 h-8 rounded-full hover:bg-[#ede8df] flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-full hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer transition-colors"
               >
                 <X size={14} />
               </button>
@@ -925,24 +925,24 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
   ]
 
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.2 }} className="max-w-[1140px] mx-auto p-6 sm:p-8 space-y-8 text-[#1c1b18]">
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.2 }} className="max-w-[1140px] mx-auto p-6 sm:p-8 space-y-8 text-[var(--text)]">
       {/* Editorial Hero Header */}
-      <div className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-7">
+      <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white border border-[#e8e4db] text-2xl text-[#1c1b18]">
+            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] text-2xl text-[var(--text)]">
               {company.logo_url || <Building2 size={24} />}
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18] leading-tight">
+                <h1 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)] leading-tight">
                   {company.name}
                 </h1>
-                <span className="rounded-full bg-[#E3CFB3]/55 text-[#1c1b18] border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium">
+                <span className="rounded-full bg-[#E3CFB3]/55 text-[var(--text)] border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium">
                   /{company.slug}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[#706c64] mt-1 max-w-xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-xl leading-relaxed">
                 {company.description || "Centralized organization workspace for enterprise docs, projects, and collaborative teamspaces."}
               </p>
             </div>
@@ -951,14 +951,14 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
           <div className="flex items-center gap-2">
             <button
               onClick={() => onNavigate("pages")}
-              className="rounded-xl bg-[#1c1b18] hover:bg-[#33312b] px-4 py-2 text-xs font-medium text-white transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+              className="rounded-xl bg-[var(--text)] hover:bg-[#33312b] px-4 py-2 text-xs font-medium text-white transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
               <Plus size={13} />
               <span>New Page</span>
             </button>
             <button
               onClick={() => onNavigate("members")}
-              className="rounded-xl border border-[#e8e4db] bg-white hover:bg-[#ede8df]/60 px-4 py-2 text-xs font-medium text-[#1c1b18] transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)]/60 px-4 py-2 text-xs font-medium text-[var(--text)] transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
             >
               <UserPlus size={13} />
               <span>Invite</span>
@@ -973,16 +973,16 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
           <button
             key={stat.label}
             onClick={stat.action}
-            className="p-5 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] hover:border-[#1c1b18]/30 transition-colors cursor-pointer text-left group focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+            className="p-5 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] hover:border-[var(--text)]/30 transition-colors cursor-pointer text-left group focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
           >
             <div className="flex items-center justify-between mb-3">
-              <div className="w-8 h-8 rounded-xl bg-white border border-[#e8e4db] flex items-center justify-center text-[#1c1b18]">
+              <div className="w-8 h-8 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
                 <stat.icon size={15} />
               </div>
-              <span className="text-xs font-medium text-[#706c64] group-hover:text-[#1c1b18] transition-colors">{stat.label}</span>
+              <span className="text-xs font-medium text-[var(--text-secondary)] group-hover:text-[var(--text)] transition-colors">{stat.label}</span>
             </div>
-            <div className="font-serif text-3xl font-normal text-[#1c1b18] tabular-nums">{stat.value}</div>
-            <div className="text-[11px] text-[#706c64] mt-1">{stat.sub}</div>
+            <div className="font-serif text-3xl font-normal text-[var(--text)] tabular-nums">{stat.value}</div>
+            <div className="text-[11px] text-[var(--text-secondary)] mt-1">{stat.sub}</div>
           </button>
         ))}
       </div>
@@ -992,14 +992,14 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
         {/* Left Column (3/5) */}
         <div className="lg:col-span-3 space-y-6">
           {/* Recent Pages */}
-          <div className="rounded-3xl border border-[#e8e4db] bg-white p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-[#e8e4db]">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
               <div className="flex items-center gap-2">
-                <FileText size={16} className="text-[#706c64]" />
-                <h3 className="font-serif text-lg font-normal text-[#1c1b18]">Recent Pages</h3>
+                <FileText size={16} className="text-[var(--text-secondary)]" />
+                <h3 className="font-serif text-lg font-normal text-[var(--text)]">Recent Pages</h3>
               </div>
               {pages.length > 5 && (
-                <button onClick={() => onNavigate("pages")} className="text-xs font-medium text-[#1c1b18] hover:underline cursor-pointer">
+                <button onClick={() => onNavigate("pages")} className="text-xs font-medium text-[var(--text)] hover:underline cursor-pointer">
                   View all ({pages.length})
                 </button>
               )}
@@ -1017,11 +1017,11 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
             ) : (
               <div className="space-y-1 mt-4">
                 {recentPages.map((page) => (
-                  <div key={page.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors cursor-pointer group">
+                  <div key={page.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer group">
                     <PageIcon icon={page.icon} size={18} fallback="📝" />
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs sm:text-sm font-medium text-[#1c1b18] truncate">{page.title}</div>
-                      <div className="text-[11px] text-[#706c64]">
+                      <div className="text-xs sm:text-sm font-medium text-[var(--text)] truncate">{page.title}</div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
                         Updated {new Date(page.updated_at).toLocaleDateString()}
                       </div>
                     </div>
@@ -1033,14 +1033,14 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
           </div>
 
           {/* Recent Projects */}
-          <div className="rounded-3xl border border-[#e8e4db] bg-white p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-[#e8e4db]">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
               <div className="flex items-center gap-2">
-                <FolderKanban size={16} className="text-[#706c64]" />
-                <h3 className="font-serif text-lg font-normal text-[#1c1b18]">Recent Projects</h3>
+                <FolderKanban size={16} className="text-[var(--text-secondary)]" />
+                <h3 className="font-serif text-lg font-normal text-[var(--text)]">Recent Projects</h3>
               </div>
               {projects.length > 5 && (
-                <button onClick={() => onNavigate("projects")} className="text-xs font-medium text-[#1c1b18] hover:underline cursor-pointer">
+                <button onClick={() => onNavigate("projects")} className="text-xs font-medium text-[var(--text)] hover:underline cursor-pointer">
                   View all ({projects.length})
                 </button>
               )}
@@ -1058,13 +1058,13 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
             ) : (
               <div className="space-y-1 mt-4">
                 {recentProjects.map((project) => (
-                  <div key={project.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors cursor-pointer">
-                    <div className="w-8 h-8 rounded-xl bg-[#f8f6f0] border border-[#e8e4db] flex items-center justify-center text-[#1c1b18] shrink-0">
+                  <div key={project.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer">
+                    <div className="w-8 h-8 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] flex items-center justify-center text-[var(--text)] shrink-0">
                       <FolderKanban size={15} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs sm:text-sm font-medium text-[#1c1b18] truncate">{project.name}</div>
-                      <div className="text-[11px] text-[#706c64] truncate">{project.description || "No description"}</div>
+                      <div className="text-xs sm:text-sm font-medium text-[var(--text)] truncate">{project.name}</div>
+                      <div className="text-[11px] text-[var(--text-secondary)] truncate">{project.description || "No description"}</div>
                     </div>
                     <StatusBadge status={project.status} />
                   </div>
@@ -1077,21 +1077,21 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
         {/* Right Column (2/5) */}
         <div className="lg:col-span-2 space-y-6">
           {/* Teams Card */}
-          <div className="rounded-3xl border border-[#e8e4db] bg-white p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-[#e8e4db]">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
               <div className="flex items-center gap-2">
-                <Building2 size={16} className="text-[#706c64]" />
-                <h3 className="font-serif text-lg font-normal text-[#1c1b18]">Teams</h3>
+                <Building2 size={16} className="text-[var(--text-secondary)]" />
+                <h3 className="font-serif text-lg font-normal text-[var(--text)]">Teams</h3>
               </div>
-              <button onClick={() => onNavigate("teams")} className="text-xs font-medium text-[#1c1b18] hover:underline cursor-pointer">
+              <button onClick={() => onNavigate("teams")} className="text-xs font-medium text-[var(--text)] hover:underline cursor-pointer">
                 Manage
               </button>
             </div>
             {teams.length === 0 ? (
-              <div className="py-8 text-center bg-[#f8f6f0] rounded-2xl border border-dashed border-[#dcd7cb] mt-4">
-                <Building2 size={22} className="mx-auto mb-2 text-[#8c887f]" />
-                <p className="text-xs font-medium text-[#1c1b18]">No teams yet</p>
-                <p className="text-[11px] text-[#706c64] mt-0.5">Create a team to organize work</p>
+              <div className="py-8 text-center bg-[var(--surface-1)] rounded-2xl border border-dashed border-[#dcd7cb] mt-4">
+                <Building2 size={22} className="mx-auto mb-2 text-[var(--text-muted)]" />
+                <p className="text-xs font-medium text-[var(--text)]">No teams yet</p>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">Create a team to organize work</p>
               </div>
             ) : (
               <div className="space-y-1.5 mt-4">
@@ -1099,16 +1099,16 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
                   <button
                     key={team.id}
                     onClick={() => onTeamClick(team.id)}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors cursor-pointer text-left group"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer text-left group"
                   >
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border border-[#e8e4db] bg-[#f8f6f0]">
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg border border-[var(--border)] bg-[var(--surface-1)]">
                       <PageIcon icon={team.icon} size={18} fallback="👥" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs sm:text-sm font-medium text-[#1c1b18] truncate">{team.name}</div>
-                      <div className="text-[11px] text-[#706c64] truncate">{team.description || "Teamspace"}</div>
+                      <div className="text-xs sm:text-sm font-medium text-[var(--text)] truncate">{team.name}</div>
+                      <div className="text-[11px] text-[var(--text-secondary)] truncate">{team.description || "Teamspace"}</div>
                     </div>
-                    <ChevronRight size={13} className="text-[#8c887f] group-hover:text-[#1c1b18] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={13} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   </button>
                 ))}
               </div>
@@ -1116,8 +1116,8 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
           </div>
 
           {/* Quick Actions */}
-          <div className="rounded-3xl border border-[#e8e4db] bg-white p-6">
-            <h3 className="font-serif text-lg font-normal text-[#1c1b18] pb-4 border-b border-[#e8e4db]">Quick Launch</h3>
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+            <h3 className="font-serif text-lg font-normal text-[var(--text)] pb-4 border-b border-[var(--border)]">Quick Launch</h3>
             <div className="grid grid-cols-2 gap-2.5 mt-4">
               {[
                 { label: "New Page", icon: FileText, action: () => onNavigate("pages") },
@@ -1128,24 +1128,24 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
                 <button
                   key={item.label}
                   onClick={item.action}
-                  className="flex flex-col items-start gap-2 p-3.5 rounded-2xl bg-[#f8f6f0] hover:bg-[#ede8df] border border-[#e8e4db] transition-colors cursor-pointer text-left group focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
+                  className="flex flex-col items-start gap-2 p-3.5 rounded-2xl bg-[var(--surface-1)] hover:bg-[var(--surface-2)] border border-[var(--border)] transition-colors cursor-pointer text-left group focus-visible:outline-2 focus-visible:outline-[#1c1b18]"
                 >
-                  <item.icon size={16} className="text-[#1c1b18]" />
-                  <span className="text-xs font-medium text-[#1c1b18]">{item.label}</span>
+                  <item.icon size={16} className="text-[var(--text)]" />
+                  <span className="text-xs font-medium text-[var(--text)]">{item.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
           {/* Recent Activity */}
-          <div className="rounded-3xl border border-[#e8e4db] bg-white p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-[#e8e4db]">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
               <div className="flex items-center gap-2">
-                <Activity size={16} className="text-[#706c64]" />
-                <h3 className="font-serif text-lg font-normal text-[#1c1b18]">Recent Activity</h3>
+                <Activity size={16} className="text-[var(--text-secondary)]" />
+                <h3 className="font-serif text-lg font-normal text-[var(--text)]">Recent Activity</h3>
               </div>
               {activity.length > 8 && (
-                <button onClick={() => onNavigate("audit")} className="text-xs font-medium text-[#1c1b18] hover:underline cursor-pointer">
+                <button onClick={() => onNavigate("audit")} className="text-xs font-medium text-[var(--text)] hover:underline cursor-pointer">
                   View all
                 </button>
               )}
@@ -1174,30 +1174,30 @@ function MyWorkView({ company, pages, projects }: {
   const myProjects = projects.filter(p => p.owner_id === userId)
 
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.2 }} className="max-w-[940px] mx-auto p-6 sm:p-8 space-y-8 text-[#1c1b18]">
-      <div className="pb-4 border-b border-[#e8e4db]">
-        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">My Work</h2>
-        <p className="text-xs text-[#706c64] mt-1">Personal documents, assigned deliverables, and owned projects in {company.name}.</p>
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.2 }} className="max-w-[940px] mx-auto p-6 sm:p-8 space-y-8 text-[var(--text)]">
+      <div className="pb-4 border-b border-[var(--border)]">
+        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">My Work</h2>
+        <p className="text-xs text-[var(--text-secondary)] mt-1">Personal documents, assigned deliverables, and owned projects in {company.name}.</p>
       </div>
 
       <div className="space-y-6">
         {/* My Pages */}
-        <div className="rounded-3xl border border-[#e8e4db] bg-white p-6">
-          <h3 className="font-serif text-lg font-normal text-[#1c1b18] mb-4 flex items-center gap-2">
-            <FileText size={16} className="text-[#706c64]" />
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+          <h3 className="font-serif text-lg font-normal text-[var(--text)] mb-4 flex items-center gap-2">
+            <FileText size={16} className="text-[var(--text-secondary)]" />
             <span>My Authored Documents</span>
-            <span className="rounded-full bg-[#f8f6f0] border border-[#e8e4db] px-2 py-0.5 text-[10.5px] font-medium text-[#706c64]">{myPages.length}</span>
+            <span className="rounded-full bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">{myPages.length}</span>
           </h3>
           {myPages.length === 0 ? (
             <EmptyState icon={FileText} title="No pages authored yet" description="Pages you create within this company will appear here." />
           ) : (
             <div className="space-y-1">
               {myPages.map((page) => (
-                <div key={page.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors cursor-pointer">
+                <div key={page.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer">
                   <PageIcon icon={page.icon} size={18} fallback="📝" />
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs sm:text-sm font-medium text-[#1c1b18] truncate">{page.title}</div>
-                    <div className="text-[11px] text-[#706c64]">Updated {new Date(page.updated_at).toLocaleDateString()}</div>
+                    <div className="text-xs sm:text-sm font-medium text-[var(--text)] truncate">{page.title}</div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">Updated {new Date(page.updated_at).toLocaleDateString()}</div>
                   </div>
                   <VisibilityBadge visibility={page.visibility} />
                 </div>
@@ -1207,24 +1207,24 @@ function MyWorkView({ company, pages, projects }: {
         </div>
 
         {/* My Projects */}
-        <div className="rounded-3xl border border-[#e8e4db] bg-white p-6">
-          <h3 className="font-serif text-lg font-normal text-[#1c1b18] mb-4 flex items-center gap-2">
-            <FolderKanban size={16} className="text-[#706c64]" />
+        <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6">
+          <h3 className="font-serif text-lg font-normal text-[var(--text)] mb-4 flex items-center gap-2">
+            <FolderKanban size={16} className="text-[var(--text-secondary)]" />
             <span>My Projects</span>
-            <span className="rounded-full bg-[#f8f6f0] border border-[#e8e4db] px-2 py-0.5 text-[10.5px] font-medium text-[#706c64]">{myProjects.length}</span>
+            <span className="rounded-full bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">{myProjects.length}</span>
           </h3>
           {myProjects.length === 0 ? (
             <EmptyState icon={FolderKanban} title="No projects owned yet" description="Projects where you are assigned as lead will appear here." />
           ) : (
             <div className="space-y-1">
               {myProjects.map((project) => (
-                <div key={project.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors cursor-pointer">
-                  <div className="w-8 h-8 rounded-xl bg-[#f8f6f0] border border-[#e8e4db] flex items-center justify-center text-[#1c1b18] shrink-0">
+                <div key={project.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] flex items-center justify-center text-[var(--text)] shrink-0">
                     <FolderKanban size={15} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs sm:text-sm font-medium text-[#1c1b18] truncate">{project.name}</div>
-                    <div className="text-[11px] text-[#706c64] truncate">{project.description || "No description"}</div>
+                    <div className="text-xs sm:text-sm font-medium text-[var(--text)] truncate">{project.name}</div>
+                    <div className="text-[11px] text-[var(--text-secondary)] truncate">{project.description || "No description"}</div>
                   </div>
                   <StatusBadge status={project.status} />
                 </div>
@@ -1243,31 +1243,31 @@ function MyWorkView({ company, pages, projects }: {
 
 function UpdatesView({ activity, loading }: { activity: AuditLog[]; loading: boolean }) {
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[740px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <div className="pb-4 border-b border-[#e8e4db] mb-6">
-        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">Updates</h2>
-        <p className="text-xs text-[#706c64] mt-1">Recent organization changes and team activity.</p>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[740px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <div className="pb-4 border-b border-[var(--border)] mb-6">
+        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">Updates</h2>
+        <p className="text-xs text-[var(--text-secondary)] mt-1">Recent organization changes and team activity.</p>
       </div>
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={20} className="animate-spin text-[#8c887f]" />
+          <Loader2 size={20} className="animate-spin text-[var(--text-muted)]" />
         </div>
       ) : activity.length === 0 ? (
         <EmptyState icon={Activity} title="No updates yet" description="Activity from your team will appear here." />
       ) : (
         <div className="space-y-1">
           {activity.map((log) => (
-            <div key={log.id} className="flex items-start gap-3 px-4 py-3 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors">
-              <div className="w-2 h-2 rounded-full bg-[#1c1b18] mt-1.5 shrink-0" />
+            <div key={log.id} className="flex items-start gap-3 px-4 py-3 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors">
+              <div className="w-2 h-2 rounded-full bg-[var(--text)] mt-1.5 shrink-0" />
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-medium text-[#1c1b18]">{log.action}</div>
+                <div className="text-[13px] font-medium text-[var(--text)]">{log.action}</div>
                 {log.details && Object.keys(log.details).length > 0 && (
-                  <div className="text-[11px] text-[#706c64] mt-0.5">
+                  <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                     {Object.entries(log.details).slice(0, 3).map(([k, v]) => `${k}: ${String(v)}`).join(" | ")}
                   </div>
                 )}
               </div>
-              <span className="text-[11px] text-[#8c887f] shrink-0 mt-0.5">
+              <span className="text-[11px] text-[var(--text-muted)] shrink-0 mt-0.5">
                 {formatRelativeTime(log.created_at)}
               </span>
             </div>
@@ -1299,30 +1299,30 @@ function PagesView({ company, pages, loading, onRefresh, isAdmin }: {
   })
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#e8e4db]">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
         <div>
-          <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">Pages</h2>
-          <p className="text-xs text-[#706c64] mt-0.5">{pages.length} page{pages.length !== 1 ? "s" : ""} in this company</p>
+          <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">Pages</h2>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">{pages.length} page{pages.length !== 1 ? "s" : ""} in this company</p>
         </div>
       </div>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-5">
-        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#f8f6f0] border border-[#e8e4db] focus-within:border-[#1c1b18] focus-within:bg-white rounded-xl flex-1 min-w-[200px] transition-colors">
-          <Search size={13} className="text-[#8c887f]" />
+        <div className="flex items-center gap-2 px-3.5 py-2 bg-[var(--surface-1)] border border-[var(--border)] focus-within:border-[var(--text)] focus-within:bg-[var(--surface-1)] rounded-xl flex-1 min-w-[200px] transition-colors">
+          <Search size={13} className="text-[var(--text-muted)]" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search pages..."
-            className="flex-1 bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none" />
+            className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none" />
         </div>
-        <div className="flex gap-1 bg-[#f8f6f0] p-1 rounded-xl border border-[#e8e4db]">
+        <div className="flex gap-1 bg-[var(--surface-1)] p-1 rounded-xl border border-[var(--border)]">
           {["all", "company", "team", "private", "public"].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
               className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 filter === f
-                  ? "bg-white text-[#1c1b18] border border-[#e8e4db]"
-                  : "text-[#706c64] hover:text-[#1c1b18]"
+                  ? "bg-[var(--surface-1)] text-[var(--text)] border border-[var(--border)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)]"
               }`}
             >
               {f.charAt(0).toUpperCase() + f.slice(1)}
@@ -1334,7 +1334,7 @@ function PagesView({ company, pages, loading, onRefresh, isAdmin }: {
       {/* Page List */}
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={20} className="animate-spin text-[#8c887f]" />
+          <Loader2 size={20} className="animate-spin text-[var(--text-muted)]" />
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -1345,11 +1345,11 @@ function PagesView({ company, pages, loading, onRefresh, isAdmin }: {
       ) : (
         <div className="space-y-1">
           {filtered.map((page) => (
-            <div key={page.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors cursor-pointer group">
+            <div key={page.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer group">
               <PageIcon icon={page.icon} size={16} fallback="📝" />
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-medium text-[#1c1b18] truncate">{page.title}</div>
-                <div className="text-[11px] text-[#706c64]">
+                <div className="text-[13px] font-medium text-[var(--text)] truncate">{page.title}</div>
+                <div className="text-[11px] text-[var(--text-secondary)]">
                   Updated {new Date(page.updated_at).toLocaleDateString()}
                 </div>
               </div>
@@ -1400,15 +1400,15 @@ function ProjectsView({ company, projects, loading, onRefresh, teams, isAdmin }:
   )
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#e8e4db]">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
         <div>
-          <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">Projects</h2>
-          <p className="text-xs text-[#706c64] mt-0.5">{projects.length} project{projects.length !== 1 ? "s" : ""}</p>
+          <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">Projects</h2>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">{projects.length} project{projects.length !== 1 ? "s" : ""}</p>
         </div>
         {isAdmin && (
           <button onClick={() => setShowCreate(!showCreate)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer">
+            className="flex items-center gap-1.5 px-4 py-2 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer">
             <Plus size={13} /> New Project
           </button>
         )}
@@ -1418,22 +1418,22 @@ function ProjectsView({ company, projects, loading, onRefresh, teams, isAdmin }:
       <AnimatePresence>
         {showCreate && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-4">
-            <div className="p-4 bg-[#f8f6f0] border border-[#e8e4db] rounded-2xl space-y-3">
+            <div className="p-4 bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl space-y-3">
               <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Project name"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none focus:border-[#1c1b18]" autoFocus />
+                className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)]" autoFocus />
               <input type="text" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Description (optional)"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none focus:border-[#1c1b18]" />
+                className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)]" />
               {teams.length > 0 && (
                 <select value={newTeamId} onChange={(e) => setNewTeamId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] outline-none cursor-pointer">
+                  className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] outline-none cursor-pointer">
                   <option value="">No team</option>
                   {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
               )}
               <div className="flex justify-end gap-2">
-                <button onClick={() => setShowCreate(false)} className="px-3.5 py-1.5 text-xs text-[#706c64] hover:text-[#1c1b18] cursor-pointer">Cancel</button>
+                <button onClick={() => setShowCreate(false)} className="px-3.5 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer">Cancel</button>
                 <button onClick={handleCreate} disabled={!newName.trim() || creating}
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 cursor-pointer">
+                  className="flex items-center gap-1.5 px-4 py-1.5 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 cursor-pointer">
                   {creating && <Loader2 size={11} className="animate-spin" />} Create
                 </button>
               </div>
@@ -1444,17 +1444,17 @@ function ProjectsView({ company, projects, loading, onRefresh, teams, isAdmin }:
 
       {/* Search */}
       {projects.length > 3 && (
-        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#f8f6f0] border border-[#e8e4db] rounded-xl mb-4">
-          <Search size={13} className="text-[#8c887f]" />
+        <div className="flex items-center gap-2 px-3.5 py-2 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl mb-4">
+          <Search size={13} className="text-[var(--text-muted)]" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search projects..."
-            className="flex-1 bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none" />
+            className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none" />
         </div>
       )}
 
       {/* Project List */}
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={20} className="animate-spin text-[#8c887f]" />
+          <Loader2 size={20} className="animate-spin text-[var(--text-muted)]" />
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -1469,34 +1469,34 @@ function ProjectsView({ company, projects, loading, onRefresh, teams, isAdmin }:
           {filtered.map((project) => {
             const team = teams.find(t => t.id === project.team_id)
             return (
-              <div key={project.id} className="p-4 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] hover:border-[#1c1b18]/25 transition-colors cursor-pointer">
+              <div key={project.id} className="p-4 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] hover:border-[var(--text)]/25 transition-colors cursor-pointer">
                 <div className="flex items-start gap-3">
-                  <FolderKanban size={16} className="text-[#706c64] mt-0.5 shrink-0" />
+                  <FolderKanban size={16} className="text-[var(--text-secondary)] mt-0.5 shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-[#1c1b18]">{project.name}</div>
+                    <div className="text-sm font-medium text-[var(--text)]">{project.name}</div>
                     {project.description && (
-                      <div className="text-xs text-[#706c64] mt-0.5">{project.description}</div>
+                      <div className="text-xs text-[var(--text-secondary)] mt-0.5">{project.description}</div>
                     )}
                     <div className="flex items-center gap-3 mt-2">
                       <StatusBadge status={project.status} />
                       <PriorityBadge priority={project.priority} />
                       {team && (
-                        <span className="text-[11px] text-[#706c64] flex items-center gap-1">
+                        <span className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1">
                           <Building2 size={10} /> {team.name}
                         </span>
                       )}
                       {project.due_date && (
-                        <span className="text-[11px] text-[#706c64] flex items-center gap-1">
+                        <span className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1">
                           <Calendar size={10} /> {new Date(project.due_date).toLocaleDateString()}
                         </span>
                       )}
                     </div>
                     {project.progress > 0 && (
                       <div className="mt-2.5 flex items-center gap-2">
-                        <div className="flex-1 h-1.5 bg-[#ede8df] rounded-full overflow-hidden">
-                          <div className="h-full bg-[#1c1b18] rounded-full" style={{ width: `${project.progress}%` }} />
+                        <div className="flex-1 h-1.5 bg-[var(--surface-2)] rounded-full overflow-hidden">
+                          <div className="h-full bg-[var(--text)] rounded-full" style={{ width: `${project.progress}%` }} />
                         </div>
-                        <span className="text-[11px] text-[#706c64] tabular-nums">{project.progress}%</span>
+                        <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">{project.progress}%</span>
                       </div>
                     )}
                   </div>
@@ -1533,15 +1533,15 @@ function DatabasesView({ company, pages }: {
   }, [company.id])
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <div className="mb-6 pb-4 border-b border-[#e8e4db]">
-        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">Databases</h2>
-        <p className="text-xs text-[#706c64] mt-0.5">Databases are embedded within pages</p>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <div className="mb-6 pb-4 border-b border-[var(--border)]">
+        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">Databases</h2>
+        <p className="text-xs text-[var(--text-secondary)] mt-0.5">Databases are embedded within pages</p>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={20} className="animate-spin text-[#8c887f]" />
+          <Loader2 size={20} className="animate-spin text-[var(--text-muted)]" />
         </div>
       ) : databasePages.length === 0 ? (
         <EmptyState
@@ -1552,11 +1552,11 @@ function DatabasesView({ company, pages }: {
       ) : (
         <div className="space-y-1">
           {databasePages.map((page) => (
-            <div key={page.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors cursor-pointer">
-              <Database size={14} className="text-[#706c64]" />
+            <div key={page.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer">
+              <Database size={14} className="text-[var(--text-secondary)]" />
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-medium text-[#1c1b18]">{page.title}</div>
-                <div className="text-[11px] text-[#706c64]">Updated {new Date(page.updated_at).toLocaleDateString()}</div>
+                <div className="text-[13px] font-medium text-[var(--text)]">{page.title}</div>
+                <div className="text-[11px] text-[var(--text-secondary)]">Updated {new Date(page.updated_at).toLocaleDateString()}</div>
               </div>
               <VisibilityBadge visibility={page.visibility} />
             </div>
@@ -1737,15 +1737,15 @@ function TeamsManageView({ company, member, teams, onRefresh, onTeamClick, onSet
   }
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#e8e4db]">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
         <div>
-          <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">Teams</h2>
-          <p className="text-xs text-[#706c64] mt-0.5">{teams.length} team{teams.length !== 1 ? "s" : ""}</p>
+          <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">Teams</h2>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">{teams.length} team{teams.length !== 1 ? "s" : ""}</p>
         </div>
         {isAdmin && (
           <button onClick={() => setShowCreate(!showCreate)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer">
+            className="flex items-center gap-1.5 px-4 py-2 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium transition-colors cursor-pointer">
             <Plus size={13} /> Create Team
           </button>
         )}
@@ -1755,15 +1755,15 @@ function TeamsManageView({ company, member, teams, onRefresh, onTeamClick, onSet
       <AnimatePresence>
         {showCreate && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-4">
-            <div className="p-4 bg-[#f8f6f0] border border-[#e8e4db] rounded-2xl space-y-3">
+            <div className="p-4 bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl space-y-3">
               <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Team name"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none focus:border-[#1c1b18]" autoFocus />
+                className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)]" autoFocus />
               <input type="text" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Description (optional)"
-                className="w-full px-3.5 py-2.5 bg-white border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none focus:border-[#1c1b18]" />
+                className="w-full px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)]" />
               <div className="flex justify-end gap-2">
-                <button onClick={() => setShowCreate(false)} className="px-3.5 py-1.5 text-xs text-[#706c64] hover:text-[#1c1b18] cursor-pointer">Cancel</button>
+                <button onClick={() => setShowCreate(false)} className="px-3.5 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer">Cancel</button>
                 <button onClick={handleCreate} disabled={!newName.trim() || creating}
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 cursor-pointer">
+                  className="flex items-center gap-1.5 px-4 py-1.5 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 cursor-pointer">
                   {creating && <Loader2 size={11} className="animate-spin" />} Create
                 </button>
               </div>
@@ -1784,27 +1784,27 @@ function TeamsManageView({ company, member, teams, onRefresh, onTeamClick, onSet
       ) : (
         <div className="space-y-2">
           {teams.map((team) => (
-            <div key={team.id} className="flex items-center gap-3 p-4 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] hover:border-[#1c1b18]/25 transition-colors cursor-pointer group" onClick={() => onTeamClick(team.id)}>
-              <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0 bg-white border border-[#e8e4db]">
+            <div key={team.id} className="flex items-center gap-3 p-4 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] hover:border-[var(--text)]/25 transition-colors cursor-pointer group" onClick={() => onTeamClick(team.id)}>
+              <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0 bg-[var(--surface-1)] border border-[var(--border)]">
                 <PageIcon icon={team.icon} size={18} fallback="👥" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-[#1c1b18]">{team.name}</div>
-                <div className="text-xs text-[#706c64]">{team.description || "No description"}</div>
+                <div className="text-sm font-medium text-[var(--text)]">{team.name}</div>
+                <div className="text-xs text-[var(--text-secondary)]">{team.description || "No description"}</div>
               </div>
               {isAdmin && (
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
                   <button onClick={(e) => { e.stopPropagation(); onSettings(team) }}
-                    className="w-8 h-8 rounded-lg hover:bg-[#ede8df] flex items-center justify-center text-[#706c64] hover:text-[#1c1b18] transition-colors cursor-pointer">
+                    className="w-8 h-8 rounded-lg hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors cursor-pointer">
                     <Settings size={13} />
                   </button>
                   <button onClick={(e) => { e.stopPropagation(); handleDelete(team.id) }}
-                    className="w-8 h-8 rounded-lg hover:bg-rose-50 flex items-center justify-center text-[#706c64] hover:text-rose-700 transition-colors cursor-pointer">
+                    className="w-8 h-8 rounded-lg hover:bg-rose-50 flex items-center justify-center text-[var(--text-secondary)] hover:text-rose-700 transition-colors cursor-pointer">
                     <Trash2 size={13} />
                   </button>
                 </div>
               )}
-              <ChevronRight size={14} className="text-[#8c887f] shrink-0" />
+              <ChevronRight size={14} className="text-[var(--text-muted)] shrink-0" />
             </div>
           ))}
         </div>
@@ -1886,14 +1886,14 @@ function MembersView({ company, member, members, onRefresh, teams, onProfileClic
       <AnimatePresence>
         {showInvite && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-4">
-            <div className="p-4 bg-[#f8f6f0] border border-[#e8e4db] rounded-2xl space-y-3">
+            <div className="p-4 bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl space-y-3">
               <div className="flex gap-2">
                 <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="email@company.com"
-                  className="flex-1 px-3.5 py-2.5 bg-white border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none focus:border-[#1c1b18]"
+                  className="flex-1 px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)]"
                   autoFocus onKeyDown={(e) => e.key === "Enter" && handleInvite()} />
                 <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}
-                  className="px-3.5 py-2.5 bg-white border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] outline-none cursor-pointer">
+                  className="px-3.5 py-2.5 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] outline-none cursor-pointer">
                   <option value="Team Member">Member</option>
                   <option value="Organization Admin">Admin</option>
                   <option value="Guest">Guest</option>
@@ -1901,9 +1901,9 @@ function MembersView({ company, member, members, onRefresh, teams, onProfileClic
               </div>
               {error && <p className="text-xs text-rose-700">{error}</p>}
               <div className="flex justify-end gap-2">
-                <button onClick={() => { setShowInvite(false); setError("") }} className="px-3.5 py-1.5 text-xs text-[#706c64] hover:text-[#1c1b18] cursor-pointer">Cancel</button>
+                <button onClick={() => { setShowInvite(false); setError("") }} className="px-3.5 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer">Cancel</button>
                 <button onClick={handleInvite} disabled={!inviteEmail.trim() || inviting}
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-[#1c1b18] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 cursor-pointer">
+                  className="flex items-center gap-1.5 px-4 py-1.5 bg-[var(--text)] hover:bg-[#33312b] text-white rounded-xl text-xs font-medium disabled:opacity-40 cursor-pointer">
                   {inviting && <Loader2 size={11} className="animate-spin" />} Send Invite
                 </button>
               </div>
@@ -1914,20 +1914,20 @@ function MembersView({ company, member, members, onRefresh, teams, onProfileClic
 
       {/* Search & Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-5">
-        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#f8f6f0] border border-[#e8e4db] focus-within:border-[#1c1b18] focus-within:bg-white rounded-xl flex-1 min-w-[200px] transition-colors">
-          <Search size={13} className="text-[#8c887f]" />
+        <div className="flex items-center gap-2 px-3.5 py-2 bg-[var(--surface-1)] border border-[var(--border)] focus-within:border-[var(--text)] focus-within:bg-[var(--surface-1)] rounded-xl flex-1 min-w-[200px] transition-colors">
+          <Search size={13} className="text-[var(--text-muted)]" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members..."
-            className="flex-1 bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none" />
+            className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none" />
         </div>
-        <div className="flex gap-1 bg-[#f8f6f0] p-1 rounded-xl border border-[#e8e4db]">
+        <div className="flex gap-1 bg-[var(--surface-1)] p-1 rounded-xl border border-[var(--border)]">
           {["all", "admin", "member", "guest"].map((f) => (
             <button
               key={f}
               onClick={() => setFilterRole(f)}
               className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 filterRole === f
-                  ? "bg-white text-[#1c1b18] border border-[#e8e4db]"
-                  : "text-[#706c64] hover:text-[#1c1b18]"
+                  ? "bg-[var(--surface-1)] text-[var(--text)] border border-[var(--border)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)]"
               }`}
             >
               {f.charAt(0).toUpperCase() + f.slice(1)}
@@ -1946,10 +1946,10 @@ function MembersView({ company, member, members, onRefresh, teams, onProfileClic
           const memberTeams = teams.filter(t => t.id === m.primary_team_id)
 
           return (
-            <div key={m.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors group cursor-pointer"
+            <div key={m.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors group cursor-pointer"
               onClick={() => onProfileClick(m)}
             >
-              <div className="w-9 h-9 rounded-full bg-[#ede8df] border border-[#e8e4db] flex items-center justify-center text-[11px] font-medium text-[#1c1b18] shrink-0 overflow-hidden">
+              <div className="w-9 h-9 rounded-full bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[11px] font-medium text-[var(--text)] shrink-0 overflow-hidden">
                 {m.user_profiles?.avatar_url ? (
                   <img src={m.user_profiles.avatar_url} alt="" className="w-full h-full object-cover" />
                 ) : (
@@ -2207,20 +2207,20 @@ function AuditView({ company, logs, loading }: {
   })
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <div className="pb-4 border-b border-[#e8e4db] mb-6">
-        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">Audit Log</h2>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <div className="pb-4 border-b border-[var(--border)] mb-6">
+        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">Audit Log</h2>
       </div>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-5">
-        <div className="flex items-center gap-2 px-3.5 py-2 bg-[#f8f6f0] border border-[#e8e4db] focus-within:border-[#1c1b18] focus-within:bg-white rounded-xl flex-1 min-w-[200px] transition-colors">
-          <Search size={13} className="text-[#8c887f]" />
+        <div className="flex items-center gap-2 px-3.5 py-2 bg-[var(--surface-1)] border border-[var(--border)] focus-within:border-[var(--text)] focus-within:bg-[var(--surface-1)] rounded-xl flex-1 min-w-[200px] transition-colors">
+          <Search size={13} className="text-[var(--text-muted)]" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search audit log..."
-            className="flex-1 bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none" />
+            className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none" />
         </div>
         <select value={filterAction} onChange={(e) => setFilterAction(e.target.value)}
-          className="px-3.5 py-2 bg-[#f8f6f0] border border-[#e8e4db] rounded-xl text-xs text-[#1c1b18] outline-none cursor-pointer">
+          className="px-3.5 py-2 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs text-[var(--text)] outline-none cursor-pointer">
           {actionTypes.map(a => (
             <option key={a} value={a}>{a === "all" ? "All actions" : (actionMap[a]?.label || a)}</option>
           ))}
@@ -2229,7 +2229,7 @@ function AuditView({ company, logs, loading }: {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={20} className="animate-spin text-[#8c887f]" />
+          <Loader2 size={20} className="animate-spin text-[var(--text-muted)]" />
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -2240,22 +2240,22 @@ function AuditView({ company, logs, loading }: {
       ) : (
         <div className="space-y-0.5">
           {filtered.map((log) => {
-            const config = actionMap[log.action] || { label: log.action, color: "text-[#706c64]", icon: Clock }
+            const config = actionMap[log.action] || { label: log.action, color: "text-[var(--text-secondary)]", icon: Clock }
             const IconComp = config.icon
             return (
-              <div key={log.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[#f8f6f0] border border-transparent hover:border-[#e8e4db] transition-colors">
-                <div className="w-7 h-7 rounded-lg bg-[#f8f6f0] border border-[#e8e4db] flex items-center justify-center shrink-0">
+              <div key={log.id} className="flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-[var(--surface-1)] border border-transparent hover:border-[var(--border)] transition-colors">
+                <div className="w-7 h-7 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] flex items-center justify-center shrink-0">
                   <IconComp size={12} className={config.color} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <span className="text-[13px] text-[#1c1b18]">{config.label}</span>
+                  <span className="text-[13px] text-[var(--text)]">{config.label}</span>
                   {log.details && Object.keys(log.details).length > 0 && (
-                    <span className="text-[11px] text-[#706c64] ml-2">
+                    <span className="text-[11px] text-[var(--text-secondary)] ml-2">
                       {Object.entries(log.details).slice(0, 2).map(([k, v]) => `${k}: ${String(v)}`).join(" | ")}
                     </span>
                   )}
                 </div>
-                <span className="text-[11px] text-[#8c887f] shrink-0">
+                <span className="text-[11px] text-[var(--text-muted)] shrink-0">
                   {formatRelativeTime(log.created_at)}
                 </span>
               </div>
@@ -2301,11 +2301,11 @@ function SettingsView({ company, member, onBack, isOwner }: {
   }
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[740px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18] mb-6">Settings</h2>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[740px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)] mb-6">Settings</h2>
 
       {/* Settings Tabs */}
-      <div className="flex flex-wrap gap-1 mb-6 border-b border-[#e8e4db] pb-px">
+      <div className="flex flex-wrap gap-1 mb-6 border-b border-[var(--border)] pb-px">
         {[
           { id: "general" as const, label: "General" },
           { id: "security" as const, label: "Security" },
@@ -2319,8 +2319,8 @@ function SettingsView({ company, member, onBack, isOwner }: {
             onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-2 text-xs font-medium transition-colors cursor-pointer border-b-2 -mb-px ${
               activeTab === tab.id
-                ? "text-[#1c1b18] border-[#1c1b18]"
-                : "text-[#706c64] border-transparent hover:text-[#1c1b18]"
+                ? "text-[var(--text)] border-[var(--text)]"
+                : "text-[var(--text-secondary)] border-transparent hover:text-[var(--text)]"
             }`}
           >
             {tab.label}
@@ -2435,12 +2435,12 @@ function TasksView({ company, member }: {
   }, [company.id, member?.user_id, filter])
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[#1c1b18]">
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#e8e4db]">
-        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1c1b18]">Tasks</h2>
-        <div className="flex gap-1 bg-[#f8f6f0] border border-[#e8e4db] rounded-xl p-1">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="max-w-[900px] mx-auto p-6 sm:p-8 text-[var(--text)]">
+      <div className="flex items-center justify-between mb-6 pb-4 border-b border-[var(--border)]">
+        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">Tasks</h2>
+        <div className="flex gap-1 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl p-1">
           {(["all", "assigned", "created"] as const).map(f => (
-            <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${filter === f ? "bg-white text-[#1c1b18] border border-[#e8e4db]" : "text-[#706c64] hover:text-[#1c1b18]"}`}>
+            <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${filter === f ? "bg-[var(--surface-1)] text-[var(--text)] border border-[var(--border)]" : "text-[var(--text-secondary)] hover:text-[var(--text)]"}`}>
               {f.charAt(0).toUpperCase() + f.slice(1)}
             </button>
           ))}
@@ -2448,7 +2448,7 @@ function TasksView({ company, member }: {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-12"><Loader2 size={20} className="animate-spin text-[#8c887f]" /></div>
+        <div className="flex items-center justify-center py-12"><Loader2 size={20} className="animate-spin text-[var(--text-muted)]" /></div>
       ) : tasks.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
@@ -2458,18 +2458,18 @@ function TasksView({ company, member }: {
       ) : (
         <div className="space-y-2">
           {tasks.map(t => (
-            <div key={t.id} className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#f8f6f0] border border-[#e8e4db] hover:border-[#1c1b18]/25 transition-colors">
-              <div className={`w-4 h-4 rounded border-2 flex items-center justify-center ${t.status === "done" ? "bg-[#1c1b18] border-[#1c1b18]" : "border-[#dcd7cb] bg-white"}`}>
+            <div key={t.id} className="flex items-center gap-3 p-3.5 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] hover:border-[var(--text)]/25 transition-colors">
+              <div className={`w-4 h-4 rounded border-2 flex items-center justify-center ${t.status === "done" ? "bg-[var(--text)] border-[var(--text)]" : "border-[#dcd7cb] bg-[var(--surface-1)]"}`}>
                 {t.status === "done" && <Check size={10} className="text-white" />}
               </div>
               <div className="flex-1 min-w-0">
-                <p className={`text-xs font-medium ${t.status === "done" ? "line-through text-[#8c887f]" : "text-[#1c1b18]"}`}>{t.title}</p>
+                <p className={`text-xs font-medium ${t.status === "done" ? "line-through text-[var(--text-muted)]" : "text-[var(--text)]"}`}>{t.title}</p>
                 <div className="flex items-center gap-2 mt-0.5">
-                  {t.priority && <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${t.priority === "urgent" ? "text-rose-700 bg-rose-50" : t.priority === "high" ? "text-amber-800 bg-amber-50" : "text-[#706c64] bg-[#ede8df]"}`}>{t.priority}</span>}
-                  {t.due_date && <span className="text-[10px] text-[#706c64]">Due {new Date(t.due_date).toLocaleDateString()}</span>}
+                  {t.priority && <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${t.priority === "urgent" ? "text-rose-700 bg-rose-50" : t.priority === "high" ? "text-amber-800 bg-amber-50" : "text-[var(--text-secondary)] bg-[var(--surface-2)]"}`}>{t.priority}</span>}
+                  {t.due_date && <span className="text-[10px] text-[var(--text-secondary)]">Due {new Date(t.due_date).toLocaleDateString()}</span>}
                 </div>
               </div>
-              <div className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${t.status === "done" ? "text-[#1c1b18] bg-[#E3CFB3]/50 border-[#dcd0bc]" : t.status === "in_progress" ? "text-[#1c1b18] bg-[#ede8df] border-[#e8e4db]" : "text-[#706c64] bg-white border-[#e8e4db]"}`}>
+              <div className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${t.status === "done" ? "text-[var(--text)] bg-[#E3CFB3]/50 border-[#dcd0bc]" : t.status === "in_progress" ? "text-[var(--text)] bg-[var(--surface-2)] border-[var(--border)]" : "text-[var(--text-secondary)] bg-[var(--surface-1)] border-[var(--border)]"}`}>
                 {t.status?.replace("_", " ") || "To Do"}
               </div>
             </div>

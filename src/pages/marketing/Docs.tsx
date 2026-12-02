@@ -325,7 +325,7 @@ Most tools force you to decide how to structure information before you've even f
 - **Voice-Native Input** — Capture thoughts through the Apple-grade Dynamic Island voice capsule with real-time Wispr Flow transcription.
 - **Structure emerges** — The same content can be viewed as a document, a table, a board, a calendar, or a spatial canvas.
 - **Connections are automatic** — Link pages and the Thought Graph draws a living map of your relationships.
-- **Universal Multi-Provider AI** — Bring your own API key from 13 providers (Claude 3.7, GPT-4.5, Gemini 2.0, DeepSeek R1, Groq, Ollama) with dynamic catalog discovery.`,
+- **Universal Multi-Provider AI** — Bring your own API key from 12 providers (Claude, GPT-4o, Gemini, DeepSeek, Groq, Ollama) with dynamic catalog discovery.`,
   },
   'quickstart': {
     title: 'Quick Start',
@@ -409,7 +409,7 @@ Capture spoken thoughts effortlessly with fluid droplet physics, live speech tra
 
 **Universal AI Engine**
 
-Bring your own AI key across 13 providers (OpenAI, Anthropic, Google, DeepSeek, Groq, Mistral, Ollama, OpenRouter). Ask questions, summarize pages, generate content, and execute tool calls scoped strictly to your data.`,
+Bring your own AI key across 12 providers (OpenAI, Anthropic, Google, DeepSeek, Groq, Mistral, Together, xAI, NVIDIA, Ollama, LM Studio, OpenRouter). Ask questions, summarize pages, generate content, and execute tool calls scoped strictly to your data.`,
   },
   'desktop-tabs': {
     title: 'Desktop & Multi-Tab Navigation',
@@ -834,7 +834,7 @@ Spaced repetition predicts the optimal moment to review information just before 
   },
   'ai-assistant': {
     title: 'AI Assistant & Live Dynamic Model Sync',
-    body: `Noska AI connects 13 industry-leading LLM providers directly into your knowledge base. Instead of locking you into hardcoded, outdated model lists, Noska implements an **authenticated live sync discovery engine** that queries provider endpoints in real time.
+    body: `Noska AI connects 12 industry-leading LLM providers directly into your knowledge base. Instead of locking you into hardcoded, outdated model lists, Noska implements an **authenticated live sync discovery engine** that queries provider endpoints in real time.
 
 ---
 
@@ -856,10 +856,10 @@ User API Key (Stored Locally)
 ### ⚡ How the Dynamic Sync Technique Works
 
 1. **Authenticated Live Discovery** — When you enter an API key or click **Sync Live Models** in settings, Noska queries the provider's official catalog endpoint directly from your client using your credentials.
-2. **Instant Flagship & New Model Detection** — When a provider launches a new model (e.g. *Claude 3.7 Sonnet*, *GPT-4.5*, *Gemini 2.0 Flash*, *DeepSeek R1*), Noska automatically discovers it, registers its context limits and tool-calling capabilities, and assigns an active **NEW** badge without requiring an application update.
+2. **Instant Flagship & New Model Detection** — When a provider launches a new model (e.g. *Claude Sonnet*, *GPT-4o*, *Gemini Flash*, *DeepSeek R1*), Noska automatically discovers it, registers its context limits and tool-calling capabilities, and assigns an active **NEW** badge without requiring an application update.
 3. **Deprecation & Sunset Engine** — Noska continuously tracks official provider sunset dates (e.g. OpenAI legacy shutdowns, Anthropic older model retirements). Deprecating models are flagged with exact cutoff dates, reasons, and 1-click suggested modern replacements.
 4. **Resilient Local Caching** — Discovered catalogs are persisted in encrypted local browser storage so model pickers open with 0ms latency even when offline.
-5. **Zero Centralized Proxying** — Requests and API keys never touch Noska servers. Queries stream directly between your device and the AI provider.
+5. **Direct by Default** — Queries stream directly between your device and the AI provider by default, falling back to a no-log relay only on network failure.
 
 ---
 
@@ -913,7 +913,7 @@ User API Key (Stored Locally)
 
 - **Live Remote Cursors** — See teammates' color-coded cursors and names moving smoothly across pages and canvases.
 - **Block Selection Highlights** — Visual rings appear around blocks being edited by collaborators to prevent edit collisions.
-- **CRDT Conflict Resolution** — Microsecond-timestamped state merges guarantee zero lost paragraphs during concurrent editing.
+- **Last-Write-Wins Cloud Sync** — Changes sync across devices in ~1s via Supabase with conflict copies on concurrent edits.
 - **Threaded Block Comments** — Anchor discussions directly to text paragraphs, table cells, or canvas cards with \`@mentions\`.`,
   },
   'workspaces-plans-limits': {
@@ -1211,13 +1211,13 @@ Export scope:
 
 **API access**
 
-Enterprise customers get API access for programmatic import/export. The API supports RESTful operations for pages, databases, and workspace management.`,
+Pro and higher plans get API &amp; MCP access for programmatic import/export. The API supports RESTful operations for pages, tasks, databases, and workspace management.`,
   },
   'mcp-server': {
     title: 'MCP Server',
     body: `Connect AI clients like Claude Desktop, Cursor and custom agents directly to your Noska workspace.
 
-Noska exposes a full Model Context Protocol (MCP) server — 47 tools across 9 capability groups. Search and fetch pages as markdown, create pages from markdown, run native slash commands, manage tasks, query databases, schedule spaced-repetition study cards, and configure agents & automations — all authenticated with scoped API keys and verified against persisted state.
+Noska exposes a full Model Context Protocol (MCP) server — 107 tools across 19 capability groups. Search and fetch pages as markdown, create pages from markdown, run native slash commands, manage tasks, query databases, schedule spaced-repetition study cards, and execute agents & automations server-side — all authenticated with scoped API keys and verified against persisted state.
 
 Highlights:
 - search / fetch / create-pages / update-page — URL or UUID accepted everywhere
@@ -1262,7 +1262,7 @@ Open **Settings → Developer & API Keys** to create and inspect API keys:
 
 ### 🛡️ Read-Only Safety Mode
 
-When testing automated AI agents or external MCP clients, toggle **Enforce Read-Only Safety Mode** to block all state-mutating requests at the gateway level regardless of token permissions.`,
+When testing automated AI agents or external MCP clients, create a **Read-Only** API key in Settings → Developer so all state-mutating requests are blocked per-credential.`,
   },
   'api-reference': {
     title: 'API Reference',
@@ -1503,7 +1503,7 @@ Noska supports selecting specific repositories during GitHub App / OAuth authori
 **Security Safeguards**
 
 - **Read-Only Mode Default** — All database queries are executed with read-only privileges unless write access is explicitly authorized.
-- **Row-Level Security (RLS)** — User JWTs are forwarded to Supabase and Firebase to enforce your existing database security policies.`,
+- **Row-Level Security (RLS)** — User JWTs are forwarded to Supabase to enforce your existing database security policies.`,
   },
   'all-ecosystems-catalog': {
     title: 'All 28 Connected Apps Catalog',
@@ -1578,7 +1578,7 @@ If you encounter unexpected rendering artifacts or want to reload the latest UI 
 
 **2. Sync Conflicts & Offline State**
 
-Noska uses a Conflict-Free Replicated Data Type (CRDT) engine with local SQLite persistence:
+Noska uses a row-level last-write-wins sync engine with offline read caching:
 - When you are offline, all changes are saved locally with microsecond timestamps.
 - Once connectivity is restored, mutations are merged seamlessly without overwriting adjacent paragraphs.
 - Look at the cloud indicator in the bottom-left sidebar: **Green checkmark** indicates all local changes are fully synced to cloud replicas.
@@ -1618,7 +1618,7 @@ The Thought Graph automatically analyzes bi-directional wiki links (\`[[Page Nam
 **What is the difference between Personal, Plus, and Enterprise plans?**
 
 - **Free / Personal**: Full access to documents, infinite canvas, and Bring-Your-Own-Key AI.
-- **Plus**: Unlimited file uploads, 30-day version history, team collaboration, and cloud sync.
+- **Plus**: 5 GB storage, up to 3 workspaces, and cloud sync across devices.
 - **Enterprise**: Custom SSO / SAML, audit logs, shared teamspaces, custom MCP connector deployment, and dedicated SLAs.`,
   },
   'product-overview': {
@@ -1629,8 +1629,8 @@ The Thought Graph automatically analyzes bi-directional wiki links (\`[[Page Nam
 - **Spatial Canvas 2.0**: Non-linear whiteboards, dynamic magnetic Bezier connectors, 2D Kanban dual-views, and step-by-step presentation mode.
 - **5-Directional Free Block Resizing**: Symmetrical margin breakout and 2D corner resizing across all editor blocks and embeds.
 - **Dynamic Island Fluid Voice Capture**: Whisper-powered speech-to-text dictation with live waveform audio feedback.
-- **Universal Multi-Provider AI**: BYOK access to 13 flagship AI providers with live dynamic model discovery and zero proxying.
-- **Local-First Speed**: Instant offline search, SQLite storage cache, and seamless CRDT cloud synchronization.
+- **Universal Multi-Provider AI**: BYOK access to 12 flagship AI providers with live dynamic model discovery.
+- **Cloud Sync & Offline Cache**: Instant offline read cache and ~1s Supabase cloud synchronization.
 
 [Visit the Interactive Product Tour](/product)`,
   },

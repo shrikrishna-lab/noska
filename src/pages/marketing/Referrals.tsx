@@ -63,7 +63,7 @@ const HOW_IT_WORKS = [
 const FAQS = [
   {
     q: "How do I invite someone?",
-    a: "Sign in to get your personal invite link and code. Share the link directly, or have your friend enter your code in Settings → Plans & Billing → Referrals.",
+    a: "Sign in to get your personal invite link and code. Share the link directly, or have your friend enter your code on this /referrals page (Apply an Invite Code).",
   },
   {
     q: "When do referral rewards unlock?",
@@ -155,7 +155,7 @@ function InteractivePassCard({
         onClick={() => setFlipped((f) => !f)}
         animate={{ rotateX: tilt.x, rotateY: tilt.y + (flipped ? 180 : 0) }}
         transition={{ type: "spring", stiffness: 220, damping: 24 }}
-        className="relative h-56 w-full cursor-pointer select-none rounded-3xl border border-[#dcd0bc] bg-[#1c1b18] p-6 text-white shadow-[0_24px_60px_rgba(28,27,24,0.16)] [transform-style:preserve-3d]"
+        className="relative h-56 w-full cursor-pointer select-none rounded-3xl border border-[#dcd0bc] bg-[var(--text)] p-6 text-white shadow-[0_24px_60px_rgba(28,27,24,0.16)] [transform-style:preserve-3d]"
         title="Click to flip pass"
       >
         {/* Dynamic warm foil glare */}
@@ -171,7 +171,7 @@ function InteractivePassCard({
         <div className="relative flex h-full flex-col justify-between [backface-visibility:hidden]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E3CFB3] text-xs font-bold text-[#1c1b18]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E3CFB3] text-xs font-bold text-[var(--text)]">
                 ✦
               </span>
               <span className="font-serif text-base tracking-tight text-white">Noska Pass</span>
@@ -349,7 +349,7 @@ export default function Referrals() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18] font-sans selection:bg-[#E3CFB3]">
+    <div className="min-h-screen bg-[#faf9f6] text-[var(--text)] font-sans selection:bg-[#E3CFB3]">
       <div className="mx-auto max-w-5xl px-6 py-16 sm:py-24 space-y-16">
         {/* Hero + Interactive 3D Pass */}
         <motion.section
@@ -359,10 +359,10 @@ export default function Referrals() {
           className="text-center space-y-8"
         >
           <div className="space-y-4">
-            <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[#1c1b18]">
+            <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-tight text-[var(--text)]">
               {copy.heroPre} {copy.heroItalic}
             </h1>
-            <p className="mx-auto max-w-xl text-sm sm:text-base text-[#706c64] leading-relaxed">
+            <p className="mx-auto max-w-xl text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
               {copy.heroSub}
             </p>
           </div>
@@ -381,13 +381,13 @@ export default function Referrals() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.45 }}
-          className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-6 sm:p-8 shadow-sm space-y-6"
+          className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6 sm:p-8 shadow-sm space-y-6"
         >
           {!isSignedIn ? (
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="font-serif text-2xl font-normal text-[#1c1b18]">{copy.signInTitle}</h2>
-                <p className="text-xs sm:text-sm text-[#706c64]">
+                <h2 className="font-serif text-2xl font-normal text-[var(--text)]">{copy.signInTitle}</h2>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
                   {copy.signInSub}
                 </p>
               </div>
@@ -395,28 +395,28 @@ export default function Referrals() {
                 type="button"
                 onClick={() => navigate("/login")}
                 style={{ color: "#ffffff" }}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#1c1b18] hover:bg-black px-5 py-2.5 text-xs font-semibold text-white transition cursor-pointer shrink-0 shadow-xs"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--text)] hover:bg-black px-5 py-2.5 text-xs font-semibold text-white transition cursor-pointer shrink-0 shadow-xs"
               >
                 <span>{copy.signInCta}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : loading && !summary ? (
-            <div className="py-8 text-center text-xs text-[#706c64]">Loading your referral profile…</div>
+            <div className="py-8 text-center text-xs text-[var(--text-secondary)]">Loading your referral profile…</div>
           ) : (
             <div className="space-y-6">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="font-serif text-2xl font-normal text-[#1c1b18]">{copy.yourLinkTitle}</h2>
+                    <h2 className="font-serif text-2xl font-normal text-[var(--text)]">{copy.yourLinkTitle}</h2>
                     {summary?.current_tier && (
-                      <span className="rounded-full bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium text-[#1c1b18]">
+                      <span className="rounded-full bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text)]">
                         {summary.current_tier.name}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#706c64] mt-1">
-                    {copy.yourLinkSub} <span className="font-mono font-semibold text-[#1c1b18]">{summary?.code}</span>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    {copy.yourLinkSub} <span className="font-mono font-semibold text-[var(--text)]">{summary?.code}</span>
                   </p>
                 </div>
 
@@ -424,7 +424,7 @@ export default function Referrals() {
                   <button
                     type="button"
                     onClick={() => copyText(summary?.code ?? "", "code")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#dcd0bc] bg-white hover:bg-[#ede8df] px-3.5 py-2 text-xs font-semibold text-[#1c1b18] transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#dcd0bc] bg-white hover:bg-[var(--surface-2)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] transition cursor-pointer"
                   >
                     {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedCode ? copy.codeCopied : `${copy.copyCode}: ${summary?.code ?? "—"}`}
@@ -433,7 +433,7 @@ export default function Referrals() {
                     type="button"
                     onClick={() => copyText(referralLink, "link")}
                     style={{ color: "#ffffff" }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1c1b18] hover:bg-black px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] hover:bg-black px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
                   >
                     {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedLink ? copy.linkCopied : copy.copyLink}
@@ -442,16 +442,16 @@ export default function Referrals() {
               </div>
 
               {/* Share URL Bar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-[#e8e4db] bg-white p-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-[var(--border)] bg-white p-2">
                 <input
                   readOnly
                   value={referralLink}
-                  className="flex-1 bg-transparent px-3 py-1.5 text-xs font-mono text-[#1c1b18] outline-none"
+                  className="flex-1 bg-transparent px-3 py-1.5 text-xs font-mono text-[var(--text)] outline-none"
                 />
                 <div className="flex items-center gap-1.5 px-1">
                   <a
                     href={`mailto:?subject=${encodeURIComponent("Join me on Noska")}&body=${encodeURIComponent(`I'm using Noska for notes, workspaces, and AI agents. Join with my invite link: ${referralLink}`)}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#e8e4db] bg-[#faf9f6] hover:bg-[#ede8df] px-3 py-1.5 text-xs font-medium text-[#1c1b18] transition"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[#faf9f6] hover:bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition"
                   >
                     <Mail className="h-3.5 w-3.5" /> Email
                   </a>
@@ -459,7 +459,7 @@ export default function Referrals() {
                     href={`https://twitter.com/intent/tweet?text=${encodeURIComponent("Building my workspace with Noska — join via my invite link:")}&url=${encodeURIComponent(referralLink)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#e8e4db] bg-[#faf9f6] hover:bg-[#ede8df] px-3 py-1.5 text-xs font-medium text-[#1c1b18] transition"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[#faf9f6] hover:bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition"
                   >
                     <Share2 className="h-3.5 w-3.5" /> Share on X
                   </a>
@@ -468,58 +468,58 @@ export default function Referrals() {
 
               {/* Real Stats Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
-                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.totalInvites}</p>
-                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{totalReferrals}</p>
-                  <p className="text-[11px] text-[#706c64]">{activeReferrals} {copy.active}</p>
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">{copy.totalInvites}</p>
+                  <p className="mt-1 font-serif text-3xl text-[var(--text)] tabular-nums">{totalReferrals}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">{activeReferrals} {copy.active}</p>
                 </motion.div>
-                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
-                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.rewardsEarned}</p>
-                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{summary?.stats.rewards_earned ?? 0}</p>
-                  <p className="text-[11px] text-[#706c64]">{copy.unlockedTiers}</p>
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">{copy.rewardsEarned}</p>
+                  <p className="mt-1 font-serif text-3xl text-[var(--text)] tabular-nums">{summary?.stats.rewards_earned ?? 0}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">{copy.unlockedTiers}</p>
                 </motion.div>
-                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
-                  <p className="text-[11px] font-medium text-[#8c887f]">XP</p>
-                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">{(summary?.stats.xp ?? 0).toLocaleString()}</p>
-                  <p className="text-[11px] text-[#706c64]">Bonus XP</p>
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">XP</p>
+                  <p className="mt-1 font-serif text-3xl text-[var(--text)] tabular-nums">{(summary?.stats.xp ?? 0).toLocaleString()}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Bonus XP</p>
                 </motion.div>
-                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[#e8e4db] bg-white p-4">
-                  <p className="text-[11px] font-medium text-[#8c887f]">{copy.levelXp}</p>
-                  <p className="mt-1 font-serif text-3xl text-[#1c1b18] tabular-nums">Lv.{summary?.stats.level ?? 1}</p>
-                  <p className="text-[11px] text-[#706c64]">{(summary?.stats.xp ?? 0).toLocaleString()} XP</p>
+                <motion.div whileHover={{ y: -2 }} className="rounded-2xl border border-[var(--border)] bg-white p-4">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">{copy.levelXp}</p>
+                  <p className="mt-1 font-serif text-3xl text-[var(--text)] tabular-nums">Lv.{summary?.stats.level ?? 1}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">{(summary?.stats.xp ?? 0).toLocaleString()} XP</p>
                 </motion.div>
               </div>
 
               {/* Next Tier Progress */}
-              <div className="rounded-2xl border border-[#e8e4db] bg-white p-4 space-y-2.5">
+              <div className="rounded-2xl border border-[var(--border)] bg-white p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#1c1b18]">
+                  <span className="font-semibold text-[var(--text)]">
                     {summary?.next_tier
                       ? `Progress to ${summary.next_tier.name}`
                       : "All current reward tiers unlocked"}
                   </span>
-                  <span className="font-mono text-[#706c64]">
+                  <span className="font-mono text-[var(--text-secondary)]">
                     {activeReferrals} / {nextTarget} active invites
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#ede8df]">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${progressPct}%` }}
                     transition={{ duration: 0.7, ease: "easeOut" }}
-                    className="h-full rounded-full bg-[#1c1b18]"
+                    className="h-full rounded-full bg-[var(--text)]"
                   />
                 </div>
               </div>
 
               {/* Apply an Invite Code */}
               {!summary?.referred ? (
-                <div className="rounded-2xl border border-[#e8e4db] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-2xl border border-[var(--border)] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1c1b18]">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
                       <Ticket className="h-3.5 w-3.5" /> Were you invited by a friend?
                     </div>
-                    <p className="text-[11px] text-[#706c64] mt-0.5">
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                       Enter their referral code to link your accounts.
                     </p>
                   </div>
@@ -528,14 +528,14 @@ export default function Referrals() {
                       value={inviteCodeInput}
                       onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
                       placeholder="ENTER CODE"
-                      className="w-40 rounded-xl border border-[#dcd0bc] bg-[#faf9f6] px-3 py-1.5 text-xs font-mono uppercase text-[#1c1b18] outline-none focus:border-[#1c1b18]"
+                      className="w-40 rounded-xl border border-[#dcd0bc] bg-[#faf9f6] px-3 py-1.5 text-xs font-mono uppercase text-[var(--text)] outline-none focus:border-[#1c1b18]"
                     />
                     <button
                       type="button"
                       disabled={!inviteCodeInput.trim() || applying}
                       onClick={() => void handleApplyCode()}
                       style={{ color: "#ffffff" }}
-                      className="rounded-xl bg-[#1c1b18] hover:bg-black disabled:opacity-40 text-white px-4 py-1.5 text-xs font-semibold transition cursor-pointer"
+                      className="rounded-xl bg-[var(--text)] hover:bg-black disabled:opacity-40 text-white px-4 py-1.5 text-xs font-semibold transition cursor-pointer"
                     >
                       {applying ? "Linking…" : "Apply"}
                     </button>
@@ -562,7 +562,7 @@ export default function Referrals() {
         {/* Interactive ASCII Invite Studio & Reward Simulator */}
         <section className="grid gap-6 lg:grid-cols-2">
           {/* Interactive ASCII Banner Generator */}
-          <div className="rounded-3xl border border-[#e8e4db] bg-[#1c1b18] p-6 text-white shadow-sm flex flex-col justify-between space-y-4">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--text)] p-6 text-white shadow-sm flex flex-col justify-between space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Terminal className="h-4 w-4 text-[#E3CFB3]" />
@@ -577,7 +577,7 @@ export default function Referrals() {
                     type="button"
                     onClick={() => setAsciiMode(m)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-medium capitalize transition cursor-pointer ${
-                      asciiMode === m ? "bg-[#E3CFB3] text-[#1c1b18]" : "text-white/70 hover:text-white"
+                      asciiMode === m ? "bg-[#E3CFB3] text-[var(--text)]" : "text-white/70 hover:text-white"
                     }`}
                   >
                     {m}
@@ -610,17 +610,17 @@ export default function Referrals() {
           </div>
 
           {/* Interactive Reward Simulator */}
-          <div className="rounded-3xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-5 flex flex-col justify-between">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-5 flex flex-col justify-between">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1c1b18]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
                   <SlidersHorizontal className="h-3.5 w-3.5" /> Reward Simulator
                 </span>
-                <span className="rounded-full bg-[#E3CFB3]/60 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#1c1b18]">
+                <span className="rounded-full bg-[#E3CFB3]/60 px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--text)]">
                   {simInvites} {simInvites === 1 ? "friend" : "friends"}
                 </span>
               </div>
-              <h3 className="font-serif text-2xl font-normal text-[#1c1b18]">
+              <h3 className="font-serif text-2xl font-normal text-[var(--text)]">
                 See what you unlock at {simInvites} invites
               </h3>
             </div>
@@ -634,7 +634,7 @@ export default function Referrals() {
                 onChange={(e) => setSimInvites(Number(e.target.value))}
                 className="w-full accent-[#1c1b18] cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] font-mono text-[#8c887f]">
+              <div className="flex justify-between text-[10px] font-mono text-[var(--text-muted)]">
                 <span>1 invite</span>
                 <span>5</span>
                 <span>10</span>
@@ -643,8 +643,8 @@ export default function Referrals() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#e8e4db] bg-white p-4 space-y-2 min-h-[96px]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8c887f]">
+            <div className="rounded-2xl border border-[var(--border)] bg-white p-4 space-y-2 min-h-[96px]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Unlocked at {simInvites} invites ({simUnlocked.length})
               </p>
               {simUnlocked.length > 0 ? (
@@ -654,7 +654,7 @@ export default function Referrals() {
                       key={r.id}
                       initial={{ scale: 0.9, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#dcd0bc] bg-[#E3CFB3]/40 px-2.5 py-1 text-xs font-medium text-[#1c1b18]"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#dcd0bc] bg-[#E3CFB3]/40 px-2.5 py-1 text-xs font-medium text-[var(--text)]"
                     >
                       <Check className="h-3 w-3 text-emerald-700" />
                       {r.name}
@@ -662,7 +662,7 @@ export default function Referrals() {
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[#706c64]">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Slide right to preview unlocked tiers from the rewards catalog.
                 </p>
               )}
@@ -673,8 +673,8 @@ export default function Referrals() {
         {/* Reward Tiers from DB */}
         <section className="space-y-5">
           <div>
-            <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">{copy.tiersTitle}</h2>
-            <p className="text-xs sm:text-sm text-[#706c64] mt-1">
+            <h2 className="font-serif text-3xl font-normal text-[var(--text)]">{copy.tiersTitle}</h2>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
               {copy.tiersSub}
             </p>
           </div>
@@ -695,11 +695,11 @@ export default function Referrals() {
                     className={`rounded-2xl border p-5 transition ${
                       unlocked
                         ? "border-[#1c1b18] bg-[#E3CFB3]/30"
-                        : "border-[#e8e4db] bg-white"
+                        : "border-[var(--border)] bg-white"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="h-9 w-9 rounded-xl bg-[#ede8df] flex items-center justify-center text-[#1c1b18]">
+                      <div className="h-9 w-9 rounded-xl bg-[var(--surface-2)] flex items-center justify-center text-[var(--text)]">
                         {reward.type === "ai_credits" ? (
                           <Brain className="h-4 w-4" />
                         ) : reward.type === "pro_days" ? (
@@ -713,19 +713,19 @@ export default function Referrals() {
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
                           unlocked
-                            ? "bg-[#1c1b18] text-white"
-                            : "bg-[#f4f2ec] text-[#706c64]"
+                            ? "bg-[var(--text)] text-[var(--bg)]"
+                            : "bg-[#f4f2ec] text-[var(--text-secondary)]"
                         }`}
                       >
                         {unlocked ? <Check className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                         {unlocked ? "Unlocked" : `${req} ${req === 1 ? "invite" : "invites"}`}
                       </span>
                     </div>
-                    <h3 className="mt-4 text-sm font-semibold text-[#1c1b18]">{reward.name}</h3>
+                    <h3 className="mt-4 text-sm font-semibold text-[var(--text)]">{reward.name}</h3>
                     {reward.description && (
-                      <p className="mt-1 text-xs text-[#706c64] leading-relaxed">{reward.description}</p>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed">{reward.description}</p>
                     )}
-                    <div className="mt-3 flex items-center gap-2 text-[11px] font-mono text-[#8c887f]">
+                    <div className="mt-3 flex items-center gap-2 text-[11px] font-mono text-[var(--text-muted)]">
                       <Star className="h-3 w-3" />
                       <span>
                         {reward.type.replace(/_/g, " ")} · {reward.value}
@@ -736,7 +736,7 @@ export default function Referrals() {
               })}
             </div>
           ) : (
-            <div className="rounded-2xl border border-[#e8e4db] bg-white p-8 text-center text-xs text-[#706c64]">
+            <div className="rounded-2xl border border-[var(--border)] bg-white p-8 text-center text-xs text-[var(--text-secondary)]">
               Reward tiers will appear here once configured in the Admin Panel.
             </div>
           )}
@@ -744,7 +744,7 @@ export default function Referrals() {
 
         {/* How It Works */}
         <section className="space-y-5">
-          <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">{copy.howTitle}</h2>
+          <h2 className="font-serif text-3xl font-normal text-[var(--text)]">{copy.howTitle}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {HOW_IT_WORKS.map((item, idx) => {
               const Icon = item.icon;
@@ -756,16 +756,16 @@ export default function Referrals() {
                   viewport={{ once: true }}
                   transition={{ delay: idx * 0.08 }}
                   whileHover={{ y: -3 }}
-                  className="rounded-2xl border border-[#e8e4db] bg-[#f8f6f0] p-6 space-y-3"
+                  className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-6 space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-[#8c887f]">{item.step}</span>
-                    <div className="h-8 w-8 rounded-xl bg-white border border-[#e8e4db] flex items-center justify-center text-[#1c1b18]">
+                    <span className="font-mono text-xs text-[var(--text-muted)]">{item.step}</span>
+                    <div className="h-8 w-8 rounded-xl bg-white border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
                       <Icon className="h-4 w-4" />
                     </div>
                   </div>
-                  <h3 className="text-sm font-semibold text-[#1c1b18]">{item.title}</h3>
-                  <p className="text-xs text-[#706c64] leading-relaxed">{item.desc}</p>
+                  <h3 className="text-sm font-semibold text-[var(--text)]">{item.title}</h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{item.desc}</p>
                 </motion.div>
               );
             })}
@@ -774,8 +774,8 @@ export default function Referrals() {
 
         {/* Interactive FAQ Accordion */}
         <section className="space-y-4">
-          <h2 className="font-serif text-3xl font-normal text-[#1c1b18]">{copy.faqTitle}</h2>
-          <div className="divide-y divide-[#e8e4db] rounded-2xl border border-[#e8e4db] bg-white overflow-hidden">
+          <h2 className="font-serif text-3xl font-normal text-[var(--text)]">{copy.faqTitle}</h2>
+          <div className="divide-y divide-[#e8e4db] rounded-2xl border border-[var(--border)] bg-white overflow-hidden">
             {FAQS.map((f, idx) => {
               const isOpen = openFaq === idx;
               return (
@@ -785,9 +785,9 @@ export default function Referrals() {
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     className="flex w-full items-center justify-between gap-4 text-left cursor-pointer"
                   >
-                    <h3 className="text-sm font-semibold text-[#1c1b18]">{f.q}</h3>
+                    <h3 className="text-sm font-semibold text-[var(--text)]">{f.q}</h3>
                     <ChevronDown
-                      className={`h-4 w-4 text-[#706c64] transition-transform duration-200 ${
+                      className={`h-4 w-4 text-[var(--text-secondary)] transition-transform duration-200 ${
                         isOpen ? "rotate-180" : ""
                       }`}
                     />
@@ -799,7 +799,7 @@ export default function Referrals() {
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="overflow-hidden pt-2 text-xs text-[#706c64] leading-relaxed"
+                        className="overflow-hidden pt-2 text-xs text-[var(--text-secondary)] leading-relaxed"
                       >
                         {f.a}
                       </motion.p>

@@ -38,7 +38,7 @@ We only collect data strictly necessary to deliver a world-class workspace exper
 Your data is encrypted using industry-standard TLS 1.3 in transit and AES-256 at rest. Local desktop workspaces maintain local-first caches that function fully offline.
 
 ## 5. Your Rights & Data Export
-You retain full ownership of all content you create in Noska. You may export all your notes, databases, and workspace archives in standard Markdown, JSON, and SQLite formats at any time.
+You retain full ownership of all content you create in Noska. You may export all your notes, databases, and workspace archives in standard Markdown, HTML, plain text, and JSON formats at any time.
 
 ## 6. Contact Us
 For privacy questions or data deletion requests, contact our privacy team at [support@noska.app](mailto:support@noska.app).`

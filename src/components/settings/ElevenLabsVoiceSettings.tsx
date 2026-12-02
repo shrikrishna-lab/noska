@@ -116,15 +116,15 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
   }, [voices, search, activeCategory]);
 
   return (
-    <div className="pt-6 border-t border-[#e8e4db] space-y-4 text-left">
+    <div className="pt-6 border-t border-[var(--border)] space-y-4 text-left">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="text-sm font-bold text-[#1c1b18] flex items-center gap-1.5">
+          <div className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5">
             <Sparkles size={15} className="text-purple-600" />
             <span>ElevenLabs Studio & Real-time Voice AI</span>
           </div>
-          <div className="text-xs text-[#706c64] mt-0.5">
+          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
             Ultra-realistic studio voice models with real-time audio playback.
           </div>
         </div>
@@ -133,7 +133,7 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
           <button
             type="button"
             onClick={() => syncVoices()}
-            className="p-1.5 rounded-xl border border-[#e8e4db] bg-white hover:bg-[#ede8df]/60 text-[#706c64] hover:text-[#1c1b18] transition cursor-pointer"
+            className="p-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)]/60 text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
             title="Fetch latest real-time voices from ElevenLabs"
           >
             <RotateCw size={13} className={isSyncing ? "animate-spin text-purple-600" : ""} />
@@ -142,7 +142,7 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-[#1c1b18] hover:bg-black text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+            className="px-3 py-1.5 rounded-xl bg-[var(--text)] hover:bg-black text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
           >
             <span>+ Add Cloned Voice</span>
           </button>
@@ -150,9 +150,9 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
       </div>
 
       {/* ElevenLabs API Key Card */}
-      <div className="p-4 rounded-2xl bg-[#ede8df]/60 border border-[#e8e4db] space-y-2.5">
+      <div className="p-4 rounded-2xl bg-[var(--surface-2)]/60 border border-[var(--border)] space-y-2.5">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold text-[#1c1b18]">ElevenLabs API Key</label>
+          <label className="text-xs font-semibold text-[var(--text)]">ElevenLabs API Key</label>
           <a
             href="https://elevenlabs.io"
             target="_blank"
@@ -170,12 +170,12 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
             value={elevenKey}
             onChange={(e) => setElevenKey(e.target.value)}
             placeholder="sk_..."
-            className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#e8e4db] text-xs text-[#1c1b18] outline-none focus:border-purple-600 placeholder:text-[#a09c94] font-mono"
+            className="flex-1 px-3 py-2 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-purple-600 placeholder:text-[var(--text-muted)] font-mono"
           />
           <button
             type="button"
             onClick={handleSaveKey}
-            className="px-4 py-2 rounded-xl bg-[#1c1b18] hover:bg-black text-white text-xs font-semibold transition shrink-0 flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-4 py-2 rounded-xl bg-[var(--text)] hover:bg-black text-white text-xs font-semibold transition shrink-0 flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
             {keySaved ? <Check size={14} className="text-emerald-400" /> : null}
             <span>{keySaved ? "Saved" : "Save Key"}</span>
@@ -200,8 +200,8 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
                 onClick={() => setActiveCategory(cat.id as any)}
                 className={`px-2.5 py-1 rounded-xl whitespace-nowrap transition cursor-pointer font-medium ${
                   activeCategory === cat.id
-                    ? "bg-[#1c1b18] text-white font-semibold shadow-xs"
-                    : "bg-[#ede8df]/50 text-[#706c64] hover:text-[#1c1b18] border border-[#e8e4db]"
+                    ? "bg-[var(--text)] text-[var(--bg)] font-semibold shadow-xs"
+                    : "bg-[var(--surface-2)]/50 text-[var(--text-secondary)] hover:text-[var(--text)] border border-[var(--border)]"
                 }`}
               >
                 {cat.label}
@@ -210,13 +210,13 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
           </div>
 
           <div className="relative flex items-center sm:w-48">
-            <Search size={11} className="absolute left-2.5 text-[#706c64]" />
+            <Search size={11} className="absolute left-2.5 text-[var(--text-secondary)]" />
             <input
               type="text"
               placeholder="Search voices..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-7 pr-3 py-1 rounded-xl bg-white border border-[#e8e4db] text-xs text-[#1c1b18] outline-none focus:border-purple-600 placeholder:text-[#a09c94]"
+              className="w-full pl-7 pr-3 py-1 rounded-xl bg-[var(--surface-1)] border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-purple-600 placeholder:text-[var(--text-muted)]"
             />
           </div>
         </div>
@@ -233,15 +233,15 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
                 onClick={() => handleSelectVoice(v.id, v.name)}
                 className={`p-3.5 rounded-2xl border transition cursor-pointer text-left flex flex-col justify-between ${
                   isSelected
-                    ? "bg-white border-purple-600 shadow-sm ring-1 ring-purple-600/30"
-                    : "bg-[#ede8df]/40 hover:bg-[#ede8df] border-[#e8e4db]"
+                    ? "bg-[var(--surface-1)] border-purple-600 shadow-sm ring-1 ring-purple-600/30"
+                    : "bg-[var(--surface-2)]/40 hover:bg-[var(--surface-2)] border-[var(--border)]"
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-1">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-[#1c1b18] truncate">{v.name}</span>
+                        <span className="text-xs font-bold text-[var(--text)] truncate">{v.name}</span>
                         {/* Tier Badge */}
                         {v.isCustom ? (
                           <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-purple-100 text-purple-700 shrink-0">
@@ -261,7 +261,7 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-[#706c64] font-medium mt-0.5 truncate">{v.accent}</div>
+                      <div className="text-[10px] text-[var(--text-secondary)] font-medium mt-0.5 truncate">{v.accent}</div>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
@@ -275,7 +275,7 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
                         className={`p-1.5 rounded-xl transition cursor-pointer flex items-center gap-1 ${
                           isPlaying
                             ? "bg-purple-600 text-white shadow-xs"
-                            : "hover:bg-white text-[#706c64] hover:text-[#1c1b18]"
+                            : "hover:bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                         }`}
                         title={isPlaying ? "Stop audio preview" : "Play real MP3 sample preview"}
                       >
@@ -286,9 +286,9 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
                         )}
                         {isPlaying && (
                           <span className="flex items-center gap-0.5 px-0.5">
-                            <span className="w-0.5 h-2 bg-white animate-pulse" />
-                            <span className="w-0.5 h-3 bg-white animate-pulse delay-75" />
-                            <span className="w-0.5 h-1.5 bg-white animate-pulse delay-150" />
+                            <span className="w-0.5 h-2 bg-[var(--surface-1)] animate-pulse" />
+                            <span className="w-0.5 h-3 bg-[var(--surface-1)] animate-pulse delay-75" />
+                            <span className="w-0.5 h-1.5 bg-[var(--surface-1)] animate-pulse delay-150" />
                           </span>
                         )}
                       </button>
@@ -310,14 +310,14 @@ export default function ElevenLabsVoiceSettings({ onToast }: ElevenLabsVoiceSett
                   </div>
 
                   {v.description && (
-                    <p className="text-[10px] text-[#706c64] mt-1.5 leading-relaxed line-clamp-2">
+                    <p className="text-[10px] text-[var(--text-secondary)] mt-1.5 leading-relaxed line-clamp-2">
                       {v.description}
                     </p>
                   )}
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-[#e8e4db]/60 text-[10px]">
-                  <span className="text-[#706c64] font-medium truncate max-w-[150px]">
+                <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-[var(--border)]/60 text-[10px]">
+                  <span className="text-[var(--text-secondary)] font-medium truncate max-w-[150px]">
                     {v.useCase || v.category}
                   </span>
                   {isSelected && (

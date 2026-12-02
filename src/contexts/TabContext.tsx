@@ -78,7 +78,7 @@ const STORAGE_SPLIT_STATE_KEY = "noska_split_engine_state_v1";
 
 export function TabProvider({ children }: { children: React.ReactNode }) {
   const [
-    { pages, activeId, appView },
+    { pages, sharedPages, visiblePages, activeId, appView },
     { setActiveId, setAppView, setStackedPageIds }
   ] = useWorkspace();
 
@@ -94,8 +94,8 @@ export function TabProvider({ children }: { children: React.ReactNode }) {
       }
     } catch { }
 
-    const initialTargetId = appView && appView !== "page" ? appView : (activeId || "initial");
-    const initialType = appView && appView !== "page" ? "view" : "page";
+    const initialTargetId = appView && appView !== "page" ? appView : (activeId || "home");
+    const initialType = appView && appView !== "page" ? "view" : (activeId ? "page" : "view");
     return createInitialState(initialTargetId, initialType);
   });
 
@@ -219,32 +219,44 @@ export function TabProvider({ children }: { children: React.ReactNode }) {
     });
   }, [appView, activeId]);
 
-  // Prune trashed/deleted pages from open tabs automatically
+  // Prune trashed/deleted/stale/"initial" pages from open tabs automatically
   useEffect(() => {
-    if (!pages || pages.length === 0) return;
-    const trashedIds = new Set(pages.filter((p) => p.trashed).map((p) => p.id));
-    if (trashedIds.size === 0) return;
+    const hasLoadedPages = pages && pages.length > 0;
+    const validIds = new Set<string>([
+      ...(visiblePages ?? []).filter((p) => !p.trashed).map((p) => p.id),
+      ...(sharedPages ?? []).map((p) => p.id),
+    ]);
+    const fallbackTab = (): WorkspaceTab =>
+      visiblePages && visiblePages[0]
+        ? { id: generateId("tab"), type: "page", targetId: visiblePages[0].id }
+        : { id: generateId("tab"), type: "view", targetId: "home" };
 
     setEngineState((prev) => {
       let changed = false;
       const nextPanes = { ...prev.panes };
       for (const [paneId, pane] of Object.entries(nextPanes)) {
-        const remainingTabs = pane.tabs.filter((t) => !(t.type === "page" && trashedIds.has(t.targetId)));
+        const remainingTabs = pane.tabs.filter((t) => {
+          if (t.type !== "page") return true;
+          if (!t.targetId || t.targetId === "initial") return false;
+          if (hasLoadedPages && !validIds.has(t.targetId)) return false;
+          return true;
+        });
         if (remainingTabs.length !== pane.tabs.length) {
           changed = true;
-          const newActiveTabId = remainingTabs.some((t) => t.id === pane.activeTabId)
+          const nextTabs = remainingTabs.length > 0 ? remainingTabs : [fallbackTab()];
+          const newActiveTabId = nextTabs.some((t) => t.id === pane.activeTabId)
             ? pane.activeTabId
-            : remainingTabs[0]?.id || "";
+            : nextTabs[0]?.id || "";
           nextPanes[paneId] = {
             ...pane,
-            tabs: remainingTabs.length > 0 ? remainingTabs : [{ id: generateId("tab"), type: "view", targetId: "home" }],
-            activeTabId: newActiveTabId || Object.values(remainingTabs)[0]?.id || ""
+            tabs: nextTabs,
+            activeTabId: newActiveTabId,
           };
         }
       }
       return changed ? { ...prev, panes: nextPanes } : prev;
     });
-  }, [pages]);
+  }, [pages, sharedPages, visiblePages]);
 
   // Synchronize global activeId & appView when activePane changes
   const onNavigatePane = useCallback((type: "page" | "view", targetId: string) => {

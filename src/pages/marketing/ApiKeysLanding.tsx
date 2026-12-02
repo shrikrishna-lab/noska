@@ -29,28 +29,39 @@ const ENDPOINTS = [
   { m: 'POST', p: '/webhooks', s: 'webhooks:manage' },
 ];
 
+const API_BASE = "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1";
+
 const SNIPPETS = {
-  curl: `curl -X POST "$API/tasks" \\
+  curl: `curl -X POST "${API_BASE}/tasks" \\
   -H "Authorization: Bearer nsk_live_…" \\
   -H "Idempotency-Key: daily-standup-42" \\
   -H "Content-Type: application/json" \\
-  -d '{ "page_id": "…", "text": "Ship V5",
-        "priority": "high", "dueAt": "2026-09-01T09:00:00Z" }'`,
-  js: `import { Noska } from "@noska/sdk";
+  -d '{ "page_id": "…", "text": "Ship V6",
+        "priority": "high", "dueAt": "2026-12-01T09:00:00Z" }'`,
+  js: `const res = await fetch("${API_BASE}/tasks", {
+  method: "POST",
+  headers: {
+    "Authorization": \`Bearer \${process.env.NOSKA_API_KEY}\`,
+    "Idempotency-Key": "daily-standup-42",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    page_id: "<PAGE_ID>",
+    text: "Ship V6",
+    priority: "high",
+  }),
+});
+const data = await res.json();`,
+  py: `import os, requests
 
-const noska = new Noska({ apiKey: process.env.NOSKA_API_KEY, baseUrl: API });
-
-await noska.tasks.create(
-  { page_id, text: "Ship V5", priority: "high" },
-  "daily-standup-42",           // idempotency key
-);`,
-  py: `import requests
-
-r = requests.post(f"{API}/tasks",
-    headers={"Authorization": f"Bearer {KEY}",
-             "Idempotency-Key": "daily-standup-42"},
-    json={"page_id": PAGE_ID, "text": "Ship V5",
-          "priority": "high"})
+r = requests.post(
+    f"${API_BASE}/tasks",
+    headers={
+        "Authorization": f"Bearer {os.environ['NOSKA_API_KEY']}",
+        "Idempotency-Key": "daily-standup-42",
+    },
+    json={"page_id": "<PAGE_ID>", "text": "Ship V6", "priority": "high"},
+)
 print(r.status_code, r.json())`,
 };
 
@@ -135,7 +146,7 @@ export default function ApiKeysLanding() {
       {/* ═─ Stat band ─═ */}
       <section className="api-stats">
         <div className="api-wrap api-stat-row">
-          {[['60', 'req / min / key'], ['24 h', 'idempotency replay'], ['SHA-256', 'stored hashed'], ['100%', 'audit logged']].map(([v, k]) => (
+          {[['60', 'req / min / key'], ['24 h', 'idempotency replay'], ['SHA-256', 'stored hashed'], ['Writes', 'audit-logged']].map(([v, k]) => (
             <Reveal key={k} className="api-stat"><b>{v}</b><span>{k}</span></Reveal>
           ))}
         </div>

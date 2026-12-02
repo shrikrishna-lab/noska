@@ -29,7 +29,7 @@ function NotchyPreview({ prefs }: { prefs: NotchyPrefs }) {
   const bothActions = prefs.allowApprove || prefs.allowReject;
 
   return (
-    <div className="relative flex min-h-[188px] items-center justify-center overflow-hidden rounded-2xl border border-[#e8e4db] bg-[#faf8f3] px-4 dark:border-white/10 dark:bg-white/[0.02]">
+    <div className="relative flex min-h-[188px] items-center justify-center overflow-hidden rounded-2xl border border-[var(--border)] bg-[#faf8f3] px-4 dark:border-white/10 dark:bg-white/[0.02]">
       <div className="absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(0,0,0,0.05),transparent)] dark:bg-[radial-gradient(60%_60%_at_50%_0%,rgba(255,255,255,0.06),transparent)]" />
 
       <AnimatePresence>
@@ -153,11 +153,11 @@ function OptionRow<T extends string>({
             className={[
               "rounded-2xl border p-3 text-left transition",
               active
-                ? "border-[#1c1b18] bg-[#f6f3ec] dark:border-white/70 dark:bg-white/[0.08]"
-                : "border-[#e8e4db] bg-white hover:bg-[#faf8f3] dark:border-white/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]",
+                ? "border-[var(--text)] bg-[#f6f3ec] dark:border-white/70 dark:bg-white/[0.08]"
+                : "border-[var(--border)] bg-white hover:bg-[#faf8f3] dark:border-white/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]",
             ].join(" ")}
           >
-            <span className="block text-[12.5px] font-semibold text-[#1c1b18] dark:text-white">{opt.label}</span>
+            <span className="block text-[12.5px] font-semibold text-[var(--text)]">{opt.label}</span>
             <span className="mt-0.5 block text-[10.5px] leading-snug text-[#8a857c] dark:text-white/45">{opt.hint}</span>
           </button>
         );
@@ -193,17 +193,17 @@ function Toggle({
       ].join(" ")}
     >
       <span className="min-w-0">
-        <span className="block text-[13px] font-medium text-[#1c1b18] dark:text-white">{label}</span>
+        <span className="block text-[13px] font-medium text-[var(--text)]">{label}</span>
         {hint && <span className="mt-0.5 block text-[11px] text-[#8a857c] dark:text-white/45">{hint}</span>}
       </span>
       <span
         className={[
           "relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors duration-200",
-          checked ? "bg-[#1c1b18] dark:bg-white" : "bg-black/15 dark:bg-white/15",
+          checked ? "bg-[var(--text)] dark:bg-white" : "bg-black/15 dark:bg-white/15",
         ].join(" ")}
       >
         <motion.span
-          className="absolute top-[3px] h-5 w-5 rounded-full bg-white shadow-sm dark:bg-[#1c1b18]"
+          className="absolute top-[3px] h-5 w-5 rounded-full bg-white shadow-sm dark:bg-[var(--text)]"
           animate={{ left: checked ? 21 : 3 }}
           transition={{ type: "spring", stiffness: 500, damping: 34 }}
         />
@@ -213,9 +213,9 @@ function Toggle({
 }
 
 const section = "space-y-3";
-const heading = "text-[15px] font-semibold text-[#1c1b18] dark:text-white";
+const heading = "text-[15px] font-semibold text-[var(--text)]";
 const sub = "mt-0.5 text-[11.5px] text-[#8a857c] dark:text-white/50";
-const card = "rounded-2xl border border-[#e8e4db] bg-white p-1.5 dark:border-white/10 dark:bg-white/[0.02]";
+const card = "rounded-2xl border border-[var(--border)] bg-white p-1.5 dark:border-white/10 dark:bg-white/[0.02]";
 
 /**
  * Settings for the Notchy — the dockable approval handle on the frame.
@@ -235,8 +235,8 @@ export default function NotchySettings() {
   return (
     <div className="max-w-2xl space-y-7 pb-16 font-sans">
       <div className="pt-1">
-        <h1 className="text-[28px] font-normal tracking-tight font-serif text-[#1c1b18] dark:text-white">Notchy</h1>
-        <p className="mt-1 text-xs text-[#706c64] dark:text-white/60">
+        <h1 className="text-[28px] font-normal tracking-tight font-serif text-[var(--text)]">Notchy</h1>
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
           The approval handle docked to the edge of your workspace. Drag it to any corner or edge, hover
           to reveal it, click to review.
         </p>
@@ -257,7 +257,7 @@ export default function NotchySettings() {
           {NOTCHY_VISIBILITY_OPTIONS.map((opt) => (
             <div
               key={opt.value}
-              className="relative border-b border-[#e8e4db] last:border-0 dark:border-white/10"
+              className="relative border-b border-[var(--border)] last:border-0 dark:border-white/10"
             >
               <Toggle
                 label={opt.label}
@@ -266,7 +266,7 @@ export default function NotchySettings() {
                 onChange={() => update({ visibility: opt.value as NotchyVisibility })}
               />
               {opt.value === "always" && (
-                <span className="pointer-events-none absolute right-[74px] top-3 rounded-full bg-[#ede8df] px-2 py-0.5 text-[10px] font-semibold text-[#78716c] dark:bg-white/10 dark:text-white/70">
+                <span className="pointer-events-none absolute right-[74px] top-3 rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[#78716c] dark:bg-white/10 dark:text-white/70">
                   Recommended
                 </span>
               )}
@@ -275,10 +275,10 @@ export default function NotchySettings() {
         </div>
         <p className="px-1 text-[11.5px] leading-relaxed text-[#8a857c] dark:text-white/50">
           The bar only appears on a page that has an approval request —{" "}
-          <span className="font-medium text-[#706c64] dark:text-white/65">Always</span> shows it in any state,{" "}
-          <span className="font-medium text-[#706c64] dark:text-white/65">Only when needed</span> waits for a decision
+          <span className="font-medium text-[var(--text-secondary)] dark:text-white/65">Always</span> shows it in any state,{" "}
+          <span className="font-medium text-[var(--text-secondary)] dark:text-white/65">Only when needed</span> waits for a decision
           that is yours, and{" "}
-          <span className="font-medium text-[#706c64] dark:text-white/65">Permanent</span> keeps it on pages with no
+          <span className="font-medium text-[var(--text-secondary)] dark:text-white/65">Permanent</span> keeps it on pages with no
           approval at all.
         </p>
       </section>
@@ -360,19 +360,19 @@ export default function NotchySettings() {
                 className={[
                   "rounded-2xl border p-2.5 text-left transition",
                   active
-                    ? "border-[#1c1b18] bg-[#f6f3ec] dark:border-white/70 dark:bg-white/[0.08]"
-                    : "border-[#e8e4db] bg-white hover:bg-[#faf8f3] dark:border-white/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]",
+                    ? "border-[var(--text)] bg-[#f6f3ec] dark:border-white/70 dark:bg-white/[0.08]"
+                    : "border-[var(--border)] bg-white hover:bg-[#faf8f3] dark:border-white/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]",
                 ].join(" ")}
               >
                 <SurfaceSwatch value={opt.value} active={active} />
-                <span className="mt-2 block text-[12px] font-semibold text-[#1c1b18] dark:text-white">{opt.label}</span>
+                <span className="mt-2 block text-[12px] font-semibold text-[var(--text)]">{opt.label}</span>
               </button>
             );
           })}
         </div>
 
         <div className="pt-1">
-          <h3 className="text-[12.5px] font-semibold text-[#706c64] dark:text-white/70">Texture</h3>
+          <h3 className="text-[12.5px] font-semibold text-[var(--text-secondary)]">Texture</h3>
           <div className="mt-2">
             <OptionRow
               options={NOTCHY_TEXTURE_OPTIONS}
@@ -383,7 +383,7 @@ export default function NotchySettings() {
         </div>
 
         <div className="pt-1">
-          <h3 className="text-[12.5px] font-semibold text-[#706c64] dark:text-white/70">Shape</h3>
+          <h3 className="text-[12.5px] font-semibold text-[var(--text-secondary)]">Shape</h3>
           <div className="mt-2">
             <OptionRow
               options={NOTCHY_SHAPE_OPTIONS}
@@ -394,7 +394,7 @@ export default function NotchySettings() {
         </div>
 
         <div className="pt-1">
-          <h3 className="text-[12.5px] font-semibold text-[#706c64] dark:text-white/70">Glow while pending</h3>
+          <h3 className="text-[12.5px] font-semibold text-[var(--text-secondary)]">Glow while pending</h3>
           <div className="mt-2">
             <OptionRow
               options={NOTCHY_GLOW_OPTIONS}
@@ -444,8 +444,8 @@ export default function NotchySettings() {
                 className={[
                   "rounded-xl border px-2 py-2 text-[11px] font-medium capitalize transition",
                   active
-                    ? "border-[#1c1b18] bg-[#f6f3ec] text-[#1c1b18] dark:border-white/70 dark:bg-white/[0.08] dark:text-white"
-                    : "border-[#e8e4db] bg-white text-[#706c64] hover:bg-[#faf8f3] dark:border-white/10 dark:bg-white/[0.02] dark:text-white/55 dark:hover:bg-white/[0.05]",
+                    ? "border-[var(--text)] bg-[#f6f3ec] text-[var(--text)] dark:border-white/70 dark:bg-white/[0.08] dark:text-white"
+                    : "border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#faf8f3] dark:border-white/10 dark:bg-white/[0.02] dark:text-white/55 dark:hover:bg-white/[0.05]",
                 ].join(" ")}
               >
                 {s.replace("-", " ")}

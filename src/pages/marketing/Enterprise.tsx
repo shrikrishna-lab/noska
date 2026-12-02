@@ -72,7 +72,7 @@ export default function Enterprise() {
             <Building2 size={14} /> Noska Enterprise
           </span>
           <h1>Empower your team. Safeguard your data.</h1>
-          <p>The connected workspace built for organization-wide scale. Manage access, ensure data compliance, and centralize documentation across thousands of employees.</p>
+          <p>The connected workspace built for organization-wide scale — with security controls you can verify today and centralized documentation across your team.</p>
           <div className="hero-cta-group">
             <a href="#request-demo-form" className="btn btn-primary btn-lg">
               Request a demo <ArrowRight size={16} />
@@ -221,11 +221,11 @@ export default function Enterprise() {
             {activeSubTab === 'scale' && (
               <>
                 <h3>Built for one workspace, growing toward many.</h3>
-                <p>Today, Noska supports a single workspace per account with a full page tree, database views, and the Thought Graph to keep large knowledge bases navigable. Multi-workspace and team roles are next on the roadmap.</p>
+                <p>One workspace on Free; up to 25 on Team — with a full page tree, 9 database views, and the Thought Graph to keep large knowledge bases navigable.</p>
                 <ul className="bullet-checklist">
                   <li><CheckCircle size={16} className="check-icon" /> Deep page nesting, no practical depth limit</li>
                   <li><CheckCircle size={16} className="check-icon" /> Thought Graph for navigating large workspaces</li>
-                  <li><CheckCircle size={16} className="check-icon" /> Multi-workspace & team roles — on the roadmap</li>
+                  <li><CheckCircle size={16} className="check-icon" /> Multi-workspace shipped (up to 25 on Team); granular team roles on roadmap</li>
                 </ul>
               </>
             )}

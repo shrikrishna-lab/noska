@@ -102,10 +102,10 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
   ];
 
   return (
-    <div className="max-w-4xl space-y-6 pb-16 font-sans text-[#1c1b18] dark:text-white">
+    <div className="max-w-4xl space-y-6 pb-16 font-sans text-[var(--text)]">
       <div className="pt-1">
         <div className="mb-1.5 flex items-center gap-2">
-          <span className="flex items-center gap-1 rounded-full border border-[#1c1b18]/10 bg-[#1c1b18]/5 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#1c1b18] dark:border-white/10 dark:bg-white/10 dark:text-[#E3CFB3]">
+          <span className="flex items-center gap-1 rounded-full border border-[var(--text)]/10 bg-[var(--text)]/5 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--text)] dark:border-white/10 dark:bg-white/10 dark:text-[#E3CFB3]">
             <Sparkles className="h-2.5 w-2.5 text-[#b4915c] dark:text-[#E3CFB3]" />
             Billing & Hub
           </span>
@@ -116,7 +116,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
         </p>
       </div>
 
-      <div className="flex w-fit items-center gap-1 rounded-2xl border border-[#e4ded3] bg-[#ede8df] p-1 text-xs dark:border-white/5 dark:bg-white/10">
+      <div className="flex w-fit items-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-1 text-xs dark:border-white/5 dark:bg-white/10">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isActive = activeCategory === cat.id;
@@ -125,7 +125,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
               key={cat.id}
               type="button"
               onClick={() => setActiveCategory(cat.id)}
-              className={`relative z-10 flex cursor-pointer select-none items-center gap-1.5 rounded-xl px-4 py-1.5 font-bold transition-colors ${isActive ? "text-[#1c1b18] dark:text-white" : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"}`}
+              className={`relative z-10 flex cursor-pointer select-none items-center gap-1.5 rounded-xl px-4 py-1.5 font-bold transition-colors ${isActive ? "text-[var(--text)]" : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"}`}
             >
               {isActive && (
                 <motion.div layoutId="activeCategoryPill" transition={APPLE_SPRING} className="absolute inset-0 -z-10 rounded-xl bg-white shadow dark:bg-[#1a1c22]" />
@@ -154,7 +154,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
             className="space-y-4"
           >
             {/* Promo Code Input Box */}
-            <div className="rounded-2xl border border-[#e4ded3] bg-white p-6 shadow-xs dark:border-white/10 dark:bg-white/5">
+            <div className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-xs dark:border-white/10 dark:bg-white/5">
               <div className="flex items-center gap-2 mb-1.5">
                 <div className="h-7 w-7 rounded-lg bg-black/5 dark:bg-white/10 flex items-center justify-center text-neutral-800 dark:text-neutral-200">
                   <Tag size={14} className="stroke-[2.2]" />
@@ -242,7 +242,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
             className="space-y-6"
           >
             {/* Hero Referral Sharing Card */}
-            <div className="rounded-2xl border border-[#e4ded3] bg-white p-6 shadow-xs dark:border-white/10 dark:bg-white/5">
+            <div className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-xs dark:border-white/10 dark:bg-white/5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
@@ -341,7 +341,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
             </div>
 
             {/* Have an invite code? */}
-            <div className="rounded-2xl border border-[#e4ded3] bg-white p-5 dark:border-white/10 dark:bg-white/5">
+            <div className="rounded-2xl border border-[var(--border)] bg-white p-5 dark:border-white/10 dark:bg-white/5">
               <h4 className="text-sm font-bold text-neutral-900 dark:text-white">Have an invite code?</h4>
               <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                 {referral?.referred
@@ -376,7 +376,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
                 Your Referral Stats
               </h4>
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-[#e4ded3] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
+                <div className="rounded-2xl border border-[var(--border)] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Total Referred</span>
                     <Users size={14} className="text-neutral-400" />
@@ -387,7 +387,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
                   <div className="mt-0.5 text-[11px] text-neutral-400">Friends invited</div>
                 </div>
 
-                <div className="rounded-2xl border border-[#e4ded3] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
+                <div className="rounded-2xl border border-[var(--border)] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">XP Earned</span>
                     <Zap size={14} className="text-amber-500" />
@@ -398,7 +398,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
                   <div className="mt-0.5 text-[11px] text-neutral-400">Level {referral?.stats.level ?? 1}</div>
                 </div>
 
-                <div className="rounded-2xl border border-[#e4ded3] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
+                <div className="rounded-2xl border border-[var(--border)] bg-white p-4.5 dark:border-white/10 dark:bg-white/5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Reward Tier</span>
                     <Award size={14} className="text-emerald-500" />
@@ -426,7 +426,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
                     return (
                       <div
                         key={r.id}
-                        className={`rounded-2xl border p-4 dark:bg-white/5 ${unlocked ? "border-emerald-500/40 bg-emerald-50/50 dark:border-emerald-500/30" : "border-[#e4ded3] bg-white dark:border-white/10"}`}
+                        className={`rounded-2xl border p-4 dark:bg-white/5 ${unlocked ? "border-emerald-500/40 bg-emerald-50/50 dark:border-emerald-500/30" : "border-[var(--border)] bg-white dark:border-white/10"}`}
                       >
                         <div className="text-xs font-bold text-neutral-900 dark:text-white">{r.name}</div>
                         <div className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">

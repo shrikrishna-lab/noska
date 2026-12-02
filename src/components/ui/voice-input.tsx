@@ -147,7 +147,7 @@ const THEME_CLASSES: Record<PillTheme, { bg: string; border: string; glow: strin
 };
 
 const BAR_COLOR_CLASSES: Record<BarColor, string> = {
-  white: "bg-white",
+  white: "bg-[var(--surface-1)]",
   cyan: "bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.5)]",
   violet: "bg-purple-400 shadow-[0_0_6px_rgba(192,132,252,0.5)]",
   amber: "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.5)]",
@@ -158,7 +158,7 @@ const BAR_COLOR_CLASSES: Record<BarColor, string> = {
 };
 
 const SQUIRCLE_CLASSES: Record<SquircleStyle, string> = {
-  apple_glow: "bg-white hover:bg-white shadow-[0_0_10px_rgba(255,255,255,0.9),0_0_20px_rgba(255,255,255,0.4)]",
+  apple_glow: "bg-[var(--surface-1)] hover:bg-[var(--surface-1)] shadow-[0_0_10px_rgba(255,255,255,0.9),0_0_20px_rgba(255,255,255,0.4)]",
   ruby_studio: "bg-red-500 hover:bg-red-400 shadow-[0_0_10px_rgba(239,68,68,0.85)]",
   emerald_active: "bg-emerald-400 hover:bg-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.85)]",
   titanium_frosted: "bg-zinc-200 border border-white/60 shadow-[0_0_6px_rgba(255,255,255,0.4)]",
@@ -738,7 +738,7 @@ export function RealtimeEqualizer({
             }}
             className={cn(
               "rounded-full flex-shrink-0 transition-all",
-              BAR_COLOR_CLASSES[activeColor] || "bg-white"
+              BAR_COLOR_CLASSES[activeColor] || "bg-[var(--surface-1)]"
             )}
             style={{ width: "2px", height: "2px" }}
           />
@@ -756,7 +756,7 @@ export function RealtimeEqualizer({
             ref={(el) => {
               barsRef.current[i] = el;
             }}
-            className={cn("rounded-full flex-shrink-0 transition-all duration-100", BAR_COLOR_CLASSES[activeColor] || "bg-white")}
+            className={cn("rounded-full flex-shrink-0 transition-all duration-100", BAR_COLOR_CLASSES[activeColor] || "bg-[var(--surface-1)]")}
             style={{ width: "3px", height: "3px" }}
           />
         ))}
@@ -774,7 +774,7 @@ export function RealtimeEqualizer({
           }}
           className={cn(
             "rounded-full flex-shrink-0 transition-opacity duration-150",
-            BAR_COLOR_CLASSES[activeColor] || "bg-white",
+            BAR_COLOR_CLASSES[activeColor] || "bg-[var(--surface-1)]",
             activeStyle === "dense_24" ? "w-[1.2px]" : "w-[1.8px]"
           )}
           style={{ height: "2px" }}
@@ -2138,7 +2138,7 @@ export function VoiceInput({
                 >
                   <div className={cn(
                     "w-3.5 h-3.5 rounded-[3px] flex items-center justify-center transition-transform",
-                    squircleClass || "bg-white group-hover:bg-white/95 shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+                    squircleClass || "bg-[var(--surface-1)] group-hover:bg-white/95 shadow-[0_0_10px_rgba(255,255,255,0.95)]"
                   )}>
                     <span className="w-1.5 h-1.5 rounded-[0.5px] bg-black/90" />
                   </div>

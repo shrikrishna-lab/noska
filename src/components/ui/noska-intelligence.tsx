@@ -2873,7 +2873,7 @@ export function NoskaIntelligencePanel({
                                 className={cn(
                                   "size-8 rounded-full flex items-center justify-center font-bold text-xs transition-transform cursor-pointer shadow-xs",
                                   item.step <= activeGoalStep
-                                    ? "bg-white text-emerald-700 shadow-md scale-105"
+                                    ? "bg-[var(--surface-1)] text-emerald-700 shadow-md scale-105"
                                     : "bg-white/40 dark:bg-white/10 text-neutral-400"
                                 )}
                                 title={item.label}
@@ -3894,7 +3894,7 @@ export function NoskaIntelligencePanel({
                               "absolute top-[3px] size-4.5 rounded-full shadow-sm",
                               autoPilot[item.key]
                                 ? "bg-white dark:bg-neutral-900"
-                                : "bg-white"
+                                : "bg-[var(--surface-1)]"
                             )}
                           />
                         </button>

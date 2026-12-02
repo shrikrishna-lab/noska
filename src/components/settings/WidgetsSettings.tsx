@@ -175,7 +175,7 @@ function getWidgetVisual(widgetId: string, category: string): WidgetVisual {
       if (category === "ai") return { icon: Sparkles, iconClass: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/20" };
       if (category === "integrations") return { icon: Plug, iconClass: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20" };
       if (category === "system") return { icon: Wifi, iconClass: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20" };
-      return { icon: LayoutGrid, iconClass: "text-neutral-600 dark:text-neutral-400 bg-[#ede8df] dark:bg-white/10 border-[#e8e4db] dark:border-white/10" };
+      return { icon: LayoutGrid, iconClass: "text-neutral-600 dark:text-neutral-400 bg-[var(--surface-2)] dark:bg-white/10 border-[var(--border)]" };
   }
 }
 
@@ -324,19 +324,19 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
   }, [allDefinitions, activeCategory, searchQuery]);
 
   return (
-    <div className="w-full space-y-7 pb-16 font-sans select-none text-[#1c1b18] dark:text-white">
+    <div className="w-full space-y-7 pb-16 font-sans select-none text-[var(--text)]">
       {/* ── Title Header matching Noska Settings Standard ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-[28px] font-normal tracking-tight font-serif text-[#1c1b18] dark:text-white">
+            <h1 className="text-[28px] font-normal tracking-tight font-serif text-[var(--text)]">
               Widgets & Home Screen
             </h1>
-            <span className="rounded-full bg-[#ede8df] dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#78716c] dark:text-white/70 border border-[#e3ded4] dark:border-white/10">
+            <span className="rounded-full bg-[var(--surface-2)] dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#78716c] dark:text-white/70 border border-[#e3ded4] dark:border-white/10">
               Noska Dynamic Hub
             </span>
           </div>
-          <p className="text-xs text-[#706c64] dark:text-white/60 mt-1">
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
             Customize, reorder and preview live interactive widgets across Desktop, Mobile StandBy, and Floating Mini-Bar.
           </p>
         </div>
@@ -345,7 +345,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => handleApplyPreset(BEST_MATCH_PRESETS[3])}
-              className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] hover:bg-[#ede8df] dark:hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-[#1c1b18] dark:text-white transition cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] dark:hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-[var(--text)] transition cursor-pointer shadow-xs"
             >
               <RotateCcw size={13} />
               <span>Reset Defaults</span>
@@ -358,7 +358,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
         <div
           role="tablist"
           aria-label="Widget Surface"
-          className="inline-flex items-center gap-1 rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] p-1"
+          className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-1"
         >
           <button
             type="button"
@@ -367,8 +367,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
             onClick={() => setActiveSurfaceTab("dashboard")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               activeSurfaceTab === "dashboard"
-                ? "bg-white dark:bg-white/15 text-[#1c1b18] dark:text-white shadow-xs"
-                : "text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white"
+                ? "bg-[var(--surface-1)] dark:bg-white/15 text-[var(--text)] shadow-xs"
+                : "text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-white"
             }`}
           >
             <LayoutGrid size={13} />
@@ -381,8 +381,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
             onClick={() => setActiveSurfaceTab("spaces")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               activeSurfaceTab === "spaces"
-                ? "bg-white dark:bg-white/15 text-[#1c1b18] dark:text-white shadow-xs"
-                : "text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white"
+                ? "bg-[var(--surface-1)] dark:bg-white/15 text-[var(--text)] shadow-xs"
+                : "text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-white"
             }`}
           >
             <Monitor size={13} />
@@ -394,7 +394,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
       {activeSurfaceTab === "spaces" && spacesEnabled ? (
         <React.Suspense
           fallback={
-            <div className="py-12 text-center text-xs text-[#706c64] dark:text-white/60">
+            <div className="py-12 text-center text-xs text-[var(--text-secondary)]">
               Loading Noska Spaces...
             </div>
           }
@@ -407,11 +407,11 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
       {/* ── Curated Best Match Presets ── */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#1c1b18] dark:text-white">
-            <Sparkles size={14} className="text-[#8c887f] dark:text-neutral-400" />
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text)]">
+            <Sparkles size={14} className="text-[var(--text-muted)] dark:text-neutral-400" />
             <span>Curated Best Match Presets</span>
           </div>
-          <span className="text-[11px] text-[#8c887f] dark:text-white/50">1-click instant workspace optimization</span>
+          <span className="text-[11px] text-[var(--text-muted)]">1-click instant workspace optimization</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -421,26 +421,26 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
               <motion.div
                 key={preset.id}
                 whileHover={{ y: -2 }}
-                className="flex flex-col justify-between p-4 rounded-2xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] shadow-xs"
+                className="flex flex-col justify-between p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] shadow-xs"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className={`flex size-8 items-center justify-center rounded-xl border shadow-2xs ${preset.iconColor}`}>
                       <Icon size={16} />
                     </span>
-                    <span className="text-[10px] font-semibold text-[#8c887f] dark:text-white/60 bg-[#ede8df] dark:bg-white/10 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--surface-2)] dark:bg-white/10 px-2.5 py-0.5 rounded-full">
                       {preset.widgets.length} Widgets
                     </span>
                   </div>
                   <div>
-                    <h3 className="text-xs font-bold text-[#1c1b18] dark:text-white">{preset.name}</h3>
-                    <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">{preset.badge}</p>
+                    <h3 className="text-xs font-bold text-[var(--text)]">{preset.name}</h3>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{preset.badge}</p>
                   </div>
                 </div>
 
                 <button
                   onClick={() => handleApplyPreset(preset)}
-                  className="mt-3.5 flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#1c1b18] hover:bg-black text-white dark:bg-white dark:text-[#1c1b18] dark:hover:bg-neutral-200 py-1.5 text-[11px] font-semibold transition active:scale-95 cursor-pointer shadow-xs"
+                  className="mt-3.5 flex items-center justify-center gap-1.5 w-full rounded-xl bg-[var(--text)] hover:bg-black text-white dark:bg-[var(--surface-1)] dark:text-[var(--text)] dark:hover:bg-neutral-200 py-1.5 text-[11px] font-semibold transition active:scale-95 cursor-pointer shadow-xs"
                 >
                   <span>Apply Preset</span>
                   <ArrowRight size={12} />
@@ -455,17 +455,17 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
       <div className="grid grid-cols-1 lg:grid-cols-[400px_1fr] xl:grid-cols-[440px_1fr] gap-6 items-start">
         {/* Left Column: Interactive Live Preview Stage */}
         <div className="space-y-4 lg:sticky lg:top-4 z-10">
-          <div className="p-5 rounded-2xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] shadow-xs space-y-4">
+          <div className="p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] shadow-xs space-y-4">
             {/* Device & Size Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e8e4db] dark:border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
               {/* Device Tabs */}
-              <div className="flex items-center gap-0.5 p-0.5 bg-[#ede8df] dark:bg-white/10 rounded-xl border border-[#e8e4db] dark:border-white/10">
+              <div className="flex items-center gap-0.5 p-0.5 bg-[var(--surface-2)] dark:bg-white/10 rounded-xl border border-[var(--border)]">
                 <button
                   onClick={() => setDeviceSurface("desktop")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                     deviceSurface === "desktop"
-                      ? "bg-white dark:bg-[#20242e] text-[#1c1b18] dark:text-white shadow-xs font-bold"
-                      : "text-[#706c64] dark:text-neutral-400 hover:text-[#1c1b18] dark:hover:text-white cursor-pointer"
+                      ? "bg-[var(--surface-1)] dark:bg-[#20242e] text-[var(--text)] shadow-xs font-bold"
+                      : "text-[var(--text-secondary)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white cursor-pointer"
                   }`}
                 >
                   <Monitor size={13} />
@@ -475,8 +475,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                   onClick={() => setDeviceSurface("mobile")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                     deviceSurface === "mobile"
-                      ? "bg-white dark:bg-[#20242e] text-[#1c1b18] dark:text-white shadow-xs font-bold"
-                      : "text-[#706c64] dark:text-neutral-400 hover:text-[#1c1b18] dark:hover:text-white cursor-pointer"
+                      ? "bg-[var(--surface-1)] dark:bg-[#20242e] text-[var(--text)] shadow-xs font-bold"
+                      : "text-[var(--text-secondary)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white cursor-pointer"
                   }`}
                 >
                   <Smartphone size={13} />
@@ -486,7 +486,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
 
               {/* Supported Size Tabs (S, M, L) */}
               {selectedDef && (
-                <div className="flex items-center gap-0.5 p-0.5 bg-[#ede8df] dark:bg-white/10 rounded-xl border border-[#e8e4db] dark:border-white/10">
+                <div className="flex items-center gap-0.5 p-0.5 bg-[var(--surface-2)] dark:bg-white/10 rounded-xl border border-[var(--border)]">
                   {(["small", "medium", "large"] as WidgetSize[]).map((sz) => {
                     const supported = selectedDef.supportedSizes.includes(sz);
                     const label = sz === "small" ? "S" : sz === "medium" ? "M" : "L";
@@ -498,9 +498,9 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                         title={sz === "small" ? "Small (1x1)" : sz === "medium" ? "Medium (2x1)" : "Large (2x2)"}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                           previewSize === sz
-                            ? "bg-[#1c1b18] dark:bg-white text-white dark:text-[#1c1b18] shadow-xs"
+                            ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
                             : supported
-                            ? "text-[#706c64] dark:text-neutral-400 hover:text-[#1c1b18] dark:hover:text-white"
+                            ? "text-[var(--text-secondary)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white"
                             : "text-neutral-300 dark:text-neutral-700 cursor-not-allowed opacity-40"
                         }`}
                       >
@@ -513,7 +513,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
             </div>
 
             {/* Live Interactive Preview Stage */}
-            <div className="relative flex flex-col items-center justify-center p-6 rounded-2xl bg-white dark:bg-[#0c0e14] border border-[#e8e4db] dark:border-white/10 min-h-[300px] overflow-hidden shadow-inner">
+            <div className="relative flex flex-col items-center justify-center p-6 rounded-2xl bg-[var(--surface-1)] dark:bg-[#0c0e14] border border-[var(--border)] min-h-[300px] overflow-hidden shadow-inner">
               {/* Soft Ambient Backdrop Light */}
               <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 size-48 rounded-full bg-amber-500/10 dark:bg-indigo-500/15 blur-3xl" />
 
@@ -563,7 +563,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                   </NotificationProvider>
                 </WidgetEngineProvider>
               ) : (
-                <div className="text-xs text-[#706c64] dark:text-white/60">Select a widget to preview</div>
+                <div className="text-xs text-[var(--text-secondary)]">Select a widget to preview</div>
               )}
             </div>
 
@@ -572,14 +572,14 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
               <div className="space-y-3 pt-1">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold text-[#1c1b18] dark:text-white">{selectedDef.name}</h2>
+                    <h2 className="text-sm font-bold text-[var(--text)]">{selectedDef.name}</h2>
                     {BEST_MATCH_IDS.has(selectedDef.id) && (
                       <span className="flex items-center gap-1 text-[9.5px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
                         <Flame size={10} fill="currentColor" /> Best Match
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#706c64] dark:text-white/60 mt-1 leading-relaxed">{selectedDef.description}</p>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">{selectedDef.description}</p>
                 </div>
 
                 <div className="pt-1">
@@ -588,7 +588,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                     className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold transition active:scale-98 cursor-pointer shadow-xs ${
                       activeWidgetIds.has(selectedDef.id)
                         ? "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100"
-                        : "bg-[#1c1b18] hover:bg-black text-white dark:bg-white dark:text-[#1c1b18] dark:hover:bg-neutral-200"
+                        : "bg-[var(--text)] hover:bg-black text-white dark:bg-[var(--surface-1)] dark:text-[var(--text)] dark:hover:bg-neutral-200"
                     }`}
                   >
                     {activeWidgetIds.has(selectedDef.id) ? (
@@ -612,8 +612,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
         {/* Right Column: Full Widget Catalog */}
         <div className="space-y-4 min-w-0">
           {/* Sticky Filter Bar & Search */}
-          <div className="sticky top-0 z-20 space-y-3 bg-white/95 dark:bg-[#151820]/95 backdrop-blur-xl pb-2 pt-1 border-b border-[#e8e4db] dark:border-white/10">
-            <div className="flex items-center gap-1 p-0.5 bg-[#ede8df] dark:bg-white/10 rounded-xl border border-[#e8e4db] dark:border-white/10 overflow-x-auto scrollbar-none">
+          <div className="sticky top-0 z-20 space-y-3 bg-white/95 dark:bg-[#151820]/95 backdrop-blur-xl pb-2 pt-1 border-b border-[var(--border)]">
+            <div className="flex items-center gap-1 p-0.5 bg-[var(--surface-2)] dark:bg-white/10 rounded-xl border border-[var(--border)] overflow-x-auto scrollbar-none">
               {[
                 { id: "best-match", label: "🔥 Best Matches" },
                 { id: "all", label: "All Widgets" },
@@ -628,8 +628,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                   onClick={() => setActiveCategory(cat.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     activeCategory === cat.id
-                      ? "bg-white dark:bg-[#20242e] text-[#1c1b18] dark:text-white shadow-xs font-bold"
-                      : "text-[#706c64] dark:text-neutral-400 hover:text-[#1c1b18] dark:hover:text-white"
+                      ? "bg-[var(--surface-1)] dark:bg-[#20242e] text-[var(--text)] shadow-xs font-bold"
+                      : "text-[var(--text-secondary)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white"
                   }`}
                 >
                   {cat.label}
@@ -642,7 +642,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search widgets by title, feature, or category..."
-                className="w-full rounded-xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-white/5 px-3.5 py-2 text-xs font-medium text-[#1c1b18] dark:text-white placeholder:text-[#a09c94] outline-none focus:border-[#1c1b18] dark:focus:border-white/30 transition shadow-2xs"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] dark:bg-white/5 px-3.5 py-2 text-xs font-medium text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)] dark:focus:border-white/30 transition shadow-2xs"
               />
             </div>
           </div>
@@ -669,8 +669,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                     onClick={() => setSelectedWidgetId(def.id)}
                     className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 p-4 rounded-2xl border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-[#f4efe4] dark:bg-white/10 border-[#1c1b18]/40 dark:border-white/40 shadow-sm"
-                        : "bg-[#f8f6f0] dark:bg-[#181b24] border-[#e8e4db] dark:border-white/10 hover:border-[#d4cebf] dark:hover:border-white/20 hover:shadow-xs"
+                        ? "bg-[#f4efe4] dark:bg-white/10 border-[var(--text)]/40 dark:border-white/40 shadow-sm"
+                        : "bg-[var(--surface-1)] border-[var(--border)] hover:border-[#d4cebf] dark:hover:border-white/20 hover:shadow-xs"
                     }`}
                   >
                     <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
@@ -680,7 +680,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-[#1c1b18] dark:text-white">
+                          <span className="text-sm font-bold text-[var(--text)]">
                             {def.name}
                           </span>
                           {isBestMatch && (
@@ -688,11 +688,11 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                               <Flame size={10} fill="currentColor" /> Match
                             </span>
                           )}
-                          <span className="text-[10px] font-semibold text-[#8c887f] uppercase tracking-wider bg-[#ede8df] dark:bg-white/10 px-2 py-0.5 rounded-md shrink-0">
+                          <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider bg-[var(--surface-2)] dark:bg-white/10 px-2 py-0.5 rounded-md shrink-0">
                             {def.category}
                           </span>
                         </div>
-                        <p className="text-xs text-[#706c64] dark:text-white/60 leading-relaxed">
+                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                           {def.description}
                         </p>
                       </div>
@@ -706,8 +706,8 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                         }}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
                           isSelected
-                            ? "bg-[#1c1b18] text-white dark:bg-white dark:text-[#1c1b18] border-transparent shadow-xs"
-                            : "border-[#e8e4db] dark:border-white/10 text-[#706c64] dark:text-white/70 hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#ede8df] dark:hover:bg-white/10"
+                            ? "bg-[var(--text)] text-[var(--bg)] dark:bg-[var(--surface-1)] dark:text-[var(--text)] border-transparent shadow-xs"
+                            : "border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)] dark:hover:text-white hover:bg-[var(--surface-2)] dark:hover:bg-white/10"
                         }`}
                       >
                         <Eye size={13} />
@@ -722,7 +722,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer active:scale-95 ${
                           isActive
                             ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
-                            : "bg-[#1c1b18] hover:bg-black text-white dark:bg-white dark:text-[#1c1b18] dark:hover:bg-neutral-200"
+                            : "bg-[var(--text)] hover:bg-black text-white dark:bg-[var(--surface-1)] dark:text-[var(--text)] dark:hover:bg-neutral-200"
                         }`}
                       >
                         {isActive ? (
@@ -747,17 +747,17 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
       </div>
 
       {/* ── Surface Controls & Behavior Preferences matching Noska Settings Cards ── */}
-      <div className="rounded-2xl border border-[#e8e4db] dark:border-white/10 bg-[#f8f6f0] dark:bg-[#181b24] p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2">
-          <SlidersHorizontal size={16} className="text-[#706c64] dark:text-neutral-400" />
-          <h2 className="text-sm font-bold text-[#1c1b18] dark:text-white">Widget Surface Behavior & Preferences</h2>
+          <SlidersHorizontal size={16} className="text-[var(--text-secondary)] dark:text-neutral-400" />
+          <h2 className="text-sm font-bold text-[var(--text)]">Widget Surface Behavior & Preferences</h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-[#151820] border border-[#e8e4db] dark:border-white/10 shadow-2xs">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-[var(--surface-1)] dark:bg-[#151820] border border-[var(--border)] shadow-2xs">
             <div>
-              <p className="text-xs font-bold text-[#1c1b18] dark:text-white">Mobile StandBy & Quick Lock Screen</p>
-              <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">Sync streak flame and liquid focus timer with mobile devices.</p>
+              <p className="text-xs font-bold text-[var(--text)]">Mobile StandBy & Quick Lock Screen</p>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">Sync streak flame and liquid focus timer with mobile devices.</p>
             </div>
             <button
               onClick={() => {
@@ -766,16 +766,16 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                 localStorage.setItem("noska_widgets_mobile_standby", JSON.stringify(val));
                 onToast?.(val ? "Mobile StandBy enabled" : "Mobile StandBy disabled");
               }}
-              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${mobileStandByEnabled ? "bg-emerald-500" : "bg-[#ede8df] dark:bg-neutral-700"}`}
+              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${mobileStandByEnabled ? "bg-emerald-500" : "bg-[var(--surface-2)] dark:bg-neutral-700"}`}
             >
-              <div className={`size-4 rounded-full bg-white transition-transform ${mobileStandByEnabled ? "translate-x-4" : "translate-x-0"}`} />
+              <div className={`size-4 rounded-full bg-[var(--surface-1)] transition-transform ${mobileStandByEnabled ? "translate-x-4" : "translate-x-0"}`} />
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-[#151820] border border-[#e8e4db] dark:border-white/10 shadow-2xs">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-[var(--surface-1)] dark:bg-[#151820] border border-[var(--border)] shadow-2xs">
             <div>
-              <p className="text-xs font-bold text-[#1c1b18] dark:text-white">Floating Mini-Bar (PiP Mode)</p>
-              <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">Keep active focus timer and sticky notes floating above docs.</p>
+              <p className="text-xs font-bold text-[var(--text)]">Floating Mini-Bar (PiP Mode)</p>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">Keep active focus timer and sticky notes floating above docs.</p>
             </div>
             <button
               onClick={() => {
@@ -784,35 +784,35 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                 localStorage.setItem("noska_widgets_pip_minibar", JSON.stringify(val));
                 onToast?.(val ? "Floating Mini-bar enabled" : "Floating Mini-bar disabled");
               }}
-              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${pipMiniBarEnabled ? "bg-emerald-500" : "bg-[#ede8df] dark:bg-neutral-700"}`}
+              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${pipMiniBarEnabled ? "bg-emerald-500" : "bg-[var(--surface-2)] dark:bg-neutral-700"}`}
             >
-              <div className={`size-4 rounded-full bg-white transition-transform ${pipMiniBarEnabled ? "translate-x-4" : "translate-x-0"}`} />
+              <div className={`size-4 rounded-full bg-[var(--surface-1)] transition-transform ${pipMiniBarEnabled ? "translate-x-4" : "translate-x-0"}`} />
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-[#151820] border border-[#e8e4db] dark:border-white/10 shadow-2xs">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-[var(--surface-1)] dark:bg-[#151820] border border-[var(--border)] shadow-2xs">
             <div>
-              <p className="text-xs font-bold text-[#1c1b18] dark:text-white">Ambient Soundscape Auto-Fade</p>
-              <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">Smoothly fade rain and forest sounds when focus sprints complete.</p>
+              <p className="text-xs font-bold text-[var(--text)]">Ambient Soundscape Auto-Fade</p>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">Smoothly fade rain and forest sounds when focus sprints complete.</p>
             </div>
             <button
               onClick={() => setSoundAutoFade(!soundAutoFade)}
-              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${soundAutoFade ? "bg-emerald-500" : "bg-[#ede8df] dark:bg-neutral-700"}`}
+              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${soundAutoFade ? "bg-emerald-500" : "bg-[var(--surface-2)] dark:bg-neutral-700"}`}
             >
-              <div className={`size-4 rounded-full bg-white transition-transform ${soundAutoFade ? "translate-x-4" : "translate-x-0"}`} />
+              <div className={`size-4 rounded-full bg-[var(--surface-1)] transition-transform ${soundAutoFade ? "translate-x-4" : "translate-x-0"}`} />
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-[#151820] border border-[#e8e4db] dark:border-white/10 shadow-2xs">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-[var(--surface-1)] dark:bg-[#151820] border border-[var(--border)] shadow-2xs">
             <div>
-              <p className="text-xs font-bold text-[#1c1b18] dark:text-white">Celebration Particles & Confetti</p>
-              <p className="text-[11px] text-[#706c64] dark:text-white/60 mt-0.5">Burst celebratory confetti upon streak milestones and 100% daily tasks.</p>
+              <p className="text-xs font-bold text-[var(--text)]">Celebration Particles & Confetti</p>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">Burst celebratory confetti upon streak milestones and 100% daily tasks.</p>
             </div>
             <button
               onClick={() => setCelebrationConfetti(!celebrationConfetti)}
-              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${celebrationConfetti ? "bg-emerald-500" : "bg-[#ede8df] dark:bg-neutral-700"}`}
+              className={`w-10 h-6 rounded-full p-1 transition cursor-pointer ${celebrationConfetti ? "bg-emerald-500" : "bg-[var(--surface-2)] dark:bg-neutral-700"}`}
             >
-              <div className={`size-4 rounded-full bg-white transition-transform ${celebrationConfetti ? "translate-x-4" : "translate-x-0"}`} />
+              <div className={`size-4 rounded-full bg-[var(--surface-1)] transition-transform ${celebrationConfetti ? "translate-x-4" : "translate-x-0"}`} />
             </button>
           </div>
         </div>

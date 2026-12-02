@@ -6,7 +6,7 @@ const FAQS = [
   { q: 'What is Noska?', a: 'Noska is an AI-powered collaborative workspace that combines documents, wikis, projects, databases, notes, and team collaboration into one place — with AI woven through every part of it.' },
   { q: 'How is it different from Notion?', a: 'Noska is built AI-first: writing assistance, AI search, and automation are core to the editor rather than bolted on. It also ships with native MCP integrations for connecting external tools and context.' },
   { q: 'Does it support AI?', a: 'Yes. An AI assistant is built into every page — drafting, expanding, summarizing, and answering questions across your entire workspace.' },
-  { q: 'Can I import my notes?', a: 'Yes. You\'ll be able to import from Notion, Markdown files, and plain text when Noska launches, so switching over doesn\'t mean starting from zero.' },
+  { q: 'Can I import my notes?', a: 'Yes. You can import from Notion, Markdown files, and plain text right away, so switching over doesn\'t mean starting from zero.' },
   { q: 'Can I collaborate with my team?', a: 'Yes. Real-time editing, presence, and comments are built in from day one — pages are meant to be worked on together, not just written alone.' },
   { q: 'Does Noska support databases?', a: 'Yes. Structured databases with multiple views — table, board, calendar, and more — all reading from the same underlying rows.' },
   { q: 'What are MCP integrations?', a: 'MCP (Model Context Protocol) lets you connect external developer tools and data sources directly into Noska AI, so it can reason with context beyond just what\'s written on the page.' },

@@ -1,5 +1,5 @@
 /* ============================================================================
- * Noska MCP 2.0 (v7) — Widgets, Schedules, and Agent Status/Configuration.
+ * Noska MCP v7 — Widgets, Schedules, and Agent Status/Configuration.
  *
  * All tools enforce explicit user/owner scoping (user_id / owner_id = key.user_id),
  * read_only + scope checks via _shared/mcp/policy.ts, and audit logging.
@@ -36,7 +36,7 @@ function sanitizeCustomConfig(raw: unknown): Record<string, unknown> {
   return clean;
 }
 
-/* ══════════════ WIDGETS (MCP 2.0) ══════════════ */
+/* ══════════════ WIDGETS (v7) ══════════════ */
 const widgetTools: ToolDef[] = [
   {
     name: "list-widget-catalog",
@@ -318,7 +318,7 @@ const widgetTools: ToolDef[] = [
   },
 ];
 
-/* ══════════════ SCHEDULES (MCP 2.0) ══════════════ */
+/* ══════════════ SCHEDULES (v7) ══════════════ */
 const scheduleTools: ToolDef[] = [
   {
     name: "list-schedules",
@@ -470,7 +470,7 @@ const scheduleTools: ToolDef[] = [
   },
 ];
 
-/* ══════════════ AGENTS EXTRAS (MCP 2.0) ══════════════ */
+/* ══════════════ AGENTS EXTRAS (v7) ══════════════ */
 const agentExtraTools: ToolDef[] = [
   {
     name: "get-agent-status",

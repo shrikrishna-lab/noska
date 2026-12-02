@@ -70,31 +70,39 @@ const GH_RELEASES_LIST_API =
 
 export const DEFAULT_CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    id: 'release-mcp-v6-0-0',
+    title: 'Noska MCP v6.0.0: Public Endpoint (mcp.noska.me) & MCP 2.0 (2026-07-28) Dual-Era Support',
+    tag: 'Major Release',
+    version: 'v6.0.0',
+    published_at: '2026-12-02T00:00:00Z',
+    created_at: '2026-12-02T00:00:00Z',
+    description: `### Branded Public MCP Endpoint & SDK v2 Migration
+- **Canonical Endpoint**: Noska MCP now lives at \`https://mcp.noska.me/mcp\` (with the legacy Supabase Functions URL preserved for backward compatibility).
+- **MCP 2.0 (2026-07-28) + Legacy Dual-Era**: Migrated the transport and protocol layer onto \`@modelcontextprotocol/server@2.4.0\`, supporting stateless \`2026-07-28\` (\`server/discover\`, \`subscriptions/listen\`, \`_meta\` envelopes, \`ttlMs\`/\`cacheScope\`) alongside \`2025-11-25\` through \`2024-11-05\` clients.
+- **Zero-Regression Security & Tools**: Preserved all 107 tools, GREEN/YELLOW/RED risk gates, per-key scope visibility, hourly execution budgets, \`confirm: true\` destructive checks, and post-mutation verification.`,
+  },
+  {
     id: 'release-v1-2-1',
-    title: 'Spatial Canvas 2.0: AI Spatial Synthesis, Smart Connectors, 2D Kanban Dual-View & Interactive Presentation Mode',
+    title: 'Spatial Canvas 2.0: Smart Connectors, 2D Kanban Dual-View & Interactive Presentation Mode',
     tag: 'Major Release',
     version: 'v1.2.1',
-    published_at: '2026-09-12T00:00:00Z',
-    created_at: '2026-09-12T00:00:00Z',
+    published_at: '2026-09-14T00:00:00Z',
+    created_at: '2026-09-14T00:00:00Z',
     description: `### Infinite Spatial Canvas & Whiteboards Suite
-- **AI Spatial Synthesis & Auto-Clustering**: Natural language prompt-driven card generation, 1-click thematic card clustering, and visual executive summaries across any canvas region.
 - **Dynamic Magnetic Connectors**: Smooth curved (Bezier), orthogonal, and straight smart connectors with magnetic snap ports, directional arrows, and relationship labels.
 - **Interactive Presentation Mode**: Turn canvas nodes and sections into a smooth step-by-step presentation deck with fluid camera panning, zooming, and full-screen presenter controls.
 - **2D Canvas Kanban Dual View Switcher**: Effortlessly switch between non-linear 2D spatial arrangement and structured Kanban columns by category or status.
-- **Multiplayer Real-time Collaboration**: Live multiplayer cursors, presence tags, simultaneous card dragging, and instant cross-client synchronization.`,
+- **Multiplayer Presence & Sync**: Live room presence indicators and ~1s cross-client workspace synchronization.`,
   },
   {
     id: 'release-v1-2-0',
-    title: 'Dynamic Island Fluid Voice, Visual Settings Studio & Developer API Keys Suite',
+    title: 'Voice Settings Studio & Developer API Keys Suite',
     tag: 'Major Release',
     version: 'v1.2.0',
     published_at: '2026-09-01T00:00:00Z',
     created_at: '2026-09-01T00:00:00Z',
-    description: `### Dynamic Island Voice Capsule
-- **Fluid Droplet Spring Physics**: Engineered viscous liquid spring curves with organic droplet morphing and blur dissipation.
-- **3-Piece Droplet Detachment**: Language selector, Center Recording Capsule, and AI Agent button glide apart smoothly.
-### Voice & Dictation Customization Studio
-- **Live Interactive Sandbox**: Real-time microphone testing sandbox that previews selected capsule styles live.
+    description: `### Voice & Dictation Customization Studio
+- **Live Interactive Sandbox**: Real-time microphone testing sandbox that previews selected voice settings live.
 ### Developer Section & API Key Management
 - **1-Click Permission Scope Presets**: Quick preset pill bar (Full Access, Read-Only, Agents & Tasks, Pages & DB) with one-time secret key reveal.`,
   },

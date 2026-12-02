@@ -75,7 +75,6 @@ export default function Footer() {
   const currentLanguageOption = supportedLanguages.find((l) => l.code === language) || supportedLanguages[0];
 
   const fallbackSocialLinks = [
-    { platform: 'x', url: 'https://x.com/noska_app', label: 'X (Twitter)', active: true },
     { platform: 'github', url: 'https://github.com/shrikrishna-lab/noska', label: 'GitHub', active: true },
     { platform: 'discord', url: 'https://discord.gg/noska', label: 'Discord', active: true },
     { platform: 'linkedin', url: 'https://linkedin.com/company/noska', label: 'LinkedIn', active: true },
@@ -176,17 +175,17 @@ export default function Footer() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 6, scale: 0.97 }}
                         transition={{ duration: 0.16 }}
-                        className="absolute bottom-full left-0 mb-2 z-[90] w-64 rounded-2xl border border-[#e8e4db] bg-[#faf9f6] p-2 shadow-[0_20px_48px_rgba(28,27,24,0.18)] backdrop-blur-xl text-[#1c1b18]"
+                        className="absolute bottom-full left-0 mb-2 z-[90] w-64 rounded-2xl border border-[var(--border)] bg-[#faf9f6] p-2 shadow-[0_20px_48px_rgba(28,27,24,0.18)] backdrop-blur-xl text-[var(--text)]"
                       >
-                        <div className="flex items-center gap-1.5 rounded-xl border border-[#e8e4db] bg-white px-2.5 py-1.5 mb-1.5">
-                          <Search size={12} className="text-[#8c887f] shrink-0" />
+                        <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-2.5 py-1.5 mb-1.5">
+                          <Search size={12} className="text-[var(--text-muted)] shrink-0" />
                           <input
                             type="text"
                             value={langQuery}
                             onChange={(e) => setLangQuery(e.target.value)}
                             placeholder="Search language..."
                             autoFocus
-                            className="w-full bg-transparent text-xs text-[#1c1b18] placeholder:text-[#8c887f] outline-none"
+                            className="w-full bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none"
                           />
                         </div>
                         <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
@@ -203,17 +202,17 @@ export default function Footer() {
                                 }}
                                 className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
                                   selected
-                                    ? 'bg-[#E3CFB3]/55 font-semibold text-[#1c1b18]'
-                                    : 'text-[#1c1b18]/80 hover:bg-[#ede8df]'
+                                    ? 'bg-[#E3CFB3]/55 font-semibold text-[var(--text)]'
+                                    : 'text-[var(--text)]/80 hover:bg-[var(--surface-2)]'
                                 }`}
                               >
                                 <div className="min-w-0 truncate">
                                   <span>{lang.nativeLabel}</span>
                                   {lang.nativeLabel !== lang.label && (
-                                    <span className="ml-1.5 text-[11px] text-[#706c64]">({lang.label})</span>
+                                    <span className="ml-1.5 text-[11px] text-[var(--text-secondary)]">({lang.label})</span>
                                   )}
                                 </div>
-                                {selected && <Check size={12} className="shrink-0 text-[#1c1b18]" />}
+                                {selected && <Check size={12} className="shrink-0 text-[var(--text)]" />}
                               </button>
                             );
                           })}

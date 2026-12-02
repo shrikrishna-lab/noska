@@ -190,8 +190,16 @@ jobs:
           # Resolve the staging release by ID: the `releases/tags/{tag}`
           # endpoint 404s for DRAFT releases, and `gh release download <tag>`
           # uses it (current gh). The staging release is a draft by design.
-          RELEASE_ID=$(gh api "repos/shrikrishna-lab/noska/releases?per_page=100" \
-            --jq '[.[] | select(.tag_name=="'"$TAG"'")] | sort_by(.assets | length) | reverse | .[0].id // empty')
+          RELEASE_ID=""
+          for attempt in 1 2 3 4 5 6; do
+            RELEASE_ID=$(gh api "repos/shrikrishna-lab/noska/releases?per_page=100" \
+              --jq '[.[] | select(.tag_name=="'"$TAG"'")] | sort_by(.assets | length) | reverse | .[0].id // empty')
+            if [ -n "$RELEASE_ID" ]; then
+              break
+            fi
+            echo "waiting for staging release $TAG (attempt $attempt/6)..."
+            sleep 5
+          done
           if [ -z "$RELEASE_ID" ]; then
             echo "staging release $TAG not found" >&2
             exit 1

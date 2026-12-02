@@ -41,7 +41,7 @@ const USE_CASES = [
     tagline: 'One workspace, no tab-switching.',
     desc: 'Docs, project boards, and a shared AI workspace — without the multi-workspace/SSO overhead teams of one don\'t need yet.',
     points: [
-      '8 database views: table, board, calendar, timeline, and more',
+      '9 database views: table, board, calendar, timeline, feed, dashboard, and more',
       'Real-time collaborative editing on every page',
       'Bring your own AI key — nothing routed through a third-party model you didn\'t choose',
     ],
@@ -54,7 +54,7 @@ const USE_CASES = [
     tagline: 'Draft, structure, then ship.',
     desc: 'Long-form drafts, project specs, and a canvas mode for when a linear document stops being the right shape for the idea.',
     points: [
-      '33 block types including code, embeds, and callouts',
+      '90+ block types including code, embeds, and callouts',
       'Spatial Canvas with AI clustering, smart connectors & presentation mode',
       'Export to Markdown, HTML, or plain text anytime',
     ],

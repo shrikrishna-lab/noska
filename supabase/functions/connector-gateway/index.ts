@@ -26,6 +26,7 @@ declare const Deno: {
 
 import { db as dbClient, SITE } from "../_shared/core/runtime.ts";
 import { errors, PlatformError } from "../_shared/core/pure.ts";
+import { resolveCallbackBase } from "./callbackUrl.ts";
 import {
   listAvailableTools, listConnectors, listConnections, listConnectionResources,
   callTool, startConnect, handleCallback, revokeConnection,
@@ -198,13 +199,7 @@ async function getClerkVerificationKey(kid: string, issuer?: string): Promise<Cr
  * non-loopback host (Google only permits http on localhost anyway);
  * loopback keeps its real scheme for local `supabase start` dev. */
 function callbackBase(req: Request): string {
-  const override = Deno.env.get("CONNECTOR_OAUTH_REDIRECT_BASE")?.replace(/\/$/, "");
-  if (override) return `${override}/connector-gateway`;
-  const url = new URL(req.url);
-  const host = url.hostname.toLowerCase();
-  const loopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
-  const proto = loopback ? url.protocol.replace(/:$/, "") : "https";
-  return `${proto}://${url.host}/functions/v1/connector-gateway`;
+  return resolveCallbackBase(req.url, Deno.env.get("CONNECTOR_OAUTH_REDIRECT_BASE"));
 }
 
 function appRedirect(status: "connected" | "error", connectorSlug: string, message?: string): Response {
@@ -264,6 +259,8 @@ Deno.serve(async (req: Request) => {
       const redirectUri = typeof body.redirect_uri === "string" && body.redirect_uri
         ? body.redirect_uri
         : `${callbackBase(req)}/callback`;
+      const parsedRedirect = new URL(redirectUri);
+      console.info(`[connector-gateway] /connect slug=${connector.slug} redirect=${parsedRedirect.host}${parsedRedirect.pathname}`);
       return json(await startConnect(userId, connector, redirectUri));
     }
 

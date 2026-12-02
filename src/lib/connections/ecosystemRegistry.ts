@@ -1043,7 +1043,38 @@ export const ECOSYSTEM_CONNECTORS: EcosystemConnectorDefinition[] = [
     ],
   },
 
-  // ── 29. Custom MCP Server ────────────────────────────────────────
+  // ── 29. Higgsfield ────────────────────────────────────────────────
+  {
+    id: "higgsfield",
+    slug: "higgsfield",
+    name: "Higgsfield",
+    description: "Generate AI images, videos, and Soul characters through Higgsfield's official MCP server (plan credits) or BYOK REST API (prepaid USD).",
+    tagline: "AI images, video & Soul characters · MCP OAuth or BYOK",
+    category: "Design",
+    icon: "higgsfield",
+    authModes: ["oauth", "token"],
+    defaultScopes: ["openid", "email", "offline_access"],
+    docsUrl: "https://higgsfield.ai",
+    gatewaySlugs: ["higgsfield"],
+    services: [
+      {
+        id: "higgsfield_mcp",
+        name: "Image, Video & Soul Characters (MCP)",
+        description: "Generate images, videos, and Soul characters via mcp.higgsfield.ai (billed to your Higgsfield plan credits).",
+        icon: "sparkles",
+        defaultEnabled: true,
+        requiredScopes: ["openid", "email", "offline_access"],
+        permissions: [
+          { id: "generate", label: "Generate images & video", description: "Invoke generate_image, generate_video, create_character, and get_generation_status", type: "write" },
+          { id: "read", label: "List characters & status", description: "Read Soul characters and poll generation status", type: "read" },
+        ],
+        resourceTypes: [{ id: "generation", name: "Generation", pluralName: "Generations", icon: "video" }],
+        toolNames: ["generate_image", "generate_video", "create_character", "get_generation_status", "list_characters"],
+      },
+    ],
+  },
+
+  // ── 30. Custom MCP Server ────────────────────────────────────────
   {
     id: "custom-mcp",
     slug: "custom-mcp",
@@ -1359,6 +1390,7 @@ const GATEWAY_SLUG_TO_ECOSYSTEM: ReadonlyMap<string, string> = new Map([
   ["dropbox", "dropbox"],
   ["box", "box"],
   ["airtable", "airtable"],
+  ["higgsfield", "higgsfield"],
   ["custom-mcp", "custom-mcp"],
 ]);
 
