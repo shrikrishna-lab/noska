@@ -1111,10 +1111,10 @@ function AppContent() {
         }
 
         if (loadedSettings.theme) {
-          setTheme(loadedSettings.theme === "system" ? "dark" : (loadedSettings.theme as string));
+          setTheme(String(loadedSettings.theme));
         } else if (pairs[3].value) {
           const savedTheme = JSON.parse(pairs[3].value);
-          setTheme(savedTheme === "system" ? "dark" : savedTheme);
+          setTheme(String(savedTheme));
         }
 
         if (pairs[4].value) setSidebarOpen(JSON.parse(pairs[4].value));
@@ -1400,7 +1400,7 @@ function AppContent() {
         }
       } catch {}
       if (loadedSettings.theme) {
-        setTheme(loadedSettings.theme === "system" ? "dark" : (loadedSettings.theme as string));
+        setTheme(String(loadedSettings.theme));
       }
 
       hydrated.current = true;

@@ -57,6 +57,27 @@ const ThemeContext = (globalForTheme.__noskaThemeContext ??= createContext<Theme
 
 const VALID_THEMES = ["light", "dark", "system"];
 
+export function resolveThemeMode(setting: string, prefersDark: boolean): "light" | "dark" {
+  if (setting === "dark") return "dark";
+  if (setting === "system") return prefersDark ? "dark" : "light";
+  return "light";
+}
+
+export function applyDomTheme(setting: string): "light" | "dark" {
+  const prefersDark =
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
+  const resolved = resolveThemeMode(setting, prefersDark);
+  if (typeof document !== "undefined") {
+    const root = document.documentElement;
+    root.classList.toggle("dark", resolved === "dark");
+    root.classList.toggle("light", resolved === "light");
+    root.setAttribute("data-theme", resolved);
+    root.style.colorScheme = resolved;
+  }
+  return resolved;
+}
+
 function readStoredTheme(): string {
   try {
     const raw = localStorage.getItem("theme");
@@ -200,12 +221,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setThemeWithTransition = useCallback((t: string) => {
+    const next = VALID_THEMES.includes(t) ? t : "light";
     document.documentElement.style.transition = "background-color .2s, color .2s";
-    setTheme(t);
-    localStorage.setItem("theme", JSON.stringify(t));
-    document.documentElement.setAttribute("data-theme", t);
+    setTheme(next);
+    try {
+      localStorage.setItem("theme", JSON.stringify(next));
+    } catch {}
+    applyDomTheme(next);
     setTimeout(() => document.documentElement.style.transition = "", 250);
   }, []);
+
+  useEffect(() => {
+    const normalized = VALID_THEMES.includes(theme) ? theme : "light";
+    try {
+      localStorage.setItem("theme", JSON.stringify(normalized));
+    } catch {}
+    applyDomTheme(normalized);
+    if (normalized !== "system" || typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      applyDomTheme("system");
+    };
+    mq.addEventListener?.("change", onChange);
+    return () => {
+      mq.removeEventListener?.("change", onChange);
+    };
+  }, [theme]);
 
   const state: ThemeState = useMemo(
     () => ({ theme, themeFx, aiTheme, studioTheme, studioPreview }),
