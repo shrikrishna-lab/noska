@@ -95,7 +95,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   // Real workspace rows (plan-limited). The active workspace scopes
   // `visiblePages` below; `pages` always stays the full account list so
   // sync, undo history, and local persistence never lose hidden rows.
-  const [workspaceRows, setWorkspaceRows] = useState<WorkspaceRow[]>([]);
+  const [workspaceRows, setWorkspaceRows] = useState<WorkspaceRow[]>(() => {
+    try {
+      const cached = localStorage.getItem("noska_cached_workspaces");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed as WorkspaceRow[];
+      }
+    } catch {}
+    return [];
+  });
   const [storedWorkspaceId, setStoredWorkspaceId] = useState<string | null>(() => {
     try { return localStorage.getItem("activeWorkspaceId"); } catch { return null; }
   });
@@ -114,6 +123,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     try {
       const rows = await listWorkspaces();
       setWorkspaceRows(rows);
+      try {
+        localStorage.setItem("noska_cached_workspaces", JSON.stringify(rows));
+      } catch {}
       setStoredWorkspaceId((prev) => {
         const next = resolveActiveWorkspaceId(rows, prev);
         try {

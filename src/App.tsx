@@ -29,7 +29,7 @@ import { WorkspaceTabBar } from "./components/tabs/WorkspaceTabBar";
 import { Confetti, Toast, VoiceFloatingIndicator } from "./components/ui";
 import OfflineStatusPill from "./components/OfflineStatusPill";
 import { installReloadDiagnostics } from "./lib/reloadDiagnostics";
-import { idbCachePages } from "./lib/offlineDb";
+import { idbCachePages, idbGetAllCachedPages } from "./lib/offlineDb";
 import { fetchStarterKits, applyStarterKit } from "./lib/starterKits";
 import { InfoCardBanner } from "./components/InfoCardBanner";
 import { ReleaseNotesModal } from "./components/ReleaseNotesModal";
@@ -153,6 +153,7 @@ import {
   fetchPagesDeltaOrFull,
   isOwnEchoOp,
   loadSyncQueue,
+  removeSyncOp,
   subscribeSyncStatus,
 } from "./lib/syncEngine";
 import {
@@ -208,6 +209,27 @@ function purgeExpiredTrash(sourcePages: Page[], referenceTime: number = Date.now
  * local-only pages (created offline / flush unverified at logout) are
  * appended so they re-sync under the signed-in user.
  */
+function readLocalPagesCache(userId?: string | null): Page[] {
+  if (!userId) return [];
+  try {
+    const raw = localStorage.getItem(`noska_cached_pages_${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Page[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalPagesCache(userId: string | null | undefined, pages: Page[]): void {
+  if (!userId) return;
+  try {
+    localStorage.setItem(`noska_cached_pages_${userId}`, JSON.stringify(pages.slice(0, 200)));
+  } catch {
+    // quota exceeded — IndexedDB still holds the full cache
+  }
+}
+
 async function mergeLocalStoragePages(remotePages: Page[], userId?: string | null): Promise<Page[]> {
   if (!userId) return remotePages;
   try {
@@ -281,6 +303,7 @@ function AppContent() {
   const [currentUserAvatar, setCurrentUserAvatar] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [bootstrapError, setBootstrapError] = useState(false);
+  const offlineBootstrapRef = useRef(false);
   const [bootstrapRetry, setBootstrapRetry] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
   const [voiceSettingsRequested, setVoiceSettingsRequested] = useState(false);
@@ -331,8 +354,9 @@ function AppContent() {
   useEffect(() => {
     if (pages.length > 0) {
       void idbCachePages(pages);
+      if (currentUserId) writeLocalPagesCache(currentUserId, pages);
     }
-  }, [pages]);
+  }, [pages, currentUserId]);
 
   // A share link can point at a page this user cannot open. Resolved here —
   // immediately after useWorkspace() and therefore before the URL-sync effect
@@ -980,11 +1004,22 @@ function AppContent() {
       }
 
       // Cache-first paint (stale-while-revalidate): if we have locally cached
-      // pages for this user, render the workspace immediately while remote
-      // Supabase pages/settings/profile refresh in the background.
+      // pages (IndexedDB + localStorage) for this user, render the workspace
+      // immediately while remote Supabase pages/settings/profile refresh.
+      const loadOfflineCachedPages = async (): Promise<Page[]> => {
+        const [idbPages, lsPages] = await Promise.all([
+          idbGetAllCachedPages(),
+          Promise.resolve(readLocalPagesCache(effectiveUserId)),
+        ]);
+        const byId = new Map<string, Page>();
+        for (const p of lsPages) if (p?.id) byId.set(p.id, p);
+        for (const p of idbPages) if (p?.id) byId.set(p.id, p);
+        return mergeLocalStoragePages([...byId.values()], effectiveUserId);
+      };
+
       if (effectiveUserId && restoreLocal) {
         try {
-          const cachedFirst = await mergeLocalStoragePages([], effectiveUserId);
+          const cachedFirst = await loadOfflineCachedPages();
           if (isCurrent() && cachedFirst.length > 0) {
             setPages(cachedFirst);
             setLoading(false);
@@ -993,47 +1028,77 @@ function AppContent() {
         } catch {}
       }
 
+      const isOfflineNow = typeof navigator !== "undefined" && navigator.onLine === false;
+
       // Same reason as the effect above: realtime authorizes at join time, so a
       // channel that joined before the JWT existed silently receives nothing
       // for RLS-protected rows. Re-authorizing here covers the local/dev sign-in
       // path, which does not go through Clerk's session effect.
-      currentAccessToken()
-        .then((token) => (token ? supabase.realtime.setAuth(token) : null))
-        .catch((e) => console.warn("App: realtime auth failed", e));
+      if (!isOfflineNow) {
+        currentAccessToken()
+          .then((token) => (token ? supabase.realtime.setAuth(token) : null))
+          .catch((e) => console.warn("App: realtime auth failed", e));
+      }
 
       // 2. Fetch data from Supabase (filtered by user_id if logged in)
       let prefetchedProfileResult: Awaited<ReturnType<typeof fetchUserProfileWithStatus>> | null = null;
-      try {
-        const [remotePages, remoteSettings, remoteProfileResult] = await Promise.all([
-          // Anonymous visitors only need the auth screen. Avoid querying
-          // owner-scoped tables before Clerk has supplied a session token;
-          // those requests are expected to be rejected by Supabase RLS and
-          // otherwise surface a misleading startup warning in production.
-          effectiveUserId ? fetchPages(effectiveUserId) : Promise.resolve([]),
-          effectiveUserId ? fetchSettings().catch(() => ({})) : Promise.resolve({}),
-          effectiveUserId ? fetchUserProfileWithStatus(effectiveUserId) : Promise.resolve(null),
-        ]);
-        if (!isCurrent()) return;
-        loadedPages = remotePages;
-        loadedSettings = remoteSettings;
-        prefetchedProfileResult = remoteProfileResult;
-
-        // AI chats are stored 100% locally in browser localStorage / cache (private, instant, offline-first)
+      if (isOfflineNow && effectiveUserId) {
+        offlineBootstrapRef.current = true;
+        loadedPages = await loadOfflineCachedPages();
         try {
           const localSavedChats = restoreLocal ? localStorage.getItem("noska_ai_chats") : null;
           if (localSavedChats) {
             const parsed = JSON.parse(localSavedChats);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              loadedChats = parsed;
-            }
+            if (Array.isArray(parsed) && parsed.length > 0) loadedChats = parsed;
           }
         } catch {}
-      } catch (e) {
-        if (!isCurrent()) return;
-        console.warn("Supabase load failed", e);
-        if (effectiveUserId) {
-          setBootstrapError(true);
-          return;
+      } else {
+        try {
+          const [remotePages, remoteSettings, remoteProfileResult] = await Promise.all([
+            effectiveUserId ? fetchPages(effectiveUserId) : Promise.resolve([]),
+            effectiveUserId ? fetchSettings().catch(() => ({})) : Promise.resolve({}),
+            effectiveUserId ? fetchUserProfileWithStatus(effectiveUserId) : Promise.resolve(null),
+          ]);
+          if (!isCurrent()) return;
+          loadedPages = remotePages;
+          loadedSettings = remoteSettings;
+          prefetchedProfileResult = remoteProfileResult;
+          offlineBootstrapRef.current = false;
+          if (effectiveUserId && remotePages.length > 0) {
+            writeLocalPagesCache(effectiveUserId, remotePages);
+          }
+
+          // AI chats are stored 100% locally in browser localStorage / cache (private, instant, offline-first)
+          try {
+            const localSavedChats = restoreLocal ? localStorage.getItem("noska_ai_chats") : null;
+            if (localSavedChats) {
+              const parsed = JSON.parse(localSavedChats);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                loadedChats = parsed;
+              }
+            }
+          } catch {}
+        } catch (e) {
+          if (!isCurrent()) return;
+          console.warn("Supabase load failed", e);
+          const offlineFallback =
+            effectiveUserId && ((typeof navigator !== "undefined" && navigator.onLine === false) || isDesktop())
+              ? await loadOfflineCachedPages()
+              : [];
+          if (effectiveUserId && (isDesktop() || (typeof navigator !== "undefined" && navigator.onLine === false) || offlineFallback.length > 0)) {
+            offlineBootstrapRef.current = true;
+            loadedPages = offlineFallback;
+            try {
+              const localSavedChats = restoreLocal ? localStorage.getItem("noska_ai_chats") : null;
+              if (localSavedChats) {
+                const parsed = JSON.parse(localSavedChats);
+                if (Array.isArray(parsed) && parsed.length > 0) loadedChats = parsed;
+              }
+            } catch {}
+          } else if (effectiveUserId) {
+            setBootstrapError(true);
+            return;
+          }
         }
       }
 
@@ -1525,9 +1590,33 @@ function AppContent() {
       void refreshWorkspaceRows();
     });
 
-    const onFocusOrOnline = () => {
+    const flushPendingAndSync = async () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (currentUserId) {
+        const pending = loadSyncQueue(currentUserId).filter(
+          (op) => op.entityType === "page" && op.status === "pending",
+        );
+        for (const op of pending) {
+          try {
+            const p = op.payload as unknown as Page;
+            if (p?.id) {
+              await savePage(p, currentUserId);
+              removeSyncOp(currentUserId, op.opId);
+            }
+          } catch {
+            // keep in queue for next online retry
+          }
+        }
+      }
+      if (offlineBootstrapRef.current) {
+        offlineBootstrapRef.current = false;
+        setBootstrapRetry((v) => v + 1);
+      }
       void runDeltaSync();
       void refreshWorkspaceRows();
+    };
+    const onFocusOrOnline = () => {
+      void flushPendingAndSync();
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") onFocusOrOnline();
