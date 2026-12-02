@@ -416,7 +416,7 @@ function AppContent() {
     () => (isDesktop() ? getDesktopIdentity() : null),
     [desktopAuthVersion]
   );
-  const clerkLoaded = clerkLoadedRaw || !!desktopIdentity || isMobile();
+  const clerkLoaded = clerkLoadedRaw || isDesktop() || isMobile();
   const isSignedIn = clerkSignedIn || !!desktopIdentity;
   const clerkUser = desktopIdentity ?? clerkUserRaw;
   const { session } = useSession();
@@ -1211,7 +1211,7 @@ function AppContent() {
       }
 
       const u = clerkUser;
-      if (!u) { setAppFlowState("auth"); return; }
+      if (!u) { setLoading(false); setAppFlowState("auth"); return; }
       const uname = u.fullName || u.primaryEmailAddress?.emailAddress?.split('@')[0] || 'Workspace User';
       realtimeCollab.initUser(u.id, uname, u.imageUrl || '👤');
       setWorkspaceName(prev => prev === 'My Workspace' ? `${uname}'s Workspace` : prev);
@@ -2017,10 +2017,11 @@ function AppContent() {
   // Desktop: skip the decorative startup splash entirely — land straight on
   // pairing (signed out) or let the workspace bootstrap take over.
   useEffect(() => {
-    if (isDesktop() && !desktopIdentity && appFlowState === "loading" && !TEST_MODE && !ticketPending) {
-      setAppFlowState("auth");
+    if (isDesktop() && !desktopIdentity && !TEST_MODE && !ticketPending) {
+      if (loading) setLoading(false);
+      if (appFlowState === "loading") setAppFlowState("auth");
     }
-  }, [isDesktop, desktopIdentity, appFlowState, ticketPending]);
+  }, [isDesktop, desktopIdentity, appFlowState, loading, ticketPending]);
 
   // Desktop paired-session watchdog: the bootstrap's data layer is verified
   // working with paired sessions (all queries 200); if the splash is still up
@@ -3566,7 +3567,7 @@ function AppContent() {
     );
   }
 
-  if (loading) {
+  if (loading && !(isDesktop() && !desktopIdentity && !TEST_MODE && !ticketPending)) {
     const stallHint =
       clerkStallSecs >= 6 && !clerkLoadedRaw && !isDesktop() && !isMobile()
         ? import.meta.env.DEV || window.location.protocol === "http:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
