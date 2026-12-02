@@ -249,6 +249,38 @@ export const DISCOVERY_SCOPES = [
   "webhooks:manage", "events:read", "connections:manage", "intelligence:execute",
 ];
 
+export function resolveDiscoveryBases(
+  reqUrl: string,
+  mcpPublicUrl?: string | null,
+): { mcpBase: string; oauthBase: string } {
+  const configured = (mcpPublicUrl ?? "").trim().replace(/\/+$/, "");
+  if (configured) {
+    const parsed = new URL(configured);
+    const protocol =
+      parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1"
+        ? parsed.protocol
+        : "https:";
+    const origin = `${protocol}//${parsed.host}`;
+    const pathname = parsed.pathname.replace(/\/+$/, "");
+    const mcpBase = `${origin}${pathname || "/mcp"}`;
+    const oauthBase = pathname.startsWith("/functions/v1/")
+      ? `${origin}/functions/v1/oauth`
+      : `${origin}/oauth`;
+    return { mcpBase, oauthBase };
+  }
+
+  const url = new URL(reqUrl);
+  const protocol =
+    url.hostname === "localhost" || url.hostname === "127.0.0.1"
+      ? url.protocol
+      : "https:";
+  const origin = `${protocol}//${url.host}`;
+  return {
+    mcpBase: `${origin}/functions/v1/mcp`,
+    oauthBase: `${origin}/functions/v1/oauth`,
+  };
+}
+
 export function buildDiscoveryDocs(mcpBase: string, oauthBase: string): {
   authorizationServer: Row;
   protectedResource: Row;

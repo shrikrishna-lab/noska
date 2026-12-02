@@ -6,7 +6,7 @@ import {
   AlertTriangle, Copy, Check, ChevronDown, ChevronUp, ArrowLeft,
 } from 'lucide-react';
 
-/* ─── Noska MCP v5.1 documentation page (/docs/mcp) ─── */
+/* ─── Noska MCP v5.2.0 documentation page (/docs/mcp) ─── */
 
 const TOOL_GROUPS: Array<{
   id: string;
@@ -189,14 +189,17 @@ export default function McpDocs() {
 
         <Section id="quickstart" kicker="5 minutes" title="Quick start">
           <p><strong className="text-[var(--text)]">1.</strong> Create an API key with the scopes you need — in-app: <em>Settings → Developer</em>, or API Console → API Keys. Keys are shown once; Noska stores only SHA-256 hashes. Tip: the <em>Connect AI Clients (MCP)</em> panel in the same Settings tab pre-fills every snippet below with your key and tests the connection live — no manual JSON editing.</p>
-          <p><strong className="text-[var(--text)]">2.</strong> Deploy the server (or point at an existing instance):</p>
-          <Code>{`supabase functions deploy mcp --no-verify-jwt
-# endpoint: https://<project>.supabase.co/functions/v1/mcp`}</Code>
+          <p><strong className="text-[var(--text)]">2.</strong> Connect to the public MCP endpoint (or self-host via Supabase Edge Functions):</p>
+          <Code>{`# Public endpoint:
+https://mcp.noska.me/mcp
+
+# Self-hosted Edge Function:
+supabase functions deploy mcp --no-verify-jwt`}</Code>
           <p><strong className="text-[var(--text)]">3.</strong> Add it to your client:</p>
           <Code>{`{
   "mcpServers": {
     "noska": {
-      "url": "https://<project>.supabase.co/functions/v1/mcp",
+      "url": "https://mcp.noska.me/mcp",
       "headers": { "Authorization": "Bearer nsk_yourkey" }
     }
   }
@@ -267,7 +270,7 @@ Linux:    ~/.config/Claude/claude_desktop_config.json`}</Code>
                 <Code>{`{
   "mcpServers": {
     "noska": {
-      "url": "https://<project-ref>.supabase.co/functions/v1/mcp",
+      "url": "https://mcp.noska.me/mcp",
       "headers": {
         "Authorization": "Bearer nsk_YOUR_KEY_HERE"
       }
@@ -299,7 +302,7 @@ Linux:    ~/.config/Claude/claude_desktop_config.json`}</Code>
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-[var(--accent)]/15 text-[11px] font-bold text-[#8a744f]">5</span>
                 Verify the connection
               </h4>
-              <div className="ml-9"><Code>{`curl -X POST "https://<project-ref>.supabase.co/functions/v1/mcp" \\
+              <div className="ml-9"><Code>{`curl -X POST "https://mcp.noska.me/mcp" \\
   -H "Authorization: Bearer nsk_YOUR_KEY_HERE" \\
   -H "Content-Type: application/json" \\
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
@@ -315,7 +318,7 @@ Linux:    ~/.config/Claude/claude_desktop_config.json`}</Code>
           Three forms, in preference order:</p>
           <Code>{`Authorization: Bearer nsk_…        # API key (preferred)
 Authorization: Bearer noska_at_…   # OAuth token (ChatGPT/Claude connectors via /oauth)
-https://<ref>.supabase.co/functions/v1/mcp?key=nsk_…   # header-less fallback`}</Code>
+https://mcp.noska.me/mcp?key=nsk_…   # header-less fallback`}</Code>
           <p>OAuth discovery for connector platforms: <code className="rounded bg-[var(--surface)] px-1">/mcp/.well-known/oauth-authorization-server</code> and <code className="rounded bg-[var(--surface)] px-1">/mcp/.well-known/oauth-protected-resource</code> (RFC 8414 / RFC 9728). <code className="rounded bg-[var(--surface)] px-1">tools/list</code> only returns tools your scopes allow — read-only keys see reads only — each with <code className="rounded bg-[var(--surface)] px-1">annotations</code> so agents can gate without parsing descriptions.</p>
           <p>Keys carry fine-grained scopes enforced per tool:</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -331,7 +334,7 @@ https://<ref>.supabase.co/functions/v1/mcp?key=nsk_…   # header-less fallback`
 
         <Section id="chatgpt" kicker="Connectors" title="ChatGPT & header-less clients">
           <p>ChatGPT custom connectors cannot send an <code className="rounded bg-[var(--surface)] px-1">Authorization</code> header. Create a narrowly-scoped key, enable <code className="rounded bg-[var(--surface)] px-1">?key=…</code> one-link mode — on the <Link to="/mcp" className="underline">/mcp page</Link> or with one toggle in <em>Settings → Developer → Connect AI Clients</em> — and paste that URL into ChatGPT → Settings → Connectors → Create. The server negotiates the protocol version (<code className="rounded bg-[var(--surface)] px-1">2025-06-18</code> down to <code className="rounded bg-[var(--surface)] px-1">2024-11-05</code>) and returns <code className="rounded bg-[var(--surface)] px-1">structuredContent</code> alongside text so agent runtimes can parse results without regex. Treat one-link URLs like passwords — revoke and rotate in Settings → Developer.</p>
-          <Code>{`https://<project-ref>.supabase.co/functions/v1/mcp?key=nsk_YOUR_KEY_HERE`}</Code>
+          <Code>{`https://mcp.noska.me/mcp?key=nsk_YOUR_KEY_HERE`}</Code>
         </Section>
 
         <Section id="notion" kicker="Integrations" title="Notion & external MCP servers">

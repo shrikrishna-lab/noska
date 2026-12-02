@@ -34,7 +34,7 @@ import {
   RATE_LIMIT_PER_MINUTE, EXECUTIONS_PER_HOUR, SESSION_TTL_MS,
   CORS_ALLOW_HEADERS, MAX_BATCH_SIZE,
   negotiateProtocol, annotationsFor, toolVisibleToKey,
-  newSessionId, isSessionExpired, buildDiscoveryDocs, isBatchTooLarge,
+  newSessionId, isSessionExpired, resolveDiscoveryBases, buildDiscoveryDocs, isBatchTooLarge,
   awaitingConfirmationPayload, awaitingConfirmationStructured,
   idempotencyRecordKey, isIdempotencyReplayable,
   buildToolResult, buildToolErrorResult,
@@ -183,10 +183,7 @@ async function audit(entry: {
 function discoveryResponse(req: Request, headers: Record<string, string>): Response | null {
   const url = new URL(req.url);
   const path = url.pathname;
-  const origin = `${url.protocol}//${url.host}`;
-  // Supabase serves this fn at /functions/v1/mcp; extra path may follow.
-  const mcpBase = `${origin}/functions/v1/mcp`;
-  const oauthBase = `${origin}/functions/v1/oauth`;
+  const { mcpBase, oauthBase } = resolveDiscoveryBases(req.url, Deno.env.get("MCP_PUBLIC_URL"));
   const docs = buildDiscoveryDocs(mcpBase, oauthBase);
 
   if (path.endsWith("/.well-known/oauth-authorization-server")) {

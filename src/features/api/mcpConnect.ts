@@ -32,6 +32,7 @@ export function isValidKeyInput(s: string): boolean {
 
 /** Canonical production project — the MCP URL external clients must use. */
 export const PROD_SUPABASE_URL = "https://yxgtmzksnyarlivgxujf.supabase.co";
+export const PROD_MCP_URL = "https://mcp.noska.me/mcp";
 
 /** true for localhost / 127.0.0.1 / [::1] (any port). */
 export function isLoopbackUrl(u: string): boolean {
@@ -66,9 +67,11 @@ export function resolvePublicSupabaseUrl(
   return raw;
 }
 
-/** https://xxx.supabase.co → https://xxx.supabase.co/functions/v1/mcp */
+/** Canonical public MCP endpoint for prod; loopback/custom Supabase URLs keep /functions/v1/mcp. */
 export function mcpEndpoint(supabaseUrl: string): string {
-  return `${supabaseUrl.replace(/\/$/, "")}/functions/v1/mcp`;
+  const clean = supabaseUrl.replace(/\/$/, "");
+  if (clean === PROD_SUPABASE_URL) return PROD_MCP_URL;
+  return `${clean}/functions/v1/mcp`;
 }
 
 /** One-shot MCP endpoint for the current build (prod-safe). */

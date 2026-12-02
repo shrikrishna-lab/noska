@@ -45,6 +45,31 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/mcp",
+      "has": [{ "type": "host", "value": "mcp.noska.me" }],
+      "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/mcp"
+    },
+    {
+      "source": "/mcp/:path*",
+      "has": [{ "type": "host", "value": "mcp.noska.me" }],
+      "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/mcp/:path*"
+    },
+    {
+      "source": "/.well-known/:path*",
+      "has": [{ "type": "host", "value": "mcp.noska.me" }],
+      "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/mcp/.well-known/:path*"
+    },
+    {
+      "source": "/oauth",
+      "has": [{ "type": "host", "value": "mcp.noska.me" }],
+      "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/oauth"
+    },
+    {
+      "source": "/oauth/:path*",
+      "has": [{ "type": "host", "value": "mcp.noska.me" }],
+      "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/oauth/:path*"
+    },
     { "source": "/control", "destination": "/control/index.html" },
     { "source": "/control/(.*)", "destination": "/control/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
