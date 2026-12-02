@@ -371,9 +371,25 @@ export default function DesktopAuthPage() {
 
 function Shell({ children, ...rest }: { children: React.ReactNode; "data-testid"?: string }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] px-6 font-sans select-none">
-      <div className="w-full max-w-[360px] flex flex-col items-center" {...rest}>
-        <div className="w-14 h-14 mb-7 bg-white border border-slate-200/80 flex items-center justify-center p-3 shrink-0 rounded-2xl shadow-lg">
+    <div className="relative min-h-screen flex items-center justify-center bg-[#f7f6f2] px-6 font-sans select-none overflow-hidden">
+      <video
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-55 motion-reduce:hidden"
+        src="/desktop-auth-bg.mp4"
+        autoPlay
+        loop
+        muted
+        playsInline
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[#f7f6f2]/45 backdrop-blur-[2px]"
+      />
+      <div
+        className="relative z-10 w-full max-w-[390px] rounded-3xl border border-black/[0.07] bg-white/88 backdrop-blur-xl px-8 py-9 shadow-[0_24px_64px_-20px_rgba(15,23,42,0.16)] flex flex-col items-center"
+        {...rest}
+      >
+        <div className="w-14 h-14 mb-6 bg-white border border-slate-200/80 flex items-center justify-center p-3 shrink-0 rounded-2xl shadow-sm">
           <img src="/logo-256.webp" alt="Noska Logo" className="w-full h-full object-contain pointer-events-none select-none" />
         </div>
         {children}
