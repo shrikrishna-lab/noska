@@ -1247,7 +1247,7 @@ export function WorkloadVelocityGauges({
             ? `${completedCount} task${completedCount > 1 ? "s" : ""} completed today • ${pendingCount} pending`
             : pendingCount > 0
             ? `${pendingCount} workspace deliverable${pendingCount > 1 ? "s" : ""} in queue`
-            : "All caught up for today! 🎉"}
+            : "All caught up for today."}
         </p>
       </div>
 
@@ -1866,7 +1866,7 @@ export function MyTurnBentoGrid({
     : BENTO_VECTOR_CATALOG.filter(c => c.category === selectedCategory);
 
   return (
-    <div className={cn("p-6 sm:p-7 rounded-[32px] bg-white dark:bg-[#151620] border border-black/[0.07] dark:border-white/[0.08] shadow-[0_12px_36px_rgba(0,0,0,0.04)] space-y-6 relative", className)}>
+    <div className={cn("p-6 sm:p-7 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs space-y-6 relative", className)}>
       {/* Top Header: Real Date Indicator & "MY TURN 📅" */}
       <div className="flex items-center justify-between">
         <div>

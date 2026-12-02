@@ -82,6 +82,7 @@ const ShortcutsSettings = React.lazy(() => import("./ShortcutsSettings"));
 const BillingPromotionalTab = React.lazy(() => import("./settings/BillingPromotionalTab").then(m => ({ default: m.BillingPromotionalTab })));
 // Widgets moved to Space (Home); keep deep-link redirect instead of Settings tab.
 import NotificationSettings from "../features/notifications/Settings";
+import { NotificationsSettingsSkeleton } from "./ui/NoskaSkeletons";
 const SidebarCustomizer = React.lazy(() => import("./customization/SidebarCustomizer"));
 import { PageIcon } from "./PageIcon";
 import { UserAvatar } from "./UserAvatar";
@@ -543,6 +544,7 @@ export function SettingsModal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-[9999] pointer-events-auto bg-black/50 p-5 backdrop-blur-[6px] flex items-center justify-center"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
@@ -551,13 +553,14 @@ export function SettingsModal({
         exit={{ scale: 0.96, opacity: 0, y: 8 }}
         transition={SPRING_PRESETS.soft}
         className={`relative flex h-[min(calc(100vh-40px),720px)] ${tab === "Profile" || tab === "Billing" || tab === "Sidebar" || tab === "Customization" || tab === "Integrations" || tab === "Connections" || tab === "Widgets" ? "w-[1200px]" : "w-[980px]"} max-w-[calc(100vw-32px)] overflow-hidden rounded-3xl border border-[#e8e4db] bg-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+        onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onClose(); }}
           aria-label="Close settings"
-          className="absolute right-5 top-5 z-30 grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
+          className="pointer-events-auto absolute right-5 top-5 z-[60] grid h-8 w-8 place-items-center rounded-xl bg-[#ede8df] text-[#706c64] hover:bg-[#e4ded3] hover:text-[#1c1b18] transition cursor-pointer"
         >
           <X size={16} />
         </button>
@@ -655,7 +658,7 @@ export function SettingsModal({
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               className="min-h-full"
             >
-              <React.Suspense fallback={<div className="py-12 text-center text-xs text-[#8c887f]">Loading...</div>}>
+              <React.Suspense fallback={<NotificationsSettingsSkeleton />}>
               {tab === "Notifications" && <NotificationSettings />}
               {tab === "Widgets" && (
                 <div className="py-12 text-center space-y-3">

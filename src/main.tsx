@@ -11,11 +11,8 @@ import { initSentry, Sentry } from "./lib/sentry";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile } from "./platform";
 import DesktopShell from "./components/desktop/DesktopShell";
+import { AuthRouteLoader, MarketingPageSkeleton, WorkspaceShellSkeleton } from "./components/ui/NoskaSkeletons";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
-import "@astryxdesign/core/reset.css";
-import "@astryxdesign/core/astryx.css";
-import "@astryxdesign/theme-neutral/theme.css";
-import "./index.css";
 
 const DesktopBridge = lazy(() => import("./lib/desktop/DesktopBridge"));
 const MobileBridge = lazy(() => import("./platform/mobile/MobileBridge"));
@@ -84,26 +81,35 @@ function LaunchRouteGate() {
   return isMobile() ? <Navigate to="/dashboard" replace /> : <Launch />;
 }
 
-const RouteFallback = () => (
-  <div className="flex min-h-screen items-center justify-center bg-white">
-    <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-  </div>
-);
+const MARKETING_PATH_PREFIXES = [
+  "/pricing", "/enterprise", "/product", "/solutions", "/guide",
+  "/changelog", "/blog", "/privacy", "/terms", "/policy", "/refund",
+  "/docs", "/referrals", "/roadmap", "/new-updated", "/launch",
+  "/download", "/plugins", "/mcp", "/api-keys", "/wispr", "/support",
+];
 
-// Desktop: kill the branded preloader instantly â€” the app should feel like a
-// native program, not a website loading. Web keeps the fade-out.
-if (isDesktop()) {
-  document.getElementById("preloader")?.remove();
-}
-
-const preloader = document.getElementById("preloader");
-if (preloader) {
-  preloader.classList.add("hidden");
-  setTimeout(() => preloader.remove(), 500);
-}
+const RouteFallback = () => {
+  const path = typeof window !== "undefined" ? window.location.pathname : "/";
+  if ((path === "/login" || path.startsWith("/login/") || path === "/desktop-auth") && !isDesktop() && !isMobile()) {
+    return <AuthRouteLoader />;
+  }
+  const isMarketing =
+    path === "/" ||
+    MARKETING_PATH_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+  if (isMarketing && !isDesktop() && !isMobile()) {
+    return <MarketingPageSkeleton />;
+  }
+  return <WorkspaceShellSkeleton fullScreen />;
+};
 
 const deferInit = typeof requestIdleCallback !== "undefined" ? requestIdleCallback : (fn: () => void, opts?: { timeout: number }) => setTimeout(fn, opts?.timeout ?? 200);
-deferInit(() => { initPosthog(); initSentry(); }, { timeout: 500 });
+deferInit(() => {
+  initPosthog();
+  initSentry();
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator && !isDesktop() && !isMobile() && import.meta.env.PROD) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}, { timeout: 500 });
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import { CommandPalette } from "@/components/layout/CommandPalette";
@@ -45,10 +46,22 @@ function ShellInner() {
       <div className="flex flex-1 flex-col overflow-hidden">
         <Header onMenuClick={() => setMobileOpen(true)} onSearchOpen={() => setSearchOpen(true)} />
         <main className="flex-1 overflow-y-auto isolate">
-          {(() => {
-            const requiredCapability = requiredCapabilityForPath(location.pathname);
-            return requiredCapability && !can(user, requiredCapability) ? <Forbidden /> : <Outlet />;
-          })()}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              style={{ willChange: "transform, opacity" }}
+              className="min-h-full"
+            >
+              {(() => {
+                const requiredCapability = requiredCapabilityForPath(location.pathname);
+                return requiredCapability && !can(user, requiredCapability) ? <Forbidden /> : <Outlet />;
+              })()}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />

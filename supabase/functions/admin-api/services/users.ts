@@ -169,16 +169,27 @@ export async function clerkUsers(action: string, payload: Record<string, unknown
     }
 
     case "delete": {
-      const uuid = String(payload.userId ?? "");
-      const clerkId = await lookupClerkId(uuid);
-      if (!clerkId) throw new Error("User not found in user_profiles");
+      const rawId = String(payload.userId ?? "");
+      const { data: profileRow } = await supabase
+        .from("user_profiles")
+        .select("id, user_id")
+        .or(`id.eq.${rawId},user_id.eq.${rawId}`)
+        .limit(1)
+        .maybeSingle();
 
-      const deleteRes = await clerkApi(`/users/${clerkId}`, "DELETE");
-      if (!deleteRes.ok) console.error("Clerk user delete failed", await deleteRes.text());
+      if (!profileRow) throw new Error("User not found in user_profiles");
+
+      const clerkId = profileRow.user_id;
+      if (clerkId && clerkId.startsWith("user_")) {
+        const deleteRes = await clerkApi(`/users/${clerkId}`, "DELETE");
+        if (!deleteRes.ok && deleteRes.status !== 404) {
+          console.error("Clerk user delete failed", await deleteRes.text());
+        }
+      }
 
       // delete_user_data RPC archives the user into deleted_accounts and cleans up their data
       const { error } = await supabase.rpc("delete_user_data", {
-        p_user_id: uuid,
+        p_user_id: String(profileRow.id),
         p_session_token: String(payload.sessionToken ?? ""),
       });
       if (error) throw new Error(`Supabase delete_user_data failed: ${error.message}`);

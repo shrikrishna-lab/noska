@@ -114,6 +114,283 @@ export function CommandCenterProvider({ children }: { children: React.ReactNode 
   );
 }
 
+const TONE_CLASSES = {
+  red: {
+    box: "bg-gradient-to-b from-red-500/25 to-rose-600/15 border-red-400/35 text-red-400 shadow-[0_0_24px_rgba(239,68,68,0.28),inset_0_1px_0_rgba(255,255,255,0.3)]",
+    halo: "bg-red-500/25",
+  },
+  amber: {
+    box: "bg-gradient-to-b from-amber-500/25 to-orange-600/15 border-amber-400/35 text-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.25),inset_0_1px_0_rgba(255,255,255,0.3)]",
+    halo: "bg-amber-400/25",
+  },
+  blue: {
+    box: "bg-gradient-to-b from-blue-500/25 to-indigo-600/15 border-blue-400/35 text-blue-300 shadow-[0_0_24px_rgba(59,130,246,0.25),inset_0_1px_0_rgba(255,255,255,0.3)]",
+    halo: "bg-blue-400/25",
+  },
+  violet: {
+    box: "bg-gradient-to-b from-violet-500/25 to-purple-600/15 border-violet-400/35 text-violet-300 shadow-[0_0_24px_rgba(139,92,246,0.25),inset_0_1px_0_rgba(255,255,255,0.3)]",
+    halo: "bg-violet-400/25",
+  },
+  sky: {
+    box: "bg-gradient-to-b from-sky-500/25 to-cyan-600/15 border-sky-400/35 text-sky-300 shadow-[0_0_24px_rgba(56,189,248,0.25),inset_0_1px_0_rgba(255,255,255,0.3)]",
+    halo: "bg-sky-400/25",
+  },
+  emerald: {
+    box: "bg-gradient-to-b from-emerald-500/25 to-teal-600/15 border-emerald-400/35 text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.25),inset_0_1px_0_rgba(255,255,255,0.3)]",
+    halo: "bg-emerald-400/25",
+  },
+  zinc: {
+    box: "bg-gradient-to-b from-white/15 to-white/[0.04] border-white/25 text-zinc-200 shadow-[0_0_20px_rgba(255,255,255,0.12),inset_0_1px_0_rgba(255,255,255,0.32)]",
+    halo: "bg-white/15",
+  },
+} as const;
+
+type ActionIconKind =
+  | "trash"
+  | "ban"
+  | "folder"
+  | "star"
+  | "mail"
+  | "megaphone"
+  | "cloud"
+  | "restore"
+  | "shield"
+  | "audit"
+  | "analytics"
+  | "zap";
+
+function AnimatedActionGlyph({ kind }: { kind: ActionIconKind }) {
+  switch (kind) {
+    case "trash":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5 overflow-visible" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <motion.g
+            style={{ originX: "19px", originY: "6px" }}
+            animate={{ rotate: [0, -14, 0], y: [0, -1, 0] }}
+            transition={{ duration: 2.2, repeat: Infinity, repeatDelay: 1.2, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <path d="M3 6h18" />
+            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+          </motion.g>
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+          <line x1="10" y1="11" x2="10" y2="17" />
+          <line x1="14" y1="11" x2="14" y2="17" />
+        </svg>
+      );
+
+    case "ban":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+          <circle cx="12" cy="12" r="9" />
+          <motion.line
+            x1="5.6"
+            y1="5.6"
+            x2="18.4"
+            y2="18.4"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: [0, 1, 1] }}
+            transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 1.6, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+
+    case "folder":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+          <motion.path
+            d="M2 10h20"
+            animate={{ opacity: [0.45, 1, 0.45] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+
+    case "star":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5 overflow-visible" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <motion.path
+            d="M12 3l2.4 5.2L20 9l-4 4 1 5.6L12 16l-5 2.6 1-5.6-4-4 5.6-.8L12 3z"
+            animate={{ scale: [1, 1.07, 1] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <motion.circle
+            cx="19.5"
+            cy="4.5"
+            r="1.1"
+            fill="currentColor"
+            stroke="none"
+            animate={{ scale: [0, 1.2, 0], opacity: [0, 1, 0] }}
+            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+
+    case "mail":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+          <motion.path
+            d="m3 7 9 6 9-6"
+            animate={{ y: [0, -1.2, 0] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+
+    case "megaphone":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5 overflow-visible" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" />
+          <path d="M11 8.5c2.2-.8 4.2-2.2 5.5-3.5v14c-1.3-1.3-3.3-2.7-5.5-3.5" />
+          <motion.path
+            d="M19 9a4 4 0 0 1 0 6"
+            animate={{ opacity: [0.2, 1, 0.2], scale: [0.9, 1.12, 0.9] }}
+            transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+
+    case "cloud":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M17.5 19H9a5 5 0 0 1-.8-9.94A6 6 0 0 1 19.6 10.6 4 4 0 0 1 17.5 19Z" />
+          <motion.g
+            animate={{ y: [1.5, -1.8, 1.5], opacity: [0.6, 1, 0.6] }}
+            transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+          >
+            <path d="M12 16v-5" />
+            <path d="m9.8 13.2 2.2-2.2 2.2 2.2" />
+          </motion.g>
+        </svg>
+      );
+
+    case "restore":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <motion.g
+            style={{ originX: "12px", originY: "12px" }}
+            animate={{ rotate: [0, -360] }}
+            transition={{ duration: 5.5, repeat: Infinity, ease: "linear" }}
+          >
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </motion.g>
+          <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+        </svg>
+      );
+
+    case "shield":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+          <motion.g
+            animate={{ opacity: [1, 0.35, 1] }}
+            transition={{ duration: 1.3, repeat: Infinity, ease: "easeInOut" }}
+          >
+            <line x1="12" y1="8" x2="12" y2="12.5" />
+            <circle cx="12" cy="15.8" r="0.9" fill="currentColor" stroke="none" />
+          </motion.g>
+        </svg>
+      );
+
+    case "audit":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6" />
+          <motion.line
+            x1="8"
+            y1="13"
+            x2="16"
+            y2="13"
+            animate={{ pathLength: [0.3, 1, 0.3] }}
+            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <motion.line
+            x1="8"
+            y1="17"
+            x2="13.5"
+            y2="17"
+            animate={{ pathLength: [0.3, 1, 0.3] }}
+            transition={{ duration: 2, delay: 0.3, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+
+    case "analytics":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+          <motion.line
+            x1="6"
+            y1="19"
+            x2="6"
+            y2="12"
+            animate={{ y2: [14, 10, 14] }}
+            transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <motion.line
+            x1="12"
+            y1="19"
+            x2="12"
+            y2="6"
+            animate={{ y2: [8, 5, 8] }}
+            transition={{ duration: 1.5, delay: 0.25, repeat: Infinity, ease: "easeInOut" }}
+          />
+          <motion.line
+            x1="18"
+            y1="19"
+            x2="18"
+            y2="9"
+            animate={{ y2: [12, 7, 12] }}
+            transition={{ duration: 1.5, delay: 0.5, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+
+    case "zap":
+    default:
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <motion.path
+            d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"
+            animate={{ scale: [1, 1.09, 1], opacity: [0.85, 1, 0.85] }}
+            transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </svg>
+      );
+  }
+}
+
+function CommandActionIcon({
+  kind,
+  tone,
+}: {
+  kind: ActionIconKind;
+  tone: keyof typeof TONE_CLASSES;
+}) {
+  const styles = TONE_CLASSES[tone];
+
+  return (
+    <div className="relative flex items-center justify-center shrink-0">
+      <motion.div
+        aria-hidden
+        animate={{ scale: [1, 1.24, 1], opacity: [0.45, 0.16, 0.45] }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
+        className={cn("absolute inset-0 rounded-[18px] blur-md pointer-events-none", styles.halo)}
+      />
+      <motion.div
+        initial={{ scale: 0.72, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 500, damping: 26 }}
+        className={cn("relative p-3 rounded-[16px] border backdrop-blur-md", styles.box)}
+      >
+        <AnimatedActionGlyph kind={kind} />
+      </motion.div>
+    </div>
+  );
+}
+
 export function AdminCommandCenter() {
   const { state, close, trigger, showSuccess, showError, setStatus } = useCommandCenter();
   const { isOpen, isPill, options, status, successMessage, errorMessage } = state;
@@ -272,15 +549,13 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-red-500/10 rounded-2xl border border-red-500/20">
-                <Trash2 className="h-6 w-6 text-red-400" />
-              </div>
+              <CommandActionIcon kind="trash" tone="red" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">🗑 Delete User</h3>
-                <p className="text-xs text-zinc-400">{options.meta?.email || "User Account"}</p>
+                <h3 className="text-sm font-semibold text-white tracking-tight">Delete User</h3>
+                <p className="text-xs text-zinc-300/80">{options.meta?.email || "User Account"}</p>
               </div>
             </div>
-            <div className="p-3.5 bg-white/[0.03] rounded-2xl border border-white/[0.05]">
+            <div className="p-3.5 bg-white/[0.10] backdrop-blur-xl rounded-[22px] border border-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]">
               <p className="text-xs text-zinc-300 mb-2 font-medium">Deleting this user removes:</p>
               <ul className="text-xs text-zinc-400 space-y-1.5 pl-4 list-disc">
                 <li>Profile details & login credentials</li>
@@ -314,11 +589,9 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-red-500/10 rounded-2xl border border-red-500/20">
-                <Ban className="h-6 w-6 text-red-400" />
-              </div>
+              <CommandActionIcon kind="ban" tone="red" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-100">🚫 Ban User</h3>
+                <h3 className="text-sm font-semibold text-zinc-100">Ban User</h3>
                 <p className="text-xs text-zinc-400">{options.meta?.email || "User Account"}</p>
               </div>
             </div>
@@ -368,9 +641,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/20">
-                <Folder className="h-6 w-6 text-amber-400" />
-              </div>
+              <CommandActionIcon kind="folder" tone="amber" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">🗂 Delete Workspace</h3>
                 <p className="text-xs text-zinc-400">Workspace: {options.meta?.name || "—"}</p>
@@ -405,9 +676,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/20">
-                <Star className="h-6 w-6 text-amber-400 animate-pulse" />
-              </div>
+              <CommandActionIcon kind="star" tone="amber" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">⭐ Promote User</h3>
                 <p className="text-xs text-zinc-400">{options.meta?.name || "User Account"}</p>
@@ -453,9 +722,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-blue-500/10 rounded-2xl border border-blue-500/20">
-                <Mail className="h-6 w-6 text-blue-450" />
-              </div>
+              <CommandActionIcon kind="mail" tone="blue" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">📧 Send Campaign</h3>
                 <p className="text-xs text-zinc-400">{options.meta?.name || campaigns?.[0]?.name || "No campaign selected"}</p>
@@ -486,9 +753,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-violet-500/10 rounded-2xl border border-violet-500/20">
-                <Megaphone className="h-6 w-6 text-violet-400" />
-              </div>
+              <CommandActionIcon kind="megaphone" tone="violet" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">📢 Broadcast Notice</h3>
                 <p className="text-xs text-zinc-400">System Notification</p>
@@ -525,9 +790,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-sky-500/10 rounded-2xl border border-sky-500/20">
-                <Cloud className="h-6 w-6 text-sky-400" />
-              </div>
+              <CommandActionIcon kind="cloud" tone="sky" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">☁ Database Backup</h3>
                 <p className="text-xs text-zinc-400">Record a backup request in the admin audit log</p>
@@ -558,9 +821,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-emerald-500/10 rounded-2xl border border-emerald-500/20">
-                <RotateCcw className="h-6 w-6 text-emerald-400" />
-              </div>
+              <CommandActionIcon kind="restore" tone="emerald" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">♻ Restore Backup</h3>
                 <p className="text-xs text-zinc-400">System State Restore</p>
@@ -591,9 +852,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-red-500/10 rounded-2xl border border-red-500/20 animate-pulse">
-                <ShieldAlert className="h-6 w-6 text-red-400" />
-              </div>
+              <CommandActionIcon kind="shield" tone="red" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">🛡 Suspicious Activity</h3>
                 <p className="text-xs text-red-450 font-medium">{(loginAttempts ?? []).length} failed login attempts recorded</p>
@@ -618,9 +877,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-zinc-800/60 rounded-2xl border border-zinc-700/40">
-                <FileText className="h-6 w-6 text-zinc-300" />
-              </div>
+              <CommandActionIcon kind="audit" tone="zinc" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">📜 Audit Log Event</h3>
                 <p className="text-xs text-zinc-400">Latest recorded action</p>
@@ -641,9 +898,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-emerald-500/10 rounded-2xl border border-emerald-500/20">
-                <BarChart2 className="h-6 w-6 text-emerald-400" />
-              </div>
+              <CommandActionIcon kind="analytics" tone="emerald" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">📈 Live Analytics</h3>
                 <p className="text-xs text-zinc-400">Noska cluster real-time metrics</p>
@@ -673,9 +928,7 @@ export function AdminCommandCenter() {
         return (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/20">
-                <Zap className="h-6 w-6 text-amber-400" />
-              </div>
+              <CommandActionIcon kind="zap" tone="amber" />
               <div>
                 <h3 className="text-sm font-semibold text-zinc-100">⚡ Quick Actions</h3>
                 <p className="text-xs text-zinc-400">Command Center shortcuts</p>
@@ -728,9 +981,9 @@ export function AdminCommandCenter() {
           {options?.type !== "backup" && (
             <motion.div
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.35 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[99] bg-black/35 backdrop-blur-[5px] pointer-events-auto cursor-pointer"
+              className="fixed inset-0 z-[99] bg-transparent pointer-events-auto cursor-pointer"
               onClick={close}
             />
           )}
@@ -750,13 +1003,20 @@ export function AdminCommandCenter() {
                 mass: 0.85
               }}
               className={cn(
-                "relative pointer-events-auto text-white transition-shadow duration-300 bg-[#050505] border-x border-b border-t-0 w-full max-w-[460px] p-6 rounded-b-[28px] rounded-t-none overflow-hidden",
+                "relative pointer-events-auto text-white border-x border-b border-t-0 w-full max-w-[460px] p-5 rounded-b-[32px] rounded-t-none overflow-hidden",
+                "bg-[linear-gradient(180deg,#040406_0%,rgba(10,10,12,0.94)_42%,rgba(42,36,28,0.58)_100%)]",
+                "backdrop-blur-[16px] backdrop-saturate-[180%]",
+                "shadow-[0_28px_68px_-12px_rgba(0,0,0,0.65),0_10px_32px_-8px_rgba(255,218,168,0.26),inset_0_-1px_0_rgba(255,244,224,0.38)]",
                 status === "error"
-                  ? "border-red-500/50 animate-acc-shake shadow-[0_0_30px_rgba(239,68,68,0.3)]"
-                  : "border-zinc-900 shadow-[0_8px_40px_rgba(0,0,0,0.45)]"
+                  ? "border-red-400/60 animate-acc-shake shadow-[0_0_32px_rgba(239,68,68,0.35)]"
+                  : "border-white/[0.24]"
               )}
             >
-              <div className="absolute inset-0 bg-grain mix-blend-overlay opacity-[0.06] pointer-events-none" />
+              {/* Soft warm pearl-amber bottom rim glow (Siri iOS 18 style) */}
+              <div aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-[#FFE8C8]/70 to-transparent" />
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#E8D5B7]/[0.14] to-transparent" />
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/[0.14] to-transparent" />
+              <div className="absolute inset-0 bg-grain mix-blend-overlay opacity-[0.055] pointer-events-none" />
 
               <div
                 className="absolute inset-0 glass-spotlight pointer-events-none"
@@ -776,7 +1036,23 @@ export function AdminCommandCenter() {
                   </button>
                 )}
 
-                <AnimatePresence mode="wait">
+                <AnimatePresence mode="popLayout">
+                  {status === "loading" && (
+                    <motion.div
+                      key="loading"
+                      initial={{ opacity: 0, scale: 0.92 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.92 }}
+                      transition={{ type: "spring", stiffness: 460, damping: 32 }}
+                      className="flex flex-col items-center justify-center py-7 text-center space-y-3"
+                    >
+                      <div className="p-3 bg-white/[0.06] rounded-full border border-white/10">
+                        <Loader2 className="h-7 w-7 text-white animate-spin" />
+                      </div>
+                      <p className="text-xs font-medium text-zinc-300">Executing command...</p>
+                    </motion.div>
+                  )}
+
                   {status === "success" && (
                     <motion.div
                       key="success"

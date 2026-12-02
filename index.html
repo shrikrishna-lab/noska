@@ -15,42 +15,29 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://*.noska.me https://*.noska.dev https://clerk-noska.me https://clerk.noska.me https://vercel.live https://api.fontshare.com https://us-assets.i.posthog.com https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.clerk.accounts.dev https://api.fontshare.com; font-src 'self' https://fonts.gstatic.com https://api.fontshare.com https://cdn.fontshare.com https://vercel.live data:; img-src 'self' data: blob: asset: http://asset.localhost https: https://img.clerk.com; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* https://*.opencode.ai https://opencode.ai https://*.openrouter.ai https://openrouter.ai https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com https://integrate.api.nvidia.com https://api.deepseek.com https://api.mistral.ai https://api.together.xyz https://api.x.ai https://*.groq.com https://*.supabase.co wss://*.supabase.co https://*.clerk.accounts.dev https://clerk-telemetry.com https://*.noska.me https://*.noska.dev https://vercel.live https://*.pusher.com wss://*.pusher.com https://login.microsoftonline.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://app.posthog.com https://us.i.posthog.com https://us-assets.i.posthog.com https://va.vercel-scripts.com https://ipwho.is https://api.github.com https://github.com; worker-src 'self' blob:; media-src 'self' blob: https://d8j0ntlcm91z4.cloudfront.net https://*.cloudfront.net https://d1tlzifjo8t13g.cloudfront.net; frame-src 'self' https://*.clerk.accounts.dev https://clerk.noska.me https://vercel.live https://login.microsoftonline.com;" />
     <title>Noska</title>
     <link rel="icon" type="image/webp" href="/logo-256.webp" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" /></noscript>
     <link rel="prefetch" href="/logo-256.webp" />
     <link rel="dns-prefetch" href="https://*.supabase.co" />
     <link rel="dns-prefetch" href="https://*.clerk.accounts.dev" />
     <link rel="dns-prefetch" href="https://app.posthog.com" />
     <style>
-      #preloader {
-        position: fixed; inset: 0; z-index: 99999;
-        display: flex; align-items: center; justify-content: center;
-        background: var(--bg, #fafafa);
-        transition: opacity 0.4s ease, visibility 0.4s ease;
+      @font-face {
+        font-family: "Inter";
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("/fonts/inter-var.woff2") format("woff2");
       }
-      #preloader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-      @media (prefers-color-scheme: dark) {
-        #preloader { background: var(--bg, #0f0f0f); }
+      @font-face {
+        font-family: "JetBrains Mono";
+        font-style: normal;
+        font-weight: 100 800;
+        font-display: swap;
+        src: url("/fonts/jetbrains-mono-var.woff2") format("woff2");
       }
-      #preloader-spinner {
-        width: 28px; height: 28px;
-        border: 3px solid var(--border, #e5e7eb);
-        border-top-color: var(--accent, #6366f1);
-        border-radius: 50%;
-        animation: spin 0.7s linear infinite;
-      }
-      @keyframes spin { to { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
-    <div id="root">
-      <div id="preloader">
-        <div id="preloader-spinner"></div>
-      </div>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -139,8 +139,8 @@ jobs:
         with:
           projectPath: .
           args: ${{ matrix.args }}
-          tagName: desktop-v__VERSION__
-          releaseName: "Noska Desktop v__VERSION__"
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'desktop-v__VERSION__' }}
+          releaseName: ${{ contains(github.ref_name, 'beta') && 'Noska Desktop BETA v__VERSION__' || 'Noska Desktop v__VERSION__' }}
           releaseBody: "Installers for Windows (.exe/.msi), macOS (.dmg) and Linux (.AppImage/.deb/.rpm). Auto-update manifest: latest.json"
           releaseDraft: true
           prerelease: false
@@ -169,8 +169,17 @@ jobs:
         id: ver
         run: |
           VERSION=$(node -e "console.log(require('./src-tauri/tauri.conf.json').version)")
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" != desktop-v* ]]; then
+            TAG="desktop-v$VERSION"
+          fi
+          TITLE="Noska Desktop v$VERSION"
+          if [[ "$TAG" == *beta* ]]; then
+            TITLE="Noska Desktop BETA v$VERSION"
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=desktop-v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "title=$TITLE" >> "$GITHUB_OUTPUT"
 
       - name: Download staged artifacts from the private release
         env:
@@ -244,6 +253,6 @@ jobs:
           else
             gh release create "$TAG" dist/* \
               --repo shrikrishna-lab/noska-desktop-releases \
-              --title "Noska Desktop v${{ steps.ver.outputs.version }}" \
+              --title "${{ steps.ver.outputs.title }}" \
               --notes-file /tmp/RELEASE-NOTES.md
           fi

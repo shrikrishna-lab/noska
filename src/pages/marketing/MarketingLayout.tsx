@@ -50,29 +50,34 @@ export default function MarketingLayout({ children }) {
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !wrapperRef.current || !contentRef.current) return;
+    if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined' || !wrapperRef.current || !contentRef.current) return;
 
-    const lenis = new Lenis({
-      wrapper: wrapperRef.current,
-      content: contentRef.current,
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // easeOutExpo
-      smoothWheel: true,
-      wheelMultiplier: 1.0,
-      touchMultiplier: 1.5,
-    });
-    lenisRef.current = lenis;
+    let lenis: Lenis | null = null;
+    let rafId = 0;
+    try {
+      lenis = new Lenis({
+        wrapper: wrapperRef.current,
+        content: contentRef.current,
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // easeOutExpo
+        smoothWheel: true,
+        wheelMultiplier: 1.0,
+        touchMultiplier: 1.5,
+      });
+      lenisRef.current = lenis;
 
-    let rafId: number;
-    function raf(time: number) {
-      lenis.raf(time);
+      const raf = (time: number) => {
+        lenis?.raf(time);
+        rafId = requestAnimationFrame(raf);
+      };
       rafId = requestAnimationFrame(raf);
+    } catch {
+      lenis = null;
     }
-    rafId = requestAnimationFrame(raf);
 
     return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
+      if (rafId) cancelAnimationFrame(rafId);
+      lenis?.destroy();
       lenisRef.current = null;
     };
   }, []);

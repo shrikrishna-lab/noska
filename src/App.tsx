@@ -39,6 +39,8 @@ import { LineNavigationRail } from "./features/navigation/line-nav";
 import Topbar from "./components/Topbar";
 import Editor from "./components/Editor";
 import LoadingScreen from "./components/auth/LoadingScreen";
+import { AuthRouteLoader, HomeDashboardSkeleton, WorkspaceShellSkeleton } from "./components/ui/NoskaSkeletons";
+import { SettingsModal } from "./components/Modals";
 import RingLoader from "./components/auth/RingLoader";
 import DesktopSetupAnimation from "./components/desktop/DesktopSetupAnimation";
 import AuthPage from "./components/auth/AuthPage";
@@ -95,7 +97,6 @@ import { handleVoiceUtterance } from "./lib/voice/voice-orchestrator";
 // warmed during idle (below) so the first open still feels instant.
 const WorkspaceView = lazy(() => import("./components/WorkspaceViews").then(m => ({ default: m.WorkspaceView })));
 const NewPageOverlay = lazy(() => import("./components/WorkspaceViews").then(m => ({ default: m.NewPageOverlay })));
-const SettingsModal = lazy(() => import("./components/Modals").then(m => ({ default: m.SettingsModal })));
 const TrashModal = lazy(() => import("./components/Modals").then(m => ({ default: m.TrashModal })));
 const ShareModal = lazy(() => import("./components/Modals").then(m => ({ default: m.ShareModal })));
 const HelpModal = lazy(() => import("./components/Modals").then(m => ({ default: m.HelpModal })));
@@ -964,16 +965,32 @@ function AppContent() {
 
       if (session && !localIdentity) {
         setClerkSessionToken(async () => {
+          const withTimeout = <T,>(p: Promise<T>, ms = 3000): Promise<T | null> =>
+            Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
           try {
-            const token = await session.getToken({ template: "supabase" });
+            const token = await withTimeout(session.getToken({ template: "supabase" }), 3000);
             if (token) return token;
           } catch {}
           try {
-            return await session.getToken();
+            return await withTimeout(session.getToken(), 2500);
           } catch {
             return null;
           }
         });
+      }
+
+      // Cache-first paint (stale-while-revalidate): if we have locally cached
+      // pages for this user, render the workspace immediately while remote
+      // Supabase pages/settings/profile refresh in the background.
+      if (effectiveUserId && restoreLocal) {
+        try {
+          const cachedFirst = await mergeLocalStoragePages([], effectiveUserId);
+          if (isCurrent() && cachedFirst.length > 0) {
+            setPages(cachedFirst);
+            setLoading(false);
+            setAppFlowState("workspace");
+          }
+        } catch {}
       }
 
       // Same reason as the effect above: realtime authorizes at join time, so a
@@ -3550,20 +3567,24 @@ function AppContent() {
   }
 
   if (loading) {
+    const stallHint =
+      clerkStallSecs >= 6 && !clerkLoadedRaw && !isDesktop() && !isMobile()
+        ? import.meta.env.DEV || window.location.protocol === "http:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+          ? "Still loading — the sign-in service isn't responding. Local dev must run via https://app.noska.me:5173: the production sign-in key rejects localhost and plain-http origins."
+          : "Still loading — the sign-in service is taking longer than expected. Please check your connection or refresh the page."
+        : undefined;
+    if (!isSignedIn || location.pathname === "/login") {
+      return <AuthRouteLoader hint={stallHint} />;
+    }
     return (
-      <div className="flex h-full items-center justify-center bg-[var(--bg)] text-[var(--muted)]">
-        <div className="flex flex-col items-center gap-3">
-          <RingLoader size={32} />
-          <span className="text-sm">Loading Noska...</span>
-          {clerkStallSecs >= 25 && !clerkLoadedRaw && !isDesktop() && !isMobile() && (
-            <span className="max-w-xs text-center text-xs leading-relaxed opacity-80">
-              {import.meta.env.DEV || window.location.protocol === "http:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-                ? "Still loading — the sign-in service isn't responding. Local dev must run via https://app.noska.me:5173: the production sign-in key rejects localhost and plain-http origins."
-                : "Still loading — the sign-in service is taking longer than expected. Please check your connection or refresh the page."}
-            </span>
-          )}
-        </div>
-      </div>
+      <>
+        <WorkspaceShellSkeleton fullScreen />
+        {stallHint && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-center text-xs text-[var(--muted)] shadow-sm">
+            {stallHint}
+          </div>
+        )}
+      </>
     );
   }
   if (appFlowState === "workspace" && !activePage && !isMobile()) {
@@ -3837,7 +3858,6 @@ function AppContent() {
               <MobileWorkspaceApp />
             )}
             {settingsOpen && (
-              <Suspense fallback={null}>
               <SettingsModal
                 key="mobile-settings"
                 initialTab={settingsInitialTab}
@@ -3872,7 +3892,6 @@ function AppContent() {
                 currentUserEmail={currentUserEmail}
                 onUsernameChanged={setCurrentUsername}
               />
-              </Suspense>
             )}
           </MobileControllerContext.Provider>
         </TeamProvider>
@@ -3905,12 +3924,7 @@ function AppContent() {
         <LoadingScreen key="loader" onComplete={() => { if (!ticketPending) setAppFlowState("auth"); }} />
       )}
       {appFlowState === "loading" && !TEST_MODE && isSignedIn && (
-        <div className="fixed inset-0 flex items-center justify-center bg-[#f8fafc] z-50">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-10 h-10 rounded-full border-2 border-slate-200 border-t-slate-700 animate-spin" />
-            <p className="text-xs text-slate-400">Loading your workspace...</p>
-          </div>
-        </div>
+        <WorkspaceShellSkeleton fullScreen />
       )}
       {appFlowState === "auth" && (
         <LoginGate>
@@ -4191,7 +4205,7 @@ function AppContent() {
                       />
                     )
                   ) : (
-                    <Suspense fallback={<div className="flex-1 grid place-items-center"><div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" /></div>}>
+                    <Suspense fallback={<HomeDashboardSkeleton />}>
                     <WorkspaceView
                       view={appView}
                       pages={visiblePages}

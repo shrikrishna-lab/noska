@@ -1,9 +1,11 @@
 import { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
+import toast from "react-hot-toast";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { RoleBadgePill } from "@/components/ui/RoleBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -14,6 +16,7 @@ import {
   useUnbanUser,
   useDeleteUserData,
   useUpdateUserProfile,
+  useAdminUsers,
   useRealtimeInvalidate,
   type AdminUserRow,
 } from "@/lib/queries";
@@ -54,6 +57,7 @@ const ROLE_STYLES: Record<string, string> = {
 export function Users() {
   const { data: users, isLoading } = useUsers();
   const { data: bannedUsers } = useBannedUsers();
+  const { data: adminUsers } = useAdminUsers();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { trigger, showSuccess } = useCommandCenter();
@@ -87,6 +91,14 @@ export function Users() {
     return map;
   }, [bannedUsers]);
 
+  const adminEmailMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of adminUsers ?? []) {
+      if (a.email) map.set(a.email.trim().toLowerCase(), a.role);
+    }
+    return map;
+  }, [adminUsers]);
+
   const stats = useMemo(() => {
     const all = users ?? [];
     const weekAgo = Date.now() - 7 * 86400000;
@@ -96,7 +108,8 @@ export function Users() {
     for (const u of all) {
       if (bannedMap.has(u.id)) banned++;
       if (u.created_at && new Date(u.created_at).getTime() >= weekAgo) recent++;
-      if (u.role && u.role !== "user") elevated++;
+      const adminRole = u.email ? adminEmailMap.get(u.email.trim().toLowerCase()) : undefined;
+      if ((u.role && u.role !== "user") || adminRole) elevated++;
     }
     return {
       total: all.length,
@@ -105,7 +118,7 @@ export function Users() {
       recent,
       elevated,
     };
-  }, [users, bannedMap]);
+  }, [users, bannedMap, adminEmailMap]);
 
   const filteredUsers = useMemo(() => {
     const all = users ?? [];
@@ -115,10 +128,13 @@ export function Users() {
       if (filter === "banned") return isBanned;
       if (filter === "with_email") return Boolean(u.email?.trim());
       if (filter === "no_email") return !u.email?.trim();
-      if (filter === "special_role") return Boolean(u.role && u.role !== "user");
+      if (filter === "special_role") {
+        const adminRole = u.email ? adminEmailMap.get(u.email.trim().toLowerCase()) : undefined;
+        return Boolean((u.role && u.role !== "user") || adminRole);
+      }
       return true;
     });
-  }, [users, filter, bannedMap]);
+  }, [users, filter, bannedMap, adminEmailMap]);
 
   const handleExportCsv = () => {
     const rows = filteredUsers.map((u) => [
@@ -152,8 +168,8 @@ export function Users() {
       await updateUserProfile.mutateAsync({ id: roleTarget.id, role: roleDraft });
       showSuccess(`Updated role for ${roleTarget.user_name || roleTarget.username || roleTarget.id} to ${roleDraft}`);
       setRoleTarget(null);
-    } catch {
-      showSuccess("Failed to update user role");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update user role");
     }
   };
 
@@ -200,10 +216,14 @@ export function Users() {
       sortable: true,
       render: (row) => {
         const role = row.role || "user";
+        const adminRole = row.email ? adminEmailMap.get(row.email.trim().toLowerCase()) : undefined;
         return (
-          <Badge variant="outline" className={`capitalize text-[10px] ${ROLE_STYLES[role] ?? ROLE_STYLES.user}`}>
-            {role}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <RoleBadgePill role={role} />
+            {adminRole && (
+              <RoleBadgePill role={adminRole} />
+            )}
+          </div>
         );
       },
     },
@@ -274,14 +294,14 @@ export function Users() {
                   variant="ghost"
                   size="sm"
                   className="h-7 text-xs text-emerald-500 hover:text-emerald-400"
-                  onClick={async () => {
-                    try {
-                      await unbanUser.mutateAsync(row.id);
-                      showSuccess(`Unbanned ${row.user_name || row.email || row.id}`);
-                    } catch {
-                      showSuccess("Unban failed");
-                    }
-                  }}
+                    onClick={async () => {
+                      try {
+                        await unbanUser.mutateAsync(row.id);
+                        showSuccess(`Unbanned ${row.user_name || row.email || row.id}`);
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Unban failed");
+                      }
+                    }}
                 >
                   <Undo2 className="mr-1 h-3.5 w-3.5" /> Unban
                 </Button>
@@ -312,8 +332,8 @@ export function Users() {
                             });
                           }
                           showSuccess(`Banned user ${row.user_name || row.email || row.username}`);
-                        } catch {
-                          showSuccess("Ban failed");
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Ban failed");
                         }
                       },
                     });
@@ -331,12 +351,12 @@ export function Users() {
                     type: "delete_user",
                     meta: { email: row.email || row.username || "User Account" },
                     onConfirm: async () => {
-                      try {
-                        await deleteUser.mutateAsync(row.id);
-                        showSuccess(`Deleted user data for ${row.user_name || row.email || row.username}`);
-                      } catch {
-                        showSuccess("Delete failed");
-                      }
+                        try {
+                          await deleteUser.mutateAsync(row.id);
+                          showSuccess(`Deleted user data for ${row.user_name || row.email || row.username}`);
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Delete failed");
+                        }
                     },
                   });
                 }}

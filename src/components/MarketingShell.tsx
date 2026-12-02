@@ -13,6 +13,7 @@ import { useLocation, Navigate } from "react-router-dom";
 import { isDesktop } from "../lib/desktop/platform";
 import { isMobile } from "../platform";
 import ProductApp from "./ProductApp";
+import { MarketingPageSkeleton, WorkspaceShellSkeleton } from "./ui/NoskaSkeletons";
 
 // Lazy-load MarketingLayout so marketing-theme.css (and its external font
 // @imports, which Tauri's desktop CSP blocks) is never preloaded by native
@@ -20,11 +21,7 @@ import ProductApp from "./ProductApp";
 const MarketingLayout = lazy(() => import("../pages/marketing/MarketingLayout"));
 
 export function RouteFallbackSpinner() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-white">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
-    </div>
-  );
+  return <WorkspaceShellSkeleton fullScreen />;
 }
 
 export default function MarketingShell({ children }: { children: ReactNode }) {
@@ -36,14 +33,11 @@ export default function MarketingShell({ children }: { children: ReactNode }) {
     // straight into the workspace.
     return <ProductApp />;
   }
-  if (!isLoaded) {
-    return <RouteFallbackSpinner />;
-  }
-  if (isSignedIn && location.pathname === "/") {
+  if (isLoaded && isSignedIn && location.pathname === "/") {
     return <Navigate to="/dashboard" replace />;
   }
   return (
-    <Suspense fallback={<RouteFallbackSpinner />}>
+    <Suspense fallback={<MarketingPageSkeleton />}>
       <MarketingLayout>{children}</MarketingLayout>
     </Suspense>
   );

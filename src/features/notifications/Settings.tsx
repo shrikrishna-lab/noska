@@ -6,6 +6,7 @@ import { loadPreferences, readCachedPreferences, savePreferences } from './prefe
 import { deliveryCapabilities, enableWebPush, requestDesktopPermission, revokeWebPush } from './delivery';
 import type { NotificationPreferences } from './types';
 import { getDesktopPreferences, updateDesktopPreferences, type DesktopPreferences } from '../../lib/desktopNotificationLifecycle';
+import { NotificationsSettingsSkeleton } from '../../components/ui/NoskaSkeletons';
 
 function ToggleSwitch({
   checked,
@@ -84,15 +85,30 @@ export default function NotificationSettings() {
     if (userId) {
       const cached = readCachedPreferences(userId);
       setPreferences(cached);
+      let settled = false;
+      const timeoutId = window.setTimeout(() => {
+        if (!active || settled) return;
+        if (!cached) {
+          setError('Notification preferences timed out while loading. Please retry.');
+        }
+      }, 5000);
       void loadPreferences(userId)
         .then((value) => {
+          settled = true;
+          window.clearTimeout(timeoutId);
           if (active) setPreferences(value);
         })
         .catch((err) => {
+          settled = true;
+          window.clearTimeout(timeoutId);
           if (active && !cached) {
             setError(err instanceof Error ? err.message : 'Could not load notification preferences.');
           }
         });
+      return () => {
+        active = false;
+        window.clearTimeout(timeoutId);
+      };
     } else {
       setPreferences(null);
     }
@@ -250,9 +266,9 @@ export default function NotificationSettings() {
       </AnimatePresence>
 
       {!preferences ? (
-        platformError ? (
+        platformError || error ? (
           <div role="alert" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/50 p-5 text-xs space-y-2">
-            <p className="font-medium text-[var(--text)]">{platformError}</p>
+            <p className="font-medium text-[var(--text)]">{platformError || error}</p>
             <button
               type="button"
               onClick={retryIdentity}
@@ -261,9 +277,11 @@ export default function NotificationSettings() {
               Retry connection
             </button>
           </div>
+        ) : userId ? (
+          <NotificationsSettingsSkeleton />
         ) : (
           <div role="status" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/40 p-6 text-center text-xs text-[var(--muted)]">
-            {userId ? 'Syncing notification preferences…' : 'Sign in to manage notifications.'}
+            Sign in to manage notifications.
           </div>
         )
       ) : (

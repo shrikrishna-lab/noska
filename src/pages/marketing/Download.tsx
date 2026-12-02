@@ -12,15 +12,48 @@ import './Download.css';
 
 type OsKey = 'windows' | 'macos' | 'linux';
 
-const CURRENT_VERSION = packageJson.version || '1.0.11';
+const CURRENT_VERSION = packageJson.version || '1.0.0';
 const RELEASES_URL = 'https://github.com/shrikrishna-lab/noska-desktop-releases/releases';
 const LATEST_MANIFEST = 'https://github.com/shrikrishna-lab/noska-desktop-releases/releases/latest/download/latest.json';
-const GH_RELEASE_API = 'https://api.github.com/repos/shrikrishna-lab/noska-desktop-releases/releases/latest';
+const GH_LATEST_RELEASE_API = 'https://api.github.com/repos/shrikrishna-lab/noska-desktop-releases/releases/latest';
+const GH_RELEASES_LIST_API = 'https://api.github.com/repos/shrikrishna-lab/noska-desktop-releases/releases?per_page=50';
 
 interface ReleaseAsset {
   name: string;
   size: number;
   browser_download_url: string;
+}
+
+interface GitHubReleaseRecord {
+  id: number;
+  tag_name: string;
+  name: string | null;
+  body: string | null;
+  draft: boolean;
+  prerelease: boolean;
+  published_at: string | null;
+  html_url: string;
+  assets: ReleaseAsset[];
+}
+
+interface PlatformReleaseInfo {
+  version: string;
+  displayVersion: string;
+  tagName: string;
+  publishedAt: string | null;
+  notes: string;
+  htmlUrl: string;
+  assets: ReleaseAsset[];
+}
+
+function formatTagVersion(tag: string, name?: string | null): { version: string; displayVersion: string } {
+  const cleanTag = String(tag || '').replace(/^desktop-v|^v/, '').trim();
+  const isBeta = /beta/i.test(tag) || /beta/i.test(name || '');
+  const base = cleanTag.replace(/-?beta$/i, '') || cleanTag;
+  return {
+    version: cleanTag || CURRENT_VERSION,
+    displayVersion: isBeta ? `BETA v${base}` : `v${cleanTag || CURRENT_VERSION}`,
+  };
 }
 
 function fmtSize(bytes?: number | null): string | null {
@@ -40,20 +73,60 @@ function pickAsset(
   return assets.find((a) => match(a.name.toLowerCase())) ?? null;
 }
 
-/** Fetches real installer assets (name, bytes, URL) from GitHub release and latest.json */
+function hasWindowsAsset(assets: ReleaseAsset[]): boolean {
+  return assets.some((a) => {
+    const n = a.name.toLowerCase();
+    return (n.endsWith('.exe') || n.endsWith('.msi')) && !n.endsWith('.sig');
+  });
+}
+
+function hasMacAsset(assets: ReleaseAsset[]): boolean {
+  return assets.some((a) => {
+    const n = a.name.toLowerCase();
+    return (n.endsWith('.dmg') || n.endsWith('.tar.gz') || n.endsWith('.app.tar.gz')) && !n.endsWith('.sig');
+  });
+}
+
+function hasLinuxAsset(assets: ReleaseAsset[]): boolean {
+  return assets.some((a) => {
+    const n = a.name.toLowerCase();
+    return (n.endsWith('.appimage') || n.endsWith('.deb') || n.endsWith('.rpm')) && !n.endsWith('.sig');
+  });
+}
+
+function toPlatformInfo(rel: GitHubReleaseRecord): PlatformReleaseInfo {
+  const { version, displayVersion } = formatTagVersion(rel.tag_name, rel.name);
+  return {
+    version,
+    displayVersion,
+    tagName: rel.tag_name,
+    publishedAt: rel.published_at,
+    notes: (rel.body || '').trim(),
+    htmlUrl: rel.html_url || RELEASES_URL,
+    assets: Array.isArray(rel.assets) ? rel.assets : [],
+  };
+}
+
+/** Fetches per-platform real installer assets, versions, and release notes from GitHub Releases. */
 function useReleaseAssets(onVersion?: (v: string) => void): {
-  assets: ReleaseAsset[] | null;
+  windowsRelease: PlatformReleaseInfo | null;
+  macRelease: PlatformReleaseInfo | null;
+  linuxRelease: PlatformReleaseInfo | null;
+  recentReleases: GitHubReleaseRecord[];
   version: string;
   manifestUrls: Record<string, string>;
 } {
-  const [assets, setAssets] = useState<ReleaseAsset[] | null>(null);
+  const [recentReleases, setRecentReleases] = useState<GitHubReleaseRecord[]>([]);
+  const [windowsRelease, setWindowsRelease] = useState<PlatformReleaseInfo | null>(null);
+  const [macRelease, setMacRelease] = useState<PlatformReleaseInfo | null>(null);
+  const [linuxRelease, setLinuxRelease] = useState<PlatformReleaseInfo | null>(null);
   const [version, setVersion] = useState<string>(CURRENT_VERSION);
   const [manifestUrls, setManifestUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let alive = true;
 
-    // 1. Direct GitHub latest.json manifest check (zero rate-limits, instant live version & URLs)
+    // 1. Direct GitHub latest.json manifest check (fast URL fallback)
     fetch(LATEST_MANIFEST, {
       headers: { accept: 'application/json' },
       cache: 'no-store',
@@ -76,19 +149,45 @@ function useReleaseAssets(onVersion?: (v: string) => void): {
       })
       .catch(() => {});
 
-    // 2. GitHub REST API for full asset list with byte sizes
-    fetch(GH_RELEASE_API, {
-      headers: { accept: 'application/vnd.github+json' },
-      cache: 'no-store',
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!alive || !d) return;
-        if (Array.isArray(d.assets)) {
-          setAssets(d.assets as ReleaseAsset[]);
+    // 2. GitHub Releases (/latest + list) — merge, sort newest by published_at, and resolve per OS independently
+    Promise.all([
+      fetch(GH_LATEST_RELEASE_API, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch(GH_RELEASES_LIST_API, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(([latestRel, list]) => {
+        if (!alive) return;
+        const byId = new Map<number, GitHubReleaseRecord>();
+        if (latestRel && typeof latestRel === 'object' && latestRel.id) {
+          byId.set(latestRel.id, latestRel as GitHubReleaseRecord);
         }
-        const v = d.tag_name ? String(d.tag_name).replace(/^desktop-v|^v/, '').trim() : null;
-        if (v) {
+        if (Array.isArray(list)) {
+          for (const item of list as GitHubReleaseRecord[]) {
+            if (item && item.id) byId.set(item.id, item);
+          }
+        }
+
+        const published = Array.from(byId.values())
+          .filter((r) => !r.draft && !r.prerelease)
+          .sort((a, b) => new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime());
+
+        if (published.length === 0) return;
+        setRecentReleases(published);
+
+        const win = published.find((r) => Array.isArray(r.assets) && hasWindowsAsset(r.assets));
+        const mac = published.find((r) => Array.isArray(r.assets) && hasMacAsset(r.assets));
+        const lin = published.find((r) => Array.isArray(r.assets) && hasLinuxAsset(r.assets));
+
+        if (win) setWindowsRelease(toPlatformInfo(win));
+        if (mac) setMacRelease(toPlatformInfo(mac));
+        if (lin) setLinuxRelease(toPlatformInfo(lin));
+
+        const primary = win || published[0];
+        if (primary?.tag_name) {
+          const { version: v } = formatTagVersion(primary.tag_name, primary.name);
           setVersion(v);
           onVersion?.(v);
         }
@@ -100,7 +199,7 @@ function useReleaseAssets(onVersion?: (v: string) => void): {
     };
   }, [onVersion]);
 
-  return { assets, version, manifestUrls };
+  return { windowsRelease, macRelease, linuxRelease, recentReleases, version, manifestUrls };
 }
 
 const EASE: [number, number, number, number] = [0.05, 0.72, 0.43, 0.98];
@@ -277,38 +376,44 @@ export default function Download() {
   };
 
   const handleVersion = useCallback((v: string) => setLiveVersion(v), []);
-  const { assets, version, manifestUrls } = useReleaseAssets(handleVersion);
+  const { windowsRelease, macRelease, linuxRelease, version, manifestUrls } = useReleaseAssets(handleVersion);
   const v = liveVersion || version || CURRENT_VERSION;
+  const winVer = windowsRelease?.version ?? v;
+  const macVer = macRelease?.version ?? v;
+  const linuxVer = linuxRelease?.version ?? v;
+  const winDisplayVersion = windowsRelease?.displayVersion ?? `v${winVer}`;
+  const macDisplayVersion = macRelease?.displayVersion ?? `v${macVer}`;
+  const linuxDisplayVersion = linuxRelease?.displayVersion ?? `v${linuxVer}`;
 
-  // Real installer assets from GitHub Releases (with fallback generation to ensure downloads ALWAYS work)
-  const winExeAsset = pickAsset(assets, (n) => n.endsWith('.exe') && !n.endsWith('.sig'));
-  const winMsiAsset = pickAsset(assets, (n) => n.endsWith('.msi') && !n.endsWith('.sig'));
-  const macDmgAsset = pickAsset(assets, (n) => n.endsWith('.dmg') && !n.endsWith('.sig'));
-  const macTarAsset = pickAsset(assets, (n) => (n.endsWith('.tar.gz') || n.endsWith('.app.tar.gz')) && !n.endsWith('.sig'));
-  const appImageAsset = pickAsset(assets, (n) => n.endsWith('.appimage') && !n.endsWith('.sig'));
-  const debAsset = pickAsset(assets, (n) => n.endsWith('.deb') && !n.endsWith('.sig'));
-  const rpmAsset = pickAsset(assets, (n) => n.endsWith('.rpm') && !n.endsWith('.sig'));
+  // Per-platform real installer assets from GitHub Releases
+  const winExeAsset = pickAsset(windowsRelease?.assets ?? null, (n) => n.endsWith('.exe') && !n.endsWith('.sig'));
+  const winMsiAsset = pickAsset(windowsRelease?.assets ?? null, (n) => n.endsWith('.msi') && !n.endsWith('.sig'));
+  const macDmgAsset = pickAsset(macRelease?.assets ?? null, (n) => n.endsWith('.dmg') && !n.endsWith('.sig'));
+  const macTarAsset = pickAsset(macRelease?.assets ?? null, (n) => (n.endsWith('.tar.gz') || n.endsWith('.app.tar.gz')) && !n.endsWith('.sig'));
+  const appImageAsset = pickAsset(linuxRelease?.assets ?? null, (n) => n.endsWith('.appimage') && !n.endsWith('.sig'));
+  const debAsset = pickAsset(linuxRelease?.assets ?? null, (n) => n.endsWith('.deb') && !n.endsWith('.sig'));
+  const rpmAsset = pickAsset(linuxRelease?.assets ?? null, (n) => n.endsWith('.rpm') && !n.endsWith('.sig'));
 
   // Windows selected format details
   const winPick = WINDOWS_FORMATS.find((f) => f.key === winFormat) ?? WINDOWS_FORMATS[0];
   const winPickAsset = winFormat === 'msi' ? winMsiAsset : winExeAsset;
-  const winFileName = winPickAsset?.name ?? (winFormat === 'msi' ? `Noska_${v}_x64_en-US.msi` : `Noska_${v}_x64-setup.exe`);
+  const winFileName = winPickAsset?.name ?? (winFormat === 'msi' ? `Noska_${winVer}_x64_en-US.msi` : `Noska_${winVer}_x64-setup.exe`);
   const winFileSize = fmtSize(winPickAsset?.size) ?? (winFormat === 'msi' ? '11.9 MB' : '11.0 MB');
   const winDownloadUrl =
     winPickAsset?.browser_download_url ??
     (winFormat === 'msi'
-      ? manifestUrls['windows-x86_64-msi'] ?? getDirectReleaseUrl(`Noska_${v}_x64_en-US.msi`, v)
-      : manifestUrls['windows-x86_64-nsis'] ?? getDirectReleaseUrl(`Noska_${v}_x64-setup.exe`, v));
+      ? manifestUrls['windows-x86_64-msi'] ?? getDirectReleaseUrl(`Noska_${winVer}_x64_en-US.msi`, winVer)
+      : manifestUrls['windows-x86_64-nsis'] ?? getDirectReleaseUrl(`Noska_${winVer}_x64-setup.exe`, winVer));
 
   // macOS selected format details
   const macPickAsset = macArch === 'archive' ? macTarAsset : macDmgAsset;
-  const macFileName = macPickAsset?.name ?? (macArch === 'archive' ? `Noska_universal.app.tar.gz` : `Noska_${v}_universal.dmg`);
+  const macFileName = macPickAsset?.name ?? (macArch === 'archive' ? `Noska_universal.app.tar.gz` : `Noska_${macVer}_universal.dmg`);
   const macFileSize = fmtSize(macPickAsset?.size) ?? (macArch === 'archive' ? '23.9 MB' : '24.1 MB');
   const macDownloadUrl =
     macPickAsset?.browser_download_url ??
     (macArch === 'archive'
-      ? manifestUrls['darwin-aarch64'] ?? getDirectReleaseUrl(`Noska_universal.app.tar.gz`, v)
-      : getDirectReleaseUrl(`Noska_${v}_universal.dmg`, v));
+      ? manifestUrls['darwin-aarch64'] ?? getDirectReleaseUrl(`Noska_universal.app.tar.gz`, macVer)
+      : getDirectReleaseUrl(`Noska_${macVer}_universal.dmg`, macVer));
 
   // Linux selected format details
   const linuxPick = LINUX_FORMATS.find((f) => f.key === linuxFormat) ?? LINUX_FORMATS[0];
@@ -316,20 +421,20 @@ export default function Download() {
   const linuxFileName =
     linuxPickAsset?.name ??
     (linuxFormat === 'deb'
-      ? `Noska_${v}_amd64.deb`
+      ? `Noska_${linuxVer}_amd64.deb`
       : linuxFormat === 'rpm'
-      ? `Noska-${v}-1.x86_64.rpm`
-      : `Noska_${v}_amd64.AppImage`);
+      ? `Noska-${linuxVer}-1.x86_64.rpm`
+      : `Noska_${linuxVer}_amd64.AppImage`);
   const linuxFileSize =
     fmtSize(linuxPickAsset?.size) ??
     (linuxFormat === 'deb' ? '12.5 MB' : linuxFormat === 'rpm' ? '12.5 MB' : '84.2 MB');
   const linuxDownloadUrl =
     linuxPickAsset?.browser_download_url ??
     (linuxFormat === 'deb'
-      ? manifestUrls['linux-x86_64-deb'] ?? getDirectReleaseUrl(`Noska_${v}_amd64.deb`, v)
+      ? manifestUrls['linux-x86_64-deb'] ?? getDirectReleaseUrl(`Noska_${linuxVer}_amd64.deb`, linuxVer)
       : linuxFormat === 'rpm'
-      ? manifestUrls['linux-x86_64-rpm'] ?? getDirectReleaseUrl(`Noska-${v}-1.x86_64.rpm`, v)
-      : manifestUrls['linux-x86_64-appimage'] ?? getDirectReleaseUrl(`Noska_${v}_amd64.AppImage`, v));
+      ? manifestUrls['linux-x86_64-rpm'] ?? getDirectReleaseUrl(`Noska-${linuxVer}-1.x86_64.rpm`, linuxVer)
+      : manifestUrls['linux-x86_64-appimage'] ?? getDirectReleaseUrl(`Noska_${linuxVer}_amd64.AppImage`, linuxVer));
 
   // Hero selected OS download info
   const heroDownloadInfo = useMemo(() => {
@@ -590,26 +695,21 @@ export default function Download() {
               target="_blank"
               rel="noreferrer"
               className="dlp-pill-btn"
+              title={`Download ${winFileName}`}
             >
-              <OsSticker os="windows" size={16} />
-              Download {winFileName}
+              <span className="dlp-cta-main">
+                <OsSticker os="windows" size={16} />
+                <span className="dlp-cta-label">Download {winFileName}</span>
+              </span>
               <span className="dlp-cta-size">{winFileSize}</span>
             </a>
 
             <ul className="dlp-meta">
-              <li><span>Version</span><strong>v{v}</strong></li>
+              <li><span>Version</span><strong>{winDisplayVersion}</strong></li>
               <li><span>Size</span><strong>{winFileSize}</strong></li>
               <li><span>File</span><strong className="truncate max-w-[170px]" title={winFileName}>{winFileName}</strong></li>
               <li><span>Arch</span><strong>x64</strong></li>
             </ul>
-
-            <div className="dlp-alts">
-              {WINDOWS_FORMATS.filter((f) => f.key !== winFormat).map((f) => (
-                <a key={f.key} href="#" onClick={(e) => { e.preventDefault(); setWinFormat(f.key); }}>
-                  {f.label}
-                </a>
-              ))}
-            </div>
           </GlowCard>
 
           {/* macOS Card */}
@@ -643,14 +743,17 @@ export default function Download() {
               target="_blank"
               rel="noreferrer"
               className="dlp-pill-btn dark"
+              title={`Download ${macFileName}`}
             >
-              <OsSticker os="macos" size={16} />
-              Download {macFileName}
+              <span className="dlp-cta-main">
+                <OsSticker os="macos" size={16} />
+                <span className="dlp-cta-label">Download {macFileName}</span>
+              </span>
               <span className="dlp-cta-size">{macFileSize}</span>
             </a>
 
             <ul className="dlp-meta">
-              <li><span>Version</span><strong>v{v}</strong></li>
+              <li><span>Version</span><strong>{macDisplayVersion}</strong></li>
               <li><span>Size</span><strong>{macFileSize}</strong></li>
               <li><span>File</span><strong className="truncate max-w-[170px]" title={macFileName}>{macFileName}</strong></li>
               <li><span>Chip</span><strong>Universal (Apple Silicon & Intel)</strong></li>
@@ -688,14 +791,17 @@ export default function Download() {
               target="_blank"
               rel="noreferrer"
               className="dlp-pill-btn"
+              title={`Download ${linuxFileName}`}
             >
-              <OsSticker os="linux" size={16} />
-              Download {linuxFileName}
+              <span className="dlp-cta-main">
+                <OsSticker os="linux" size={16} />
+                <span className="dlp-cta-label">Download {linuxFileName}</span>
+              </span>
               <span className="dlp-cta-size">{linuxFileSize}</span>
             </a>
 
             <ul className="dlp-meta">
-              <li><span>Version</span><strong>v{v}</strong></li>
+              <li><span>Version</span><strong>{linuxDisplayVersion}</strong></li>
               <li><span>Size</span><strong>{linuxFileSize}</strong></li>
               <li><span>File</span><strong className="truncate max-w-[170px]" title={linuxFileName}>{linuxFileName}</strong></li>
               <li><span>Arch</span><strong>x86_64</strong></li>
@@ -708,11 +814,6 @@ export default function Download() {
             </div>
           </GlowCard>
         </div>
-
-        <p className="dlp-all-releases">
-          Betas and older builds live on{' '}
-          <a href={RELEASES_URL} target="_blank" rel="noreferrer">GitHub Releases <ArrowUpRight size={12} /></a>
-        </p>
       </section>
 
       {/* ── Mobile (iOS + Android) ──────────────────────── */}

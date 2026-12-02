@@ -4,7 +4,6 @@ import Lenis from 'lenis';
 import { motion } from 'framer-motion';
 import { PlayCircle, ArrowRight, ShieldAlert } from 'lucide-react';
 
-import { Preloader } from '../components/Preloader';
 import { LaunchNavbar } from './components/LaunchNavbar';
 import SEOHead from '../../../components/SEOHead';
 import { useLaunchSettings, useWaitlistSettingsData } from '../../../hooks/useLaunchSettings';
@@ -204,7 +203,6 @@ export default function Launch() {
   return (
     <div className="noska-launch" id="nl-top" ref={rootRef}>
       <SEOHead path="/launch" />
-      <Preloader persistKey={null} />
       <div ref={contentRef}>
       <LaunchNavbar />
 

@@ -189,23 +189,9 @@ export default function PageAccessGate({
   };
 
   // While checking, and whenever the link is read-only, the gate is not shown
-  // at all — the editor renders the page itself.
+  // at all — the editor renders the page itself without a blurred spinner overlay.
   if (loading) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.2 }}
-        className="fixed inset-0 z-[10020] flex items-center justify-center bg-[var(--bg)]/80 backdrop-blur-md"
-      >
-        <div className="flex flex-col items-center gap-3">
-          <div className="relative grid h-12 w-12 place-items-center rounded-2xl border border-black/[0.06] bg-white/70 dark:border-white/10 dark:bg-white/[0.04]">
-            <Loader2 className="h-4 w-4 animate-spin text-neutral-500 dark:text-neutral-300" aria-hidden="true" />
-          </div>
-          <p className="text-[12.5px] font-medium text-neutral-500 dark:text-neutral-400">Checking access…</p>
-        </div>
-      </motion.div>
-    );
+    return null;
   }
 
   if (loadError || !info || !info.found || info.hasAccess) return null;

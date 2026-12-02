@@ -3,6 +3,15 @@ import { useNotificationPlatform } from "../features/notifications/Provider";
 import { requestNotificationOpen } from "../features/notifications/navigation";
 import { isArchived, isUnread, type NotificationRecord } from "../features/notifications/types";
 import AccessRequestInbox from "./collab/AccessRequestInbox";
+import {
+  CalendarViewSkeleton,
+  CardsGridSkeleton,
+  DailyJournalSkeleton,
+  HomeDashboardSkeleton,
+  NotificationInboxSkeleton,
+  PagesListSkeleton,
+} from "./ui/NoskaSkeletons";
+import { usePrefersReducedMotion } from "./ui/loaderContract";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CalendarDays,
@@ -45,6 +54,8 @@ import {
   Brain,
   CheckCircle2,
   ListTodo,
+  BookOpen,
+  Video,
   TrendingDown,
   AlertTriangle,
   Unlink,
@@ -149,11 +160,7 @@ const EventManager = React.lazy(() =>
 const MonthCalendar = React.lazy(() => import("./MonthCalendar"));
 
 function ViewLoadingFallback() {
-  return (
-    <div className="flex-1 grid place-items-center p-10">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" />
-    </div>
-  );
+  return <HomeDashboardSkeleton />;
 }
 import {
   GoalStepperCard,
@@ -296,13 +303,13 @@ export function WorkspaceView(props: WorkspaceViewProps) {
 
   const userName = (window.realtimeCollab as RealtimeCollabLike | undefined)?.getUser?.()?.userName || "Workspace Creator";
 
-  if (view === "daily" || view === "journal") return <React.Suspense fallback={<ViewLoadingFallback />}><DailyWorkspace onToast={onToast || (() => {})} currentUserId={currentUserId} currentUsername={userName} /></React.Suspense>;
-  if (view === "marketplace") return <React.Suspense fallback={<ViewLoadingFallback />}><MarketplacePage pages={pages} onDuplicate={onDuplicate || (() => {})} onToast={onToast} /></React.Suspense>;
-  if (view === "support") return <React.Suspense fallback={<ViewLoadingFallback />}><SupportTicketsView onToast={onToast} /></React.Suspense>;
-  if (view === "creator") return <React.Suspense fallback={<ViewLoadingFallback />}><CreatorDashboard pages={pages} onToast={onToast} /></React.Suspense>;
-  if (view === "agents") return <React.Suspense fallback={<ViewLoadingFallback />}><AgentWorkspace pages={pages} currentUserId={currentUserId} onToast={onToast} toolContext={toolContext} /></React.Suspense>;
-  if (view === "automations") return <React.Suspense fallback={<ViewLoadingFallback />}><AutomationWorkspace onToast={onToast} /></React.Suspense>;
-  if (view === "commandCenter") return <React.Suspense fallback={<ViewLoadingFallback />}><CommandCenter onToast={onToast} onNavigate={(v) => onView?.(v)} /></React.Suspense>;
+  if (view === "daily" || view === "journal") return <React.Suspense fallback={<DailyJournalSkeleton />}><DailyWorkspace onToast={onToast || (() => {})} currentUserId={currentUserId} currentUsername={userName} /></React.Suspense>;
+  if (view === "marketplace") return <React.Suspense fallback={<CardsGridSkeleton />}><MarketplacePage pages={pages} onDuplicate={onDuplicate || (() => {})} onToast={onToast} /></React.Suspense>;
+  if (view === "support") return <React.Suspense fallback={<PagesListSkeleton />}><SupportTicketsView onToast={onToast} /></React.Suspense>;
+  if (view === "creator") return <React.Suspense fallback={<CardsGridSkeleton />}><CreatorDashboard pages={pages} onToast={onToast} /></React.Suspense>;
+  if (view === "agents") return <React.Suspense fallback={<CardsGridSkeleton />}><AgentWorkspace pages={pages} currentUserId={currentUserId} onToast={onToast} toolContext={toolContext} /></React.Suspense>;
+  if (view === "automations") return <React.Suspense fallback={<PagesListSkeleton />}><AutomationWorkspace onToast={onToast} /></React.Suspense>;
+  if (view === "commandCenter") return <React.Suspense fallback={<PagesListSkeleton />}><CommandCenter onToast={onToast} onNavigate={(v) => onView?.(v)} /></React.Suspense>;
   if (view === "library") return <LibraryRoute pages={pages} sharedPages={sharedPages} workspaceName={workspaceName} onSelect={onSelect} onNew={onNew} />;
   if (view === "tasks") {
     const tasks: TaskItem[] = pages.flatMap((page) => {
@@ -349,10 +356,10 @@ export function WorkspaceView(props: WorkspaceViewProps) {
   if (view === "calendar") return <CalendarRoute pages={pages} onSelect={onSelect} onNew={onNew} onToast={onToast} activeWorkspaceId={activeWorkspaceId} />;
   if (view === "shared") return <SharedRoute sharedPages={sharedPages} onNew={onNew} onSelect={onSelect} onToast={onToast} />;
   if (view === "companyHome" || view === "companySettings") {
-    return <React.Suspense fallback={<ViewLoadingFallback />}><CompanyWorkspace onBack={() => onView?.("home")} /></React.Suspense>;
+    return <React.Suspense fallback={<CardsGridSkeleton />}><CompanyWorkspace onBack={() => onView?.("home")} /></React.Suspense>;
   }
   if (view === "spaces") {
-    return <React.Suspense fallback={<ViewLoadingFallback />}><SpacesManager onToast={onToast} /></React.Suspense>;
+    return <React.Suspense fallback={<CardsGridSkeleton />}><SpacesManager onToast={onToast} /></React.Suspense>;
   }
 
   return <HomeDashboardRoute {...props} />;
@@ -535,42 +542,53 @@ function HomeDashboardRoute({
         />
 
         {/* Daily Journal Quick Banner */}
-        <div
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          whileHover={{ y: -1 }}
           onClick={() => onView?.("daily")}
-          className="group relative p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-blue-500/10 border border-amber-500/20 hover:border-amber-500/40 shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4 select-none backdrop-blur-md"
+          className="group relative p-4 sm:p-5 rounded-2xl bg-[var(--surface)]/80 border border-[var(--border)] hover:border-[var(--muted)]/50 shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4 select-none backdrop-blur-md"
         >
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-2xl shadow-inner group-hover:scale-105 transition-transform">
-              📖
+            <div className="w-11 h-11 rounded-xl bg-[var(--hover)] border border-[var(--border)] flex items-center justify-center text-[var(--text)] group-hover:scale-105 transition-transform">
+              <BookOpen size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-sm font-semibold text-[var(--text)]">
                   Today's Daily Journal & Flow
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--hover)] border border-[var(--border)] text-[var(--secondary)] text-[10.5px] font-medium flex items-center gap-1">
                   {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
                 </span>
               </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-[var(--secondary)] mt-0.5">
                 Capture today's reflection, complete tasks, track streaks, and view shared team check-ins.
               </p>
             </div>
           </div>
-          <button
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
             onClick={(e) => {
               e.stopPropagation();
               onView?.("daily");
             }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shrink-0 transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[var(--text)] hover:opacity-90 text-[var(--bg)] text-xs font-semibold shrink-0 transition-opacity shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
             <span>Open Journal</span>
             <ArrowUpRight size={14} />
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
 
         {/* 4 Soft Pastel Gradient Glass KPI Metric Cards (Matching reference mockup) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+        >
           <GlassKpiCard
             count={totalTasksCount}
             label="Total tasks"
@@ -599,7 +617,7 @@ function HomeDashboardRoute({
             badgeIcon={<AlertTriangle size={16} />}
             onClick={() => onView?.("tasks")}
           />
-        </div>
+        </motion.div>
 
         {/* Today's Tasks Section (Matching reference mockup with 3D Folder) */}
         <GlassTaskSection
@@ -1628,39 +1646,48 @@ interface LibraryRouteProps {
 
 function LibraryRoute({ pages, sharedPages = [], workspaceName, onSelect, onNew }: LibraryRouteProps) {
   const { createTeam } = useTeams();
+  const reducedMotion = usePrefersReducedMotion();
 
   return (
     <RouteShell
       title="Library"
       subtitle="Explore and organize pages across Personal Workspace, Teams, and Company"
       actions={
-        <button
+        <motion.button
+          type="button"
+          whileTap={reducedMotion ? undefined : { scale: 0.96 }}
           onClick={async () => {
             const name = await window.noskaPrompt?.("Enter new teamspace name:", "", "Teamspace Name");
             if (name && name.trim()) {
               try {
-                await createTeam(name.trim(), "Custom teamspace for project collaboration", "🏢");
+                await createTeam(name.trim(), "Custom teamspace for project collaboration", "layers");
               } catch (e) {
                 console.warn("Failed to create teamspace", e);
               }
             }
           }}
-          className="rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-deep)] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white transition cursor-pointer shadow-xs flex items-center gap-1.5"
+          className="rounded-xl bg-[var(--text)] hover:opacity-90 px-3.5 py-2 text-xs sm:text-sm font-semibold text-[var(--bg)] transition-opacity cursor-pointer shadow-xs flex items-center gap-1.5"
         >
-          <Plus size={14} />
+          <Building2 size={14} />
           <span>New teamspace</span>
-        </button>
+        </motion.button>
       }
     >
-      <CategorizedWorkspaceLibrary
-        pages={pages}
-        sharedPages={sharedPages}
-        workspaceName={workspaceName}
-        onSelect={onSelect}
-        onNew={onNew}
-        initialTab="all"
-        showTeamspacesTable={true}
-      />
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <CategorizedWorkspaceLibrary
+          pages={pages}
+          sharedPages={sharedPages}
+          workspaceName={workspaceName}
+          onSelect={onSelect}
+          onNew={onNew}
+          initialTab="all"
+          showTeamspacesTable={true}
+        />
+      </motion.div>
     </RouteShell>
   );
 }
@@ -4240,48 +4267,127 @@ interface MeetingsRouteProps {
 function MeetingsRoute({ onNew, onToast }: MeetingsRouteProps) {
   const [connected, setConnected] = useState(false);
   const [mode, setMode] = useState<"scheduler" | "sync">("scheduler");
+  const reducedMotion = usePrefersReducedMotion();
 
   return (
-    <RouteShell title="Meetings" subtitle="Schedule & manage">
-      <div className="mb-4 inline-flex items-center gap-1 rounded-xl bg-[#ede8df] p-1">
-        <button onClick={() => setMode("scheduler")} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${mode === "scheduler" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64] hover:text-[#1c1b18]"}`}>Scheduler</button>
-        <button onClick={() => setMode("sync")} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${mode === "sync" ? "bg-white text-[#1c1b18] shadow-xs" : "text-[#706c64] hover:text-[#1c1b18]"}`}>Sync & Integrations</button>
+    <RouteShell title="Meetings" subtitle="Schedule, sync calendars, and capture meeting notes">
+      <div className="mb-5 inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setMode("scheduler")}
+          className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+            mode === "scheduler"
+              ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
+              : "text-[var(--secondary)] hover:text-[var(--text)]"
+          }`}
+        >
+          <Calendar size={13} />
+          <span>Scheduler</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("sync")}
+          className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+            mode === "sync"
+              ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
+              : "text-[var(--secondary)] hover:text-[var(--text)]"
+          }`}
+        >
+          <Video size={13} />
+          <span>Sync & Integrations</span>
+        </button>
       </div>
-      {mode === "scheduler" ? (
-        <MeetingScheduler
-          onSchedule={(details) => { onToast?.(`Meeting "${details.meetingTitle}" scheduled for ${details.startDate ? new Date(details.startDate).toLocaleDateString() : "TBD"}`); }}
-          onCancel={() => onToast?.("Meeting creation cancelled.")}
-        />
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
-          <Panel title="Calendar connection">
-            <div className="space-y-3 text-sm text-[var(--secondary)]">
-              <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
-                <div className="font-medium text-[var(--text)]">Google Calendar</div>
-                <div className="mt-1 text-xs">{connected ? "Connected" : "Not connected to any account."}</div>
-                <button onClick={() => setConnected(!connected)} className={`mt-3 rounded-md px-3 py-2 text-xs font-medium text-white ${connected ? "bg-[var(--danger)]/10 text-[var(--danger)] border border-[var(--danger)]/20" : "bg-[var(--accent)]"}`}>{connected ? "Disconnect" : "Connect calendar"}</button>
-              </div>
-              <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
-                <div className="font-medium text-[var(--text)]">Meeting capture</div>
-                <div className="mt-1 text-xs">Create notes, agendas, and tasks without mixing them into normal pages.</div>
-              </div>
-            </div>
-          </Panel>
-          <Panel title="Upcoming meetings">
-            <div className="grid gap-2">
-              {["Design review", "Weekly standup", "Planning sync"].map((meeting, index) => (
-                <div key={meeting} className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm font-medium text-[var(--text)]">{meeting}</div>
-                    <div className="text-xs text-[var(--muted)]">Today {10 + index}:00</div>
+      <AnimatePresence mode="wait" initial={false}>
+        {mode === "scheduler" ? (
+          <motion.div
+            key="meetings-scheduler"
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <MeetingScheduler
+              onSchedule={(details) => { onToast?.(`Meeting "${details.meetingTitle}" scheduled for ${details.startDate ? new Date(details.startDate).toLocaleDateString() : "TBD"}`); }}
+              onCancel={() => onToast?.("Meeting creation cancelled.")}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="meetings-sync"
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]"
+          >
+            <Panel title="Calendar connection">
+              <div className="space-y-3 text-sm text-[var(--secondary)]">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--muted)]/40">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-medium text-[var(--text)]">
+                      <CalendarDays size={15} />
+                      <span>Google Calendar</span>
+                    </div>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${connected ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-[var(--hover)] text-[var(--muted)]"}`}>
+                      {connected ? "Connected" : "Offline"}
+                    </span>
                   </div>
-                  <button onClick={() => onNew("standup")} className="mt-2 rounded px-2 py-1 text-xs text-[var(--accent)] hover:bg-[var(--hover)]">Create note</button>
+                  <div className="mt-1.5 text-xs text-[var(--muted)]">
+                    {connected ? "Two-way sync active for upcoming meetings." : "Connect your account to pull upcoming meetings automatically."}
+                  </div>
+                  <motion.button
+                    type="button"
+                    whileTap={reducedMotion ? undefined : { scale: 0.96 }}
+                    onClick={() => setConnected(!connected)}
+                    className={`mt-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      connected
+                        ? "bg-[var(--danger)]/10 text-[var(--danger)] border border-[var(--danger)]/20 hover:bg-[var(--danger)]/15"
+                        : "bg-[var(--text)] text-[var(--bg)] hover:opacity-90"
+                    }`}
+                  >
+                    {connected ? "Disconnect" : "Connect calendar"}
+                  </motion.button>
                 </div>
-              ))}
-            </div>
-          </Panel>
-        </div>
-      )}
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                  <div className="flex items-center gap-2 font-medium text-[var(--text)]">
+                    <Mic size={15} />
+                    <span>Meeting capture</span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-[var(--muted)]">Create notes, agendas, and tasks without mixing them into normal pages.</div>
+                </div>
+              </div>
+            </Panel>
+            <Panel title="Upcoming meetings">
+              <div className="grid gap-2.5">
+                {["Design review", "Weekly standup", "Planning sync"].map((meeting, index) => (
+                  <motion.div
+                    key={meeting}
+                    whileHover={reducedMotion ? undefined : { y: -1 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition-colors hover:border-[var(--muted)]/40"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+                        <Video size={14} className="text-[var(--muted)]" />
+                        <span>{meeting}</span>
+                      </div>
+                      <div className="text-xs tabular-nums text-[var(--muted)]">Today {10 + index}:00</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNew("standup")}
+                      className="mt-2.5 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                    >
+                      <Plus size={12} />
+                      <span>Create note</span>
+                    </button>
+                  </motion.div>
+                ))}
+              </div>
+            </Panel>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </RouteShell>
   );
 }
@@ -4829,7 +4935,7 @@ function InboxRoute({
                 </div>
               )}
               {platform.loading && !platform.notifications.length && (
-                <p role="status" className="py-10 text-center text-xs text-[var(--muted)]">Loading notifications…</p>
+                <NotificationInboxSkeleton />
               )}
               {bulkMode && filteredNotifications.length > 0 && (
                 <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-500/20 bg-indigo-500/[0.04] p-3 text-xs">
@@ -5429,7 +5535,7 @@ interface PageCardProps {
 }
 
 function CalendarGrid({ pages, onSelect }: { pages: Page[]; onSelect: (pageId: string) => void }) {
-  return <React.Suspense fallback={<ViewLoadingFallback />}><MonthCalendar pages={pages} onSelect={onSelect} /></React.Suspense>;
+  return <React.Suspense fallback={<CalendarViewSkeleton />}><MonthCalendar pages={pages} onSelect={onSelect} /></React.Suspense>;
 }
 
 function PageCard({ page, onSelect, scopeInfo, showScopeBadge = true }: PageCardProps) {
@@ -5903,6 +6009,8 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const { user } = useUser();
   const { isSynced } = useCalendarSync();
   const { enabled: autoPagesEnabled } = useAutoPagesInCalendarSetting();
+  const [calendarView, setCalendarView] = useState<"month" | "timeline">("month");
+  const reducedMotion = usePrefersReducedMotion();
 
   const calendarStorageKey = calendarKeyFor(activeWorkspaceId);
   const calendarEvents: Event[] = React.useMemo(() => {
@@ -6060,29 +6168,84 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   }, [pages]);
 
   return (
-    <RouteShell title="Schedule" subtitle="Timetable, events & daily workspace calendar">
-      <React.Suspense fallback={<ViewLoadingFallback />}>
-      <EventManager
-        events={calendarEvents}
-        defaultView="week"
-        workspaceTracks={workspaceTracks}
-        workspaceStats={workspaceStats}
-        workspaceMilestones={workspaceMilestones}
-        onSelectTrack={(trackId) => onSelect(trackId)}
-        onEventCreate={(e) => {
-          saveCalendarEvent(e, calendarStorageKey);
-          onToast?.(`Event "${e.title}" scheduled`);
-        }}
-        onEventUpdate={(id, updated) => {
-          updateCalendarEvent(id, updated, calendarStorageKey);
-          onToast?.("Event updated");
-        }}
-        onEventDelete={(id) => {
-          deleteCalendarEvent(id, calendarStorageKey);
-          onToast?.("Event removed");
-        }}
-      />
-      </React.Suspense>
+    <RouteShell
+      title="Calendar"
+      subtitle="Month overview, daily pages, and scheduled events"
+      actions={
+        <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setCalendarView("month")}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              calendarView === "month"
+                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
+                : "text-[var(--secondary)] hover:text-[var(--text)]"
+            }`}
+          >
+            <CalendarDays size={13} />
+            <span>Month</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCalendarView("timeline")}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              calendarView === "timeline"
+                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
+                : "text-[var(--secondary)] hover:text-[var(--text)]"
+            }`}
+          >
+            <Clock size={13} />
+            <span>Schedule & Events</span>
+          </button>
+        </div>
+      }
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        {calendarView === "month" ? (
+          <motion.div
+            key="calendar-month"
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <React.Suspense fallback={<CalendarViewSkeleton />}>
+              <MonthCalendar pages={pages} onSelect={onSelect} />
+            </React.Suspense>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="calendar-timeline"
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <React.Suspense fallback={<CalendarViewSkeleton />}>
+              <EventManager
+                events={calendarEvents}
+                defaultView="week"
+                workspaceTracks={workspaceTracks}
+                workspaceStats={workspaceStats}
+                workspaceMilestones={workspaceMilestones}
+                onSelectTrack={(trackId) => onSelect(trackId)}
+                onEventCreate={(e) => {
+                  saveCalendarEvent(e, calendarStorageKey);
+                  onToast?.(`Event "${e.title}" scheduled`);
+                }}
+                onEventUpdate={(id, updated) => {
+                  updateCalendarEvent(id, updated, calendarStorageKey);
+                  onToast?.("Event updated");
+                }}
+                onEventDelete={(id) => {
+                  deleteCalendarEvent(id, calendarStorageKey);
+                  onToast?.("Event removed");
+                }}
+              />
+            </React.Suspense>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </RouteShell>
   );
 }

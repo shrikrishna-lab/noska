@@ -3,6 +3,7 @@ import { Portal } from "@/components/ui/Portal";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/badge";
+import { RoleBadgePill } from "@/components/ui/RoleBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -143,8 +144,8 @@ export function AdminAccounts() {
           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setEditingRole(null)}><X className="h-3 w-3" /></Button>
         </div>
       ) : (
-        <div className="flex items-center gap-1">
-          <Badge variant={roleColors[row.role] ?? "secondary"}>{roleLabels[row.role] ?? row.role}</Badge>
+        <div className="flex items-center gap-1.5">
+          <RoleBadgePill role={row.role} labelOverride={roleLabels[row.role] ?? row.role} />
           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setEditingRole(row.id)}><Shield className="h-3 w-3" /></Button>
         </div>
       ),

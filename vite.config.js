@@ -160,7 +160,9 @@ export default defineConfig({
             !dep.includes("lucide-react") &&
             !dep.includes("diagrams") &&
             !dep.includes("katex") &&
-            !dep.includes("three")
+            !dep.includes("three") &&
+            !dep.includes("posthog") &&
+            !dep.includes("sentry")
         );
       },
     },

@@ -578,7 +578,7 @@ export function EventManager({
         val.label = `🌿 Light (${val.totalHours.toFixed(1)}h)`;
       } else {
         val.status = "free";
-        val.label = `✨ Free Day`;
+        val.label = "Free Day";
       }
     });
 
@@ -1382,6 +1382,7 @@ export function EventManager({
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           >
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50 flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-neutral-500 dark:text-neutral-400 shrink-0" />
               <span>
                 {(() => {
                   const hour = liveNow.getHours();
@@ -1390,502 +1391,202 @@ export function EventManager({
                   return "Good Evening";
                 })()}, {workspaceStats?.userName || "there"}
               </span>
-              <motion.span
-                animate={{ rotate: [0, 14, -8, 14, -4, 10, 0] }}
-                transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 5 }}
-                className="text-xl sm:text-2xl select-none inline-block origin-bottom-right"
-              >
-                👋
-              </motion.span>
             </h1>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 font-medium">
               {liveNow.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • Track schedule rhythm, balance cognitive load, and optimize opportunities.
             </p>
           </motion.div>
 
-          {/* Executive Luxury Glassmorphic Pill Controls Bar */}
-          <div className="inline-flex items-center p-1.5 rounded-full bg-white/85 dark:bg-[#151722]/90 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_6px_24px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.45)] gap-1.5 shrink-0 self-start sm:self-auto">
-            {/* 1. Rebalance */}
+          {/* Monochrome-First Executive Controls Pill */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-xs gap-1 shrink-0 self-start sm:self-auto">
             <motion.button
               type="button"
-              whileHover={{ scale: 1.04, y: -1 }}
               whileTap={{ scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 450, damping: 25 }}
               onClick={() => setIsRebalanceModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-xs font-bold transition-all cursor-pointer group"
-              title="Open AI Smart Rebalancing Studio"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-[var(--hover)] text-[var(--secondary)] hover:text-[var(--text)] text-xs font-medium transition-colors cursor-pointer"
+              title="Open Smart Rebalancing Studio"
             >
-              <div className="size-4 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px] shadow-xs group-hover:rotate-12 transition-transform">
-                ✨
-              </div>
-              <span className="text-neutral-800 dark:text-neutral-200 font-bold">Rebalance</span>
+              <Sparkles size={13} className="text-[var(--muted)]" />
+              <span>Rebalance</span>
             </motion.button>
 
-            {/* 2. Schedule Studio & Gap Explorer */}
             <motion.button
               type="button"
-              whileHover={{ scale: 1.04, y: -1 }}
               whileTap={{ scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 450, damping: 25 }}
               onClick={() => setIsSlotsStudioOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-xs font-bold transition-all cursor-pointer group"
-              title="Open Executive Schedule Studio & Gap Explorer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-[var(--hover)] text-[var(--secondary)] hover:text-[var(--text)] text-xs font-medium transition-colors cursor-pointer"
+              title="Open Schedule Studio & Gap Explorer"
             >
-              <Zap size={13} className="text-blue-500 fill-blue-500/20 group-hover:scale-110 transition-transform" />
-              <span className="text-blue-700 dark:text-blue-300 font-bold">Schedule</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-blue-500/15 text-blue-700 dark:text-blue-300 font-extrabold border border-blue-500/20">
+              <Zap size={13} className="text-[var(--muted)]" />
+              <span>Schedule</span>
+              <span className="px-1.5 py-0.2 rounded-md text-[10px] bg-[var(--panel)] border border-[var(--border)] text-[var(--text)] font-medium tabular-nums">
                 {availableSlotsCount}
               </span>
             </motion.button>
 
-            {/* 4. Noska Intelligence AI */}
             <motion.button
               type="button"
-              whileHover={{ scale: 1.05, y: -1 }}
               whileTap={{ scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 450, damping: 25 }}
               onClick={() => setNmiOpen(true)}
-              className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-neutral-900 dark:bg-white hover:bg-black dark:hover:bg-neutral-100 text-white dark:text-neutral-950 text-xs font-bold transition-all shadow-[0_4px_16px_rgba(0,0,0,0.2)] dark:shadow-[0_4px_16px_rgba(255,255,255,0.15)] cursor-pointer"
-              title="Open Noska Manager Intelligence — AGI-grade scheduling brain"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--text)] hover:opacity-90 text-[var(--bg)] text-xs font-semibold transition-opacity cursor-pointer"
+              title="Open Noska Manager Intelligence"
             >
-              <BrainCircuit size={13.5} className="text-indigo-400 dark:text-indigo-600 animate-pulse" />
+              <BrainCircuit size={13} />
               <span>Noska Intelligence</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-white/20 dark:bg-black/10 font-black uppercase tracking-wider">
-                AI
-              </span>
             </motion.button>
           </div>
         </div>
 
-        {/* 4 Shenllcrm-style Top KPI Cards Grid with Rich Graphics, Textures & Motion Physics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Clean Monochrome-First Summary Metrics */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {[
             {
               id: "completion" as const,
-              title: "Task Completion Rate",
+              title: "Completion Rate",
               value: `${summaryMetrics.completionRate}%`,
-              icon: (
-                <motion.div
-                  animate={{ rotate: [0, 8, 0, -8, 0] }}
-                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                >
-                  <TrendingUp size={18} />
-                </motion.div>
-              ),
-              color: "text-blue-600 dark:text-blue-400",
-              tileBg: "bg-blue-50 dark:bg-blue-950/60 border-blue-200/80 dark:border-blue-800/60",
-              pillBg: "bg-blue-50/90 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200/50 dark:border-blue-800/50",
-              pillText: `+${summaryMetrics.completed} completed`,
-              footerNote: `${summaryMetrics.total} total items`,
-              glowColor: "rgba(59, 130, 246, 0.16)",
-              graphic: (
-                <div className="relative size-14 shrink-0 flex items-center justify-center">
-                  {/* Breathing aura glow */}
-                  <motion.div
-                    animate={{ scale: [0.92, 1.08, 0.92], opacity: [0.35, 0.7, 0.35] }}
-                    transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
-                    className="absolute inset-1 rounded-full bg-blue-500/20 blur-sm pointer-events-none"
-                  />
-                  <svg className="size-full -rotate-90 relative z-10" viewBox="0 0 48 48">
-                    <circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" strokeWidth="4" className="text-black/5 dark:text-white/10" />
-                    <motion.circle
-                      cx="24"
-                      cy="24"
-                      r="18"
-                      fill="none"
-                      stroke="url(#blue-gradient)"
-                      strokeWidth="4"
-                      strokeDasharray="113.1"
-                      strokeDashoffset={113.1 - (113.1 * Math.min(100, Math.max(10, summaryMetrics.completionRate))) / 100}
-                      strokeLinecap="round"
-                      initial={{ strokeDashoffset: 113.1 }}
-                      animate={{ strokeDashoffset: 113.1 - (113.1 * Math.min(100, Math.max(10, summaryMetrics.completionRate))) / 100 }}
-                      transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
-                    />
-                    <defs>
-                      <linearGradient id="blue-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#3b82f6" />
-                        <stop offset="50%" stopColor="#6366f1" />
-                        <stop offset="100%" stopColor="#06b6d4" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                  <motion.div
-                    animate={{ scale: [1, 1.04, 1] }}
-                    transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-                    className="absolute text-[10px] font-black text-neutral-800 dark:text-neutral-200 font-mono z-20"
-                  >
-                    {summaryMetrics.completionRate}%
-                  </motion.div>
-                </div>
-              )
+              sub: `${summaryMetrics.completed} of ${summaryMetrics.total} items`,
+              icon: <TrendingUp size={14} className="text-[var(--muted)]" />,
             },
             {
               id: "focus" as const,
-              title: "Focus & Scheduled Work",
+              title: "Scheduled Work",
               value: `${summaryMetrics.totalTimeSpentHours}h`,
-              icon: (
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
-                >
-                  <Clock size={18} />
-                </motion.div>
-              ),
-              color: "text-emerald-600 dark:text-emerald-400",
-              tileBg: "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/80 dark:border-emerald-800/60",
-              pillBg: "bg-emerald-50/90 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 dark:border-emerald-800/50",
-              pillText: "Active rhythm",
-              footerNote: "Balanced load",
-              glowColor: "rgba(16, 185, 129, 0.16)",
-              graphic: (
-                /* Animated Rhythmic Soundwave Frequency Equalizer with 8 Bars */
-                <div className="flex items-end gap-1 h-9 px-2 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 shrink-0 shadow-2xs">
-                  {[0.4, 0.85, 0.55, 1, 0.7, 0.9, 0.45, 0.65].map((h, i) => (
-                    <motion.div
-                      key={i}
-                      animate={{ scaleY: [0.2, h, 0.2] }}
-                      transition={{
-                        duration: 1.1 + (i % 4) * 0.18,
-                        repeat: Infinity,
-                        repeatType: "reverse",
-                        ease: "easeInOut",
-                        delay: i * 0.09
-                      }}
-                      className="w-1 origin-bottom rounded-full bg-gradient-to-t from-emerald-600 via-teal-400 to-cyan-300"
-                      style={{ height: "100%" }}
-                    />
-                  ))}
-                </div>
-              )
+              sub: "Active rhythm",
+              icon: <Clock size={14} className="text-[var(--muted)]" />,
             },
             {
               id: "pages" as const,
-              title: "Active Knowledge Pages",
+              title: "Knowledge Pages",
               value: `${summaryMetrics.totalPages}`,
-              icon: (
-                <motion.div
-                  animate={{ y: [0, -2, 0] }}
-                  transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-                >
-                  <FileText size={18} />
-                </motion.div>
-              ),
-              color: "text-amber-600 dark:text-amber-400",
-              tileBg: "bg-amber-50 dark:bg-amber-950/60 border-amber-200/80 dark:border-amber-800/60",
-              pillBg: "bg-amber-50/90 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border-amber-200/50 dark:border-amber-800/50",
-              pillText: "Synced docs",
-              footerNote: "Knowledge base",
-              glowColor: "rgba(245, 158, 11, 0.16)",
-              graphic: (
-                /* Layered 3D floating document cards with dynamic spring levitation */
-                <div className="relative w-12 h-10 shrink-0">
-                  <motion.div
-                    animate={{ y: [0, -3, 0], rotate: [6, 8, 6] }}
-                    transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
-                    className="absolute right-0 top-0 w-8 h-9 rounded-lg bg-amber-200/70 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 shadow-xs"
-                  />
-                  <motion.div
-                    animate={{ y: [0, -2, 0], rotate: [-3, -5, -3] }}
-                    transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}
-                    className="absolute right-2 top-0.5 w-8 h-9 rounded-lg bg-amber-100 dark:bg-amber-950/80 border border-amber-300/80 dark:border-amber-700/80 shadow-xs"
-                  />
-                  <motion.div
-                    animate={{ y: [0, -4, 0] }}
-                    transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
-                    className="absolute right-4 top-1 w-8 h-9 rounded-lg bg-white dark:bg-neutral-900 border border-amber-300 dark:border-amber-600 shadow-md p-1 flex flex-col justify-between"
-                  >
-                    <div className="w-4 h-1 rounded-full bg-amber-500 shadow-2xs" />
-                    <div className="space-y-0.5">
-                      <motion.div
-                        animate={{ width: ["100%", "60%", "100%"] }}
-                        transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
-                        className="h-0.5 bg-neutral-300 dark:bg-neutral-600 rounded-full"
-                      />
-                      <div className="w-3/4 h-0.5 bg-neutral-200 dark:bg-neutral-700 rounded-full" />
-                    </div>
-                  </motion.div>
-                </div>
-              )
+              sub: "Synced in calendar",
+              icon: <FileText size={14} className="text-[var(--muted)]" />,
             },
             {
               id: "balance" as const,
-              title: "Cognitive Flow & Balance",
+              title: "Workload Balance",
               value: Number(summaryMetrics.totalTimeSpentHours) > 15 ? "Moderate" : "Optimal",
-              icon: (
-                <motion.div
-                  animate={{ scale: [1, 1.18, 0.96, 1.14, 1] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-                >
-                  <HeartPulse size={18} />
-                </motion.div>
-              ),
-              color: "text-cyan-600 dark:text-cyan-400",
-              tileBg: "bg-cyan-50 dark:bg-cyan-950/60 border-cyan-200/80 dark:border-cyan-800/60",
-              pillBg: "bg-cyan-50/90 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-400 border-cyan-200/50 dark:border-cyan-800/50",
-              pillText: "Safe load",
-              footerNote: "0 Burnout risk",
-              glowColor: "rgba(6, 182, 212, 0.16)",
-              graphic: (
-                /* Animated Glowing ECG Biometric Cardiogram with traveling laser spark */
-                <div className="relative w-16 h-8 px-1 flex items-center justify-center shrink-0">
-                  <svg className="w-full h-full overflow-visible" viewBox="0 0 64 28" fill="none">
-                    <path
-                      d="M2 14 L16 14 L20 6 L26 22 L32 2 L38 20 L42 14 L62 14"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="text-cyan-500/60"
-                    />
-                    {/* Glowing active stroke */}
-                    <motion.path
-                      d="M2 14 L16 14 L20 6 L26 22 L32 2 L38 20 L42 14 L62 14"
-                      stroke="#06b6d4"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeDasharray="90"
-                      strokeDashoffset={90}
-                      animate={{ strokeDashoffset: [90, 0, -90] }}
-                      transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-                    />
-                    <motion.circle
-                      cx="32"
-                      cy="2"
-                      r="3"
-                      className="fill-cyan-300 drop-shadow-[0_0_6px_rgba(6,182,212,0.9)]"
-                      animate={{
-                        cx: [2, 16, 20, 26, 32, 38, 42, 62],
-                        cy: [14, 14, 6, 22, 2, 20, 14, 14],
-                        opacity: [0, 1, 1, 1, 1, 1, 1, 0],
-                        scale: [0.8, 1.2, 1.4, 1.2, 1.6, 1.2, 1, 0.8]
-                      }}
-                      transition={{ duration: 2.2, repeat: Infinity, ease: "linear" }}
-                    />
-                  </svg>
-                </div>
-              )
-            }
+              sub: "0 burnout risk",
+              icon: <Activity size={14} className="text-[var(--muted)]" />,
+            },
           ].map((card, idx) => (
-            <motion.div
-              key={idx}
-              initial={{ opacity: 0, y: 15 }}
+            <motion.button
+              key={card.id}
+              type="button"
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.06, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -6, scale: 1.025 }}
-              whileTap={{ scale: 0.98 }}
+              transition={{ delay: idx * 0.04, duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.99 }}
               onClick={() => setActiveKpiModal(card.id)}
-              className="rounded-[28px] border border-black/[0.08] dark:border-white/[0.1] bg-white/95 dark:bg-[#15161e]/95 p-5 shadow-[0_6px_24px_rgba(0,0,0,0.03)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.4)] flex flex-col justify-between hover:shadow-2xl hover:border-black/20 dark:hover:border-white/20 transition-all group cursor-pointer select-none relative overflow-hidden backdrop-blur-md"
-              title={`Click to inspect ${card.title} live telemetry`}
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)]/80 px-4 py-3 text-left transition-colors hover:border-[var(--muted)]/50 hover:bg-[var(--surface)] cursor-pointer group"
+              title={`Inspect ${card.title}`}
             >
-              {/* Distinctive Micro-Texture & Holographic Ambient Glow */}
-              <div className="absolute inset-0 opacity-[0.04] dark:opacity-[0.08] pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] dark:bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:10px_10px]" />
-              <div
-                className="absolute -top-12 -right-12 w-32 h-32 rounded-full blur-2xl pointer-events-none transition-opacity opacity-40 group-hover:opacity-100"
-                style={{ backgroundColor: card.glowColor }}
-              />
-
-              {/* Holographic Light Sheen Sweep Animation on Hover */}
-              <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out bg-gradient-to-r from-transparent via-white/15 dark:via-white/10 to-transparent pointer-events-none" />
-
-              <div className="flex items-center justify-between relative z-10">
-                <div className={cn("size-11 rounded-2xl flex items-center justify-center shadow-xs group-hover:scale-110 group-hover:rotate-3 transition-transform border", card.tileBg, card.color)}>
-                  {card.icon}
-                </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50/90 dark:bg-emerald-950/50 px-2.5 py-0.5 rounded-full border border-emerald-200/50 dark:border-emerald-800/40 group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900/50 transition-colors shadow-2xs">
-                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>↗ Inspect</span>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[var(--muted)]">{card.title}</span>
+                {card.icon}
               </div>
-
-              {/* Number, Label & Live Graphic Row */}
-              <div className="mt-4 flex items-center justify-between relative z-10">
-                <div className="space-y-1">
-                  <div className="text-3xl font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
-                    <span>{card.value}</span>
-                    <ArrowUpRight size={15} className="text-neutral-300 dark:text-neutral-600 group-hover:text-neutral-900 dark:group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                  </div>
-                  <div className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                    {card.title}
-                  </div>
-                </div>
-
-                {/* Rich Embedded Visual Graphic */}
-                <div className="group-hover:scale-110 transition-transform">
-                  {card.graphic}
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between relative z-10">
-                <span className={cn("px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border shadow-2xs", card.pillBg)}>
-                  {card.pillText}
+              <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                <span className="text-xl font-semibold tracking-tight tabular-nums text-[var(--text)]">
+                  {card.value}
                 </span>
-                <span className="text-[10.5px] text-neutral-400 font-medium">
-                  {card.footerNote}
-                </span>
+                <span className="text-[10.5px] text-[var(--muted)] truncate">{card.sub}</span>
               </div>
-            </motion.div>
+            </motion.button>
           ))}
         </div>
 
-        {/* Shenllcrm Pipeline Stages Row with Animated Progress Lines & Clickable Stage Modals */}
+        {/* Compact Schedule Pipeline & Filter Bar */}
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-[28px] border border-black/[0.08] dark:border-white/[0.1] bg-white/95 dark:bg-[#15161e]/95 p-5 shadow-[0_6px_24px_rgba(0,0,0,0.03)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.4)] relative backdrop-blur-md overflow-hidden"
+          transition={{ delay: 0.14, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/75 p-4 space-y-3"
         >
-          {/* Subtle Dot Matrix Canvas Texture */}
-          <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.06] pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] dark:bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:12px_12px]" />
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 relative z-10">
-            <div>
-              <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                <span>Schedule Pipeline</span>
-                <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400">
-                  Interactive Telemetry
-                </span>
-              </h3>
-              <p className="text-[11.5px] text-neutral-400">Track progression across all schedule stages • Click any column to inspect</p>
-            </div>
-            <div className="inline-flex items-center p-1 rounded-full bg-neutral-100/90 dark:bg-neutral-800/90 border border-black/[0.04] dark:border-white/[0.06] text-xs gap-1 shadow-2xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Schedule Pipeline
+            </h3>
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--panel)] border border-[var(--border)] text-xs gap-0.5">
               {[
-                { id: "all", label: "All Events", count: filterCounts.all },
+                { id: "all", label: "All", count: filterCounts.all },
                 { id: "tasks", label: "Tasks", count: filterCounts.tasks },
                 { id: "reviews", label: "Reviews", count: filterCounts.reviews },
                 { id: "pages", label: "Pages", count: filterCounts.pages }
               ].map(item => (
-                <motion.button
+                <button
                   key={item.id}
                   type="button"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.95 }}
                   onClick={() => setActiveTypeFilter(item.id as any)}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-full font-semibold transition-all cursor-pointer flex items-center gap-1.5",
+                    "px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
                     activeTypeFilter === item.id
-                      ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-xs font-bold"
-                      : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                      ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs"
+                      : "text-[var(--secondary)] hover:text-[var(--text)]"
                   )}
                 >
                   <span>{item.label}</span>
                   <span className={cn(
-                    "text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold",
-                    activeTypeFilter === item.id
-                      ? "bg-white/25 dark:bg-black/15 text-white dark:text-neutral-900"
-                      : "bg-black/5 dark:bg-white/10 text-neutral-400 dark:text-neutral-400"
+                    "text-[10px] tabular-nums opacity-75",
+                    activeTypeFilter === item.id ? "text-[var(--bg)]" : "text-[var(--muted)]"
                   )}>
                     {item.count}
                   </span>
-                </motion.button>
+                </button>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 relative z-10">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {[
               {
                 label: "Todo",
                 count: filteredEvents.filter(e => e.status === "todo" || !e.status).length,
-                color: "bg-gradient-to-r from-blue-500 to-indigo-500",
-                icon: <Tag size={15} />,
-                pastel: "bg-blue-50/80 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200/50 hover:border-blue-400 hover:shadow-blue-500/10",
-                percent: Math.round((filteredEvents.filter(e => e.status === "todo" || !e.status).length / Math.max(1, filteredEvents.length)) * 100),
-                badge: "Queue"
+                icon: <Tag size={13} />,
               },
               {
                 label: "In Progress",
                 count: filteredEvents.filter(e => e.status === "in-progress").length,
-                color: "bg-gradient-to-r from-emerald-500 to-teal-400",
-                icon: <Activity size={15} />,
-                pastel: "bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200/50 hover:border-emerald-400 hover:shadow-emerald-500/10",
-                percent: Math.round((filteredEvents.filter(e => e.status === "in-progress").length / Math.max(1, filteredEvents.length)) * 100),
-                badge: "Active"
+                icon: <Activity size={13} />,
               },
               {
                 label: "Confirmed",
                 count: filteredEvents.filter(e => e.status === "confirmed").length,
-                color: "bg-gradient-to-r from-purple-500 to-pink-500",
-                icon: <CheckCircle2 size={15} />,
-                pastel: "bg-purple-50/80 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border-purple-200/50 hover:border-purple-400 hover:shadow-purple-500/10",
-                percent: Math.round((filteredEvents.filter(e => e.status === "confirmed").length / Math.max(1, filteredEvents.length)) * 100),
-                badge: "Locked"
+                icon: <CheckCircle2 size={13} />,
               },
               {
                 label: "In Review",
                 count: filteredEvents.filter(e => e.status === "in-review" || e.category === "Review").length,
-                color: "bg-gradient-to-r from-amber-500 to-orange-400",
-                icon: <Bookmark size={15} />,
-                pastel: "bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/50 hover:border-amber-400 hover:shadow-amber-500/10",
-                percent: Math.round((filteredEvents.filter(e => e.status === "in-review" || e.category === "Review").length / Math.max(1, filteredEvents.length)) * 100),
-                badge: "Audit"
+                icon: <Bookmark size={13} />,
               },
               {
                 label: "Completed",
                 count: filteredEvents.filter(e => e.status === "done").length,
-                color: "bg-gradient-to-r from-emerald-600 to-green-500",
-                icon: <Award size={15} />,
-                pastel: "bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200/50 hover:border-emerald-400 hover:shadow-emerald-500/10",
-                percent: Math.round((filteredEvents.filter(e => e.status === "done").length / Math.max(1, filteredEvents.length)) * 100),
-                badge: "Done"
+                icon: <Award size={13} />,
               },
               {
                 label: "Milestones",
                 count: workspaceMilestones.length || 3,
-                color: "bg-gradient-to-r from-rose-500 to-red-500",
-                icon: <Flame size={15} />,
-                pastel: "bg-rose-50/80 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200/50 hover:border-rose-400 hover:shadow-rose-500/10",
-                percent: 75,
-                badge: "Target"
+                icon: <Flame size={13} />,
               },
-            ].map((col, idx) => (
-              <motion.div
-                key={idx}
-                whileHover={{ y: -6, scale: 1.035 }}
-                whileTap={{ scale: 0.97 }}
-                transition={{ type: "spring", stiffness: 450, damping: 25 }}
+            ].map((col) => (
+              <motion.button
+                key={col.label}
+                type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
                 onClick={() => setActivePipelineModal(col.label)}
-                className={cn(
-                  "p-3.5 rounded-2xl border flex flex-col items-center justify-between text-center transition-all cursor-pointer shadow-xs hover:shadow-xl group select-none relative overflow-hidden",
-                  col.pastel
-                )}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-left transition-colors hover:border-[var(--muted)]/50 hover:bg-[var(--hover)] cursor-pointer"
                 title={`Click to view ${col.label} items`}
               >
-                {/* Subtle card watermark pattern */}
-                <div className="absolute inset-0 opacity-5 bg-[radial-gradient(#000_1px,transparent_1px)] dark:bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:8px_8px]" />
-
-                {/* Shimmer sheen sweep on hover */}
-                <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out bg-gradient-to-r from-transparent via-white/20 dark:via-white/10 to-transparent pointer-events-none" />
-
-                <div className="size-9 rounded-xl bg-white/90 dark:bg-neutral-900/80 shadow-xs flex items-center justify-center mb-2 group-hover:scale-115 group-hover:rotate-6 transition-transform relative z-10">
-                  {col.icon}
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[var(--muted)] shrink-0">{col.icon}</span>
+                  <span className="text-[11px] font-medium text-[var(--secondary)] truncate">{col.label}</span>
                 </div>
-                <div className="text-xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 relative z-10">
+                <span className="text-xs font-semibold tabular-nums text-[var(--text)] shrink-0">
                   {col.count}
-                </div>
-                <div className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 mt-0.5 flex items-center gap-1 relative z-10">
-                  <span>{col.label}</span>
-                  <ArrowUpRight size={11} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-                </div>
-                <div className="w-full mt-3 space-y-1 relative z-10">
-                  <div className="w-full h-1.5 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden relative">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.max(8, col.percent)}%` }}
-                      transition={{ duration: 0.9, delay: 0.1 * idx, ease: [0.16, 1, 0.3, 1] }}
-                      className={cn("h-full rounded-full relative overflow-hidden", col.color)}
-                    >
-                      {/* Moving candy-cane shimmer */}
-                      <div className="absolute inset-0 opacity-30 bg-[linear-gradient(45deg,rgba(255,255,255,0.4)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.4)_50%,rgba(255,255,255,0.4)_75%,transparent_75%,transparent)] [background-size:12px_12px] animate-[pulse_2s_ease-in-out_infinite]" />
-                    </motion.div>
-                  </div>
-                  <div className="flex items-center justify-between text-[9.5px] font-bold text-neutral-400 px-0.5">
-                    <span>{col.badge}</span>
-                    <span>{col.percent}%</span>
-                  </div>
-                </div>
-              </motion.div>
+                </span>
+              </motion.button>
             ))}
           </div>
         </motion.div>
@@ -2225,58 +1926,37 @@ export function EventManager({
         {/* ── AI SMART REBALANCE STUDIO MODAL (SOFT, SMOOTH & ULTRA-CLEAN LUXURY DESIGN) ── */}
         <AnimatePresence>
           {isRebalanceModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-xs select-none">
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/45 backdrop-blur-xs select-none"
+              onClick={(e) => { if (e.target === e.currentTarget) setIsRebalanceModalOpen(false); }}
+            >
               <motion.div
-                initial={{ scale: 0.95, opacity: 0, y: 16 }}
+                initial={{ scale: 0.96, opacity: 0, y: 12 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.95, opacity: 0, y: 16 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
-                className="w-full max-w-4xl max-h-[92vh] flex flex-col p-5 sm:p-7 rounded-[32px] bg-[#fafbfc] dark:bg-[#0c1017] border border-slate-200/90 dark:border-slate-800 shadow-[0_24px_80px_rgba(15,23,42,0.22),inset_0_1px_2px_rgba(255,255,255,0.9)] space-y-4 relative overflow-hidden text-slate-900 dark:text-slate-100 transform-gpu"
+                exit={{ scale: 0.96, opacity: 0, y: 12 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full max-w-4xl max-h-[92vh] flex flex-col p-5 sm:p-7 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl space-y-4 relative overflow-hidden text-[var(--text)]"
               >
-                {/* Lightweight CSS Radial Glows (Zero blur repaints on scroll) */}
-                <div
-                  className="absolute inset-0 pointer-events-none opacity-40 dark:opacity-20"
-                  style={{
-                    backgroundImage: `
-                      radial-gradient(circle at 10% 10%, rgba(16, 185, 129, 0.08) 0%, transparent 45%),
-                      radial-gradient(circle at 90% 20%, rgba(2, 132, 199, 0.08) 0%, transparent 45%),
-                      radial-gradient(circle at 50% 90%, rgba(13, 148, 136, 0.06) 0%, transparent 50%),
-                      radial-gradient(circle, rgba(100, 116, 139, 0.15) 1px, transparent 1px)
-                    `,
-                    backgroundSize: "100% 100%, 100% 100%, 100% 100%, 24px 24px"
-                  }}
-                />
-
-                {/* ── TOP HEADER WITH MINIMALIST SQUIRCLE & SYSTEM STATUS ── */}
-                <div className="flex items-start justify-between relative z-10 shrink-0">
+                {/* Clean Editorial Header */}
+                <div className="flex items-start justify-between relative z-10 shrink-0 pb-3 border-b border-[var(--border)]">
                   <div className="flex items-center gap-3.5">
-                    {/* Clean Frosted Squircle Icon Badge */}
-                    <div className="relative shrink-0">
-                      <div className="size-11 sm:size-12 rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 dark:from-slate-800 dark:via-slate-850 dark:to-slate-900 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shadow-[0_4px_16px_rgba(16,185,129,0.12),inset_0_1px_2px_rgba(255,255,255,0.9)] border border-emerald-500/20 dark:border-emerald-500/30">
-                        <Sparkles size={20} className="text-emerald-500" />
-                      </div>
-                      <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1017] flex items-center justify-center shadow-xs">
-                        <span className="size-1 rounded-full bg-white" />
-                      </span>
+                    <div className="size-10 rounded-xl bg-[var(--panel)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shrink-0">
+                      <Sparkles size={18} />
                     </div>
-
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold tracking-wider uppercase border border-slate-200 dark:border-slate-700 shadow-2xs">
-                          <BrainCircuit size={11} className="text-emerald-600 dark:text-emerald-400" />
-                          <span>Noska Neural Engine v2.4</span>
-                        </div>
-                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold border border-emerald-500/20">
-                          <span className="size-1.5 rounded-full bg-emerald-500" />
-                          <span>{events.length} Active Tasks</span>
-                        </div>
+                        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
+                          Smart Rebalance
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--panel)] border border-[var(--border)] text-[var(--secondary)] text-[10px] font-medium tabular-nums">
+                          {events.length} active
+                        </span>
                       </div>
-
-                      <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 flex items-center gap-2">
-                        <span>AI Smart Rebalance Studio</span>
+                      <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text)]">
+                        Rebalance Schedule
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-normal">
-                        Harmonize workload rhythm, inject restorative buffers & eliminate schedule collisions.
+                      <p className="text-xs text-[var(--muted)]">
+                        Harmonize workload rhythm, inject restorative buffers, and resolve schedule collisions.
                       </p>
                     </div>
                   </div>
@@ -2284,23 +1964,22 @@ export function EventManager({
                   <button
                     type="button"
                     onClick={() => setIsRebalanceModalOpen(false)}
-                    className="size-8.5 rounded-full bg-slate-100/90 hover:bg-slate-200 dark:bg-slate-800/90 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition flex items-center justify-center border border-slate-200/80 dark:border-slate-700 cursor-pointer shrink-0 ml-2"
+                    aria-label="Close rebalance studio"
+                    className="size-8 rounded-lg border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--text)] transition flex items-center justify-center cursor-pointer shrink-0 ml-2"
                   >
                     <X size={15} />
                   </button>
                 </div>
 
-                {/* ── SCROLLABLE STUDIO BODY (GPU ACCELERATED & ZERO LAG) ── */}
-                <div className="space-y-3.5 relative z-10 overflow-y-auto flex-1 overscroll-contain pr-1.5 scroll-smooth [scrollbar-width:thin] [scrollbar-color:rgba(100,116,139,0.3)_transparent] transform-gpu will-change-transform">
-                  {/* ── 3 SOFT REBALANCING MODEL CARDS (HALFTONE & SQUIRCLE ACCENTS) ── */}
+                {/* Scrollable Body */}
+                <div className="space-y-3.5 relative z-10 overflow-y-auto flex-1 overscroll-contain pr-1.5 scroll-smooth [scrollbar-width:thin]">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between px-1">
-                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                        <span>1. Optimization Strategy</span>
-                        <span className="text-[10px] font-normal text-slate-400 lowercase">(1-click neural sync)</span>
+                      <span className="text-[11px] font-semibold text-[var(--secondary)] uppercase tracking-wider">
+                        1. Optimization Strategy
                       </span>
-                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                        {overlappingEventIds.size > 0 ? `⚠️ ${overlappingEventIds.size} overlap collisions` : "✨ Clean schedule rhythm"}
+                      <span className="text-[11px] text-[var(--muted)] tabular-nums">
+                        {overlappingEventIds.size > 0 ? `${overlappingEventIds.size} overlap collisions` : "Clean schedule rhythm"}
                       </span>
                     </div>
 
@@ -2746,54 +2425,42 @@ export function EventManager({
         {/* ── DEDICATED SCHEDULE STUDIO & BENTO DASHBOARD (IMAGES 1, 2, 3, 4, 5 INSPIRATION - 100% REAL DATA) ── */}
         <AnimatePresence>
           {isSlotsStudioOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-xs select-none">
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/45 backdrop-blur-xs select-none"
+              onClick={(e) => { if (e.target === e.currentTarget) setIsSlotsStudioOpen(false); }}
+            >
               <motion.div
-                initial={{ scale: 0.95, opacity: 0, y: 16 }}
+                initial={{ scale: 0.96, opacity: 0, y: 12 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.95, opacity: 0, y: 16 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
-                className="w-full max-w-4xl max-h-[92vh] flex flex-col p-5 sm:p-7 rounded-[34px] bg-[#fbfcfd] dark:bg-[#0c1018] border border-slate-200/90 dark:border-slate-800 shadow-[0_24px_80px_rgba(15,23,42,0.22),inset_0_1px_2px_rgba(255,255,255,0.9)] space-y-3.5 relative overflow-hidden text-slate-900 dark:text-slate-100 transform-gpu"
+                exit={{ scale: 0.96, opacity: 0, y: 12 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full max-w-4xl max-h-[92vh] flex flex-col p-5 sm:p-7 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl space-y-4 relative overflow-hidden text-[var(--text)]"
               >
-                {/* Lightweight CSS Subtle Halftone Mesh Background */}
-                <div
-                  className="absolute inset-0 pointer-events-none opacity-30 dark:opacity-10"
-                  style={{
-                    backgroundImage: `
-                      radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
-                      radial-gradient(circle at 15% 85%, rgba(2, 132, 199, 0.08) 0%, transparent 40%),
-                      radial-gradient(circle, rgba(100, 116, 139, 0.2) 1px, transparent 1px)
-                    `,
-                    backgroundSize: "100% 100%, 100% 100%, 26px 26px"
-                  }}
-                />
-
-                {/* ── TOP BADGE & HEADLINE ROW (CLEAN & MINIMALIST) ── */}
-                <div className="flex items-start justify-between relative z-10 shrink-0">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-800 dark:text-emerald-300 text-[10.5px] font-bold tracking-wider uppercase border border-emerald-500/20 shadow-2xs">
-                      <span>✦</span>
-                      <span>Smart Workspace Schedule</span>
-                      <span>✦</span>
-                    </div>
-                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-50 tracking-tight flex items-center gap-2">
+                {/* Clean Editorial Header */}
+                <div className="flex items-start justify-between relative z-10 shrink-0 pb-3 border-b border-[var(--border)]">
+                  <div className="space-y-0.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
+                      Workspace Schedule
+                    </span>
+                    <h2 className="text-lg sm:text-xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2">
                       <span>Daily & Weekly Studio</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold">
-                        {events.length} Real Items
+                      <span className="text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] font-medium tabular-nums">
+                        {events.length} items
                       </span>
                     </h2>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {/* Weekly / Monthly Toggle Pill */}
-                    <div className="inline-flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-2xs text-xs font-bold">
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--panel)] border border-[var(--border)] text-xs font-medium">
                       <button
                         type="button"
                         onClick={() => setScheduleViewMode("weekly")}
                         className={cn(
-                          "px-3 py-1 rounded-full transition-all cursor-pointer",
+                          "px-3 py-1 rounded-lg transition-all cursor-pointer",
                           scheduleViewMode === "weekly"
-                            ? "bg-emerald-600 text-white shadow-2xs font-extrabold"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs font-semibold"
+                            : "text-[var(--secondary)] hover:text-[var(--text)]"
                         )}
                       >
                         Weekly
@@ -2802,10 +2469,10 @@ export function EventManager({
                         type="button"
                         onClick={() => setScheduleViewMode("monthly")}
                         className={cn(
-                          "px-3 py-1 rounded-full transition-all cursor-pointer",
+                          "px-3 py-1 rounded-lg transition-all cursor-pointer",
                           scheduleViewMode === "monthly"
-                            ? "bg-emerald-600 text-white shadow-2xs font-extrabold"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs font-semibold"
+                            : "text-[var(--secondary)] hover:text-[var(--text)]"
                         )}
                       >
                         Monthly
@@ -3664,46 +3331,50 @@ export function EventManager({
       </div>
 
       {/* ── SCHEDULE CONTROLS & FILTER ROW ── */}
-      <div className="rounded-[28px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#14151a] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_12px_32px_-4px_rgba(0,0,0,0.45)] space-y-5">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-4 flex-wrap">
-            <h2 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/80 p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--text)]">
               Schedule
             </h2>
-            <div className="flex items-center gap-1.5 bg-black/[0.04] dark:bg-white/[0.06] p-1 rounded-2xl border border-black/[0.05] dark:border-white/[0.08]">
-              <button
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-0.5">
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={() => navigateDate("prev")}
-                className="size-8 rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-400 hover:bg-white dark:hover:bg-neutral-800 hover:shadow-2xs transition-all cursor-pointer"
+                className="size-7 rounded-lg flex items-center justify-center text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 title="Previous"
+                aria-label="Previous period"
               >
-                <ChevronLeft size={16} />
-              </button>
+                <ChevronLeft size={14} />
+              </motion.button>
               <button
                 type="button"
                 onClick={() => setCurrentDate(new Date())}
-                className="px-3 py-1 text-xs font-semibold text-neutral-800 dark:text-neutral-200 hover:bg-white dark:hover:bg-neutral-800 rounded-xl transition-all cursor-pointer"
+                className="px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] rounded-lg transition-colors cursor-pointer tabular-nums"
+                title="Jump to today"
               >
                 {formattedRangeTitle}
               </button>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={() => navigateDate("next")}
-                className="size-8 rounded-xl flex items-center justify-center text-neutral-600 dark:text-neutral-400 hover:bg-white dark:hover:bg-neutral-800 hover:shadow-2xs transition-all cursor-pointer"
+                className="size-7 rounded-lg flex items-center justify-center text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 title="Next"
+                aria-label="Next period"
               >
-                <ChevronRight size={16} />
-              </button>
+                <ChevronRight size={14} />
+              </motion.button>
             </div>
+            <span className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--muted)]">
+              <Clock size={11.5} />
+              <span>{timezoneStr}</span>
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] text-[11px] font-medium text-neutral-500 dark:text-neutral-400 border border-black/[0.05] dark:border-white/[0.08]">
-              <Clock size={12} className="text-neutral-400" />
-              <span>{timezoneStr}</span>
-            </div>
-
-            <div className="flex items-center p-1 rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.05] dark:border-white/[0.08]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center p-0.5 rounded-xl border border-[var(--border)] bg-[var(--panel)]">
               {(["timeline", "day", "week", "month", "board", "list"] as const).map(v => {
                 const isActive = view === v;
                 return (
@@ -3711,19 +3382,21 @@ export function EventManager({
                     key={v}
                     type="button"
                     onClick={() => setView(v)}
-                    className={`relative px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${isActive
-                      ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-sm"
-                      : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
-                      }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs font-semibold"
+                        : "text-[var(--secondary)] hover:text-[var(--text)]"
+                    }`}
                   >
-                    <span>{v}</span>
+                    {v}
                   </button>
                 );
               })}
             </div>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => {
                 setNewEvent({
                   title: "",
@@ -3741,23 +3414,23 @@ export function EventManager({
                 setIsCreating(true);
                 setIsDialogOpen(true);
               }}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-neutral-900 dark:bg-white hover:bg-neutral-800 dark:hover:bg-neutral-100 text-white dark:text-neutral-900 text-xs font-semibold shadow-sm hover:shadow-md transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--text)] hover:opacity-90 text-[var(--bg)] text-xs font-semibold shadow-xs transition-opacity cursor-pointer"
             >
-              <Plus size={14} strokeWidth={2.8} />
+              <Plus size={13.5} strokeWidth={2.4} />
               <span>Add Event</span>
-            </button>
+            </motion.button>
           </div>
         </div>
 
-        {/* ── ADVANCED SMART FILTER ROW (Created Pages, Tasks, Reviews, Heavy Days) ── */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-black/[0.05] dark:border-white/[0.08]">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Clean Icon-Only Smart Filter & Search Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[var(--border)]">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { id: "all", label: "All Items" },
-              { id: "pages", label: "📄 Created & Edited Pages" },
-              { id: "tasks", label: "✅ Tasks & Deadlines" },
-              { id: "reviews", label: "🧠 Spaced Reviews" },
-              { id: "stress", label: "🔥 High Stress Days" },
+              { id: "all", label: "All Items", icon: null },
+              { id: "pages", label: "Pages", icon: <FileText size={12} /> },
+              { id: "tasks", label: "Tasks", icon: <CheckCircle2 size={12} /> },
+              { id: "reviews", label: "Reviews", icon: <BrainCircuit size={12} /> },
+              { id: "stress", label: "High Stress", icon: <Flame size={12} /> },
             ].map(f => {
               const isSelected = activeTypeFilter === f.id;
               return (
@@ -3765,19 +3438,20 @@ export function EventManager({
                   key={f.id}
                   type="button"
                   onClick={() => setActiveTypeFilter(f.id as any)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${isSelected
-                    ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold shadow-xs"
-                    : "bg-black/[0.03] dark:bg-white/[0.05] text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.09] border border-black/[0.05] dark:border-white/[0.08]"
-                    }`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
+                    isSelected
+                      ? "bg-[var(--text)] text-[var(--bg)] border-transparent shadow-2xs"
+                      : "bg-[var(--panel)] text-[var(--secondary)] border-[var(--border)] hover:text-[var(--text)] hover:bg-[var(--hover)]"
+                  }`}
                 >
-                  {f.label}
+                  {f.icon}
+                  <span>{f.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Direct Option in Calendar: Toggle Showing Created Pages in Timetable */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -3785,15 +3459,15 @@ export function EventManager({
                 showToast(next ? "Showing all workspace pages in calendar" : "Only showing added calendar items");
               }}
               className={cn(
-                "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all border cursor-pointer select-none",
+                "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border cursor-pointer select-none",
                 autoPagesEnabled
-                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shadow-xs"
-                  : "bg-black/[0.03] dark:bg-white/[0.05] border-black/[0.06] dark:border-white/[0.08] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                  : "bg-[var(--panel)] border-[var(--border)] text-[var(--secondary)] hover:text-[var(--text)]"
               )}
               title={autoPagesEnabled ? "Auto-showing created pages in timetable · Click to turn off" : "Show all created workspace pages in calendar"}
             >
-              <FileText size={12.5} className={autoPagesEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-400"} />
-              <span>Show Pages in Calendar</span>
+              <FileText size={12} className={autoPagesEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted)]"} />
+              <span>Show Pages</span>
               <span
                 className={cn(
                   "relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors",
@@ -3809,14 +3483,14 @@ export function EventManager({
               </span>
             </button>
 
-            <div className="relative min-w-[200px]">
-              <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <div className="relative w-52">
+              <Search size={12.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search schedule or pages..."
-                className="w-full rounded-full border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04] pl-9 pr-4 py-1.5 text-xs text-[var(--text)] outline-none focus:border-blue-500 placeholder:text-neutral-400"
+                placeholder="Search schedule..."
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--panel)] pl-8 pr-3 py-1.5 text-xs text-[var(--text)] outline-none focus:border-[var(--text)] placeholder:text-[var(--muted)]"
               />
             </div>
           </div>
@@ -3983,7 +3657,7 @@ export function EventManager({
                           {load.label}
                         </span>
                       ) : (
-                        <span className="text-neutral-400">✨ Free</span>
+                        <span className="text-[10px] text-[var(--muted)]">Free</span>
                       )}
                     </div>
                   </div>

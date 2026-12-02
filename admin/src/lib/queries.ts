@@ -2301,13 +2301,20 @@ export function useUpdateUserLocation() {
       latitude?: number | null; longitude?: number | null;
     }) => {
       if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
-      const { error } = await supabase.rpc("admin_update", {
+      const { data: updated, error } = await supabase.rpc("admin_update", {
         p_session_token: token(), p_table: "user_profiles", p_id: id,
         p_data: { ...data, updated_at: new Date().toISOString() }, p_min_role: "support",
       });
       if (error) throw error;
+      return updated as UserDetailProfile | null;
     },
-    onSuccess: () => {
+    onSuccess: (updated, vars) => {
+      if (updated) {
+        qc.setQueryData<UserDetailProfile[]>(["admin", "users", "detail", vars.id], [updated]);
+        qc.setQueryData<AdminUserRow[]>(["admin", "users"], (prev) =>
+          prev ? prev.map((u) => (u.id === vars.id ? { ...u, ...updated } : u)) : prev
+        );
+      }
       qc.invalidateQueries({ queryKey: ["admin", "users", "detail"] });
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
     },
@@ -2325,13 +2332,20 @@ export function useUpdateUserProfile() {
       onboarding_complete?: boolean | null; role?: string | null;
     }) => {
       if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
-      const { error } = await supabase.rpc("admin_update", {
+      const { data: updated, error } = await supabase.rpc("admin_update", {
         p_session_token: token(), p_table: "user_profiles", p_id: id,
         p_data: { ...data, updated_at: new Date().toISOString() }, p_min_role: "support",
       });
       if (error) throw error;
+      return updated as UserDetailProfile | null;
     },
-    onSuccess: () => {
+    onSuccess: (updated, vars) => {
+      if (updated) {
+        qc.setQueryData<UserDetailProfile[]>(["admin", "users", "detail", vars.id], [updated]);
+        qc.setQueryData<AdminUserRow[]>(["admin", "users"], (prev) =>
+          prev ? prev.map((u) => (u.id === vars.id ? { ...u, ...updated } : u)) : prev
+        );
+      }
       qc.invalidateQueries({ queryKey: ["admin", "users", "detail"] });
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
     },
@@ -2344,13 +2358,20 @@ export function useSetBypassWaitlist() {
   return useMutation({
     mutationFn: async ({ id, bypass_waitlist }: { id: string; bypass_waitlist: boolean }) => {
       if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
-      const { error } = await supabase.rpc("admin_update", {
+      const { data: updated, error } = await supabase.rpc("admin_update", {
         p_session_token: token(), p_table: "user_profiles", p_id: id,
         p_data: { bypass_waitlist, updated_at: new Date().toISOString() }, p_min_role: "admin",
       });
       if (error) throw error;
+      return updated as UserDetailProfile | null;
     },
-    onSuccess: () => {
+    onSuccess: (updated, vars) => {
+      if (updated) {
+        qc.setQueryData<UserDetailProfile[]>(["admin", "users", "detail", vars.id], [updated]);
+        qc.setQueryData<AdminUserRow[]>(["admin", "users"], (prev) =>
+          prev ? prev.map((u) => (u.id === vars.id ? { ...u, ...updated } : u)) : prev
+        );
+      }
       qc.invalidateQueries({ queryKey: ["admin", "users", "detail"] });
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
     },

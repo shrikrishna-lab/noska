@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, ArrowLeftRight, MonitorSmartphone, Radio, ListOrdered, GitMerge, HardDrive, AlertTriangle, RotateCw } from "lucide-react";
+import { RefreshCw, ArrowLeftRight, MonitorSmartphone, Radio, ListOrdered, GitMerge, HardDrive, AlertTriangle, RotateCw, ShieldAlert } from "lucide-react";
 import toast from "react-hot-toast";
 import { fetchSyncOverview } from "@/lib/platform-queries";
 import { adminApi } from "@/lib/admin-api";
@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { DisasterRecoveryPanel } from "./DisasterRecoveryPanel";
 
 const TABS = [
   { id: "overview", path: "/sync/overview", label: "Sync Overview", icon: ArrowLeftRight },
@@ -17,6 +18,7 @@ const TABS = [
   { id: "conflicts", path: "/sync/conflicts", label: "Conflict Resolution", icon: GitMerge },
   { id: "cache", path: "/sync/cache", label: "Cache Inspector", icon: HardDrive },
   { id: "failed", path: "/sync/failed", label: "Failed Sync Events", icon: AlertTriangle },
+  { id: "disaster-recovery", path: "/sync/disaster-recovery", label: "Disaster Recovery", icon: ShieldAlert },
 ] as const;
 
 export default function SyncCenter() {
@@ -196,6 +198,8 @@ export default function SyncCenter() {
           </CardContent>
         </Card>
       )}
+
+      {activeTab === "disaster-recovery" && <DisasterRecoveryPanel />}
     </div>
   );
 }
