@@ -409,7 +409,7 @@ export async function executeVisualOrConnectorTool(
           : { mcpServers: { noska: { url: mcpUrl, headers: { Authorization: "Bearer ${NOSKA_API_KEY}" } } } };
       return {
         mcpEndpoint: mcpUrl,
-        apiBaseUrl: "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1",
+        apiBaseUrl: "https://api.noska.me",
         client,
         configSnippet: snippet,
         note: "Create and manage scoped API keys (nk_...) in Workspace Settings → API Console.",

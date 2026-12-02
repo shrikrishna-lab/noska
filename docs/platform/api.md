@@ -1,6 +1,6 @@
 # Noska API v1
 
-Base URL: `https://<project-ref>.supabase.co/functions/v1/api-v1`
+Base URL: `https://api.noska.me` (or `https://<project-ref>.supabase.co/functions/v1/api-v1` for self-hosted/local Supabase)
 
 ## Authentication
 

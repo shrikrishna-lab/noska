@@ -6,11 +6,16 @@
  * what supabase/functions/api-v1 actually implements.
  */
 
-export const API_VERSION = "2026-08-24";
+import { PROD_SUPABASE_URL } from "./mcpConnect";
 
-/** Edge Function base path (relative to the project's Supabase URL). */
+export const API_VERSION = "2026-08-24";
+export const PROD_API_URL = "https://api.noska.me";
+
+/** Public REST API base URL (branded host in prod; loopback/custom Supabase URLs keep /functions/v1/api-v1). */
 export function apiBase(supabaseUrl: string): string {
-  return `${supabaseUrl.replace(/\/$/, "")}/functions/v1/api-v1`;
+  const clean = supabaseUrl.replace(/\/$/, "");
+  if (clean === PROD_SUPABASE_URL) return PROD_API_URL;
+  return `${clean}/functions/v1/api-v1`;
 }
 
 export const SCOPES: Array<{ id: string; description: string }> = [
