@@ -26,7 +26,8 @@ import {
   Server,
   createMcpHandler,
   ResourceNotFoundError,
-  InvalidParamsError,
+  ProtocolError,
+  INVALID_PARAMS,
   isLegacyRequest,
   type McpRequestContext,
   type CallToolResult,
@@ -229,7 +230,7 @@ function buildNoskaServer(ctx: McpRequestContext): Server {
   );
 
   server.setRequestHandler("tools/list", (request) => {
-    if (!KEY) throw new InvalidParamsError("Authentication context missing");
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
     const cursor = typeof request.params?.cursor === "string" ? request.params.cursor : "";
     const visible = ALL_TOOLS.filter((t) => toolVisibleToKey(KEY, t));
     const PAGE = 100;
@@ -277,7 +278,7 @@ function buildNoskaServer(ctx: McpRequestContext): Server {
   });
 
   server.setRequestHandler("resources/read", async (request) => {
-    if (!KEY) throw new InvalidParamsError("Authentication context missing");
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
     const uri = String(request.params?.uri ?? "");
     await rateLimit(KEY);
     try {
@@ -302,7 +303,7 @@ function buildNoskaServer(ctx: McpRequestContext): Server {
   });
 
   server.setRequestHandler("prompts/get", async (request) => {
-    if (!KEY) throw new InvalidParamsError("Authentication context missing");
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
     const name = String(request.params?.name ?? "");
     const args = (request.params?.arguments ?? {}) as Record<string, unknown>;
     await rateLimit(KEY);
@@ -311,7 +312,7 @@ function buildNoskaServer(ctx: McpRequestContext): Server {
       return prompt as GetPromptResult;
     } catch (err) {
       if (err instanceof McpError && err.status === 404) {
-        throw new InvalidParamsError(err.message);
+        throw new ProtocolError(INVALID_PARAMS, err.message);
       }
       throw err;
     }
@@ -323,11 +324,11 @@ function buildNoskaServer(ctx: McpRequestContext): Server {
   });
 
   server.setRequestHandler("tools/call", async (request) => {
-    if (!KEY) throw new InvalidParamsError("Authentication context missing");
+    if (!KEY) throw new ProtocolError(INVALID_PARAMS, "Authentication context missing");
     const name = String(request.params?.name ?? "");
     const tool = ALL_TOOLS.find((t) => t.name === name);
     if (!tool) {
-      throw new InvalidParamsError(`Unknown tool "${name}"`);
+      throw new ProtocolError(INVALID_PARAMS, `Unknown tool "${name}"`);
     }
 
     const args = { ...((request.params?.arguments ?? {}) as Record<string, unknown>) };
