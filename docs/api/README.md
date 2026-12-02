@@ -2,7 +2,7 @@
 
 Noska provides a versioned REST API and official TypeScript SDK (`@noska/sdk`) for automating workspaces, pages, blocks, databases, tasks, comments, search, and signed webhooks.
 
-- **Base URL**: `https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1`
+- **Base URL**: `https://api.noska.me` (legacy Supabase fallback: `https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1`)
 - **OpenAPI 3.1 Spec**: [`openapi-v1.yaml`](./openapi-v1.yaml)
 - **Current API Version**: `2026-11-27`
 
@@ -70,7 +70,7 @@ import { Noska, NoskaError } from "@noska/sdk";
 
 const noska = new Noska({
   apiKey: process.env.NOSKA_API_KEY!,
-  baseUrl: "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1",
+  baseUrl: "https://api.noska.me",
   noskaVersion: "2026-11-27",
 });
 

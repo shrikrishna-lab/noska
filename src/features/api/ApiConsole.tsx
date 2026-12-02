@@ -35,7 +35,7 @@ import {
   SCOPES,
   type EndpointDoc,
 } from "./apiContract";
-import { resolvePublicSupabaseUrl } from "./mcpConnect";
+import { mcpEndpoint, resolvePublicSupabaseUrl } from "./mcpConnect";
 
 const SUPABASE_URL = resolvePublicSupabaseUrl(import.meta.env.VITE_SUPABASE_URL, import.meta.env.PROD);
 
@@ -946,7 +946,7 @@ function DocsPanel({
   const mcpSnippet = `{
   "mcpServers": {
     "noska": {
-      "url": "${base.replace("/api-v1", "")}/mcp",
+      "url": "${mcpEndpoint(SUPABASE_URL)}",
       "headers": { "Authorization": "Bearer nsk_…" }
     }
   }

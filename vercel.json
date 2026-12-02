@@ -46,6 +46,16 @@
   ],
   "rewrites": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "api.noska.me" }],
+      "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1"
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "api.noska.me" }],
+      "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1/:path*"
+    },
+    {
       "source": "/mcp",
       "has": [{ "type": "host", "value": "mcp.noska.me" }],
       "destination": "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/mcp"

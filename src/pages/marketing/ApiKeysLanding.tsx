@@ -29,7 +29,7 @@ const ENDPOINTS = [
   { m: 'POST', p: '/webhooks', s: 'webhooks:manage' },
 ];
 
-const API_BASE = "https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1";
+const API_BASE = "https://api.noska.me";
 
 const SNIPPETS = {
   curl: `curl -X POST "${API_BASE}/tasks" \\

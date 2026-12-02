@@ -8,7 +8,7 @@ import { Noska } from "@noska/sdk";
 
 const noska = new Noska({
   apiKey: process.env.NOSKA_API_KEY!,
-  baseUrl: "https://<project-ref>.supabase.co/functions/v1/api-v1",
+  baseUrl: "https://api.noska.me",
 });
 ```
 

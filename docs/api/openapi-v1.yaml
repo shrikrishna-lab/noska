@@ -6,8 +6,10 @@ info:
     Noska-native REST API for workspaces, pages, blocks, databases, comments,
     users, files, search, and signed webhooks.
 servers:
+  - url: https://api.noska.me
+    description: Production API Gateway
   - url: https://yxgtmzksnyarlivgxujf.supabase.co/functions/v1/api-v1
-    description: Production Edge Gateway
+    description: Supabase Edge Function (direct)
 security:
   - BearerAuth: []
 parameters:
