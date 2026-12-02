@@ -39,7 +39,7 @@ import { LineNavigationRail } from "./features/navigation/line-nav";
 import Topbar from "./components/Topbar";
 import Editor from "./components/Editor";
 import LoadingScreen from "./components/auth/LoadingScreen";
-import { HomeDashboardSkeleton, WorkspaceShellSkeleton } from "./components/ui/NoskaSkeletons";
+import { AuthRouteLoader, HomeDashboardSkeleton, WorkspaceShellSkeleton } from "./components/ui/NoskaSkeletons";
 import { SettingsModal } from "./components/Modals";
 import RingLoader from "./components/auth/RingLoader";
 import DesktopSetupAnimation from "./components/desktop/DesktopSetupAnimation";
@@ -3567,14 +3567,21 @@ function AppContent() {
   }
 
   if (loading) {
+    const stallHint =
+      clerkStallSecs >= 6 && !clerkLoadedRaw && !isDesktop() && !isMobile()
+        ? import.meta.env.DEV || window.location.protocol === "http:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+          ? "Still loading — the sign-in service isn't responding. Local dev must run via https://app.noska.me:5173: the production sign-in key rejects localhost and plain-http origins."
+          : "Still loading — the sign-in service is taking longer than expected. Please check your connection or refresh the page."
+        : undefined;
+    if (!isSignedIn || location.pathname === "/login") {
+      return <AuthRouteLoader hint={stallHint} />;
+    }
     return (
       <>
         <WorkspaceShellSkeleton fullScreen />
-        {clerkStallSecs >= 25 && !clerkLoadedRaw && !isDesktop() && !isMobile() && (
+        {stallHint && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-center text-xs text-[var(--muted)] shadow-sm">
-            {import.meta.env.DEV || window.location.protocol === "http:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-              ? "Still loading — the sign-in service isn't responding. Local dev must run via https://app.noska.me:5173: the production sign-in key rejects localhost and plain-http origins."
-              : "Still loading — the sign-in service is taking longer than expected. Please check your connection or refresh the page."}
+            {stallHint}
           </div>
         )}
       </>

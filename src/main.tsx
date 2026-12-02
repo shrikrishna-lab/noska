@@ -11,7 +11,7 @@ import { initSentry, Sentry } from "./lib/sentry";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile } from "./platform";
 import DesktopShell from "./components/desktop/DesktopShell";
-import { MarketingPageSkeleton, WorkspaceShellSkeleton } from "./components/ui/NoskaSkeletons";
+import { AuthRouteLoader, MarketingPageSkeleton, WorkspaceShellSkeleton } from "./components/ui/NoskaSkeletons";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 
 const DesktopBridge = lazy(() => import("./lib/desktop/DesktopBridge"));
@@ -90,6 +90,9 @@ const MARKETING_PATH_PREFIXES = [
 
 const RouteFallback = () => {
   const path = typeof window !== "undefined" ? window.location.pathname : "/";
+  if ((path === "/login" || path.startsWith("/login/") || path === "/desktop-auth") && !isDesktop() && !isMobile()) {
+    return <AuthRouteLoader />;
+  }
   const isMarketing =
     path === "/" ||
     MARKETING_PATH_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));

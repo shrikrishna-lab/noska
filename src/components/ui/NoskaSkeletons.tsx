@@ -64,6 +64,39 @@ export function MarketingPageSkeleton() {
   );
 }
 
+/** Clean centered auth loader (never renders a fake workspace sidebar/topbar on /login). */
+export function AuthRouteLoader({ hint }: { hint?: string }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading sign-in"
+      data-testid="auth-route-loader"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#FAF8F4] px-6 text-center text-[#17161B]"
+    >
+      <div className="flex items-center gap-2.5">
+        <img
+          src="/logo-256.webp?v=2"
+          alt="Noska"
+          className="h-7 w-7 rounded-lg object-contain"
+        />
+        <span className="text-sm font-semibold tracking-tight">Noska</span>
+      </div>
+      <div className="flex items-center gap-2 text-xs text-[#63605A]">
+        <span
+          className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#17161B]/20 border-t-[#17161B] motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        <span>Preparing sign-in…</span>
+      </div>
+      {hint && (
+        <p className="max-w-sm rounded-xl border border-[#E7E2D8] bg-white px-4 py-2.5 text-xs leading-relaxed text-[#63605A] shadow-xs">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Single full-app workspace boot skeleton (sidebar + topbar + editor area). */
 export function WorkspaceShellSkeleton({ fullScreen = false }: { fullScreen?: boolean }) {
   return (
