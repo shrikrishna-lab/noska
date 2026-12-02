@@ -695,9 +695,12 @@ export default function Download() {
               target="_blank"
               rel="noreferrer"
               className="dlp-pill-btn"
+              title={`Download ${winFileName}`}
             >
-              <OsSticker os="windows" size={16} />
-              Download {winFileName}
+              <span className="dlp-cta-main">
+                <OsSticker os="windows" size={16} />
+                <span className="dlp-cta-label">Download {winFileName}</span>
+              </span>
               <span className="dlp-cta-size">{winFileSize}</span>
             </a>
 
@@ -748,9 +751,12 @@ export default function Download() {
               target="_blank"
               rel="noreferrer"
               className="dlp-pill-btn dark"
+              title={`Download ${macFileName}`}
             >
-              <OsSticker os="macos" size={16} />
-              Download {macFileName}
+              <span className="dlp-cta-main">
+                <OsSticker os="macos" size={16} />
+                <span className="dlp-cta-label">Download {macFileName}</span>
+              </span>
               <span className="dlp-cta-size">{macFileSize}</span>
             </a>
 
@@ -793,9 +799,12 @@ export default function Download() {
               target="_blank"
               rel="noreferrer"
               className="dlp-pill-btn"
+              title={`Download ${linuxFileName}`}
             >
-              <OsSticker os="linux" size={16} />
-              Download {linuxFileName}
+              <span className="dlp-cta-main">
+                <OsSticker os="linux" size={16} />
+                <span className="dlp-cta-label">Download {linuxFileName}</span>
+              </span>
               <span className="dlp-cta-size">{linuxFileSize}</span>
             </a>
 
