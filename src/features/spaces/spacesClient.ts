@@ -4,8 +4,9 @@
  */
 
 import { isDesktop } from "../../platform";
+import { getAllWidgetDefinitions } from "../../platform/widgets/registry";
 
-export type SpaceWidgetType = "tasks" | "notes" | "calendar" | "focus" | "goals" | "ai";
+export type SpaceWidgetType = string;
 
 export interface SpaceWidgetConfig {
   id: string;
@@ -34,6 +35,38 @@ export interface SpaceCatalogItem {
   description: string;
   defaultSize: string;
   accentHint: string;
+  category?: string;
+}
+
+const SIZE_LABEL: Record<string, string> = {
+  small: "280 × 280",
+  medium: "340 × 360",
+  large: "440 × 420",
+  wide: "520 × 340",
+};
+
+/** Unified desktop widget catalog: platform registry widgets + legacy Spaces shortcuts. */
+export function getUnifiedSpaceCatalog(): SpaceCatalogItem[] {
+  const legacyById = new Map(SPACE_CATALOG.map((item) => [item.type, item]));
+  const items: SpaceCatalogItem[] = [];
+  const seen = new Set<string>();
+
+  for (const def of getAllWidgetDefinitions()) {
+    seen.add(def.id);
+    items.push({
+      type: def.id,
+      name: def.name,
+      description: def.description,
+      defaultSize: SIZE_LABEL[def.defaultSize] ?? "320 × 360",
+      accentHint: def.category,
+      category: def.category,
+    });
+  }
+
+  for (const [id, item] of legacyById.entries()) {
+    if (!seen.has(id)) items.push(item);
+  }
+  return items;
 }
 
 export const SPACE_CATALOG: SpaceCatalogItem[] = [
