@@ -15,7 +15,8 @@ type OsKey = 'windows' | 'macos' | 'linux';
 const CURRENT_VERSION = packageJson.version || '1.0.0';
 const RELEASES_URL = 'https://github.com/shrikrishna-lab/noska-desktop-releases/releases';
 const LATEST_MANIFEST = 'https://github.com/shrikrishna-lab/noska-desktop-releases/releases/latest/download/latest.json';
-const GH_RELEASES_LIST_API = 'https://api.github.com/repos/shrikrishna-lab/noska-desktop-releases/releases?per_page=20';
+const GH_LATEST_RELEASE_API = 'https://api.github.com/repos/shrikrishna-lab/noska-desktop-releases/releases/latest';
+const GH_RELEASES_LIST_API = 'https://api.github.com/repos/shrikrishna-lab/noska-desktop-releases/releases?per_page=50';
 
 interface ReleaseAsset {
   name: string;
@@ -148,15 +149,32 @@ function useReleaseAssets(onVersion?: (v: string) => void): {
       })
       .catch(() => {});
 
-    // 2. GitHub Releases list API — resolves latest REAL release per OS independently
-    fetch(GH_RELEASES_LIST_API, {
-      headers: { accept: 'application/vnd.github+json' },
-      cache: 'no-store',
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((list) => {
-        if (!alive || !Array.isArray(list)) return;
-        const published = (list as GitHubReleaseRecord[]).filter((r) => !r.draft);
+    // 2. GitHub Releases (/latest + list) — merge, sort newest by published_at, and resolve per OS independently
+    Promise.all([
+      fetch(GH_LATEST_RELEASE_API, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch(GH_RELEASES_LIST_API, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(([latestRel, list]) => {
+        if (!alive) return;
+        const byId = new Map<number, GitHubReleaseRecord>();
+        if (latestRel && typeof latestRel === 'object' && latestRel.id) {
+          byId.set(latestRel.id, latestRel as GitHubReleaseRecord);
+        }
+        if (Array.isArray(list)) {
+          for (const item of list as GitHubReleaseRecord[]) {
+            if (item && item.id) byId.set(item.id, item);
+          }
+        }
+
+        const published = Array.from(byId.values())
+          .filter((r) => !r.draft && !r.prerelease)
+          .sort((a, b) => new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime());
+
+        if (published.length === 0) return;
         setRecentReleases(published);
 
         const win = published.find((r) => Array.isArray(r.assets) && hasWindowsAsset(r.assets));
