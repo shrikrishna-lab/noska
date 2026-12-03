@@ -68,12 +68,6 @@ values
     ARRAY['web','macos','windows','linux'],
     '1.0.0'
   )
-on conflict (id) do update set
-  name = excluded.name,
-  description = excluded.description,
-  category = excluded.category,
-  default_size = excluded.default_size,
-  allowed_sizes = excluded.allowed_sizes,
-  platforms = excluded.platforms;
+on conflict (id) do nothing;
 
 commit;

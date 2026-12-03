@@ -11,11 +11,10 @@ describe("PR #159 widget catalog & default layout fixes", () => {
       "supabase/migrations/20261203000000_widget_catalog_apple_and_core.sql",
     );
     const sql = fs.readFileSync(sqlPath, "utf8");
-    const conflictSection = sql.slice(sql.indexOf("on conflict (id) do update set"));
-    expect(conflictSection).not.toMatch(/\bstatus\s*=\s*excluded\.status/);
-    expect(conflictSection).not.toMatch(/\brollout_percent\s*=\s*excluded\.rollout_percent/);
-    expect(conflictSection).not.toMatch(/\bdefault_enabled\s*=\s*excluded\.default_enabled/);
-    expect(sql).toMatch(/'apple-analog-clock'[\s\S]*?'enabled',\s*100,\s*false,/);
+    const conflictSection = sql.slice(sql.indexOf("on conflict (id)"));
+    expect(conflictSection).toMatch(/on conflict \(id\) do nothing;/i);
+    const clockTuple = sql.match(/\(\s*'apple-analog-clock'[\s\S]*?\)/)?.[0] ?? "";
+    expect(clockTuple).toMatch(/'enabled',\s*100,\s*false,/);
   });
 
   it("includes apple-analog-clock on fresh layouts in buildDefaultLayout when enabled", () => {

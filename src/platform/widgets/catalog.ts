@@ -35,8 +35,20 @@ export async function fetchWidgetCatalog(): Promise<WidgetCatalogEntry[]> {
 
   const { data, error } = await supabase.rpc("get_widget_catalog");
   if (error || !Array.isArray(data)) {
-    // Empty result means the catalog table has no rows — treat as "no
-    // server overrides" rather than "nothing available".
+    // Fall back to any cached v2 or legacy v1 snapshot on RPC failure so admin restrictions are not lost
+    for (const fallbackKey of [CACHE_KEY, "noska:widget-catalog:v1"]) {
+      try {
+        const raw = localStorage.getItem(fallbackKey);
+        if (raw) {
+          const cached = JSON.parse(raw) as CacheShape;
+          if (Array.isArray(cached.entries) && cached.entries.length > 0) {
+            return cached.entries;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
     return [];
   }
   const entries = data as unknown as WidgetCatalogEntry[];
