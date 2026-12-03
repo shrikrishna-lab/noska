@@ -15,10 +15,15 @@ import {
   Monitor,
   Power,
   AlertCircle,
+  Clock,
+  LayoutGrid,
+  Search,
+  Activity,
+  Database,
 } from "lucide-react";
 import { isDesktop } from "../../platform";
 import {
-  SPACE_CATALOG,
+  getUnifiedSpaceCatalog,
   getSpacesLayout,
   openSpaceWidget,
   closeSpaceWidget,
@@ -29,14 +34,18 @@ import {
   type SpaceWidgetType,
 } from "./spacesClient";
 
-const ICONS: Record<SpaceWidgetType, React.ComponentType<{ size?: number; className?: string }>> = {
-  tasks: CheckSquare,
-  notes: StickyNote,
-  calendar: Calendar,
-  focus: Timer,
-  goals: Target,
-  ai: Sparkles,
-};
+function iconForSpaceWidget(type: string, category?: string): React.ComponentType<{ size?: number; className?: string }> {
+  if (type === "tasks" || type === "my-tasks" || type === "upcoming-tasks" || type === "habit-matrix") return CheckSquare;
+  if (type === "notes" || type === "sticky-note" || type === "quick-capture") return StickyNote;
+  if (type === "calendar" || type === "planner-split-glass" || type === "google-calendar" || type === "today") return Calendar;
+  if (type === "focus" || type === "focus-timer" || type === "countdown") return Timer;
+  if (type === "apple-analog-clock" || type === "world-clock" || type === "timezone-scrubber") return Clock;
+  if (type === "goals" || type === "streak-tracker" || type === "progress-rings") return Target;
+  if (type === "database-summary") return Database;
+  if (type === "activity-graph" || type === "workspace-overview") return Activity;
+  if (type === "ai" || type.startsWith("ai-") || category === "ai") return Sparkles;
+  return LayoutGrid;
+}
 
 const MAX_RECOMMENDED_WIDGETS = 6;
 
@@ -52,6 +61,16 @@ export default function SpacesManager({
   const [deviceId, setDeviceId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [autostart, setAutostart] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [launchingType, setLaunchingType] = useState<string | null>(null);
+  const catalog = React.useMemo(() => getUnifiedSpaceCatalog(), []);
+  const filteredCatalog = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return catalog;
+    return catalog.filter((item) =>
+      `${item.name} ${item.description} ${item.accentHint} ${item.type}`.toLowerCase().includes(q)
+    );
+  }, [catalog, searchQuery]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -85,15 +104,18 @@ export default function SpacesManager({
       onToast?.("Floating desktop widgets are available in the Noska Desktop app.");
       return;
     }
+    setLaunchingType(type);
     try {
       const created = await openSpaceWidget(type, `Noska ${name}`);
       setWidgets((prev) => {
         const idx = prev.findIndex((w) => w.id === created.id);
         return idx >= 0 ? prev.map((w) => (w.id === created.id ? created : w)) : [...prev, created];
       });
-      onToast?.(`Opened ${name} floating widget`);
+      onToast?.(`Launched ${name} on desktop`);
     } catch (e) {
       onToast?.(e instanceof Error ? e.message : "Could not open widget");
+    } finally {
+      setLaunchingType(null);
     }
   };
 
@@ -234,21 +256,35 @@ export default function SpacesManager({
 
         {/* Widget Gallery */}
         <section className="space-y-3">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Widget Gallery</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[11px] font-semibold text-[var(--text-muted)]">
+              Widget Gallery ({filteredCatalog.length})
+            </h2>
+            <div className="relative w-56">
+              <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter desktop widgets…"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-7 pr-2.5 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text)]"
+              />
+            </div>
+          </div>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            {SPACE_CATALOG.map((item) => {
-              const Icon = ICONS[item.type];
+            {filteredCatalog.map((item) => {
+              const Icon = iconForSpaceWidget(item.type, item.category);
+              const isLaunching = launchingType === item.type;
               return (
                 <div
                   key={item.type}
-                  className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 transition hover:border-[#d5cfc3]"
+                  className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4 transition hover:border-[var(--text-muted)]/40"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
+                      <div className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)]">
                         <Icon size={16} />
                       </div>
-                      <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+                      <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
                         {item.accentHint}
                       </span>
                     </div>
@@ -260,10 +296,11 @@ export default function SpacesManager({
                     <span className="font-mono text-[10px] text-[var(--text-muted)]">{item.defaultSize}</span>
                     <button
                       type="button"
+                      disabled={isLaunching}
                       onClick={() => handleLaunch(item.type, item.name)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--text)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#33312c] transition cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--text)] px-3 py-1.5 text-xs font-semibold text-[var(--bg)] hover:opacity-90 disabled:opacity-60 transition cursor-pointer"
                     >
-                      <Plus size={12} /> Launch
+                      <Plus size={12} /> {isLaunching ? "Launching…" : "Launch"}
                     </button>
                   </div>
                 </div>
@@ -294,9 +331,9 @@ export default function SpacesManager({
           ) : (
             <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]">
               {widgets.map((w) => {
-                const Icon = ICONS[w.widgetType] ?? Sparkles;
+                const Icon = iconForSpaceWidget(w.widgetType);
                 return (
-                  <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white/60">
+                  <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-[var(--surface-1)]">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)]">
                         <Icon size={14} />

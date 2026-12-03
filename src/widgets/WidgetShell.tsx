@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { X, Pin, PinOff, ExternalLink, Lock, WifiOff, Clock, Sparkles, MousePointerClick } from "lucide-react";
 import {
@@ -11,6 +11,9 @@ import {
   type SpacesMutationPayload,
 } from "../features/spaces/spacesSync";
 import { offlineQueue } from "../features/spaces/spacesOfflineQueue";
+import { getWidgetDefinition } from "../platform/widgets/registry";
+import type { WidgetRuntimeContext } from "../platform/widgets/types";
+import type { Page } from "../lib/supabaseService";
 import TasksWidget from "./TasksWidget";
 import NotesWidget from "./NotesWidget";
 import CalendarWidget from "./CalendarWidget";
@@ -269,6 +272,79 @@ export default function WidgetShell() {
     }
   };
 
+  const platformDef = useMemo(() => getWidgetDefinition(widgetType), [widgetType]);
+
+  const platformCtx = useMemo<WidgetRuntimeContext>(() => {
+    const pagesById = new Map<string, Page>();
+    for (const note of snapshot.notes) {
+      pagesById.set(note.id, {
+        id: note.id,
+        title: note.title || "Untitled",
+        icon: note.icon || "FileText",
+        blocks: note.body ? [{ id: `${note.id}-body`, type: "paragraph", text: note.body }] : [],
+        updatedAt: note.updatedAt,
+        favorite: note.pinned,
+        version: note.version,
+      } as unknown as Page);
+    }
+    for (const task of snapshot.tasks) {
+      let page = pagesById.get(task.pageId);
+      if (!page) {
+        page = {
+          id: task.pageId,
+          title: task.pageTitle || "Tasks",
+          icon: task.pageIcon || "CheckSquare",
+          blocks: [],
+          updatedAt: task.updatedAt || snapshot.syncedAt || new Date().toISOString(),
+        } as unknown as Page;
+        pagesById.set(task.pageId, page);
+      }
+      page.blocks = [
+        ...(page.blocks ?? []),
+        {
+          id: task.id,
+          type: "todo",
+          text: task.text,
+          checked: task.checked,
+          dueDate: task.dueDate,
+          priority: task.priority,
+        } as unknown as Page["blocks"][number],
+      ];
+    }
+
+    return {
+      pages: Array.from(pagesById.values()),
+      sharedPages: [],
+      pendingInvites: [],
+      actions: {
+        onSelect: (pageId) => void openInMain("page", pageId),
+        onNew: () => void openInMain("new"),
+        onAI: () => void openInMain("ai"),
+        onView: (view) => void openInMain(view),
+        onBlockPatch: (pageId, blockId, patch) => {
+          if (typeof patch.checked === "boolean") {
+            void dispatchMutation({
+              opId: createOpId(),
+              type: "toggle-task",
+              pageId,
+              blockId,
+              checked: patch.checked,
+            });
+          } else {
+            void dispatchMutation({
+              opId: createOpId(),
+              type: "update-task",
+              pageId,
+              blockId,
+              patch,
+            });
+          }
+        },
+      },
+    };
+  }, [snapshot]);
+
+  const headerTitle = platformDef?.name ?? widgetType;
   const presetBorder =
     preset === "focus"
       ? "border-black/20 dark:border-white/25"
@@ -303,7 +379,7 @@ export default function WidgetShell() {
       >
         <div className="flex items-center gap-2 min-w-0" data-tauri-drag-region>
           <span className="h-2 w-2 rounded-full bg-[var(--accent)] shrink-0" />
-          <span className="truncate text-xs font-semibold capitalize">{widgetType}</span>
+          <span className="truncate text-xs font-semibold capitalize">{headerTitle}</span>
           {isStale && online && (
             <span
               title="Showing cached data while syncing"
@@ -415,6 +491,15 @@ export default function WidgetShell() {
             aiResult={snapshot.aiResult}
             onMutate={dispatchMutation}
           />
+        ) : platformDef ? (
+          <div className="h-full overflow-y-auto scrollbar-thin">
+            <platformDef.component
+              config={platformDef.defaultConfig ?? {}}
+              size={platformDef.defaultSize}
+              ctx={platformCtx}
+              instanceId={widgetId || `floating-${widgetType}`}
+            />
+          </div>
         ) : (
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/40 p-3">
             <p className="font-medium text-[var(--text)] capitalize">{widgetType} Space</p>

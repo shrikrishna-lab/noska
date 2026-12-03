@@ -14,7 +14,69 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const LAYOUT_FILE_NAME: &str = "spaces-layout.json";
-pub const WIDGET_TYPES: [&str; 6] = ["tasks", "notes", "calendar", "focus", "goals", "ai"];
+pub const WIDGET_TYPES: [&str; 59] = [
+    // Legacy Spaces aliases
+    "tasks",
+    "notes",
+    "calendar",
+    "focus",
+    "goals",
+    "ai",
+    // Platform widget registry IDs + Phase 3 additions
+    "quick-create",
+    "my-tasks",
+    "upcoming-tasks",
+    "recent-pages",
+    "sticky-note",
+    "streak-tracker",
+    "focus-timer",
+    "vitality-battery",
+    "habit-matrix",
+    "activity-graph",
+    "progress-rings",
+    "ai-neural-hub",
+    "ai-insights",
+    "ai-health",
+    "ai-activity",
+    "ai-quick-ask",
+    "ai-usage",
+    "workspace-kpi",
+    "task-velocity-chart",
+    "project-distribution-donut",
+    "quick-calculator",
+    "quick-capture",
+    "database-summary",
+    "writing-stats",
+    "countdown",
+    "github-prs",
+    "github-issues",
+    "google-calendar",
+    "google-drive",
+    "figma-preview",
+    "action-buttons",
+    "external-embed",
+    "workspace-overview",
+    "recent-activity",
+    "favorites",
+    "pinned-items",
+    "unread-notifications",
+    "mentions",
+    "attention-required",
+    "sprint-velocity",
+    "project-progress",
+    "milestones",
+    "world-clock",
+    "ambient-soundscapes",
+    "sync-status",
+    "connection-status",
+    "integrations-hub",
+    "apple-analog-clock",
+    "timezone-scrubber",
+    "appearance-widget",
+    "planner-split-glass",
+    "today",
+    "noska-island",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -103,9 +165,16 @@ pub fn is_widget_label(label: &str) -> bool {
     let Some(rest) = label.strip_prefix("widget-") else {
         return false;
     };
-    let Some((wt, id)) = rest.split_once('-') else {
+    // UUID is 36 chars; label is `<type>-<uuid>` so split at len - 37
+    if rest.len() <= 37 {
         return false;
-    };
+    }
+    let split_idx = rest.len() - 37;
+    if rest.as_bytes()[split_idx] != b'-' {
+        return false;
+    }
+    let wt = &rest[..split_idx];
+    let id = &rest[split_idx + 1..];
     is_allowed_widget_type(wt) && is_valid_uuid(id)
 }
 
@@ -135,12 +204,16 @@ fn generate_uuid_v4() -> String {
 
 pub fn default_size_for_type(widget_type: &str) -> (u32, u32) {
     match widget_type {
-        "tasks" => (320, 400),
-        "notes" => (340, 380),
-        "calendar" => (340, 420),
-        "focus" => (280, 260),
-        "goals" => (320, 300),
-        "ai" => (360, 440),
+        "tasks" | "my-tasks" | "upcoming-tasks" => (320, 400),
+        "notes" | "quick-capture" => (340, 380),
+        "sticky-note" => (280, 280),
+        "calendar" | "google-calendar" | "today" => (360, 420),
+        "planner-split-glass" => (440, 320),
+        "apple-analog-clock" | "world-clock" => (240, 240),
+        "focus" | "focus-timer" => (280, 280),
+        "goals" | "habit-matrix" | "streak-tracker" | "progress-rings" => (320, 340),
+        "ai" | "ai-quick-ask" | "ai-neural-hub" => (360, 400),
+        "noska-island" => (380, 180),
         _ => (320, 360),
     }
 }
@@ -357,6 +430,7 @@ fn require_main(window: &WebviewWindow) -> Result<(), String> {
 }
 
 fn spawn_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result<(), String> {
+    let started = std::time::Instant::now();
     let label = widget_label(&cfg.widget_type, &cfg.id)?;
     if let Some(existing) = app.get_webview_window(&label) {
         let _ = existing.show();
@@ -369,9 +443,10 @@ fn spawn_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result<(), String
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url_str.into()))
         .title(&cfg.title)
         .inner_size(cw as f64, ch as f64)
-        .min_inner_size(220.0, 180.0)
+        .min_inner_size(220.0, 80.0)
         .max_inner_size(1200.0, 1200.0)
         .position(cx as f64, cy as f64)
+        .visible(true)
         .decorations(false)
         .shadow(true)
         .resizable(true)
@@ -385,9 +460,17 @@ fn spawn_widget_window(app: &AppHandle, cfg: &WidgetConfig) -> Result<(), String
         .build()
         .map_err(|e| format!("Failed to create widget window: {e}"))?;
 
+    let _ = win.show();
+    let _ = win.set_focus();
+
     if cfg.click_through {
         let _ = win.set_ignore_cursor_events(true);
     }
+    eprintln!(
+        "[spaces] spawn_widget_window label={} elapsed_ms={}",
+        label,
+        started.elapsed().as_millis()
+    );
     Ok(())
 }
 
@@ -453,8 +536,12 @@ pub fn spaces_open_widget(
         }
     };
 
-    persist_layout(&app);
     spawn_widget_window(&app, &cfg)?;
+    let _ = app.emit_to("main", "spaces://request-sync", &cfg.id);
+    let app_for_persist = app.clone();
+    tauri::async_runtime::spawn(async move {
+        persist_layout(&app_for_persist);
+    });
     Ok(cfg)
 }
 
