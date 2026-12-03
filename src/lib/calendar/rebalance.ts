@@ -78,6 +78,8 @@ function sameLocalDay(a: Date, b: Date): boolean {
 }
 
 function isExternalOrLocked(ev: SchedulableEvent, allowMoveExternal: boolean): boolean {
+  // Derived task/review items have no calendarStore persistence path
+  if (ev.id.startsWith("task-") || ev.id.startsWith("review-")) return true;
   if (allowMoveExternal) return false;
   return ev.source === "google" || ev.source === "notion" || ev.source === "wispr";
 }
@@ -206,13 +208,15 @@ export function computeRebalancePlan(
       }
     }
 
-    const isFixed = (item: (typeof dayItems)[number]) =>
+    const isHardObstacle = (item: (typeof dayItems)[number]) =>
       item.locked ||
-      unplaceableIds.has(item.id) ||
       (options.strategy === "conflicts" && !originallyOverlappingIds.has(item.id));
 
+    const isFixed = (item: (typeof dayItems)[number]) =>
+      isHardObstacle(item) || unplaceableIds.has(item.id);
+
     const fixedObstacles = () =>
-      [...externalDayObstacles, ...dayItems.filter((d) => isFixed(d))].sort(
+      [...externalDayObstacles, ...dayItems.filter((d) => isHardObstacle(d))].sort(
         (a, b) => a.startTime.getTime() - b.startTime.getTime()
       );
 
@@ -223,17 +227,18 @@ export function computeRebalancePlan(
         (a, b) => a.startTime.getTime() - b.startTime.getTime()
       );
 
-      let activeMaxEndMs = combined[0].endTime.getTime();
-      for (let i = 1; i < combined.length; i++) {
+      let activeMaxEndMs = 0;
+      for (let i = 0; i < combined.length; i++) {
         const curr = combined[i];
-        const prevEndMs = activeMaxEndMs;
-        if (curr.endTime.getTime() > activeMaxEndMs) {
-          activeMaxEndMs = curr.endTime.getTime();
-        }
-        if (!ownedIds.has(curr.id) || isFixed(curr)) continue;
-
-        const durationMs = curr.endTime.getTime() - curr.startTime.getTime();
+        const prevEndMs = i === 0 ? 0 : activeMaxEndMs;
         const currStartMs = curr.startTime.getTime();
+        const currEndMs = curr.endTime.getTime();
+        const durationMs = currEndMs - currStartMs;
+
+        if (!ownedIds.has(curr.id) || isFixed(curr)) {
+          if (currEndMs > activeMaxEndMs) activeMaxEndMs = currEndMs;
+          continue;
+        }
 
         const currInPeak =
           protectPeak &&
@@ -250,23 +255,39 @@ export function computeRebalancePlan(
                 : bufferMins * 60_000
               : bufferMins * 60_000;
 
+        // Check if curr starts before a later fixed obstacle overlaps it (C21)
+        const fixedList = fixedObstacles();
+        const overlappingFixed = fixedList.find((obs) => {
+          if (obs.id === curr.id) return false;
+          return currStartMs < obs.endTime.getTime() && currEndMs > obs.startTime.getTime();
+        });
+
         const isDeepWorkCompact =
+          i > 0 &&
           options.strategy === "deepwork" &&
           durationMs <= blockSizeMins * 60_000 &&
           currStartMs - prevEndMs > 5 * 60_000 &&
           currStartMs - prevEndMs <= 30 * 60_000;
 
-        const hasOverlap = currStartMs < prevEndMs;
+        const hasOverlap = (i > 0 && currStartMs < prevEndMs) || Boolean(overlappingFixed);
         const needsBuffer =
+          i > 0 &&
           options.strategy !== "conflicts" &&
           !currInPeak &&
           currStartMs - prevEndMs < gapRequiredMs;
 
-        if (!hasOverlap && !needsBuffer && !isDeepWorkCompact) continue;
+        if (!hasOverlap && !needsBuffer && !isDeepWorkCompact) {
+          if (currEndMs > activeMaxEndMs) activeMaxEndMs = currEndMs;
+          continue;
+        }
 
-        let candidateStart = Math.max(dayFloor, prevEndMs + gapRequiredMs);
-        // Advance past any fixed/locked obstacle that [candidateStart, candidateStart + durationMs) would overlap
-        for (const obs of fixedObstacles()) {
+        const baseAnchor = Math.max(
+          dayFloor,
+          i > 0 ? prevEndMs + gapRequiredMs : dayFloor,
+          overlappingFixed ? overlappingFixed.endTime.getTime() : dayFloor
+        );
+        let candidateStart = baseAnchor;
+        for (const obs of fixedList) {
           if (obs.id === curr.id) continue;
           const obsStart = obs.startTime.getTime();
           const obsEnd = obs.endTime.getTime();
@@ -278,12 +299,14 @@ export function computeRebalancePlan(
 
         if (currInPeak && (candidateStart < peakStartMs || candidateEnd > peakEndMs)) {
           markUnplaceable(curr, `Cannot move without leaving protected peak hours (${peakStartHour}:00–${peakEndHour}:00)`);
+          if (curr.endTime.getTime() > activeMaxEndMs) activeMaxEndMs = curr.endTime.getTime();
           changed = true;
           continue;
         }
 
         if (candidateEnd > dayCeiling) {
           markUnplaceable(curr, `Cannot place after ${dayEndHour}:00 without crossing day boundary`);
+          if (curr.endTime.getTime() > activeMaxEndMs) activeMaxEndMs = curr.endTime.getTime();
           changed = true;
           continue;
         }
@@ -293,6 +316,8 @@ export function computeRebalancePlan(
           curr.endTime = new Date(candidateEnd);
           if (candidateEnd > activeMaxEndMs) activeMaxEndMs = candidateEnd;
           changed = true;
+        } else if (currEndMs > activeMaxEndMs) {
+          activeMaxEndMs = currEndMs;
         }
       }
 
@@ -317,11 +342,39 @@ export function computeRebalancePlan(
     }
   }
 
+  // Count final overlaps involving at least one target/working event (including overnight obstacles on targetDay)
+  const workingIds = new Set(working.map((w) => w.id));
+  const checkPool = targetDay
+    ? [
+        ...working,
+        ...allValid.filter(
+          (o) =>
+            !workingIds.has(o.id) &&
+            o.origStart.getTime() <
+              new Date(targetDay.getFullYear(), targetDay.getMonth(), targetDay.getDate() + 1, 0, 0, 0, 0).getTime() &&
+            o.origEnd.getTime() >
+              new Date(targetDay.getFullYear(), targetDay.getMonth(), targetDay.getDate(), 0, 0, 0, 0).getTime()
+        ),
+      ]
+    : working;
+  const overlappingFinal = new Set<string>();
+  for (let i = 0; i < checkPool.length; i++) {
+    for (let j = i + 1; j < checkPool.length; j++) {
+      const a = checkPool[i];
+      const b = checkPool[j];
+      if (!workingIds.has(a.id) && !workingIds.has(b.id)) continue;
+      if (a.startTime.getTime() < b.endTime.getTime() && a.endTime.getTime() > b.startTime.getTime()) {
+        if (workingIds.has(a.id)) overlappingFinal.add(a.id);
+        if (workingIds.has(b.id)) overlappingFinal.add(b.id);
+      }
+    }
+  }
+
   return {
     strategy: options.strategy,
     moves,
     unplaceable,
-    remainingConflicts: countOverlappingEvents(working),
+    remainingConflicts: overlappingFinal.size,
     snapshotBefore: moves.map((m) => ({
       id: m.eventId,
       startTime: m.fromStart,

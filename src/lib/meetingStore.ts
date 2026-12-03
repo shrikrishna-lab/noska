@@ -43,6 +43,7 @@ export interface MeetingRecord {
 
 const MEETINGS_STORAGE_PREFIX = "noska_meetings_v1";
 export const MEETINGS_CHANGED_EVENT = "noska:meetings-changed";
+let meetingMutationRevision = 0;
 
 let activeMeetingOwner: string | null = null;
 
@@ -116,7 +117,10 @@ export function loadMeetings(workspaceId?: string | null): MeetingRecord[] {
   }
 }
 
-function writeMeetingsLocal(meetings: MeetingRecord[], workspaceId?: string | null): void {
+function writeMeetingsLocal(meetings: MeetingRecord[], workspaceId?: string | null, bumpRevision = true): void {
+  if (bumpRevision) {
+    meetingMutationRevision++;
+  }
   try {
     localStorage.setItem(meetingsKeyFor(workspaceId), JSON.stringify(meetings));
   } catch { /* ignore */ }
@@ -340,11 +344,12 @@ export function reconcileMeetingCalendarEvents(
   }
 }
 
-export async function fetchMeetingsFromDb(workspaceId?: string | null): Promise<MeetingRecord[]> {
+export async function fetchMeetingsFromDb(workspaceId?: string | null, retryDepth = 0): Promise<MeetingRecord[]> {
   const userId = await getAuthUserId();
   if (userId) setActiveMeetingOwner(userId);
   if (!userId) return loadMeetings(workspaceId);
   try {
+    const startRevision = meetingMutationRevision;
     let query = (supabase.from("meetings" as any) as any)
       .select("*")
       .order("start_time", { ascending: true });
@@ -357,6 +362,9 @@ export async function fetchMeetingsFromDb(workspaceId?: string | null): Promise<
       query = query.is("workspace_id", null);
     }
     const { data, error } = await query;
+    if (meetingMutationRevision !== startRevision && retryDepth < 2) {
+      return fetchMeetingsFromDb(workspaceId, retryDepth + 1);
+    }
     const freshLocal = loadMeetings(workspaceId);
     if (error || !Array.isArray(data)) return freshLocal;
 
@@ -418,7 +426,7 @@ export async function fetchMeetingsFromDb(workspaceId?: string | null): Promise<
     const merged = Array.from(byId.values()).sort(
       (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
     );
-    writeMeetingsLocal(merged, workspaceId);
+    writeMeetingsLocal(merged, workspaceId, false);
     reconcileMeetingCalendarEvents(merged, workspaceId);
     return merged;
   } catch {

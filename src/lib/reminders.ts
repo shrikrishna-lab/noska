@@ -39,7 +39,11 @@ export function loadReminders(): InboxReminder[] {
   }
 }
 
+let reminderSyncGeneration = 0;
+const pendingReminderInserts = new Map<string, Promise<string | null>>();
+
 export function saveReminders(reminders: InboxReminder[]): void {
+  reminderSyncGeneration++;
   try {
     localStorage.setItem(REMINDER_STORAGE_KEY, JSON.stringify(reminders));
   } catch { /* storage full/unavailable */ }
@@ -92,21 +96,34 @@ export async function syncReminderToDb(reminder: InboxReminder): Promise<string 
       await updQ;
       return reminder.dbId;
     } else if (!reminder.dismissed) {
-      const { data, error } = await fromReminders()
-        .insert({
-          ...(isUuid(userId) ? { user_id: userId } : {}),
-          page_id: reminder.pageId ?? null,
-          title: reminder.text.slice(0, 200),
-          body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
-          remind_at: remindAt.toISOString(),
-          email_notify: Boolean(reminder.emailNotify),
-        })
-        .select("id")
-        .single();
-      if (!error && data?.id) {
-        const list = loadReminders().map((r) => (r.id === reminder.id ? { ...r, dbId: data.id } : r));
-        saveReminders(list);
-        return data.id;
+      const existingPending = pendingReminderInserts.get(reminder.id);
+      if (existingPending) return await existingPending;
+
+      const insertPromise = (async (): Promise<string | null> => {
+        const { data, error } = await fromReminders()
+          .insert({
+            ...(isUuid(userId) ? { user_id: userId } : {}),
+            page_id: reminder.pageId ?? null,
+            title: reminder.text.slice(0, 200),
+            body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
+            remind_at: remindAt.toISOString(),
+            email_notify: Boolean(reminder.emailNotify),
+          })
+          .select("id")
+          .single();
+        if (!error && data?.id) {
+          const list = loadReminders().map((r) => (r.id === reminder.id ? { ...r, dbId: data.id } : r));
+          saveReminders(list);
+          return data.id;
+        }
+        return null;
+      })();
+
+      pendingReminderInserts.set(reminder.id, insertPromise);
+      try {
+        return await insertPromise;
+      } finally {
+        pendingReminderInserts.delete(reminder.id);
       }
     }
   } catch { /* ignore if offline or RLS */ }
@@ -128,6 +145,7 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
   const userId = await getAuthUserId();
   if (!userId) return loadReminders();
   try {
+    const genAtStart = reminderSyncGeneration;
     let q = fromReminders()
       .select("id,title,body,remind_at,status,page_id,created_at,email_notify,delivered_at");
     if (isUuid(userId)) q = q.eq("user_id", userId);
@@ -146,18 +164,23 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
       if (item.dbId) {
         const row = dbById.get(item.dbId);
         if (!row) {
-          // Deleted on another device
-          changed = true;
+          // Do not infer remote deletion if local mutations/inserts occurred while this query was in flight
+          if (reminderSyncGeneration !== genAtStart) {
+            next.push(item);
+          } else {
+            changed = true;
+          }
           continue;
         }
         seenDbIds.add(row.id);
-        const serverDismissed = row.status === "cancelled" || row.status === "sent";
+        const serverCancelled = row.status === "cancelled";
+        const serverDismissed = serverCancelled || Boolean(item.dismissed);
         const serverEmailNotify = Boolean(row.email_notify);
         const serverSentAt = row.delivered_at ?? (row.status === "sent" ? (item.emailSentAt ?? new Date().toISOString()) : undefined);
         if (
           item.text !== row.title ||
           item.date !== row.remind_at ||
-          item.dismissed !== serverDismissed ||
+          Boolean(item.dismissed) !== serverDismissed ||
           Boolean(item.emailNotify) !== serverEmailNotify ||
           item.emailSentAt !== serverSentAt
         ) {
@@ -186,11 +209,11 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
           text: row.title,
           date: row.remind_at,
           priority: "medium",
-          dismissed: row.status === "cancelled" || row.status === "sent",
+          dismissed: row.status === "cancelled",
           pageId: row.page_id ?? undefined,
           createdAt: row.created_at,
           emailNotify: Boolean(row.email_notify),
-          emailSentAt: row.delivered_at ?? undefined,
+          emailSentAt: row.delivered_at ?? (row.status === "sent" ? new Date().toISOString() : undefined),
         });
       }
     }

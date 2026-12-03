@@ -1558,7 +1558,7 @@ export function EventManager({
               id: "pages" as const,
               title: "Knowledge Pages",
               value: `${summaryMetrics.totalPages}`,
-              sub: "With dated items",
+              sub: "Active pages",
               icon: <FileText size={14} className="text-[var(--muted)]" />,
             },
             {

@@ -4562,7 +4562,7 @@ function InboxRoute({
   const [newReminderPriority, setNewReminderPriority] = useState<"high" | "medium" | "low">("medium");
   const [newReminderEmailNotify, setNewReminderEmailNotify] = useState(true);
   const [newReminderEmailRecipient, setNewReminderEmailRecipient] = useState("");
-  const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
+  const [sendingEmailIds, setSendingEmailIds] = useState<Set<string>>(() => new Set());
 
   let teamInvites: Array<{ id: string; inviter_user_id?: string; teams?: { name: string; icon?: string | null }; created_at?: string | null }> = [];
   let acceptTeamInvite: ((id: string) => Promise<void>) | undefined;
@@ -4634,7 +4634,7 @@ function InboxRoute({
   };
 
   const handleSendReminderEmailNow = async (rem: InboxReminder) => {
-    setSendingEmailId(rem.id);
+    setSendingEmailIds((prev) => new Set(prev).add(rem.id));
     try {
       const res = await sendReminderEmail(rem);
       if (res.ok) {
@@ -4644,7 +4644,11 @@ function InboxRoute({
         onToast?.(res.error || "Could not send reminder email");
       }
     } finally {
-      setSendingEmailId(null);
+      setSendingEmailIds((prev) => {
+        const next = new Set(prev);
+        next.delete(rem.id);
+        return next;
+      });
     }
   };
 
@@ -5232,12 +5236,12 @@ function InboxRoute({
                             <span>·</span>
                             <button
                               type="button"
-                              disabled={sendingEmailId === rem.id}
+                              disabled={sendingEmailIds.has(rem.id)}
                               onClick={() => void handleSendReminderEmailNow(rem)}
                               className="inline-flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline cursor-pointer disabled:opacity-50"
                             >
                               <Mail size={11} />
-                              <span>{sendingEmailId === rem.id ? "Sending..." : rem.emailSentAt ? "Email sent (resend)" : "Send Email"}</span>
+                              <span>{sendingEmailIds.has(rem.id) ? "Sending..." : rem.emailSentAt ? "Email sent (resend)" : "Send Email"}</span>
                             </button>
                             <span>·</span>
                             <button onClick={() => deleteReminderPermanently(rem.id)} className="hover:text-red-500 hover:underline cursor-pointer">Delete</button>
@@ -6164,20 +6168,20 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
     };
   }, []);
 
-  const calendarEvents: Event[] = React.useMemo(() => {
+  const buildDerivedCalendarEvents = React.useCallback((sourcePages: Page[], baseStoredEvents: Event[]): Event[] => {
     const extractedEvents: Event[] = [];
 
     // Derive ONLY real dated todo blocks and spaced-repetition reviews (never page updatedAt timestamps)
-    const seenIds = new Set(storedEvents.map((e) => e.id));
+    const seenIds = new Set(baseStoredEvents.map((e) => e.id));
     const seenKeys = new Set<string>();
-    for (const e of storedEvents) {
+    for (const e of baseStoredEvents) {
       if (typeof e.title !== "string" || !e.title.trim()) continue;
       const dt = new Date(e.startTime);
       if (Number.isNaN(dt.getTime())) continue;
       seenKeys.add(`${e.pageId || ""}|${e.title.toLowerCase()}|${dt.toISOString().slice(0, 16)}`);
     }
 
-    pages.filter(p => !p.trashed).forEach(p => {
+    sourcePages.filter(p => !p.trashed).forEach(p => {
       (p.blocks || []).forEach(b => {
         if (b.type === "todo" && b.text && (b as any).due) {
           const dueTime = new Date((b as any).due);
@@ -6228,8 +6232,13 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
       });
     });
 
-    return [...storedEvents, ...extractedEvents];
-  }, [pages, storedEvents]);
+    return [...baseStoredEvents, ...extractedEvents];
+  }, []);
+
+  const calendarEvents: Event[] = React.useMemo(
+    () => buildDerivedCalendarEvents(pages, storedEvents),
+    [buildDerivedCalendarEvents, pages, storedEvents]
+  );
 
   // Real Workspace Tracks derived dynamically ONLY from pages added to Calendar
   const workspaceTracks = React.useMemo(() => {
@@ -6441,7 +6450,10 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 workspaceStats={workspaceStats}
                 workspaceMilestones={workspaceMilestones}
                 onSelectTrack={(trackId) => onSelect(trackId)}
-                onSyncEvents={() => fetchCalendarEventsFromDb(activeWorkspaceId)}
+                onSyncEvents={async () => {
+                  const freshStored = await fetchCalendarEventsFromDb(activeWorkspaceId);
+                  return buildDerivedCalendarEvents(pages, freshStored);
+                }}
                 onEventCreate={(e) => {
                   saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
                   onToast?.(`Event "${e.title}" scheduled`);

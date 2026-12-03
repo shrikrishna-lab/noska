@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // Shared server-side claim/deduplication so concurrent clients cannot double-send
+  // Shared server-side atomic claim + quota reservation
   const claimToken = crypto.randomUUID();
   const { data: claimedRows, error: claimError } = await serviceClient.rpc("claim_reminder_email", {
     p_reminder_id: reminderId,
@@ -147,10 +147,11 @@ Deno.serve(async (req: Request) => {
   const claimed = Array.isArray(claimedRows) ? claimedRows[0] : claimedRows;
   if (claimError || !claimed) {
     return Response.json(
-      { error: "Reminder email already claimed, sent, or cancelled" },
+      { error: "Reminder email already claimed, sent, cancelled, or rate limit exceeded" },
       { status: 409, headers: corsHeaders }
     );
   }
+  const reservedLogId = (claimed as { log_id?: string | null }).log_id ?? null;
 
   const dueFormatted = claimed.remind_at ? new Date(claimed.remind_at).toLocaleString() : "Scheduled now";
   const safeTitle = escEmail(claimed.title);
@@ -189,12 +190,12 @@ Deno.serve(async (req: Request) => {
 
   const resendJson = await resendRes.json().catch(() => ({}));
   if (!resendRes.ok) {
-    // Release claim so failed sends can be retried
-    await serviceClient
-      .from("reminders")
-      .update({ email_claim_token: null, email_claimed_at: null, updated_at: new Date().toISOString() })
-      .eq("id", reminderId)
-      .eq("email_claim_token", claimToken);
+    // Release claim and quota reservation so failed sends can be retried
+    await serviceClient.rpc("release_reminder_email_claim", {
+      p_reminder_id: reminderId,
+      p_claim_token: claimToken,
+      p_log_id: reservedLogId,
+    });
     return Response.json(
       { error: resendJson?.message || "Failed to send reminder email" },
       { status: 502, headers: corsHeaders }
@@ -202,22 +203,15 @@ Deno.serve(async (req: Request) => {
   }
 
   const deliveredAt = new Date().toISOString();
-  await Promise.all([
-    serviceClient
-      .from("reminders")
-      .update({
-        status: "sent",
-        delivered_at: deliveredAt,
-        updated_at: deliveredAt,
-      })
-      .eq("id", reminderId)
-      .eq("email_claim_token", claimToken),
-    serviceClient.from("reminder_email_log").insert({
-      user_id: callerUserId,
-      reminder_id: reminderId,
-      sent_at: deliveredAt,
-    }),
-  ]);
+  await serviceClient
+    .from("reminders")
+    .update({
+      status: "sent",
+      delivered_at: deliveredAt,
+      updated_at: deliveredAt,
+    })
+    .eq("id", reminderId)
+    .eq("email_claim_token", claimToken);
 
   return Response.json({ ok: true, id: resendJson?.id || null, to: check.to, deliveredAt }, { headers: corsHeaders });
 });

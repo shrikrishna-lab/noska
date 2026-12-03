@@ -43,7 +43,10 @@ export function loadCalendarEvents(storageKey: string = CALENDAR_STORAGE_KEY): E
   }
 }
 
-function writeCalendarEventsLocal(events: Event[], storageKey: string): void {
+let calendarMutationRevision = 0;
+
+function writeCalendarEventsLocal(events: Event[], storageKey: string, bumpMutation = true): void {
+  if (bumpMutation) calendarMutationRevision++;
   try {
     localStorage.setItem(storageKey, JSON.stringify(events));
   } catch { /* ignore */ }
@@ -468,13 +471,15 @@ function updatedAtMs(ev: Event): number {
 }
 
 export async function fetchCalendarEventsFromDb(
-  workspaceId?: string | null
+  workspaceId?: string | null,
+  retryDepth = 0
 ): Promise<Event[]> {
   const storageKey = calendarKeyFor(workspaceId);
   const userId = await getAuthUserId();
   if (!userId) return loadCalendarEvents(storageKey);
   try {
     await flushPendingCalendarMutations(userId, storageKey, workspaceId);
+    const revAtStart = calendarMutationRevision;
     const pendingAtQueryStart = loadPendingStateForUser(storageKey, userId);
 
     let query = (supabase.from("calendar_events" as any) as any)
@@ -491,6 +496,11 @@ export async function fetchCalendarEventsFromDb(
     const { data, error } = await query;
     const freshLocal = loadCalendarEvents(storageKey);
     if (error || !Array.isArray(data)) return freshLocal;
+
+    // If local mutations occurred while this query was in flight, do not apply a stale snapshot
+    if (calendarMutationRevision !== revAtStart && retryDepth < 2) {
+      return fetchCalendarEventsFromDb(workspaceId, retryDepth + 1);
+    }
 
     const dbEvents: Event[] = data.map(mapDbRowToEvent);
     const pendingNow = loadPendingStateForUser(storageKey, userId);
@@ -530,7 +540,7 @@ export async function fetchCalendarEventsFromDb(
       synced: [...syncedSet],
     });
     const merged = Array.from(byId.values());
-    writeCalendarEventsLocal(merged, storageKey);
+    writeCalendarEventsLocal(merged, storageKey, false);
     return merged;
   } catch {
     return loadCalendarEvents(storageKey);

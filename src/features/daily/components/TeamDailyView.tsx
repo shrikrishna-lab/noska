@@ -167,7 +167,7 @@ export default function TeamDailyView({
           blocked_on: blockedOn.trim(),
           blocker_resolved: false,
           mood: memberMood,
-          kudos_count: saved.kudosCount ?? 0,
+          kudos_count: checkIns.find((c) => c.id === saved.id)?.kudosCount ?? saved.kudosCount ?? 0,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'id' });
       }
@@ -179,6 +179,10 @@ export default function TeamDailyView({
   };
 
   const handleToggleBlockerResolved = async (item: ExtendedCheckIn) => {
+    if (item.userId !== currentUserId) {
+      onToast('Only the check-in author can update blocker status');
+      return;
+    }
     const nextResolved = !item.blockerResolved;
     setCheckIns((prev) => prev.map((c) => (c.id === item.id ? { ...c, blockerResolved: nextResolved } : c)));
     try {
@@ -193,9 +197,10 @@ export default function TeamDailyView({
     const nextKudos = (item.kudosCount ?? 0) + 1;
     setCheckIns((prev) => prev.map((c) => (c.id === item.id ? { ...c, kudosCount: nextKudos } : c)));
     try {
-      await (supabase.from('team_daily_checkins' as any) as any)
-        .update({ kudos_count: nextKudos })
-        .eq('id', item.id);
+      const { data, error } = await (supabase.rpc as any)('give_team_kudos', { p_checkin_id: item.id });
+      if (!error && typeof data === 'number') {
+        setCheckIns((prev) => prev.map((c) => (c.id === item.id ? { ...c, kudosCount: data } : c)));
+      }
     } catch { /* ignore */ }
   };
 
@@ -230,7 +235,11 @@ export default function TeamDailyView({
 
   const memberActivityMap = useMemo(() => {
     const map = new Map<string, { lastSeenDate: string; count: number; blockers: string[] }>();
+    const deduped = new Map<string, ExtendedCheckIn>();
     [...allPastCheckIns, ...checkIns].forEach((c) => {
+      deduped.set(c.id, c);
+    });
+    deduped.forEach((c) => {
       const existing = map.get(c.userName) || { lastSeenDate: c.date, count: 0, blockers: [] };
       existing.count++;
       if (c.date > existing.lastSeenDate) existing.lastSeenDate = c.date;
