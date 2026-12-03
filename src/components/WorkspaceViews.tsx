@@ -6104,46 +6104,36 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const calendarEvents: Event[] = React.useMemo(() => {
     const extractedEvents: Event[] = [];
 
-    // Extract real page milestones and blocks (only if explicitly in calendar OR autoPagesEnabled is ON)
+    // Derive ONLY real dated todo blocks and spaced-repetition reviews (never page updatedAt timestamps)
+    const seenIds = new Set(storedEvents.map((e) => e.id));
+    const seenKeys = new Set(
+      storedEvents.map((e) => `${e.pageId || ""}|${e.title.toLowerCase()}|${new Date(e.startTime).toISOString().slice(0, 16)}`)
+    );
+
     pages.filter(p => !p.trashed).forEach(p => {
-      const pageIsInCalendar = p.inCalendar === true || isSynced(p.id);
-
-      // Base page updated milestone (only if page added to calendar or auto-pages option enabled)
-      if (pageIsInCalendar || autoPagesEnabled) {
-        extractedEvents.push({
-          id: `page-${p.id}`,
-          title: p.title || "Untitled Document",
-          description: plainText(p).slice(0, 120),
-          startTime: new Date(p.updatedAt || p.createdAt),
-          endTime: new Date(new Date(p.updatedAt || p.createdAt).getTime() + 3600000),
-          color: "blue",
-          category: "Document",
-          status: "confirmed",
-          isCreatedPage: true,
-          pageId: p.id,
-        });
-      }
-
-      // Extract to-do blocks and spaced repetition review dates
       (p.blocks || []).forEach(b => {
-        if (b.type === "todo" && b.text) {
-          const hasExplicitDue = !!(b as any).due;
-          // Include task if it has an explicit due date OR if the page itself was added to calendar / autoPagesEnabled is ON
-          if (hasExplicitDue || pageIsInCalendar || autoPagesEnabled) {
-            const isDone = !!b.checked;
-            const dueTime = hasExplicitDue ? new Date((b as any).due) : new Date(p.updatedAt);
-            extractedEvents.push({
-              id: `task-${p.id}-${b.id}`,
-              title: b.text,
-              description: `From page: ${p.title || "Document"}`,
-              startTime: isNaN(dueTime.getTime()) ? new Date(p.updatedAt) : dueTime,
-              endTime: new Date((isNaN(dueTime.getTime()) ? new Date(p.updatedAt) : dueTime).getTime() + 1800000),
-              color: isDone ? "green" : (b as any).priority === "urgent" ? "rose" : "purple",
-              category: "Tasks",
-              status: isDone ? "done" : "todo",
-              reminder: (b as any).priority === "urgent",
-              pageId: p.id,
-            });
+        if (b.type === "todo" && b.text && (b as any).due) {
+          const dueTime = new Date((b as any).due);
+          if (!isNaN(dueTime.getTime())) {
+            const id = `task-${p.id}-${b.id}`;
+            const dedupKey = `${p.id}|${b.text.toLowerCase()}|${dueTime.toISOString().slice(0, 16)}`;
+            if (!seenIds.has(id) && !seenKeys.has(dedupKey)) {
+              const isDone = !!b.checked;
+              extractedEvents.push({
+                id,
+                title: b.text,
+                description: `From page: ${p.title || "Document"}`,
+                startTime: dueTime,
+                endTime: new Date(dueTime.getTime() + 1800000),
+                color: isDone ? "green" : (b as any).priority === "urgent" ? "rose" : "purple",
+                category: "Tasks",
+                status: isDone ? "done" : "todo",
+                reminder: (b as any).priority === "urgent",
+                pageId: p.id,
+              });
+              seenIds.add(id);
+              seenKeys.add(dedupKey);
+            }
           }
         }
 
@@ -6151,24 +6141,28 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
         if (review && review.nextReview) {
           const revDate = new Date(review.nextReview);
           if (!isNaN(revDate.getTime())) {
-            extractedEvents.push({
-              id: `rev-${p.id}-${b.id}`,
-              title: `Review: ${b.text?.slice(0, 30) || p.title || "Flashcard"}`,
-              description: `Spaced repetition review session`,
-              startTime: revDate,
-              endTime: new Date(revDate.getTime() + 1800000),
-              color: "amber",
-              category: "Review",
-              status: "confirmed",
-              pageId: p.id,
-            });
+            const id = `rev-${p.id}-${b.id}`;
+            if (!seenIds.has(id)) {
+              extractedEvents.push({
+                id,
+                title: `Review: ${b.text?.slice(0, 30) || p.title || "Flashcard"}`,
+                description: `Spaced repetition review session`,
+                startTime: revDate,
+                endTime: new Date(revDate.getTime() + 1800000),
+                color: "amber",
+                category: "Review",
+                status: "confirmed",
+                pageId: p.id,
+              });
+              seenIds.add(id);
+            }
           }
         }
       });
     });
 
     return [...storedEvents, ...extractedEvents];
-  }, [pages, isSynced, autoPagesEnabled, storedEvents]);
+  }, [pages, storedEvents]);
 
   // Real Workspace Tracks derived dynamically ONLY from pages added to Calendar
   const workspaceTracks = React.useMemo(() => {
