@@ -149,6 +149,7 @@ import {
   deleteCalendarEvent,
   fetchCalendarEventsFromDb,
   subscribeCalendarEvents,
+  subscribeCalendarRealtime,
 } from "../lib/calendarStore";
 import {
   loadMeetings,
@@ -6086,7 +6087,14 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   useEffect(() => {
     setStoredEvents(loadCalendarEvents(calendarStorageKey));
     void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => setStoredEvents(rows));
-    return subscribeCalendarEvents(() => setStoredEvents(loadCalendarEvents(calendarStorageKey)));
+    const unsubLocal = subscribeCalendarEvents(() => setStoredEvents(loadCalendarEvents(calendarStorageKey)));
+    const unsubRealtime = subscribeCalendarRealtime(activeWorkspaceId, () => {
+      void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => setStoredEvents(rows));
+    });
+    return () => {
+      unsubLocal();
+      unsubRealtime();
+    };
   }, [calendarStorageKey, activeWorkspaceId]);
 
   useEffect(() => {

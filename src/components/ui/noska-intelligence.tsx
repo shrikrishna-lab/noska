@@ -387,7 +387,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (week.burnoutRisk === "critical" || week.burnoutRisk === "high") {
     insights.push({
       id: mkId(), type: "critical", category: "wellness",
-      title: "⚠️ Burnout Risk Detected",
+      title: "High Workload Streak Detected",
       description: `You've had ${week.consecutiveHeavyDays} consecutive days with ${BURNOUT_DAILY_THRESHOLD}+ hours of work. Your cognitive reserves are depleting.`,
       reasoning: `I analyzed your weekly workload and found ${week.consecutiveHeavyDays} consecutive days exceeding ${BURNOUT_DAILY_THRESHOLD}h. Research shows sustained cognitive load without recovery leads to decreased performance, decision fatigue, and burnout. Immediate intervention recommended.`,
       priority: 10, timestamp: now,
@@ -409,7 +409,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (conflictDays.length > 0) {
     insights.push({
       id: mkId(), type: "warning", category: "conflict",
-      title: `🔴 ${conflictDays.length} Day${conflictDays.length > 1 ? "s" : ""} With Overlapping Events`,
+      title: `${conflictDays.length} Day${conflictDays.length > 1 ? "s" : ""} With Overlapping Events`,
       description: `Schedule conflicts detected on: ${conflictDays.map(d => new Date(d.date).toLocaleDateString([], { weekday: "short" })).join(", ")}. Events overlap and need resolution.`,
       reasoning: `I cross-referenced all event time ranges and detected temporal overlaps on ${conflictDays.length} day(s). Overlapping events cause context-switching penalties (~23 min recovery per switch, per UCI research) and likely mean one task will be missed.`,
       priority: 9, timestamp: now,
@@ -423,7 +423,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (marathonDays.length > 0) {
     insights.push({
       id: mkId(), type: "suggestion", category: "wellness",
-      title: `☕ ${marathonDays.length} Marathon Session${marathonDays.length > 1 ? "s" : ""} Detected`,
+      title: `${marathonDays.length} Marathon Session${marathonDays.length > 1 ? "s" : ""} Detected`,
       description: `You have ${MARATHON_THRESHOLD_HOURS}+ hour blocks without breaks on ${marathonDays.map(d => new Date(d.date).toLocaleDateString([], { weekday: "short" })).join(", ")}.`,
       reasoning: `Cognitive performance degrades significantly after ~90 minutes of sustained focus (Ericsson et al.). Your schedule has ${marathonDays.length} day(s) with ${MARATHON_THRESHOLD_HOURS}h+ unbroken work. Inserting 15-minute micro-breaks improves sustained attention by ~28%.`,
       priority: 7, timestamp: now,
@@ -455,7 +455,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (misaligned.length > 0) {
     insights.push({
       id: mkId(), type: "suggestion", category: "optimization",
-      title: "🧠 Energy-Task Misalignment",
+      title: "Energy-Task Misalignment",
       description: `${misaligned.length} high-demand task${misaligned.length > 1 ? "s" : ""} scheduled during low-energy periods. Consider moving to peak hours (10-12 AM or 3-5 PM).`,
       reasoning: `I analyzed each event's cognitive demand against your circadian energy curve. ${misaligned.map(e => `"${e.title}" at ${new Date(e.startTime).getHours()}:00`).slice(0, 3).join(", ")} ${misaligned.length > 3 ? `(+${misaligned.length - 3} more)` : ""} are scheduled during energy troughs. Moving to peak windows could improve focus quality by ~35%.`,
       priority: 5, timestamp: now,
@@ -471,7 +471,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (upcoming.length > 0) {
     insights.push({
       id: mkId(), type: "warning", category: "deadline",
-      title: `⏰ ${upcoming.length} Task${upcoming.length > 1 ? "s" : ""} Due Within 48 Hours`,
+      title: `${upcoming.length} Task${upcoming.length > 1 ? "s" : ""} Due Within 48 Hours`,
       description: `${upcoming.map(e => `"${e.title}"`).slice(0, 3).join(", ")} ${upcoming.length > 3 ? `and ${upcoming.length - 3} more` : ""} need attention soon.`,
       reasoning: `Rule check: ${upcoming.length} scheduled item(s) end within 48 hours and are not marked done.`,
       priority: 8, timestamp: now
@@ -493,7 +493,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (week.scheduleScore < 50) {
     insights.push({
       id: mkId(), type: "warning", category: "optimization",
-      title: `📊 Schedule Score: ${week.scheduleScore}/100`,
+      title: `Schedule Score: ${week.scheduleScore}/100`,
       description: "Your schedule has significant room for optimization. Multiple factors are pulling your score down.",
       reasoning: `Score breakdown: Balance (${Math.max(0, 25 - Math.round(week.stdDeviation * 5))}/25), Conflicts (${Math.max(0, 20 - week.totalConflicts * 5)}/20), Rest compliance, Energy alignment, and Focus blocks are all factored in.`,
       priority: 5, timestamp: now,

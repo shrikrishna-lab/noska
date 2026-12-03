@@ -572,13 +572,13 @@ export function EventManager({
     map.forEach((val) => {
       if (val.totalHours >= 4.5) {
         val.status = "busy";
-        val.label = `🔥 Busy (${val.totalHours.toFixed(1)}h)`;
+        val.label = `Busy (${val.totalHours.toFixed(1)}h)`;
       } else if (val.totalHours >= 2.0) {
         val.status = "moderate";
-        val.label = `⚡ Active (${val.totalHours.toFixed(1)}h)`;
+        val.label = `Active (${val.totalHours.toFixed(1)}h)`;
       } else if (val.totalHours > 0) {
         val.status = "light";
-        val.label = `🌿 Light (${val.totalHours.toFixed(1)}h)`;
+        val.label = `Light (${val.totalHours.toFixed(1)}h)`;
       } else {
         val.status = "free";
         val.label = "Free Day";
@@ -707,7 +707,7 @@ export function EventManager({
         });
         setIsCreating(true);
         setIsDialogOpen(true);
-        showToast(`⚡ Found free slot: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
+        showToast(`Found free slot: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
         return;
       }
     }
@@ -743,7 +743,7 @@ export function EventManager({
         });
         setIsCreating(true);
         setIsDialogOpen(true);
-        showToast(`⚡ Found free slot tomorrow: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
+        showToast(`Found free slot tomorrow: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
         return;
       }
     }
@@ -810,7 +810,7 @@ export function EventManager({
           if (hour < 12) {
             timeOfDay = "morning";
             circadianScore = 95;
-            circadianLabel = "⚡ Peak Cognitive Focus (Deep Work Window)";
+            circadianLabel = "Morning Focus Window";
             badgeCategory = "deep";
           } else if (hour >= 12 && hour < 14) {
             timeOfDay = "afternoon";
@@ -969,7 +969,7 @@ export function EventManager({
     const breakEnd = new Date(slot.startTime.getTime() + 15 * 60000);
     const breakItem: Event = {
       id: `evt-break-${Date.now()}`,
-      title: "☕ Restorative Coffee Break",
+      title: "Restorative Break",
       description: "Recharge buffer between focus blocks",
       startTime: slot.startTime,
       endTime: breakEnd,
@@ -982,7 +982,7 @@ export function EventManager({
     };
     setEvents(prev => [...prev, breakItem]);
     onEventCreate?.(breakItem);
-    showToast("☕ Restorative break inserted into open slot");
+    showToast("Break inserted into open slot");
   }, [onEventCreate]);
 
   const handleBatchFillSlots = useCallback(() => {
@@ -1435,14 +1435,14 @@ export function EventManager({
               id: "pages" as const,
               title: "Knowledge Pages",
               value: `${summaryMetrics.totalPages}`,
-              sub: "Synced in calendar",
+              sub: "With dated items",
               icon: <FileText size={14} className="text-[var(--muted)]" />,
             },
             {
               id: "balance" as const,
               title: "Workload Balance",
-              value: Number(summaryMetrics.totalTimeSpentHours) > 15 ? "Moderate" : "Optimal",
-              sub: "0 burnout risk",
+              value: Number(summaryMetrics.totalTimeSpentHours) > 15 ? "Heavy" : "Balanced",
+              sub: `${summaryMetrics.totalTimeSpentHours}h scheduled`,
               icon: <Activity size={14} className="text-[var(--muted)]" />,
             },
           ].map((card, idx) => (
@@ -2813,7 +2813,7 @@ export function EventManager({
                       <div className="flex items-center justify-between px-1">
                         <div>
                           <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                            Rhythm Matrix Sequencer
+                            Weekly Schedule Grid
                           </h3>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
                             1-Click interactive schedule matrix. Click any block to view or book real events.
@@ -3935,7 +3935,7 @@ export function EventManager({
                       {load && load.totalHours > 0 && (
                         <div className="pt-1 text-[9px] font-semibold text-neutral-400 border-t border-black/[0.03] dark:border-white/[0.04] flex items-center justify-between">
                           <span>{load.totalHours.toFixed(1)}h work</span>
-                          {load.status === "busy" && <span className="text-rose-500">🔥 High</span>}
+                          {load.status === "busy" && <span className="text-rose-500">High</span>}
                         </div>
                       )}
                     </div>
