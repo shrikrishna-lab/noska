@@ -39,4 +39,4 @@ To remove this block, run `astryx init --remove-agents`, which removes it from t
 
 - CodeRabbit reviews every PR to `master` using `.coderabbit.yaml` (`profile: chill`, security-first tone, and per-path rules for migrations, edge functions, connections, API surface, widgets, UI components, and tests).
 - Local CLI re-review command: `coderabbit review --agent` (validate config changes with `coderabbit config validate .coderabbit.yaml`).
-- Config changes go through a PR and take effect on `master` once merged (each PR review uses the `.coderabbit.yaml` on the branch under review).
+- Config changes go through a PR and take effect on `master` once merged (with the default configuration source, trusted same-repository PRs use the `.coderabbit.yaml` on the branch under review, while fork PRs use the base-commit configuration; repository configuration-source settings can change this selection).
