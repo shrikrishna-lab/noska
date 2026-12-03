@@ -222,13 +222,13 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
         }
         if (chain.length > 0) breadcrumb = [...chain, title].join(" › ");
         return {
-          icon: page?.icon || "📄",
+          icon: page?.icon || "FileText",
           title,
           breadcrumb,
           page
         };
       } else {
-        const meta = VIEW_META[tab.targetId] || { icon: "📌", title: tab.targetId };
+        const meta = VIEW_META[tab.targetId] || { icon: "Pin", title: tab.targetId };
         return {
           icon: meta.icon,
           title: meta.title,
@@ -397,11 +397,7 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
 
                   {/* Tab Icon */}
                   <span className="shrink-0 flex items-center justify-center text-[13px] leading-none">
-                    {tab.type === "page" ? (
-                      <PageIcon icon={meta.icon} size={13} fallback={<span>📄</span>} />
-                    ) : (
-                      <span>{meta.icon}</span>
-                    )}
+                    <PageIcon icon={meta.icon} size={13} fallback="FileText" />
                   </span>
 
                   {/* Tab Title (hidden if pinned) */}
@@ -566,11 +562,7 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
                   className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[var(--hover)] ${isActive ? "bg-[var(--active)]" : ""}`}
                 >
                   <span className="shrink-0 flex items-center justify-center text-[13px] leading-none">
-                    {t.type === "page" ? (
-                      <PageIcon icon={m.icon} size={13} fallback={<span>📄</span>} />
-                    ) : (
-                      <span>{m.icon}</span>
-                    )}
+                    <PageIcon icon={m.icon} size={13} fallback="FileText" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className={`truncate text-[12px] ${isActive ? "font-medium text-[var(--text)]" : "text-[var(--text)]"}`}>{m.title}</div>

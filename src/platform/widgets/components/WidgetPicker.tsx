@@ -81,7 +81,7 @@ export function WidgetPicker({
 
   return (
     <Modal onClose={onClose} wide>
-      <div className="w-full max-w-[700px] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel)] shadow-2xl font-sans">
+      <div className="w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--panel)] font-sans">
         <ModalHeader icon={LayoutGrid} title="Add a Widget to Dashboard" onClose={onClose} />
 
         {/* Quick Actions & Search */}

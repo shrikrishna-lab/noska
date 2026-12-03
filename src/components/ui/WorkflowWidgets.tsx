@@ -376,11 +376,13 @@ export function QuickScopeFilter({
 
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { label: "Urgent", key: "urgent", count: priorityDetails.urgent, color: "text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20", icon: "🔥" },
-                    { label: "High", key: "high", count: priorityDetails.high, color: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20", icon: "⚡" },
-                    { label: "Medium", key: "medium", count: priorityDetails.medium, color: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20", icon: "📋" },
-                    { label: "Low", key: "low", count: priorityDetails.low, color: "text-slate-600 dark:text-slate-400 bg-slate-500/10 border-slate-500/20", icon: "💤" },
-                  ].map((p) => (
+                    { label: "Urgent", key: "urgent", count: priorityDetails.urgent, color: "text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20", Icon: Flame },
+                    { label: "High", key: "high", count: priorityDetails.high, color: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20", Icon: Zap },
+                    { label: "Medium", key: "medium", count: priorityDetails.medium, color: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20", Icon: Layers },
+                    { label: "Low", key: "low", count: priorityDetails.low, color: "text-slate-600 dark:text-slate-400 bg-slate-500/10 border-slate-500/20", Icon: Clock },
+                  ].map((p) => {
+                    const PriorityIcon = p.Icon;
+                    return (
                     <button
                       key={p.key}
                       type="button"
@@ -393,11 +395,12 @@ export function QuickScopeFilter({
                       )}
                     >
                       <span className="flex items-center gap-1">
-                        <span>{p.icon}</span> <span>{p.label}</span>
+                        <PriorityIcon className="h-3.5 w-3.5" /> <span>{p.label}</span>
                       </span>
                       <span className="font-bold">{p.count}</span>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -463,7 +466,8 @@ export function QuickScopeFilter({
                     : "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 border-slate-200/70 dark:border-slate-700/60 hover:bg-slate-100"
                 )}
               >
-                <span>🔥 Urgent</span>
+                <Flame className="h-3 w-3" />
+                <span>Urgent</span>
               </button>
 
               <button
@@ -1089,6 +1093,7 @@ export function GoalStepperCard({
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
+          onClick={(e) => e.stopPropagation()}
           className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-900/80 border border-black/10 dark:border-white/10 space-y-2.5 text-xs"
         >
           <div className="font-bold text-neutral-800 dark:text-neutral-200">Customize Milestone Roadmap</div>
@@ -1631,6 +1636,7 @@ export function ProgressGoalsCard({
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
+          onClick={(e) => e.stopPropagation()}
           className="p-3 rounded-2xl bg-neutral-50 dark:bg-neutral-900/80 border border-black/10 dark:border-white/10 space-y-2 text-xs"
         >
           <div className="font-bold text-neutral-800 dark:text-neutral-200">Select Goal Tracking Metric</div>

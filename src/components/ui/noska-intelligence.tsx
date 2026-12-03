@@ -16,7 +16,7 @@ import {
   AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, Coffee,
   Flame, Moon, Sun, Target, BarChart2, HeartPulse, RefreshCw,
   ChevronRight, ChevronDown, MessageCircle, Settings2, Lightbulb, BrainCircuit,
-  Timer, CalendarCheck, Layers, ArrowRight, ArrowUpRight, Check, Gauge, Eye,
+  Timer, CalendarCheck, CalendarDays, Layers, ArrowRight, ArrowUpRight, Check, Gauge, Eye,
   Shuffle, BellRing, Bookmark, Repeat, FileText, Play, Pause, Plus, Users,
   Globe, Mic, Maximize2, Minimize2, GripVertical, Home, Search, Scale,
   MoreHorizontal, Bell, Award, Trophy, Pin
@@ -1531,8 +1531,35 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
   onShowToast,
   onAddFocusClick
 }: MatchaTimeTrackerCardProps) {
-  const [timerSeconds, setTimerSeconds] = useState(26160); // 07:16:00
-  const [isTimerRunning, setIsTimerRunning] = useState(true);
+  const realScheduledSeconds = useMemo(() => {
+    const todayIso = new Date().toISOString().split("T")[0];
+    if (timeRange === "today") {
+      const todayDay = weekProfile.days.find((d) => d.date === todayIso);
+      return Math.round((todayDay?.totalHours || 0) * 3600);
+    }
+    return Math.round(weekProfile.days.reduce((acc, d) => acc + (d.totalHours || 0), 0) * 3600);
+  }, [weekProfile, timeRange]);
+
+  const [timerSeconds, setTimerSeconds] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem("noska_nmi_timer_seconds");
+      if (saved !== null) return Math.max(0, Number(saved) || 0);
+    } catch {}
+    return realScheduledSeconds;
+  });
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+
+  useEffect(() => {
+    if (!isTimerRunning && timerSeconds === 0 && realScheduledSeconds > 0) {
+      setTimerSeconds(realScheduledSeconds);
+    }
+  }, [realScheduledSeconds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("noska_nmi_timer_seconds", String(timerSeconds));
+    } catch {}
+  }, [timerSeconds]);
 
   useEffect(() => {
     if (!isTimerRunning) return;
@@ -1542,7 +1569,8 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
     return () => clearInterval(interval);
   }, [isTimerRunning]);
 
-  const score = Math.min(100, Math.max(15, weekProfile.scheduleScore || 78));
+  const weekTotalHours = Math.round(weekProfile.days.reduce((acc, d) => acc + (d.totalHours || 0), 0) * 10) / 10;
+  const score = Math.min(100, Math.max(0, weekProfile.scheduleScore || 0));
   const radius = 54;
   const circum = 2 * Math.PI * radius;
   const progressRatio = score / 100;
@@ -1568,7 +1596,7 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
             TIME TRACKER
           </span>
           <span className="text-[11.5px] font-medium text-white/80 block mt-0.5">
-            Week total: <strong className="text-white font-bold">{Math.round(weekProfile.days.reduce((acc, d) => acc + (d.totalHours || 0), 0) || 4)}h</strong>
+            Week total: <strong className="text-white font-bold">{weekTotalHours}h</strong>
           </span>
         </div>
 
@@ -1580,7 +1608,8 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
             onClick={() => setTimeRange(r => r === "today" ? "week" : "today")}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#31532a]/85 hover:bg-[#3b6233] backdrop-blur-md border border-white/20 text-white text-[11px] font-bold cursor-pointer transition shadow-xs"
           >
-            <span>📅 {timeRange === "today" ? "Today" : "This Week"}</span>
+            <CalendarDays size={12} />
+            <span>{timeRange === "today" ? "Today" : "This Week"}</span>
             <ChevronDown size={12} className="opacity-80" />
           </motion.button>
 
@@ -1589,8 +1618,8 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => {
-              setTimerSeconds(26160);
-              onShowToast?.("Time tracker synced with today's schedule");
+              setTimerSeconds(realScheduledSeconds);
+              onShowToast?.("Time tracker synced with real schedule hours");
             }}
             className="size-8 rounded-full bg-[#31532a]/85 hover:bg-[#3b6233] text-white/90 hover:text-white flex items-center justify-center border border-white/20 transition cursor-pointer"
             title="Sync / Refresh Time Tracker"
@@ -3800,8 +3829,8 @@ export function NoskaIntelligencePanel({
                         </div>
                         <div className="flex items-baseline gap-2 mt-1">
                           <span className="text-2xl font-black text-neutral-900 dark:text-neutral-100">{weekProfile.scheduleScore}%</span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-white dark:bg-neutral-800 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-200/50">
-                            +12% Flow
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-white dark:bg-neutral-800 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-200/50 tabular-nums">
+                            {events.length} scheduled
                           </span>
                         </div>
                       </div>

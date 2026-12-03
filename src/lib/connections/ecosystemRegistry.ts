@@ -1074,6 +1074,52 @@ export const ECOSYSTEM_CONNECTORS: EcosystemConnectorDefinition[] = [
     ],
   },
 
+  // ── 30. Wispr Flow ────────────────────────────────────────────────
+  {
+    id: "wispr-flow",
+    slug: "wispr-flow",
+    name: "Wispr Flow",
+    description: "Read Wispr Notetaker meetings, transcripts, summaries, tasks, Scratchpad notes, and calendar events via Wispr's official MCP server. Requires Notetaker on Mac/Windows and SSO sign-in (Google, Apple, Microsoft, or enterprise SSO).",
+    tagline: "Notetaker meetings, transcripts, summaries & Scratchpad · MCP OAuth",
+    category: "Workspace",
+    icon: "wispr",
+    authModes: ["oauth"],
+    defaultScopes: ["openid", "offline_access", "email", "profile"],
+    docsUrl: "https://docs.wisprflow.ai",
+    gatewaySlugs: ["wispr-flow"],
+    services: [
+      {
+        id: "wispr_notetaker",
+        name: "Wispr Notetaker & Scratchpad (MCP)",
+        description: "Read Notetaker meetings, summaries, bounded transcripts, pre-reads, calendar events, tasks, and Scratchpad notes via api.wisprflow.ai/connect/mcp.",
+        icon: "mic",
+        defaultEnabled: true,
+        requiredScopes: ["openid", "offline_access"],
+        permissions: [
+          { id: "meetings", label: "Read Notetaker meetings & summaries", description: "Search meetings, read summaries, attendees, and bounded transcripts", type: "read" },
+          { id: "calendar", label: "Read calendar & pre-reads", description: "Read upcoming calendar events and desktop-generated pre-reads (read-only)", type: "read" },
+          { id: "scratchpad", label: "Read Scratchpad & tasks", description: "Read Scratchpad notes and Notetaker tasks", type: "read" },
+        ],
+        resourceTypes: [{ id: "meeting", name: "Meeting", pluralName: "Meetings", icon: "mic" }],
+        toolNames: [
+          "search_meetings",
+          "get_meeting",
+          "get_meeting_by_calendar_id",
+          "list_meeting_series",
+          "search_calendar_events",
+          "get_calendar_event",
+          "get_upcoming_meeting",
+          "list_upcoming_meetings",
+          "search_tasks",
+          "get_task",
+          "search_scratchpad_notes",
+          "get_scratchpad_note",
+          "get_account_info",
+        ],
+      },
+    ],
+  },
+
   // ── 30. Custom MCP Server ────────────────────────────────────────
   {
     id: "custom-mcp",
@@ -1391,6 +1437,7 @@ const GATEWAY_SLUG_TO_ECOSYSTEM: ReadonlyMap<string, string> = new Map([
   ["box", "box"],
   ["airtable", "airtable"],
   ["higgsfield", "higgsfield"],
+  ["wispr-flow", "wispr-flow"],
   ["custom-mcp", "custom-mcp"],
 ]);
 

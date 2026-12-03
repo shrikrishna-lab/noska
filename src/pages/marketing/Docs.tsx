@@ -322,7 +322,7 @@ Most tools force you to decide how to structure information before you've even f
 
 - **Start blank, stay flexible** — Every page begins as a simple document. Type \`/\` to insert any block type, or just write.
 - **Spatial Thinking** — Toggle between linear documents and 2D Whiteboard Canvases with AI clustering and magnetic connectors.
-- **Voice-Native Input** — Capture thoughts through the Apple-grade Dynamic Island voice capsule with real-time Wispr Flow transcription.
+- **Voice-Native Input** — Capture thoughts through the Apple-grade Dynamic Island voice capsule with real-time Whisper / Web Speech transcription, plus connect your Wispr Flow account via MCP to read Notetaker meetings into Noska.
 - **Structure emerges** — The same content can be viewed as a document, a table, a board, a calendar, or a spatial canvas.
 - **Connections are automatic** — Link pages and the Thought Graph draws a living map of your relationships.
 - **Universal Multi-Provider AI** — Bring your own API key from 12 providers (Claude, GPT-4o, Gemini, DeepSeek, Groq, Ollama) with dynamic catalog discovery.`,
@@ -728,7 +728,7 @@ Open the **Templates** panel in the canvas toolbar to insert pre-designed framew
   },
   'voice-hub': {
     title: 'Voice & Dynamic Island Capsule',
-    body: `Capture, transcribe, and interact with your workspace using the Apple-grade **Dynamic Island Voice Capsule** and Wispr Flow speech synthesis.
+    body: `Capture, transcribe, and interact with your workspace using the Apple-grade **Dynamic Island Voice Capsule** (powered by Whisper / Web Speech) and connect **Wispr Flow Notetaker** via MCP in Settings → Integrations.
 
 ---
 

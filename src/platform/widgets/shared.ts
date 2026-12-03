@@ -61,7 +61,7 @@ export function collectTasks(pages: Page[]): TaskLite[] {
         blockId: block.id,
         pageId: page.id,
         pageTitle: page.title || "Untitled",
-        pageIcon: page.icon || "📝",
+        pageIcon: page.icon || "FileText",
         text: block.text || "Untitled task",
         checked: Boolean((block as Record<string, unknown>).checked),
         due: dueFromBlock(block),
@@ -133,7 +133,7 @@ export function collectActivity(pages: Page[], limit = 12): ActivityLite[] {
       list.push({
         pageId: page.id,
         pageTitle: page.title || "Untitled",
-        pageIcon: page.icon || "📝",
+        pageIcon: page.icon || "FileText",
         action: event.action || "edited",
         detail: event.detail,
         user: event.userName || event.user,

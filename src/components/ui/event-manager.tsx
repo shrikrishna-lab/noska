@@ -28,6 +28,7 @@ import {
   CheckCircle2,
   Layers,
   Kanban,
+  Sun,
   FileText,
   Trash2,
   Edit3,
@@ -1988,7 +1989,7 @@ export function EventManager({
                         {
                           id: "circadian" as const,
                           label: "Circadian Flow",
-                          icon: "🌿",
+                          Icon: Sun,
                           desc: `Auto-injects +${rebalanceBufferMinutes}m rest buffers after long tasks and aligns with daily energy waves.`,
                           badge: "Recommended",
                           badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
@@ -2000,7 +2001,7 @@ export function EventManager({
                         {
                           id: "deepwork" as const,
                           label: "Deep Work Max",
-                          icon: "⚡",
+                          Icon: Zap,
                           desc: `Consolidates fragmented tasks into uninterrupted ${rebalanceBlockSizeMinutes}m focused sprint blocks.`,
                           badge: "Deep Focus",
                           badgeClass: "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25",
@@ -2012,7 +2013,7 @@ export function EventManager({
                         {
                           id: "conflicts" as const,
                           label: "Zero Conflict",
-                          icon: "🎯",
+                          Icon: CheckCircle2,
                           desc: `Detects ${overlappingEventIds.size} collisions and automatically spaces overlapping tasks into free gaps.`,
                           badge: "Collision Solver",
                           badgeClass: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/25",
@@ -2023,6 +2024,7 @@ export function EventManager({
                         }
                       ].map(st => {
                         const isSelected = rebalanceStrategy === st.id;
+                        const StrategyIcon = st.Icon;
                         return (
                           <div
                             key={st.id}
@@ -2045,7 +2047,9 @@ export function EventManager({
 
                             <div>
                               <div className="flex items-center justify-between mb-2">
-                                <span className="text-xl">{st.icon}</span>
+                                <span className="size-8 rounded-lg bg-[var(--panel)] border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
+                                  <StrategyIcon size={16} />
+                                </span>
                                 <div className="flex items-center gap-1.5">
                                   <span className={cn("text-[9.5px] font-bold px-2 py-0.5 rounded-full border", st.badgeClass)}>
                                     {st.badge}
@@ -2105,7 +2109,7 @@ export function EventManager({
                                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             )}
                           >
-                            +{mins}m {mins === 15 && "✨"}
+                            +{mins}m
                           </button>
                         ))}
                       </div>
@@ -2209,10 +2213,10 @@ export function EventManager({
                       </span>
                       <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
                         {rebalanceStrategy === "circadian"
-                          ? `🌿 Injected +${rebalanceBufferMinutes}m Buffers`
+                          ? `Injected +${rebalanceBufferMinutes}m Buffers`
                           : rebalanceStrategy === "deepwork"
-                            ? `⚡ Compacted into ${rebalanceBlockSizeMinutes}m Sprints`
-                            : `🎯 Eliminated ${overlappingEventIds.size} Collisions`}
+                            ? `Compacted into ${rebalanceBlockSizeMinutes}m Sprints`
+                            : `Eliminated ${overlappingEventIds.size} Collisions`}
                       </span>
                     </div>
 
@@ -2267,7 +2271,7 @@ export function EventManager({
                             onEventCreate?.(sample1);
                             onEventCreate?.(sample2);
                             onEventCreate?.(sample3);
-                            showToast("✨ Seeded 3 live workspace tasks into schedule!");
+                            showToast("Seeded 3 live workspace tasks into schedule");
                           }}
                           className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                         >
@@ -2343,7 +2347,7 @@ export function EventManager({
                                   {/* Injected Buffer Indicator */}
                                   {idx < Math.min(2, events.length - 1) && (
                                     <div className="py-1 px-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5">
-                                      <span>🌿 Injected +{rebalanceBufferMinutes}m Restorative Buffer</span>
+                                      <span>Injected +{rebalanceBufferMinutes}m Restorative Buffer</span>
                                     </div>
                                   )}
                                 </React.Fragment>
@@ -2505,8 +2509,8 @@ export function EventManager({
                       className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
                       title="Add new event to schedule"
                     >
-                      <span>✏️</span>
-                      <span className="hidden sm:inline">+ Add Note...</span>
+                      <Plus size={13} />
+                      <span className="hidden sm:inline">Add Event</span>
                     </button>
 
                     {/* Sleek Close Button */}
@@ -2524,10 +2528,12 @@ export function EventManager({
                 <div className="flex items-center justify-between p-1 rounded-2xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs relative z-10 shrink-0">
                   <div className="flex items-center gap-1">
                     {[
-                      { id: "studio" as const, label: "📋 Schedule Bento", desc: "Day Capsules & Tasks" },
-                      { id: "matrix" as const, label: "🎛️ Rhythm Matrix", desc: "Matrix Sequencer" },
-                      { id: "metrics" as const, label: "📊 Spectrum Load", desc: "LED Meter & Breakdown" },
-                    ].map(tab => (
+                      { id: "studio" as const, label: "Schedule Bento", Icon: CalendarDays, desc: "Day Capsules & Tasks" },
+                      { id: "matrix" as const, label: "Rhythm Matrix", Icon: Grid3x3, desc: "Matrix Sequencer" },
+                      { id: "metrics" as const, label: "Spectrum Load", Icon: Activity, desc: "LED Meter & Breakdown" },
+                    ].map(tab => {
+                      const TabIcon = tab.Icon;
+                      return (
                       <button
                         key={tab.id}
                         type="button"
@@ -2539,9 +2545,11 @@ export function EventManager({
                             : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                         )}
                       >
+                        <TabIcon size={13} />
                         <span>{tab.label}</span>
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="text-[11px] font-semibold text-slate-400 hidden sm:block pr-2">
@@ -2993,7 +3001,7 @@ export function EventManager({
                                     onClick={() => handleInsertBreakInSlot(slot)}
                                     className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700 transition cursor-pointer"
                                   >
-                                    ☕ +15m
+                                    +15m Break
                                   </button>
                                   <button
                                     type="button"
@@ -4267,7 +4275,7 @@ export function EventManager({
                         <div>
                           <div className="text-xs text-neutral-400">Stress Level</div>
                           <div className={`text-base font-bold ${load?.status === "busy" ? "text-rose-500" : "text-emerald-500"}`}>
-                            {load?.status === "busy" ? "🔥 High" : "🌿 Normal"}
+                            {load?.status === "busy" ? "High" : "Normal"}
                           </div>
                         </div>
                       </div>

@@ -25,23 +25,23 @@ export interface WorkspaceTab {
 }
 
 export const VIEW_META: Record<string, { icon: string; title: string }> = {
-  home: { icon: "🏠", title: "Home" },
-  calendar: { icon: "📅", title: "Calendar" },
-  inbox: { icon: "📥", title: "Inbox" },
-  library: { icon: "⊞", title: "Library" },
-  tasks: { icon: "✓", title: "My Tasks" },
-  marketplace: { icon: "🏪", title: "Marketplace" },
-  support: { icon: "🎫", title: "Support Tickets" },
-  creator: { icon: "🎨", title: "Creator Studio" },
-  agents: { icon: "🤖", title: "Personal Agent" },
-  chats: { icon: "💬", title: "Chats" },
-  meetings: { icon: "📹", title: "Meetings" },
-  meetingNote: { icon: "🎙️", title: "AI Meeting Capture" },
-  shared: { icon: "👥", title: "Shared" },
-  teamspace: { icon: "🏢", title: "Teamspace" },
-  companyHome: { icon: "🏢", title: "Company" },
-  companySettings: { icon: "⚙️", title: "Company Settings" },
-  spaces: { icon: "🧩", title: "Noska Spaces" }
+  home: { icon: "Home", title: "Home" },
+  calendar: { icon: "Calendar", title: "Calendar" },
+  inbox: { icon: "Inbox", title: "Inbox" },
+  library: { icon: "LayoutGrid", title: "Library" },
+  tasks: { icon: "CheckSquare", title: "My Tasks" },
+  marketplace: { icon: "Store", title: "Marketplace" },
+  support: { icon: "Ticket", title: "Support Tickets" },
+  creator: { icon: "Palette", title: "Creator Studio" },
+  agents: { icon: "Bot", title: "Personal Agent" },
+  chats: { icon: "MessageSquare", title: "Chats" },
+  meetings: { icon: "Video", title: "Meetings" },
+  meetingNote: { icon: "Mic", title: "AI Meeting Capture" },
+  shared: { icon: "Users", title: "Shared" },
+  teamspace: { icon: "Building2", title: "Teamspace" },
+  companyHome: { icon: "Building2", title: "Company" },
+  companySettings: { icon: "Settings", title: "Company Settings" },
+  spaces: { icon: "Puzzle", title: "Noska Spaces" }
 };
 
 interface TabContextValue {
