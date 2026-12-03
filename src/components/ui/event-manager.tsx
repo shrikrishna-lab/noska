@@ -124,7 +124,7 @@ export interface EventManagerProps {
   onEventCreate?: (event: Omit<Event, "id">) => void;
   onEventUpdate?: (id: string, event: Partial<Event>) => void | Promise<boolean | void>;
   onEventDelete?: (id: string) => void;
-  onSyncEvents?: () => Promise<void>;
+  onSyncEvents?: () => Promise<Event[] | void>;
   categories?: string[];
   colors?: { name: string; value: string; bg: string; text: string; border: string; pastelBg: string; pastelText: string; pastelBorder: string }[];
   defaultView?: "timeline" | "week" | "day" | "month" | "board" | "list";
@@ -661,15 +661,18 @@ export function EventManager({
       rebalancePlan.moves.map(async (m) => {
         try {
           const res = await onEventUpdate?.(m.eventId, { startTime: m.toStart, endTime: m.toEnd });
-          return res !== false;
+          return { title: m.title, ok: res !== false };
         } catch {
-          return false;
+          return { title: m.title, ok: false };
         }
       })
     );
-    const failedCount = results.filter((ok) => !ok).length;
-    if (failedCount > 0) {
-      showToast(`Rebalance saved locally (${failedCount} of ${rebalancePlan.moves.length} failed to sync remotely — will retry)`);
+    const failed = results.filter((r) => !r.ok);
+    const appliedCount = results.length - failed.length;
+    if (failed.length > 0) {
+      showToast(
+        `Rebalance partial: ${appliedCount}/${results.length} synced; failed: ${failed.map((f) => f.title).join(", ")}`
+      );
     } else {
       showToast(
         `Rebalance applied: ${rebalancePlan.moves.length} event${rebalancePlan.moves.length === 1 ? "" : "s"} moved` +
@@ -680,12 +683,19 @@ export function EventManager({
 
   const handleUndoRebalance = useCallback(async () => {
     if (lastRebalanceSnapshot.length === 0) return;
+    let latestEvents = events;
+    if (onSyncEvents) {
+      try {
+        const synced = await onSyncEvents();
+        if (Array.isArray(synced)) latestEvents = synced;
+      } catch { /* fall back to current events */ }
+    }
     const snapMap = new Map(lastRebalanceSnapshot.map((s) => [s.id, s]));
     let skippedModified = 0;
     let skippedConflict = 0;
-    const toPersist: Array<{ id: string; startTime: Date; endTime: Date }> = [];
+    const toPersist: Array<{ id: string; title: string; startTime: Date; endTime: Date }> = [];
 
-    const working = events.map((ev) => ({ ...ev }));
+    const working = latestEvents.map((ev) => ({ ...ev }));
     for (let i = 0; i < working.length; i++) {
       const ev = working[i];
       const s = snapMap.get(ev.id);
@@ -709,34 +719,40 @@ export function EventManager({
         continue;
       }
       working[i] = { ...ev, startTime: s.startTime, endTime: s.endTime };
-      toPersist.push({ id: ev.id, startTime: s.startTime, endTime: s.endTime });
+      toPersist.push({ id: ev.id, title: ev.title, startTime: s.startTime, endTime: s.endTime });
     }
 
     setEvents(working);
-    setLastRebalanceSnapshot([]);
 
     const results = await Promise.all(
       toPersist.map(async (p) => {
         try {
           const res = await onEventUpdate?.(p.id, { startTime: p.startTime, endTime: p.endTime });
-          return res !== false;
+          return { id: p.id, title: p.title, ok: res !== false };
         } catch {
-          return false;
+          return { id: p.id, title: p.title, ok: false };
         }
       })
     );
-    const failedCount = results.filter((ok) => !ok).length;
+    const failed = results.filter((r) => !r.ok);
+    const failedIds = new Set(failed.map((f) => f.id));
+    if (failedIds.size > 0) {
+      setLastRebalanceSnapshot((prev) => prev.filter((s) => failedIds.has(s.id)));
+    } else {
+      setLastRebalanceSnapshot([]);
+    }
+
     const skippedParts: string[] = [];
     if (skippedModified > 0) skippedParts.push(`${skippedModified} edited since rebalance`);
     if (skippedConflict > 0) skippedParts.push(`${skippedConflict} would conflict`);
-    if (failedCount > 0) skippedParts.push(`${failedCount} failed remote sync`);
+    if (failed.length > 0) skippedParts.push(`failed remote sync: ${failed.map((f) => f.title).join(", ")}`);
 
     if (skippedParts.length > 0) {
-      showToast(`Restored ${toPersist.length - failedCount} event(s); skipped ${skippedParts.join(", ")}`);
+      showToast(`Restored ${toPersist.length - failed.length} event(s); ${skippedParts.join("; ")}`);
     } else {
       showToast("Rebalance undone — events restored to original times");
     }
-  }, [events, lastRebalanceSnapshot, onEventUpdate]);
+  }, [events, lastRebalanceSnapshot, onEventUpdate, onSyncEvents]);
 
   // Opens preview modal instead of silently mutating
   const handleSmartRebalance = useCallback(() => {

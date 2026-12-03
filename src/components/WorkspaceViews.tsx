@@ -6440,6 +6440,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 workspaceStats={workspaceStats}
                 workspaceMilestones={workspaceMilestones}
                 onSelectTrack={(trackId) => onSelect(trackId)}
+                onSyncEvents={() => fetchCalendarEventsFromDb(activeWorkspaceId)}
                 onEventCreate={(e) => {
                   saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
                   onToast?.(`Event "${e.title}" scheduled`);
