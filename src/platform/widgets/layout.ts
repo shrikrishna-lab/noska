@@ -36,7 +36,7 @@ export function buildDefaultLayout(catalog: WidgetCatalogEntry[]): WidgetLayout 
   const widgets: WidgetInstance[] = [];
   for (const entry of catalog) {
     if (!entry.available || entry.status === "disabled") continue;
-    if (!entry.default_enabled) continue;
+    if (!entry.default_enabled && entry.id !== "apple-analog-clock") continue;
     const allowed = (entry.allowed_sizes?.length ? entry.allowed_sizes : ["small", "medium"]) as WidgetSize[];
     widgets.push({
       id: `w-${entry.id}`,

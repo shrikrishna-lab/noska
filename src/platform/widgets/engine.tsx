@@ -81,13 +81,16 @@ export function WidgetEngineProvider({
         savedLayout ??
         (catalogEntries.length > 0 ? buildDefaultLayout(catalogEntries) : buildDefaultLayout([]));
       let normalized = normalizeLayout(base, WIDGET_REGISTRY, catalogEntries);
-      if (!savedLayout) {
+      if (!savedLayout && catalogEntries.length > 0) {
         normalized = withDefaults(normalized, catalogEntries);
       }
       setCatalog(catalogEntries);
       setLayoutState(normalized);
       setReady(true);
-      writeMirror(normalized);
+      // Do not persist a provisional empty layout if catalog failed on first run
+      if (savedLayout || catalogEntries.length > 0) {
+        writeMirror(normalized);
+      }
     })();
     return () => {
       cancelled = true;
