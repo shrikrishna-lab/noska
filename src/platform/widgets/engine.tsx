@@ -76,16 +76,19 @@ export function WidgetEngineProvider({
         fetchWidgetCatalog(),
       ]);
       if (cancelled) return;
+      const savedLayout = serverLayout ?? readLocalLayout();
       const base =
-        serverLayout ??
-        readLocalLayout() ??
+        savedLayout ??
         (catalogEntries.length > 0 ? buildDefaultLayout(catalogEntries) : buildDefaultLayout([]));
       let normalized = normalizeLayout(base, WIDGET_REGISTRY, catalogEntries);
       normalized = withDefaults(normalized, catalogEntries);
       setCatalog(catalogEntries);
       setLayoutState(normalized);
       setReady(true);
-      writeMirror(normalized);
+      // Do not persist a provisional empty layout if catalog failed on first run
+      if (savedLayout || catalogEntries.length > 0) {
+        writeMirror(normalized);
+      }
     })();
     return () => {
       cancelled = true;
@@ -229,8 +232,12 @@ export function WidgetEngineProvider({
   );
 
   const resetLayout = useCallback(() => {
-    void saveLayoutNow(buildDefaultLayout(catalog), WORKSPACE_KEY);
-    setLayoutState(withDefaults(normalizeLayout(emptyLayout(), WIDGET_REGISTRY, catalog), catalog));
+    const next = normalizeLayout(buildDefaultLayout(catalog), WIDGET_REGISTRY, catalog);
+    if (catalog.length > 0) {
+      void saveLayoutNow(next, WORKSPACE_KEY);
+      writeMirror(next);
+    }
+    setLayoutState(next);
   }, [catalog]);
 
   const value = useMemo<WidgetEngineValue>(
