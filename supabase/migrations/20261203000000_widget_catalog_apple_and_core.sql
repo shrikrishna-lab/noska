@@ -72,9 +72,6 @@ on conflict (id) do update set
   name = excluded.name,
   description = excluded.description,
   category = excluded.category,
-  status = excluded.status,
-  rollout_percent = excluded.rollout_percent,
-  default_enabled = excluded.default_enabled,
   default_size = excluded.default_size,
   allowed_sizes = excluded.allowed_sizes,
   platforms = excluded.platforms;

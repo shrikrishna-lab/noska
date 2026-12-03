@@ -76,12 +76,14 @@ export function WidgetEngineProvider({
         fetchWidgetCatalog(),
       ]);
       if (cancelled) return;
+      const savedLayout = serverLayout ?? readLocalLayout();
       const base =
-        serverLayout ??
-        readLocalLayout() ??
+        savedLayout ??
         (catalogEntries.length > 0 ? buildDefaultLayout(catalogEntries) : buildDefaultLayout([]));
       let normalized = normalizeLayout(base, WIDGET_REGISTRY, catalogEntries);
-      normalized = withDefaults(normalized, catalogEntries);
+      if (!savedLayout) {
+        normalized = withDefaults(normalized, catalogEntries);
+      }
       setCatalog(catalogEntries);
       setLayoutState(normalized);
       setReady(true);
