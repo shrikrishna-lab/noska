@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense, useSyncExternalStore } from "react";
+import { resolveAppVersion } from "./lib/appVersion";
+
+export const APP_CURRENT_VERSION = resolveAppVersion(import.meta.env.VITE_APP_VERSION);
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile, isNativeApp } from "./platform";
@@ -315,10 +318,19 @@ function AppContent() {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get("setup") === "1") return true;
     if (isDesktop()) {
-      return !localStorage.getItem("noska_setup_completed");
+      const seenVer = localStorage.getItem("noska_setup_seen_version");
+      return !localStorage.getItem("noska_setup_completed") || (Boolean(APP_CURRENT_VERSION) && seenVer !== APP_CURRENT_VERSION);
     }
     return false;
   });
+
+  const handleDesktopSetupComplete = useCallback(() => {
+    try {
+      localStorage.setItem("noska_setup_completed", "1");
+      if (APP_CURRENT_VERSION) localStorage.setItem("noska_setup_seen_version", APP_CURRENT_VERSION);
+    } catch {}
+    setShowDesktopSetup(false);
+  }, []);
 
   useEffect(() => {
     const handleTriggerSetup = () => setShowDesktopSetup(true);
@@ -4008,7 +4020,10 @@ function AppContent() {
     <TeamProvider>
     <AnimatePresence mode="wait">
       {showDesktopSetup && (
-        <DesktopSetupAnimation key="desktop-setup" onComplete={() => setShowDesktopSetup(false)} />
+        <DesktopSetupAnimation
+          key="desktop-setup"
+          onComplete={handleDesktopSetupComplete}
+        />
       )}
       {appFlowState === "loading" && !TEST_MODE && !isSignedIn && !isDesktop() && (
         <LoadingScreen key="loader" onComplete={() => { if (!ticketPending) setAppFlowState("auth"); }} />
