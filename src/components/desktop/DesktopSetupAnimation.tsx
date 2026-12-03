@@ -188,15 +188,20 @@ export default function DesktopSetupAnimation({
     return () => clearInterval(stageTimer);
   }, []);
 
+  const onCompleteRef = React.useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
   useEffect(() => {
     if (!autoProgress) return;
     const toEnjoy = setTimeout(() => setPhase("enjoy"), prefersReducedMotion ? 900 : 3500);
-    const toFinish = setTimeout(() => onComplete(), prefersReducedMotion ? 2000 : 5600);
+    const toFinish = setTimeout(() => onCompleteRef.current(), prefersReducedMotion ? 2000 : 5600);
     return () => {
       clearTimeout(toEnjoy);
       clearTimeout(toFinish);
     };
-  }, [autoProgress, onComplete, prefersReducedMotion]);
+  }, [autoProgress, prefersReducedMotion]);
 
   return (
     <div className="fixed inset-0 z-[99999] flex flex-col justify-between overflow-hidden select-none bg-gradient-to-b from-[#FBF9F2] via-[#F4F1E8] to-[#C8C5BC] text-[#1C1B18] font-sans">

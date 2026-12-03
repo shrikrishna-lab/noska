@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense, useSyncExternalStore } from "react";
+import packageJson from "../package.json";
+
+export const APP_CURRENT_VERSION = String(import.meta.env.VITE_APP_VERSION || packageJson.version || "").trim();
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile, isNativeApp } from "./platform";
@@ -316,11 +319,18 @@ function AppContent() {
     if (urlParams.get("setup") === "1") return true;
     if (isDesktop()) {
       const seenVer = localStorage.getItem("noska_setup_seen_version");
-      const currentVer = String(import.meta.env.VITE_APP_VERSION || "");
-      return !localStorage.getItem("noska_setup_completed") || (Boolean(currentVer) && seenVer !== currentVer);
+      return !localStorage.getItem("noska_setup_completed") || (Boolean(APP_CURRENT_VERSION) && seenVer !== APP_CURRENT_VERSION);
     }
     return false;
   });
+
+  const handleDesktopSetupComplete = useCallback(() => {
+    try {
+      localStorage.setItem("noska_setup_completed", "1");
+      if (APP_CURRENT_VERSION) localStorage.setItem("noska_setup_seen_version", APP_CURRENT_VERSION);
+    } catch {}
+    setShowDesktopSetup(false);
+  }, []);
 
   useEffect(() => {
     const handleTriggerSetup = () => setShowDesktopSetup(true);
@@ -4012,14 +4022,7 @@ function AppContent() {
       {showDesktopSetup && (
         <DesktopSetupAnimation
           key="desktop-setup"
-          onComplete={() => {
-            try {
-              localStorage.setItem("noska_setup_completed", "1");
-              const currentVer = String(import.meta.env.VITE_APP_VERSION || "");
-              if (currentVer) localStorage.setItem("noska_setup_seen_version", currentVer);
-            } catch {}
-            setShowDesktopSetup(false);
-          }}
+          onComplete={handleDesktopSetupComplete}
         />
       )}
       {appFlowState === "loading" && !TEST_MODE && !isSignedIn && !isDesktop() && (
