@@ -1,4 +1,4 @@
-import { supabase } from "../../lib/supabase";
+import { getAuthUserId, supabase } from "../../lib/supabase";
 
 export interface JournalPhoto {
   id: string;
@@ -38,6 +38,54 @@ export interface JournalEntryRecord {
 const BOOKS_KEY = "noska_journal_books_v1";
 const ENTRIES_KEY = "noska_journal_entries_v2";
 export const JOURNAL_STORE_EVENT = "noska:journal-store-changed";
+
+let activeJournalOwner: string | null = null;
+
+function normalizeOwner(ownerId?: string | null): string {
+  const trimmed = (ownerId ?? activeJournalOwner ?? "").trim();
+  if (!trimmed || trimmed === "user_default" || trimmed === "user_me") return "anon";
+  return trimmed;
+}
+
+function booksKeyFor(ownerId?: string | null): string {
+  return `${BOOKS_KEY}:${normalizeOwner(ownerId)}`;
+}
+
+function entriesKeyFor(ownerId?: string | null): string {
+  return `${ENTRIES_KEY}:${normalizeOwner(ownerId)}`;
+}
+
+function pendingKeyFor(baseKey: string): string {
+  return `${baseKey}:pending`;
+}
+
+function readPendingIds(baseKey: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(pendingKeyFor(baseKey));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writePendingIds(baseKey: string, ids: Set<string>): void {
+  try {
+    localStorage.setItem(pendingKeyFor(baseKey), JSON.stringify([...ids]));
+  } catch { /* ignore */ }
+}
+
+/**
+ * Sets the active account owner for journal caching and purges legacy unscoped keys
+ * so cached records from a prior account never render or export after switching accounts.
+ */
+export function setActiveJournalOwner(ownerId?: string | null): void {
+  activeJournalOwner = ownerId && ownerId.trim() ? ownerId.trim() : null;
+  try {
+    localStorage.removeItem(BOOKS_KEY);
+    localStorage.removeItem(ENTRIES_KEY);
+  } catch { /* ignore */ }
+}
 
 export const DEFAULT_JOURNAL_BOOKS: JournalBook[] = [
   {
@@ -93,18 +141,9 @@ export function subscribeJournalStore(cb: () => void): () => void {
   return () => window.removeEventListener(JOURNAL_STORE_EVENT, cb);
 }
 
-async function getAuthUserId(): Promise<string | null> {
+export function loadJournalBooks(ownerId?: string | null): JournalBook[] {
   try {
-    const { data } = await supabase.auth.getUser();
-    return data?.user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export function loadJournalBooks(): JournalBook[] {
-  try {
-    const raw = localStorage.getItem(BOOKS_KEY);
+    const raw = localStorage.getItem(booksKeyFor(ownerId));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -113,18 +152,23 @@ export function loadJournalBooks(): JournalBook[] {
   return DEFAULT_JOURNAL_BOOKS;
 }
 
-export function saveJournalBook(book: JournalBook): JournalBook[] {
-  const books = loadJournalBooks();
+export function saveJournalBook(book: JournalBook, ownerId?: string | null): JournalBook[] {
+  const key = booksKeyFor(ownerId);
+  const books = loadJournalBooks(ownerId);
   const next = [book, ...books.filter((b) => b.id !== book.id)];
   try {
-    localStorage.setItem(BOOKS_KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
   } catch { /* ignore */ }
+  const pending = readPendingIds(key);
+  pending.add(book.id);
+  writePendingIds(key, pending);
   notifyJournalChanged();
   void (async () => {
     const userId = await getAuthUserId();
     if (!userId) return;
+    const authKey = booksKeyFor(userId);
     try {
-      await (supabase.from("journal_books" as any) as any).upsert({
+      const { error } = await (supabase.from("journal_books" as any) as any).upsert({
         id: book.id,
         user_id: userId,
         title: book.title,
@@ -138,17 +182,29 @@ export function saveJournalBook(book: JournalBook): JournalBook[] {
         is_archived: book.shelfSection === "archive",
         updated_at: new Date().toISOString(),
       }, { onConflict: "id" });
+      if (!error) {
+        const p = readPendingIds(authKey);
+        p.delete(book.id);
+        writePendingIds(authKey, p);
+        const pCur = readPendingIds(key);
+        pCur.delete(book.id);
+        writePendingIds(key, pCur);
+      }
     } catch { /* ignore */ }
   })();
   return next;
 }
 
-export function deleteJournalBook(id: string): JournalBook[] {
-  const books = loadJournalBooks().filter((b) => b.id !== id);
+export function deleteJournalBook(id: string, ownerId?: string | null): JournalBook[] {
+  const key = booksKeyFor(ownerId);
+  const books = loadJournalBooks(ownerId).filter((b) => b.id !== id);
   const next = books.length > 0 ? books : DEFAULT_JOURNAL_BOOKS;
   try {
-    localStorage.setItem(BOOKS_KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
   } catch { /* ignore */ }
+  const p = readPendingIds(key);
+  p.delete(id);
+  writePendingIds(key, p);
   notifyJournalChanged();
   void (async () => {
     const userId = await getAuthUserId();
@@ -160,16 +216,19 @@ export function deleteJournalBook(id: string): JournalBook[] {
   return next;
 }
 
-export async function fetchJournalBooksFromDb(): Promise<JournalBook[]> {
-  const local = loadJournalBooks();
+export async function fetchJournalBooksFromDb(ownerId?: string | null): Promise<JournalBook[]> {
   const userId = await getAuthUserId();
+  const effectiveOwner = userId ?? ownerId ?? null;
+  if (userId) setActiveJournalOwner(userId);
+  const key = booksKeyFor(effectiveOwner);
+  const local = loadJournalBooks(effectiveOwner);
   if (!userId) return local;
   try {
     const { data, error } = await (supabase.from("journal_books" as any) as any)
       .select("*")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false });
-    if (error || !Array.isArray(data) || data.length === 0) return local;
+    if (error || !Array.isArray(data)) return local;
     const dbBooks: JournalBook[] = data.map((row: any) => ({
       id: row.id,
       title: row.title,
@@ -183,20 +242,24 @@ export async function fetchJournalBooksFromDb(): Promise<JournalBook[]> {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
+    // Authoritative replace: drop non-pending cached records absent from this account's cloud result
+    const pending = readPendingIds(key);
     const byId = new Map<string, JournalBook>();
-    for (const b of local) byId.set(b.id, b);
     for (const b of dbBooks) byId.set(b.id, b);
-    const merged = Array.from(byId.values());
-    localStorage.setItem(BOOKS_KEY, JSON.stringify(merged));
+    for (const b of local) {
+      if (pending.has(b.id) && !byId.has(b.id)) byId.set(b.id, b);
+    }
+    const merged = byId.size > 0 ? Array.from(byId.values()) : DEFAULT_JOURNAL_BOOKS;
+    localStorage.setItem(key, JSON.stringify(merged));
     return merged;
   } catch {
     return local;
   }
 }
 
-export function loadJournalEntries(bookId?: string): JournalEntryRecord[] {
+export function loadJournalEntries(bookId?: string, ownerId?: string | null): JournalEntryRecord[] {
   try {
-    const raw = localStorage.getItem(ENTRIES_KEY);
+    const raw = localStorage.getItem(entriesKeyFor(ownerId));
     const all: JournalEntryRecord[] = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(all)) return [];
     return bookId ? all.filter((e) => e.bookId === bookId) : all;
@@ -205,18 +268,23 @@ export function loadJournalEntries(bookId?: string): JournalEntryRecord[] {
   }
 }
 
-export function saveJournalEntry(entry: JournalEntryRecord): void {
-  const all = loadJournalEntries();
+export function saveJournalEntry(entry: JournalEntryRecord, ownerId?: string | null): void {
+  const key = entriesKeyFor(ownerId);
+  const all = loadJournalEntries(undefined, ownerId);
   const next = [entry, ...all.filter((e) => e.id !== entry.id)];
   try {
-    localStorage.setItem(ENTRIES_KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
   } catch { /* ignore */ }
+  const pending = readPendingIds(key);
+  pending.add(entry.id);
+  writePendingIds(key, pending);
   notifyJournalChanged();
   void (async () => {
     const userId = await getAuthUserId();
     if (!userId) return;
+    const authKey = entriesKeyFor(userId);
     try {
-      await (supabase.from("journal_entries" as any) as any).upsert({
+      const { error } = await (supabase.from("journal_entries" as any) as any).upsert({
         id: entry.id,
         user_id: userId,
         book_id: entry.bookId,
@@ -231,13 +299,24 @@ export function saveJournalEntry(entry: JournalEntryRecord): void {
         palette_json: entry.palette,
         updated_at: new Date().toISOString(),
       }, { onConflict: "id" });
+      if (!error) {
+        const p = readPendingIds(authKey);
+        p.delete(entry.id);
+        writePendingIds(authKey, p);
+        const pCur = readPendingIds(key);
+        pCur.delete(entry.id);
+        writePendingIds(key, pCur);
+      }
     } catch { /* ignore */ }
   })();
 }
 
-export async function fetchJournalEntriesFromDb(bookId?: string): Promise<JournalEntryRecord[]> {
-  const local = loadJournalEntries();
+export async function fetchJournalEntriesFromDb(bookId?: string, ownerId?: string | null): Promise<JournalEntryRecord[]> {
   const userId = await getAuthUserId();
+  const effectiveOwner = userId ?? ownerId ?? null;
+  if (userId) setActiveJournalOwner(userId);
+  const key = entriesKeyFor(effectiveOwner);
+  const local = loadJournalEntries(undefined, effectiveOwner);
   if (!userId) return bookId ? local.filter((e) => e.bookId === bookId) : local;
   try {
     const { data, error } = await (supabase.from("journal_entries" as any) as any)
@@ -259,11 +338,15 @@ export async function fetchJournalEntriesFromDb(bookId?: string): Promise<Journa
       palette: Array.isArray(row.palette_json) ? row.palette_json : [],
       updatedAt: row.updated_at,
     }));
+    // Authoritative replace: drop non-pending cached records absent from this account's cloud result
+    const pending = readPendingIds(key);
     const byId = new Map<string, JournalEntryRecord>();
-    for (const e of local) byId.set(e.id, e);
     for (const e of dbEntries) byId.set(e.id, e);
+    for (const e of local) {
+      if (pending.has(e.id) && !byId.has(e.id)) byId.set(e.id, e);
+    }
     const merged = Array.from(byId.values());
-    localStorage.setItem(ENTRIES_KEY, JSON.stringify(merged));
+    localStorage.setItem(key, JSON.stringify(merged));
     return bookId ? merged.filter((e) => e.bookId === bookId) : merged;
   } catch {
     return bookId ? local.filter((e) => e.bookId === bookId) : local;

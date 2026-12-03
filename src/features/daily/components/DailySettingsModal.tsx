@@ -9,12 +9,14 @@ interface DailySettingsModalProps {
   open: boolean;
   onClose: () => void;
   onToast: (msg: string) => void;
+  currentUserId?: string;
 }
 
 export default function DailySettingsModal({
   open,
   onClose,
   onToast,
+  currentUserId,
 }: DailySettingsModalProps) {
   const [settings, setSettings] = useState<DailySettings>(() => getDailySettings());
 
@@ -42,8 +44,8 @@ export default function DailySettingsModal({
   const handleExportAll = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      books: loadJournalBooks(),
-      entries: loadJournalEntries(),
+      books: loadJournalBooks(currentUserId),
+      entries: loadJournalEntries(undefined, currentUserId),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);

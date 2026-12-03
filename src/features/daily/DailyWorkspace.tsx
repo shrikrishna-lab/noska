@@ -26,6 +26,7 @@ import {
   loadJournalEntries,
   fetchJournalEntriesFromDb,
   subscribeJournalStore,
+  setActiveJournalOwner,
   type JournalBook,
   type JournalEntryRecord,
 } from './journalDb';
@@ -58,28 +59,38 @@ export default function DailyWorkspace({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [storeVersion, setStoreVersion] = useState(0);
 
-  const [books, setBooks] = useState<JournalBook[]>(() => loadJournalBooks());
-  const [activeBookId, setActiveBookId] = useState<string>(() => loadJournalBooks()[0]?.id || 'book_daily');
-  const [entries, setEntries] = useState<JournalEntryRecord[]>(() => loadJournalEntries());
+  setActiveJournalOwner(currentUserId);
+  const [books, setBooks] = useState<JournalBook[]>(() => loadJournalBooks(currentUserId));
+  const [activeBookId, setActiveBookId] = useState<string>(() => loadJournalBooks(currentUserId)[0]?.id || 'book_daily');
+  const [entries, setEntries] = useState<JournalEntryRecord[]>(() => loadJournalEntries(undefined, currentUserId));
 
   useEffect(() => {
+    let cancelled = false;
+    setActiveJournalOwner(currentUserId);
+    setBooks(loadJournalBooks(currentUserId));
+    setEntries(loadJournalEntries(undefined, currentUserId));
     const unsubDaily = subscribeDailyStore(() => setStoreVersion((v) => v + 1));
     const unsubJournal = subscribeJournalStore(() => {
-      setBooks(loadJournalBooks());
-      setEntries(loadJournalEntries());
+      if (cancelled) return;
+      setBooks(loadJournalBooks(currentUserId));
+      setEntries(loadJournalEntries(undefined, currentUserId));
     });
-    void fetchJournalBooksFromDb().then((b) => {
+    void fetchJournalBooksFromDb(currentUserId).then((b) => {
+      if (cancelled) return;
       setBooks(b);
       if (b.length > 0 && !b.some((x) => x.id === activeBookId)) {
         setActiveBookId(b[0].id);
       }
     });
-    void fetchJournalEntriesFromDb().then((e) => setEntries(e));
+    void fetchJournalEntriesFromDb(undefined, currentUserId).then((e) => {
+      if (!cancelled) setEntries(e);
+    });
     return () => {
+      cancelled = true;
       unsubDaily();
       unsubJournal();
     };
-  }, []);
+  }, [currentUserId]);
 
   const todayKey = formatDayKey();
 
@@ -358,6 +369,7 @@ export default function DailyWorkspace({
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onToast={onToast}
+        currentUserId={currentUserId}
       />
     </div>
   );
