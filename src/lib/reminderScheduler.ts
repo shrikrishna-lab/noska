@@ -10,15 +10,26 @@ import { sendAppNotification } from "./desktop/notify";
 export function startReminderScheduler(onDue?: (reminder: InboxReminder) => void): () => void {
   if (typeof window === "undefined") return () => {};
 
+  const emailInFlight = new Set<string>();
+
   const checkDueReminders = async () => {
     const now = Date.now();
     const list = loadReminders();
     let changed = false;
 
     const updated = list.map((rem) => {
-      if (rem.dismissed || rem.notifiedAt || !rem.date) return rem;
+      if (rem.dismissed || !rem.date) return rem;
       const dueMs = new Date(rem.date).getTime();
       if (isNaN(dueMs) || dueMs > now) return rem;
+
+      if (rem.emailNotify && !rem.emailSentAt && !emailInFlight.has(rem.id)) {
+        emailInFlight.add(rem.id);
+        void sendReminderEmail(rem).finally(() => {
+          emailInFlight.delete(rem.id);
+        });
+      }
+
+      if (rem.notifiedAt) return rem;
 
       changed = true;
       const body = rem.pageTitle
@@ -27,10 +38,6 @@ export function startReminderScheduler(onDue?: (reminder: InboxReminder) => void
 
       void sendAppNotification(`Reminder: ${rem.text}`, body);
       onDue?.(rem);
-
-      if (rem.emailNotify && !rem.emailSentAt) {
-        void sendReminderEmail(rem);
-      }
 
       return { ...rem, notifiedAt: new Date(now).toISOString() };
     });

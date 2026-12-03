@@ -2,7 +2,7 @@
  * Shared Inbox reminder store with Supabase DB sync (`public.reminders`)
  * and email delivery (`reminder-email` Edge Function).
  */
-import { supabase } from "./supabase";
+import { getAuthUserId, supabase } from "./supabase";
 
 const fromReminders = () => supabase.from("reminders" as any) as any;
 
@@ -66,24 +66,15 @@ export function subscribeReminders(callback: () => void): () => void {
   };
 }
 
-async function getAuthUser(): Promise<{ id: string; email?: string } | null> {
-  try {
-    const { data } = await supabase.auth.getUser();
-    return data?.user ? { id: data.user.id, email: data.user.email ?? undefined } : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function syncReminderToDb(reminder: InboxReminder): Promise<string | null> {
-  const user = await getAuthUser();
-  if (!user) return null;
+  const userId = await getAuthUserId();
+  if (!userId) return null;
   const remindAt = reminder.date ? new Date(reminder.date) : new Date(Date.now() + 3600_000);
   if (isNaN(remindAt.getTime())) return null;
   try {
     if (reminder.dbId) {
       if (reminder.dismissed) {
-        await fromReminders().delete().eq("id", reminder.dbId).eq("user_id", user.id);
+        await fromReminders().delete().eq("id", reminder.dbId).eq("user_id", userId);
         return null;
       }
       await fromReminders()
@@ -92,18 +83,20 @@ export async function syncReminderToDb(reminder: InboxReminder): Promise<string 
           body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
           remind_at: remindAt.toISOString(),
           page_id: reminder.pageId ?? null,
+          email_notify: Boolean(reminder.emailNotify),
         })
         .eq("id", reminder.dbId)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
       return reminder.dbId;
     } else if (!reminder.dismissed) {
       const { data, error } = await fromReminders()
         .insert({
-          user_id: user.id,
+          user_id: userId,
           page_id: reminder.pageId ?? null,
           title: reminder.text.slice(0, 200),
           body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
           remind_at: remindAt.toISOString(),
+          email_notify: Boolean(reminder.emailNotify),
         })
         .select("id")
         .single();
@@ -119,28 +112,68 @@ export async function syncReminderToDb(reminder: InboxReminder): Promise<string 
 
 export async function deleteReminderFromDb(dbId?: string): Promise<void> {
   if (!dbId) return;
-  const user = await getAuthUser();
-  if (!user) return;
+  const userId = await getAuthUserId();
+  if (!userId) return;
   try {
-    await fromReminders().delete().eq("id", dbId).eq("user_id", user.id);
+    await fromReminders().delete().eq("id", dbId).eq("user_id", userId);
   } catch { /* ignore */ }
 }
 
 export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
-  const local = loadReminders();
-  const user = await getAuthUser();
-  if (!user) return local;
+  const userId = await getAuthUserId();
+  if (!userId) return loadReminders();
   try {
     const { data, error } = await fromReminders()
-      .select("id,title,body,remind_at,status,page_id,created_at")
-      .eq("user_id", user.id)
+      .select("id,title,body,remind_at,status,page_id,created_at,email_notify,delivered_at")
+      .eq("user_id", userId)
       .order("remind_at", { ascending: true });
-    if (error || !Array.isArray(data)) return local;
-    const byDbId = new Map(local.filter((r) => r.dbId).map((r) => [r.dbId!, r]));
+    const freshLocal = loadReminders();
+    if (error || !Array.isArray(data)) return freshLocal;
+
+    const dbById = new Map<string, any>();
+    for (const row of data) dbById.set(row.id, row);
+
     let changed = false;
-    const next = [...local];
+    const next: InboxReminder[] = [];
+    const seenDbIds = new Set<string>();
+
+    for (const item of freshLocal) {
+      if (item.dbId) {
+        const row = dbById.get(item.dbId);
+        if (!row) {
+          // Deleted on another device
+          changed = true;
+          continue;
+        }
+        seenDbIds.add(row.id);
+        const serverDismissed = row.status === "cancelled" || row.status === "sent";
+        const serverEmailNotify = Boolean(row.email_notify);
+        const serverSentAt = row.delivered_at ?? (row.status === "sent" ? (item.emailSentAt ?? new Date().toISOString()) : undefined);
+        if (
+          item.text !== row.title ||
+          item.date !== row.remind_at ||
+          item.dismissed !== serverDismissed ||
+          Boolean(item.emailNotify) !== serverEmailNotify ||
+          item.emailSentAt !== serverSentAt
+        ) {
+          changed = true;
+        }
+        next.push({
+          ...item,
+          text: row.title,
+          date: row.remind_at,
+          dismissed: serverDismissed,
+          emailNotify: serverEmailNotify,
+          emailSentAt: serverSentAt,
+        });
+      } else {
+        // Preserve local-only unsynced reminder
+        next.push(item);
+      }
+    }
+
     for (const row of data) {
-      if (!byDbId.has(row.id)) {
+      if (!seenDbIds.has(row.id)) {
         changed = true;
         next.push({
           id: `rem_db_${row.id}`,
@@ -151,30 +184,39 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
           dismissed: row.status === "cancelled" || row.status === "sent",
           pageId: row.page_id ?? undefined,
           createdAt: row.created_at,
-          emailNotify: true,
+          emailNotify: Boolean(row.email_notify),
+          emailSentAt: row.delivered_at ?? undefined,
         });
       }
     }
+
     if (changed) saveReminders(next);
     return next;
   } catch {
-    return local;
+    return loadReminders();
   }
 }
 
 export async function sendReminderEmail(
-  reminder: InboxReminder,
-  recipientEmail?: string
+  reminder: InboxReminder
 ): Promise<{ ok: boolean; error?: string; to?: string }> {
+  if (reminder.dismissed) {
+    return { ok: false, error: "Reminder is already completed or cancelled" };
+  }
+  if (!reminder.emailNotify) {
+    return { ok: false, error: "Email notification is disabled for this reminder" };
+  }
   try {
+    let dbId = reminder.dbId;
+    if (!dbId) {
+      dbId = (await syncReminderToDb(reminder)) ?? undefined;
+    }
+    if (!dbId) {
+      return { ok: false, error: "Could not sync reminder to server before sending email" };
+    }
+
     const { data, error } = await supabase.functions.invoke("reminder-email", {
-      body: {
-        title: reminder.text,
-        dueDate: reminder.date,
-        priority: reminder.priority || "medium",
-        recipientEmail: recipientEmail || reminder.emailRecipient,
-        pageTitle: reminder.pageTitle,
-      },
+      body: { reminderId: dbId },
     });
     if (error) {
       return { ok: false, error: error.message || "Email request failed" };
@@ -182,9 +224,9 @@ export async function sendReminderEmail(
     if (data?.error) {
       return { ok: false, error: data.error };
     }
-    const nowIso = new Date().toISOString();
+    const ackIso = data?.deliveredAt || new Date().toISOString();
     const list = loadReminders().map((r) =>
-      r.id === reminder.id ? { ...r, emailSentAt: nowIso } : r
+      r.id === reminder.id || r.dbId === dbId ? { ...r, dbId, emailSentAt: ackIso } : r
     );
     saveReminders(list);
     return { ok: true, to: data?.to };
