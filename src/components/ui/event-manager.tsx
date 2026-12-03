@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { computeRebalancePlan, type RebalancePlan } from "@/lib/calendar/rebalance";
-import { hasCalendarConflict } from "@/lib/calendarStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -123,7 +122,7 @@ export interface UserStats {
 export interface EventManagerProps {
   events?: Event[];
   onEventCreate?: (event: Omit<Event, "id">) => void;
-  onEventUpdate?: (id: string, event: Partial<Event>) => void;
+  onEventUpdate?: (id: string, event: Partial<Event>) => void | Promise<boolean | void>;
   onEventDelete?: (id: string) => void;
   onSyncEvents?: () => Promise<void>;
   categories?: string[];
@@ -620,7 +619,10 @@ export function EventManager({
     showToast(`Extended "${event.title}" by +${addMinutes}m`);
   }, [onEventUpdate]);
 
-  const [lastRebalanceSnapshot, setLastRebalanceSnapshot] = useState<Array<{ id: string; startTime: Date; endTime: Date }>>([]);
+  const [lastRebalanceSnapshot, setLastRebalanceSnapshot] = useState<
+    Array<{ id: string; startTime: Date; endTime: Date; appliedStartTime: Date; appliedEndTime: Date }>
+  >([]);
+  const [isStudioBookingDraft, setIsStudioBookingDraft] = useState(false);
 
   const rebalancePlan: RebalancePlan = useMemo(() => {
     return computeRebalancePlan(events as any, {
@@ -631,40 +633,109 @@ export function EventManager({
     });
   }, [events, rebalanceStrategy, rebalanceBufferMinutes, rebalanceBlockSizeMinutes, rebalanceProtectEnergy]);
 
-  const executeSmartRebalance = useCallback(() => {
+  const executeSmartRebalance = useCallback(async () => {
     if (rebalancePlan.moves.length === 0) {
       setIsRebalanceModalOpen(false);
       showToast("No eligible events need moving under current bounds.");
       return;
     }
-    setLastRebalanceSnapshot(rebalancePlan.snapshotBefore);
-    const moveMap = new Map(rebalancePlan.appliedEvents.map((m) => [m.id, m]));
+    const moveMap = new Map(rebalancePlan.moves.map((m) => [m.eventId, m]));
+    setLastRebalanceSnapshot(
+      rebalancePlan.moves.map((m) => ({
+        id: m.eventId,
+        startTime: m.fromStart,
+        endTime: m.fromEnd,
+        appliedStartTime: m.toStart,
+        appliedEndTime: m.toEnd,
+      }))
+    );
     const updated = events.map((ev) => {
       const m = moveMap.get(ev.id);
       if (!m) return ev;
-      onEventUpdate?.(ev.id, { startTime: m.startTime, endTime: m.endTime });
-      return { ...ev, startTime: m.startTime, endTime: m.endTime };
+      return { ...ev, startTime: m.toStart, endTime: m.toEnd };
     });
     setEvents(updated);
     setIsRebalanceModalOpen(false);
-    showToast(
-      `Rebalance applied: ${rebalancePlan.moves.length} event${rebalancePlan.moves.length === 1 ? "" : "s"} moved` +
-      (rebalancePlan.unplaceable.length > 0 ? ` (${rebalancePlan.unplaceable.length} kept within bounds)` : "")
+
+    const results = await Promise.all(
+      rebalancePlan.moves.map(async (m) => {
+        try {
+          const res = await onEventUpdate?.(m.eventId, { startTime: m.toStart, endTime: m.toEnd });
+          return res !== false;
+        } catch {
+          return false;
+        }
+      })
     );
+    const failedCount = results.filter((ok) => !ok).length;
+    if (failedCount > 0) {
+      showToast(`Rebalance saved locally (${failedCount} of ${rebalancePlan.moves.length} failed to sync remotely — will retry)`);
+    } else {
+      showToast(
+        `Rebalance applied: ${rebalancePlan.moves.length} event${rebalancePlan.moves.length === 1 ? "" : "s"} moved` +
+        (rebalancePlan.unplaceable.length > 0 ? ` (${rebalancePlan.unplaceable.length} kept within bounds)` : "")
+      );
+    }
   }, [events, onEventUpdate, rebalancePlan]);
 
-  const handleUndoRebalance = useCallback(() => {
+  const handleUndoRebalance = useCallback(async () => {
     if (lastRebalanceSnapshot.length === 0) return;
     const snapMap = new Map(lastRebalanceSnapshot.map((s) => [s.id, s]));
-    const restored = events.map((ev) => {
+    let skippedModified = 0;
+    let skippedConflict = 0;
+    const toPersist: Array<{ id: string; startTime: Date; endTime: Date }> = [];
+
+    const working = events.map((ev) => ({ ...ev }));
+    for (let i = 0; i < working.length; i++) {
+      const ev = working[i];
       const s = snapMap.get(ev.id);
-      if (!s) return ev;
-      onEventUpdate?.(ev.id, { startTime: s.startTime, endTime: s.endTime });
-      return { ...ev, startTime: s.startTime, endTime: s.endTime };
-    });
-    setEvents(restored);
+      if (!s) continue;
+      const curStart = new Date(ev.startTime).getTime();
+      const curEnd = new Date(ev.endTime).getTime();
+      if (curStart !== s.appliedStartTime.getTime() || curEnd !== s.appliedEndTime.getTime()) {
+        skippedModified++;
+        continue;
+      }
+      const restoreStart = s.startTime.getTime();
+      const restoreEnd = s.endTime.getTime();
+      const hasOverlap = working.some((other) => {
+        if (other.id === ev.id) return false;
+        const os = new Date(other.startTime).getTime();
+        const oe = new Date(other.endTime).getTime();
+        return restoreStart < oe && restoreEnd > os;
+      });
+      if (hasOverlap) {
+        skippedConflict++;
+        continue;
+      }
+      working[i] = { ...ev, startTime: s.startTime, endTime: s.endTime };
+      toPersist.push({ id: ev.id, startTime: s.startTime, endTime: s.endTime });
+    }
+
+    setEvents(working);
     setLastRebalanceSnapshot([]);
-    showToast("Rebalance undone — events restored to original times");
+
+    const results = await Promise.all(
+      toPersist.map(async (p) => {
+        try {
+          const res = await onEventUpdate?.(p.id, { startTime: p.startTime, endTime: p.endTime });
+          return res !== false;
+        } catch {
+          return false;
+        }
+      })
+    );
+    const failedCount = results.filter((ok) => !ok).length;
+    const skippedParts: string[] = [];
+    if (skippedModified > 0) skippedParts.push(`${skippedModified} edited since rebalance`);
+    if (skippedConflict > 0) skippedParts.push(`${skippedConflict} would conflict`);
+    if (failedCount > 0) skippedParts.push(`${failedCount} failed remote sync`);
+
+    if (skippedParts.length > 0) {
+      showToast(`Restored ${toPersist.length - failedCount} event(s); skipped ${skippedParts.join(", ")}`);
+    } else {
+      showToast("Rebalance undone — events restored to original times");
+    }
   }, [events, lastRebalanceSnapshot, onEventUpdate]);
 
   // Opens preview modal instead of silently mutating
@@ -942,7 +1013,14 @@ export function EventManager({
   const availableSlotsCount = discoveredDaySlots.length;
 
   const handleBookSlot = useCallback((slot: { startTime: Date; endTime: Date; formattedTime: string; badgeCategory: string }) => {
-    if (hasCalendarConflict(slot.startTime, slot.endTime)) {
+    const slotStart = new Date(slot.startTime).getTime();
+    const slotEnd = new Date(slot.endTime).getTime();
+    const hasConflict = events.some((ev) => {
+      const es = new Date(ev.startTime).getTime();
+      const ee = new Date(ev.endTime).getTime();
+      return slotStart < ee && slotEnd > es;
+    });
+    if (hasConflict) {
       showToast(`Conflict detected at ${slot.formattedTime} — another event was just scheduled there.`);
       return;
     }
@@ -960,10 +1038,11 @@ export function EventManager({
       reminderMinutes: 15,
     });
     setIsCreating(true);
+    setIsStudioBookingDraft(true);
     setIsSlotsStudioOpen(false);
     setIsDialogOpen(true);
     showToast(`Pre-filled slot: ${slot.formattedTime}`);
-  }, [colors]);
+  }, [colors, events]);
 
   const handleInsertBreakInSlot = useCallback((slot: { startTime: Date }) => {
     const breakEnd = new Date(slot.startTime.getTime() + 15 * 60000);
@@ -1132,6 +1211,19 @@ export function EventManager({
 
   const handleCreateEvent = useCallback(() => {
     if (!newEvent.title || !newEvent.startTime || !newEvent.endTime) return;
+    if (isStudioBookingDraft) {
+      const s = new Date(newEvent.startTime).getTime();
+      const e = new Date(newEvent.endTime).getTime();
+      const conflicts = events.some((ev) => {
+        const es = new Date(ev.startTime).getTime();
+        const ee = new Date(ev.endTime).getTime();
+        return s < ee && e > es;
+      });
+      if (conflicts) {
+        showToast("Conflict detected for the selected booking interval — adjust time before saving.");
+        return;
+      }
+    }
     const item: Event = {
       id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: newEvent.title.trim(),
@@ -1152,9 +1244,10 @@ export function EventManager({
     onEventCreate?.(item);
     setIsDialogOpen(false);
     setIsCreating(false);
+    setIsStudioBookingDraft(false);
     showToast(`Event "${item.title}" created`);
     setNewEvent({ title: "", description: "", color: colors[0].value, category: "Tasks", tags: [], status: "confirmed", progress: 0, reminder: false, reminderMinutes: 15 });
-  }, [newEvent, colors, onEventCreate]);
+  }, [newEvent, colors, onEventCreate, isStudioBookingDraft, events]);
 
   const handleUpdateEvent = useCallback(() => {
     if (!selectedEvent) return;
@@ -1341,7 +1434,7 @@ export function EventManager({
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-6 right-8 z-50 px-4 py-2.5 rounded-2xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold shadow-2xl flex items-center gap-2 border border-white/20"
+            className="fixed top-6 right-8 z-[70] px-4 py-2.5 rounded-2xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold shadow-2xl flex items-center gap-2 border border-white/20"
           >
             <Sparkles size={14} className="text-amber-400" />
             <span>{toastMessage}</span>
@@ -2137,20 +2230,20 @@ export function EventManager({
                             </span>
                           </div>
 
-                          <div className="space-y-1.5">
+                          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                             {rebalancePlan.moves.length === 0 ? (
                               <div className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-800/90 border border-emerald-500/20 text-slate-600 dark:text-slate-300">
                                 No events need moving under current bounds and settings.
                               </div>
                             ) : (
-                              rebalancePlan.moves.slice(0, 5).map((m) => (
+                              rebalancePlan.moves.map((m) => (
                                 <div key={m.eventId} className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-800/90 border border-emerald-500/30 shadow-xs flex items-center justify-between gap-2 text-slate-800 dark:text-slate-200">
                                   <div className="flex items-center gap-2 truncate">
                                     <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
                                     <span className="font-semibold truncate">{m.title}</span>
                                   </div>
                                   <div className="text-[10.5px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">
-                                    {m.fromStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} → {m.toStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                                    {m.fromStart.toLocaleDateString([], { month: "short", day: "numeric" })} · {m.fromStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} → {m.toStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                                   </div>
                                 </div>
                               ))
@@ -2173,7 +2266,7 @@ export function EventManager({
                       <strong className="text-[var(--text)]">{rebalancePlan.remainingConflicts}</strong> conflict{rebalancePlan.remainingConflicts === 1 ? "" : "s"} remaining
                     </span>
                     <span className="text-[11px] text-[var(--muted)]">
-                      {rebalancePlan.unplaceable.length === 0 ? "All within 08:00–20:00 bounds" : `${rebalancePlan.unplaceable.length} kept within bounds`} · {rebalanceProtectEnergy ? "Peak 09:00–13:00 protected" : "Peak unlocked"}
+                      {rebalancePlan.unplaceable.length === 0 ? "Proposed moves within 08:00–20:00 bounds" : `${rebalancePlan.unplaceable.length} kept within bounds`} · {rebalanceProtectEnergy ? "Peak 09:00–13:00 protected" : "Peak unlocked"}
                     </span>
                   </div>
                 </div>
@@ -2568,7 +2661,7 @@ export function EventManager({
                             No events scheduled for this day
                           </div>
                           <p className="text-[11px] text-slate-400">
-                            Click &ldquo;+ Add Note...&rdquo; above or book an open gap below to add real focus tasks!
+                            Click &ldquo;+ Add Event&rdquo; above or book an open gap below to add real focus tasks!
                           </p>
                         </div>
                       ) : (

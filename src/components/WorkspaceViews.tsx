@@ -2267,7 +2267,9 @@ function TasksRoute({
 
   const handleRemoveReminder = (id: string) => {
     const current = loadReminders();
-    saveReminders(current.filter(r => r.id !== id));
+    const target = current.find((r) => r.id === id) as (InboxReminder | undefined);
+    saveReminders(current.filter((r) => r.id !== id));
+    if (target?.dbId) void deleteReminderFromDb(target.dbId);
     onToast?.("Reminder dismissed");
   };
 
@@ -4572,14 +4574,16 @@ function InboxRoute({
     declineTeamInvite = teamsCtx.declineInvite;
   } catch { /* Graceful fallback if TeamContext not in scope */ }
 
-  useEffect(() => { saveReminders(reminders); }, [reminders]);
-
   useEffect(() => {
-    void fetchRemindersFromDb().then((rows) => setReminders(rows as InboxReminder[]));
+    let cancelled = false;
+    void fetchRemindersFromDb().then((rows) => {
+      if (!cancelled) setReminders(rows as InboxReminder[]);
+    });
+    return () => { cancelled = true; };
   }, []);
 
   // Pick up reminders created elsewhere (AI agent's create_reminder tool)
-  // without clobbering local edits: reload only when the store grew.
+  // without triggering a write-back loop.
   useEffect(() => subscribeReminders(() => {
     setReminders(loadInboxReminders());
   }), []);
@@ -4594,26 +4598,36 @@ function InboxRoute({
 
   const completeReminder = (id: string) => {
     const target = reminders.find((r) => r.id === id);
-    setReminders(prev => prev.map(r => r.id === id ? { ...r, dismissed: true } : r));
+    const next = reminders.map(r => r.id === id ? { ...r, dismissed: true } : r);
+    saveReminders(next);
+    setReminders(next);
     if (target) void syncReminderToDb({ ...target, dismissed: true });
     onToast?.("Marked as completed!");
   };
   const deleteReminderPermanently = (id: string) => {
     const target = reminders.find((r) => r.id === id);
-    setReminders(prev => prev.filter(r => r.id !== id));
+    const next = reminders.filter(r => r.id !== id);
+    saveReminders(next);
+    setReminders(next);
     if (target?.dbId) void deleteReminderFromDb(target.dbId);
     onToast?.("Reminder deleted.");
   };
   const restoreReminder = (id: string) => {
     const target = reminders.find((r) => r.id === id);
-    setReminders(prev => prev.map(r => r.id === id ? { ...r, dismissed: false } : r));
+    const next = reminders.map(r => r.id === id ? { ...r, dismissed: false } : r);
+    saveReminders(next);
+    setReminders(next);
     if (target) void syncReminderToDb({ ...target, dismissed: false });
     onToast?.("Reminder restored.");
   };
   const snoozeReminder = (id: string, hours: number) => {
     const newTarget = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
     const target = reminders.find((r) => r.id === id);
-    setReminders(prev => prev.map(r => r.id === id ? { ...r, date: newTarget, dismissed: false, notifiedAt: undefined } : r));
+    const next = reminders.map(r =>
+      r.id === id ? { ...r, date: newTarget, dismissed: false, notifiedAt: undefined, emailSentAt: undefined } : r
+    );
+    saveReminders(next);
+    setReminders(next);
     if (target) void syncReminderToDb({ ...target, date: newTarget, dismissed: false });
     onToast?.(`Snoozed for ${hours >= 24 ? `${hours / 24} day(s)` : `${hours} hour(s)`}.`);
   };
@@ -4761,7 +4775,12 @@ function InboxRoute({
           {activeReminders.length > 0 && (
             <button
               onClick={() => {
-                setReminders(prev => prev.map(r => ({ ...r, dismissed: true })));
+                const next = reminders.map((r) => ({ ...r, dismissed: true }));
+                saveReminders(next);
+                setReminders(next);
+                for (const r of reminders) {
+                  if (!r.dismissed) void syncReminderToDb({ ...r, dismissed: true });
+                }
                 onToast?.("All reminders marked as completed.");
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] border border-black/[0.06] dark:border-white/[0.08] rounded-xl transition cursor-pointer"
@@ -5247,7 +5266,16 @@ function InboxRoute({
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--muted)] px-1">
                 <span>Completed History ({filteredArchived.length + filteredArchivedNotifications.length})</span>
                 {filteredArchived.length > 0 && (
-                  <button onClick={() => { setReminders(prev => prev.filter(r => !r.dismissed)); onToast?.("Cleared completed history."); }}
+                  <button onClick={() => {
+                    const removed = reminders.filter((r) => r.dismissed);
+                    const next = reminders.filter((r) => !r.dismissed);
+                    saveReminders(next);
+                    setReminders(next);
+                    for (const r of removed) {
+                      if (r.dbId) void deleteReminderFromDb(r.dbId);
+                    }
+                    onToast?.("Cleared completed history.");
+                  }}
                     className="text-xs text-red-500 hover:underline cursor-pointer">Clear all history</button>
                 )}
               </div>
@@ -6085,28 +6113,54 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const [reminders, setReminders] = useState<InboxReminder[]>(() => loadReminders() as InboxReminder[]);
 
   useEffect(() => {
+    let cancelled = false;
     setStoredEvents(loadCalendarEvents(calendarStorageKey));
-    void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => setStoredEvents(rows));
-    const unsubLocal = subscribeCalendarEvents(() => setStoredEvents(loadCalendarEvents(calendarStorageKey)));
+    void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => {
+      if (!cancelled) setStoredEvents(rows);
+    });
+    const unsubLocal = subscribeCalendarEvents(() => {
+      if (!cancelled) setStoredEvents(loadCalendarEvents(calendarStorageKey));
+    });
     const unsubRealtime = subscribeCalendarRealtime(activeWorkspaceId, () => {
-      void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => setStoredEvents(rows));
+      void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => {
+        if (!cancelled) setStoredEvents(rows);
+      });
     });
     return () => {
+      cancelled = true;
       unsubLocal();
       unsubRealtime();
     };
   }, [calendarStorageKey, activeWorkspaceId]);
 
   useEffect(() => {
+    let cancelled = false;
     setMeetings(loadMeetings(activeWorkspaceId));
-    void fetchMeetingsFromDb(activeWorkspaceId).then((rows) => setMeetings(rows));
-    return subscribeMeetings(() => setMeetings(loadMeetings(activeWorkspaceId)));
+    void fetchMeetingsFromDb(activeWorkspaceId).then((rows) => {
+      if (!cancelled) setMeetings(rows);
+    });
+    const unsub = subscribeMeetings(() => {
+      if (!cancelled) setMeetings(loadMeetings(activeWorkspaceId));
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, [activeWorkspaceId]);
 
   useEffect(() => {
+    let cancelled = false;
     setReminders(loadReminders() as InboxReminder[]);
-    void fetchRemindersFromDb().then((rows) => setReminders(rows as InboxReminder[]));
-    return subscribeReminders(() => setReminders(loadReminders() as InboxReminder[]));
+    void fetchRemindersFromDb().then((rows) => {
+      if (!cancelled) setReminders(rows as InboxReminder[]);
+    });
+    const unsub = subscribeReminders(() => {
+      if (!cancelled) setReminders(loadReminders() as InboxReminder[]);
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, []);
 
   const calendarEvents: Event[] = React.useMemo(() => {
@@ -6114,9 +6168,13 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
 
     // Derive ONLY real dated todo blocks and spaced-repetition reviews (never page updatedAt timestamps)
     const seenIds = new Set(storedEvents.map((e) => e.id));
-    const seenKeys = new Set(
-      storedEvents.map((e) => `${e.pageId || ""}|${e.title.toLowerCase()}|${new Date(e.startTime).toISOString().slice(0, 16)}`)
-    );
+    const seenKeys = new Set<string>();
+    for (const e of storedEvents) {
+      if (typeof e.title !== "string" || !e.title.trim()) continue;
+      const dt = new Date(e.startTime);
+      if (Number.isNaN(dt.getTime())) continue;
+      seenKeys.add(`${e.pageId || ""}|${e.title.toLowerCase()}|${dt.toISOString().slice(0, 16)}`);
+    }
 
     pages.filter(p => !p.trashed).forEach(p => {
       (p.blocks || []).forEach(b => {
@@ -6387,8 +6445,9 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                   onToast?.(`Event "${e.title}" scheduled`);
                 }}
                 onEventUpdate={(id, updated) => {
-                  updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
+                  const p = updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
                   onToast?.("Event updated");
+                  return p;
                 }}
                 onEventDelete={(id) => {
                   deleteCalendarEvent(id, calendarStorageKey);

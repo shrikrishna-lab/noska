@@ -398,7 +398,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
       id: mkId(), type: "warning", category: "wellness",
       title: "Moderate Workload Accumulation",
       description: `${week.consecutiveHeavyDays} heavy days in a row. Consider lightening tomorrow.`,
-      reasoning: `Rule check: ${week.consecutiveHeavyDays} consecutive days exceeded ${BURNOUT_DAILY_THRESHOLD}h of scheduled events. Consider adding recovery gaps.`,
+      reasoning: `Rule check: ${week.consecutiveHeavyDays} consecutive days met or exceeded ${BURNOUT_DAILY_THRESHOLD}h of scheduled events. Consider adding recovery gaps.`,
       priority: 8, timestamp: now,
       action: { label: "Suggest Lighter Schedule", actionId: "lighten_day" }
     });
@@ -1515,6 +1515,7 @@ function loadChatHistory(): ChatMessage[] {
 // ── SECTION 11: MatchaTimeTrackerCard (Isolated for 60fps silky performance) ──
 
 interface MatchaTimeTrackerCardProps {
+  events: Event[];
   weekProfile: WeekProfile;
   timeRange: "today" | "week";
   setTimeRange: React.Dispatch<React.SetStateAction<"today" | "week">>;
@@ -1522,22 +1523,44 @@ interface MatchaTimeTrackerCardProps {
   onAddFocusClick: () => void;
 }
 
+function toLocalDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
+  events,
   weekProfile,
   timeRange,
   setTimeRange,
   onShowToast,
   onAddFocusClick
 }: MatchaTimeTrackerCardProps) {
-  const realScheduledSeconds = useMemo(() => {
-    const todayIso = new Date().toISOString().split("T")[0];
-    if (timeRange === "today") {
-      const todayDay = weekProfile.days.find((d) => d.date === todayIso);
-      return Math.round((todayDay?.totalHours || 0) * 3600);
+  const { todaySeconds, weekSeconds } = useMemo(() => {
+    const todayKey = toLocalDateKey(new Date());
+    const weekKeys = new Set(weekProfile.days.map((d) => d.date));
+    let todaySec = 0;
+    let weekSec = 0;
+    for (const ev of events) {
+      const s = new Date(ev.startTime).getTime();
+      const e = new Date(ev.endTime).getTime();
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
+      const durSec = Math.round((e - s) / 1000);
+      const evKey = toLocalDateKey(new Date(s));
+      if (evKey === todayKey) todaySec += durSec;
+      if (weekKeys.has(evKey)) weekSec += durSec;
     }
-    return Math.round(weekProfile.days.reduce((acc, d) => acc + (d.totalHours || 0), 0) * 3600);
-  }, [weekProfile, timeRange]);
+    return { todaySeconds: todaySec, weekSeconds: weekSec };
+  }, [events, weekProfile]);
 
+  const realScheduledSeconds = timeRange === "today" ? todaySeconds : weekSeconds;
+
+  const [hasSavedTimer] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("noska_nmi_timer_seconds") !== null;
+    } catch {
+      return false;
+    }
+  });
   const [timerSeconds, setTimerSeconds] = useState<number>(() => {
     try {
       const saved = localStorage.getItem("noska_nmi_timer_seconds");
@@ -1548,10 +1571,10 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
   useEffect(() => {
-    if (!isTimerRunning && timerSeconds === 0 && realScheduledSeconds > 0) {
+    if (!hasSavedTimer && !isTimerRunning && timerSeconds === 0 && realScheduledSeconds > 0) {
       setTimerSeconds(realScheduledSeconds);
     }
-  }, [realScheduledSeconds]);
+  }, [hasSavedTimer, isTimerRunning, realScheduledSeconds, timerSeconds]);
 
   useEffect(() => {
     try {
@@ -1567,7 +1590,7 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
     return () => clearInterval(interval);
   }, [isTimerRunning]);
 
-  const weekTotalHours = Math.round(weekProfile.days.reduce((acc, d) => acc + (d.totalHours || 0), 0) * 10) / 10;
+  const weekTotalHours = Math.round((weekSeconds / 3600) * 10) / 10;
   const score = Math.min(100, Math.max(0, weekProfile.scheduleScore || 0));
   const radius = 54;
   const circum = 2 * Math.PI * radius;
@@ -2131,6 +2154,48 @@ export function NoskaIntelligencePanel({
   const recognitionRef = useRef<any>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Move keyboard focus into the dialog when opened, trap Tab, and restore focus on close
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const frame = requestAnimationFrame(() => {
+      panelRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const focusables = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [isOpen, onClose]);
 
   // Left-Edge Resizer Drag Logic
   const handleResizeStart = useCallback((e: React.PointerEvent) => {
@@ -2358,6 +2423,11 @@ export function NoskaIntelligencePanel({
 
           {/* Panel */}
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Schedule Insights"
+            tabIndex={-1}
             initial={{ x: "100%", opacity: 0.5 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: "100%", opacity: 0.5 }}
@@ -2483,6 +2553,7 @@ export function NoskaIntelligencePanel({
                   >
                     {/* ── LUSH MATCHA GREEN TIME TRACKER CARD (MATCHING USER DESIGN) ── */}
                     <MatchaTimeTrackerCard
+                      events={events}
                       weekProfile={weekProfile}
                       timeRange={timeRange}
                       setTimeRange={setTimeRange}
@@ -3457,13 +3528,20 @@ export function NoskaIntelligencePanel({
 
                             <div className="text-xs leading-relaxed whitespace-pre-wrap">
                               {msg.content.split("\n").map((line, i) => {
-                                let processed = line
-                                  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-                                  .replace(/##\s(.+)/g, '<h3 class="text-sm font-bold mt-2 mb-1">$1</h3>');
                                 if (line.startsWith("| ") && line.endsWith(" |")) {
                                   return <span key={i} className="block font-mono text-[10px] opacity-80">{line}</span>;
                                 }
-                                return <span key={i} className="block" dangerouslySetInnerHTML={{ __html: processed }} />;
+                                const renderBold = (text: string) =>
+                                  text.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+                                    part.startsWith("**") && part.endsWith("**") && part.length > 4
+                                      ? <strong key={idx}>{part.slice(2, -2)}</strong>
+                                      : <React.Fragment key={idx}>{part}</React.Fragment>
+                                  );
+                                const headingMatch = line.match(/^##\s+(.+)$/);
+                                if (headingMatch) {
+                                  return <h3 key={i} className="text-sm font-bold mt-2 mb-1">{renderBold(headingMatch[1])}</h3>;
+                                }
+                                return <span key={i} className="block">{renderBold(line)}</span>;
                               })}
                             </div>
 
