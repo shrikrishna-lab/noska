@@ -3,6 +3,7 @@ import React from "react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, act } from "@testing-library/react";
 import packageJson from "../../package.json";
+import { resolveAppVersion } from "../lib/appVersion";
 import DesktopSetupAnimation from "../components/desktop/DesktopSetupAnimation";
 
 describe("PR #163 DesktopSetupAnimation & version resolution", () => {
@@ -14,8 +15,11 @@ describe("PR #163 DesktopSetupAnimation & version resolution", () => {
     vi.useRealTimers();
   });
 
-  it("resolves package.json version as fallback when VITE_APP_VERSION is unset", () => {
-    expect(packageJson.version).toBeTruthy();
+  it("resolves package.json version when VITE_APP_VERSION is unset or empty, and prefers nonempty env", () => {
+    expect(resolveAppVersion(undefined)).toBe(packageJson.version);
+    expect(resolveAppVersion("")).toBe(packageJson.version);
+    expect(resolveAppVersion("   ")).toBe(packageJson.version);
+    expect(resolveAppVersion("9.9.9")).toBe("9.9.9");
   });
 
   it("does not restart progression timers when onComplete identity changes", () => {

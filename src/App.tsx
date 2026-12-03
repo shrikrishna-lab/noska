@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense, useSyncExternalStore } from "react";
-import packageJson from "../package.json";
+import { resolveAppVersion } from "./lib/appVersion";
 
-export const APP_CURRENT_VERSION = String(import.meta.env.VITE_APP_VERSION || packageJson.version || "").trim();
+export const APP_CURRENT_VERSION = resolveAppVersion(import.meta.env.VITE_APP_VERSION);
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { isDesktop } from "./lib/desktop/platform";
 import { isMobile, isNativeApp } from "./platform";
