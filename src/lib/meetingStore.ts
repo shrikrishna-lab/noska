@@ -1,4 +1,4 @@
-import { getAuthUserId, supabase } from "./supabase";
+import { getAuthUserId, isUuid, supabase } from "./supabase";
 import { calendarKeyFor, loadCalendarEvents, saveCalendarEvent, deleteCalendarEvent } from "./calendarStore";
 
 export type MeetingPlatform = "google_meet" | "zoom" | "teams" | "noska_room" | "in_person";
@@ -44,8 +44,46 @@ export interface MeetingRecord {
 const MEETINGS_STORAGE_PREFIX = "noska_meetings_v1";
 export const MEETINGS_CHANGED_EVENT = "noska:meetings-changed";
 
-export function meetingsKeyFor(workspaceId?: string | null): string {
-  return workspaceId ? `${MEETINGS_STORAGE_PREFIX}_${workspaceId}` : MEETINGS_STORAGE_PREFIX;
+let activeMeetingOwner: string | null = null;
+
+function normalizeMeetingOwner(ownerId?: string | null): string {
+  const trimmed = (ownerId ?? activeMeetingOwner ?? "").trim();
+  if (!trimmed || trimmed === "user_default" || trimmed === "user_me") return "anon";
+  return trimmed;
+}
+
+export function setActiveMeetingOwner(ownerId?: string | null): void {
+  activeMeetingOwner = ownerId && ownerId.trim() ? ownerId.trim() : null;
+  try {
+    // Purge legacy unscoped meeting keys so another account's meetings never appear
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(MEETINGS_STORAGE_PREFIX) && !k.includes(":owner:")) {
+        toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) localStorage.removeItem(k);
+  } catch { /* ignore */ }
+}
+
+export function clearMeetingCaches(): void {
+  activeMeetingOwner = null;
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(MEETINGS_STORAGE_PREFIX)) toRemove.push(k);
+    }
+    for (const k of toRemove) localStorage.removeItem(k);
+  } catch { /* ignore */ }
+}
+
+export function meetingsKeyFor(workspaceId?: string | null, ownerId?: string | null): string {
+  const owner = normalizeMeetingOwner(ownerId);
+  return workspaceId
+    ? `${MEETINGS_STORAGE_PREFIX}:owner:${owner}:${workspaceId}`
+    : `${MEETINGS_STORAGE_PREFIX}:owner:${owner}`;
 }
 
 function notifyMeetingsChanged(): void {
@@ -165,7 +203,7 @@ async function upsertMeetingToDb(m: MeetingRecord): Promise<void> {
     }
     const { error } = await (supabase.from("meetings" as any) as any).upsert({
       id: m.id,
-      user_id: userId,
+      ...(isUuid(userId) ? { user_id: userId } : {}),
       workspace_id: m.workspaceId ?? null,
       title: m.title,
       description: m.description || "",
@@ -269,10 +307,11 @@ export function deleteMeeting(id: string, workspaceId?: string | null): void {
         markMeetingDeleteAcked(id, workspaceId);
         return;
       }
-      const { error } = await (supabase.from("meetings" as any) as any)
+      let delQ = (supabase.from("meetings" as any) as any)
         .delete()
-        .eq("id", id)
-        .eq("user_id", userId);
+        .eq("id", id);
+      if (isUuid(userId)) delQ = delQ.eq("user_id", userId);
+      const { error } = await delQ;
       if (!error) markMeetingDeleteAcked(id, workspaceId);
     } catch { /* retain pending delete for retry */ }
   })();
@@ -303,12 +342,15 @@ export function reconcileMeetingCalendarEvents(
 
 export async function fetchMeetingsFromDb(workspaceId?: string | null): Promise<MeetingRecord[]> {
   const userId = await getAuthUserId();
+  if (userId) setActiveMeetingOwner(userId);
   if (!userId) return loadMeetings(workspaceId);
   try {
     let query = (supabase.from("meetings" as any) as any)
       .select("*")
-      .eq("user_id", userId)
       .order("start_time", { ascending: true });
+    if (isUuid(userId)) {
+      query = query.eq("user_id", userId);
+    }
     if (workspaceId) {
       query = query.eq("workspace_id", workspaceId);
     } else {

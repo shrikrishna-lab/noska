@@ -1,4 +1,4 @@
-import { getAuthUserId, supabase } from "./supabase";
+import { getAuthUserId, isUuid, supabase } from "./supabase";
 import type { Event } from "../components/ui/event-manager";
 
 export type CalendarEventSource = "noska" | "google" | "notion" | "wispr";
@@ -51,7 +51,8 @@ function writeCalendarEventsLocal(events: Event[], storageKey: string): void {
 }
 
 interface PendingSyncState {
-  upserts: string[];
+  ownerId: string | null;
+  upserts: Record<string, number>;
   deletes: string[];
   synced: string[];
 }
@@ -63,15 +64,23 @@ function pendingKeyFor(storageKey: string): string {
 function loadPendingState(storageKey: string): PendingSyncState {
   try {
     const raw = localStorage.getItem(pendingKeyFor(storageKey));
-    if (!raw) return { upserts: [], deletes: [], synced: [] };
+    if (!raw) return { ownerId: null, upserts: {}, deletes: [], synced: [] };
     const parsed = JSON.parse(raw) as Partial<PendingSyncState>;
+    const upserts: Record<string, number> =
+      parsed.upserts && !Array.isArray(parsed.upserts) && typeof parsed.upserts === "object"
+        ? (parsed.upserts as Record<string, number>)
+        : {};
+    if (Array.isArray(parsed.upserts)) {
+      for (const id of parsed.upserts as unknown as string[]) upserts[id] = 1;
+    }
     return {
-      upserts: Array.isArray(parsed.upserts) ? parsed.upserts : [],
+      ownerId: typeof parsed.ownerId === "string" ? parsed.ownerId : null,
+      upserts,
       deletes: Array.isArray(parsed.deletes) ? parsed.deletes : [],
       synced: Array.isArray(parsed.synced) ? parsed.synced : [],
     };
   } catch {
-    return { upserts: [], deletes: [], synced: [] };
+    return { ownerId: null, upserts: {}, deletes: [], synced: [] };
   }
 }
 
@@ -81,37 +90,58 @@ function savePendingState(storageKey: string, state: PendingSyncState): void {
   } catch { /* ignore */ }
 }
 
-function markPendingUpserts(storageKey: string, ids: string[]): void {
-  if (ids.length === 0) return;
+function loadPendingStateForUser(storageKey: string, userId: string): PendingSyncState {
   const st = loadPendingState(storageKey);
-  const upserts = new Set(st.upserts);
-  const deletes = new Set(st.deletes);
+  if (st.ownerId && st.ownerId !== userId) {
+    // Reject queue initiated by a different account
+    const reset: PendingSyncState = { ownerId: userId, upserts: {}, deletes: [], synced: [] };
+    savePendingState(storageKey, reset);
+    return reset;
+  }
+  return st;
+}
+
+function markPendingUpserts(storageKey: string, ids: string[], ownerId?: string | null): Record<string, number> {
+  const versions: Record<string, number> = {};
+  if (ids.length === 0) return versions;
+  const st = loadPendingState(storageKey);
+  const effectiveOwner = ownerId ?? st.ownerId;
+  const upserts: Record<string, number> =
+    st.ownerId && effectiveOwner && st.ownerId !== effectiveOwner ? {} : { ...st.upserts };
+  const deletes = new Set(st.ownerId && effectiveOwner && st.ownerId !== effectiveOwner ? [] : st.deletes);
   for (const id of ids) {
-    upserts.add(id);
+    const nextVer = (upserts[id] ?? 0) + 1;
+    upserts[id] = nextVer;
+    versions[id] = nextVer;
     deletes.delete(id);
   }
-  savePendingState(storageKey, { upserts: [...upserts], deletes: [...deletes], synced: st.synced });
+  savePendingState(storageKey, { ownerId: effectiveOwner ?? null, upserts, deletes: [...deletes], synced: st.synced });
+  return versions;
 }
 
-function markUpsertsAcked(storageKey: string, ids: string[]): void {
+function markUpsertsAcked(storageKey: string, versions: Record<string, number>, ownerId?: string | null): void {
+  const ids = Object.keys(versions);
   if (ids.length === 0) return;
   const st = loadPendingState(storageKey);
-  const upserts = new Set(st.upserts);
+  const upserts = { ...st.upserts };
   const synced = new Set(st.synced);
   for (const id of ids) {
-    upserts.delete(id);
+    // Only clear pending work if the acknowledged version matches the latest queued mutation
+    if (upserts[id] === versions[id]) {
+      delete upserts[id];
+    }
     synced.add(id);
   }
-  savePendingState(storageKey, { upserts: [...upserts], deletes: st.deletes, synced: [...synced] });
+  savePendingState(storageKey, { ownerId: ownerId ?? st.ownerId, upserts, deletes: st.deletes, synced: [...synced] });
 }
 
-function markPendingDelete(storageKey: string, id: string): void {
+function markPendingDelete(storageKey: string, id: string, ownerId?: string | null): void {
   const st = loadPendingState(storageKey);
-  const upserts = new Set(st.upserts);
+  const upserts = { ...st.upserts };
   const deletes = new Set(st.deletes);
-  upserts.delete(id);
+  delete upserts[id];
   deletes.add(id);
-  savePendingState(storageKey, { upserts: [...upserts], deletes: [...deletes], synced: st.synced });
+  savePendingState(storageKey, { ownerId: ownerId ?? st.ownerId, upserts, deletes: [...deletes], synced: st.synced });
 }
 
 function markDeleteAcked(storageKey: string, id: string): void {
@@ -120,7 +150,18 @@ function markDeleteAcked(storageKey: string, id: string): void {
   const synced = new Set(st.synced);
   deletes.delete(id);
   synced.delete(id);
-  savePendingState(storageKey, { upserts: st.upserts, deletes: [...deletes], synced: [...synced] });
+  savePendingState(storageKey, { ownerId: st.ownerId, upserts: st.upserts, deletes: [...deletes], synced: [...synced] });
+}
+
+export function clearCalendarCaches(): void {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(CALENDAR_STORAGE_KEY)) keysToRemove.push(k);
+    }
+    for (const k of keysToRemove) localStorage.removeItem(k);
+  } catch { /* ignore */ }
 }
 
 function detectedTimezone(): string {
@@ -151,7 +192,7 @@ function mapEventToDbRow(ev: Event, userId: string, workspaceId?: string | null)
   }
   return {
     id: ev.id,
-    user_id: userId,
+    ...(isUuid(userId) ? { user_id: userId } : {}),
     workspace_id: workspaceId ?? null,
     title: ev.title,
     description: ev.description || "",
@@ -210,10 +251,15 @@ function mapDbRowToEvent(row: any): Event {
 async function upsertEventToDb(
   ev: Event,
   workspaceId?: string | null,
-  storageKey: string = CALENDAR_STORAGE_KEY
+  storageKey: string = CALENDAR_STORAGE_KEY,
+  versions?: Record<string, number>
 ): Promise<boolean> {
   const userId = await getAuthUserId();
   if (!userId) return false;
+  const st = loadPendingStateForUser(storageKey, userId);
+  if (!st.ownerId) {
+    savePendingState(storageKey, { ...st, ownerId: userId });
+  }
   try {
     const { error } = await (supabase.from("calendar_events" as any) as any).upsert(
       mapEventToDbRow(ev, userId, workspaceId),
@@ -223,7 +269,8 @@ async function upsertEventToDb(
       console.warn("[calendarStore] upsert failed:", error.message);
       return false;
     }
-    markUpsertsAcked(storageKey, [ev.id]);
+    const ackVersions = versions ?? { [ev.id]: st.upserts[ev.id] ?? 1 };
+    markUpsertsAcked(storageKey, ackVersions, userId);
     return true;
   } catch {
     return false;
@@ -260,9 +307,9 @@ export function saveCalendarEvent(
     updatedAt: new Date().toISOString(),
   } as Event;
   const next = [...events.filter((e) => e.id !== newEv.id), newEv];
-  markPendingUpserts(storageKey, [newEv.id]);
+  const versions = markPendingUpserts(storageKey, [newEv.id]);
   writeCalendarEventsLocal(next, storageKey);
-  void upsertEventToDb(newEv, workspaceId, storageKey);
+  void upsertEventToDb(newEv, workspaceId, storageKey, versions);
   return newEv;
 }
 
@@ -282,14 +329,12 @@ export function updateCalendarEvent(
     }
     return e;
   });
-  if (updatedEvent) {
-    markPendingUpserts(storageKey, [id]);
+  if (!updatedEvent) {
+    return Promise.resolve(false);
   }
+  const versions = markPendingUpserts(storageKey, [id]);
   writeCalendarEventsLocal(next, storageKey);
-  if (updatedEvent) {
-    return upsertEventToDb(updatedEvent, workspaceId, storageKey);
-  }
-  return Promise.resolve(true);
+  return upsertEventToDb(updatedEvent, workspaceId, storageKey, versions);
 }
 
 /** Single batched local + Supabase DB upsert (used by Rebalance). */
@@ -305,7 +350,7 @@ export async function batchUpsertCalendarEvents(
   for (const ev of loadCalendarEvents(storageKey)) byId.set(ev.id, ev);
   for (const ev of stamped) byId.set(ev.id, ev);
   const ids = stamped.map((ev) => ev.id);
-  markPendingUpserts(storageKey, ids);
+  const versions = markPendingUpserts(storageKey, ids);
   writeCalendarEventsLocal(Array.from(byId.values()), storageKey);
 
   const userId = await getAuthUserId();
@@ -317,7 +362,7 @@ export async function batchUpsertCalendarEvents(
       console.warn("[calendarStore] batch upsert failed:", error.message);
       return false;
     }
-    markUpsertsAcked(storageKey, ids);
+    markUpsertsAcked(storageKey, versions, userId);
     return true;
   } catch {
     return false;
@@ -335,10 +380,11 @@ export function deleteCalendarEvent(
     const userId = await getAuthUserId();
     if (!userId) return;
     try {
-      const { error } = await (supabase.from("calendar_events" as any) as any)
+      let delQ = (supabase.from("calendar_events" as any) as any)
         .delete()
-        .eq("id", id)
-        .eq("user_id", userId);
+        .eq("id", id);
+      if (isUuid(userId)) delQ = delQ.eq("user_id", userId);
+      const { error } = await delQ;
       if (!error) {
         markDeleteAcked(storageKey, id);
       } else {
@@ -361,10 +407,12 @@ export async function fetchCalendarEventsRange(
   try {
     let query = (supabase.from("calendar_events" as any) as any)
       .select("*")
-      .eq("user_id", userId)
       .gte("end_time", startIso)
       .lte("start_time", endIso)
       .order("start_time", { ascending: true });
+    if (isUuid(userId)) {
+      query = query.eq("user_id", userId);
+    }
     if (workspaceId) {
       query = query.eq("workspace_id", workspaceId);
     } else {
@@ -383,28 +431,30 @@ async function flushPendingCalendarMutations(
   storageKey: string,
   workspaceId?: string | null
 ): Promise<void> {
-  const pending = loadPendingState(storageKey);
+  const pending = loadPendingStateForUser(storageKey, userId);
   for (const delId of pending.deletes) {
     try {
-      const { error } = await (supabase.from("calendar_events" as any) as any)
+      let delQ = (supabase.from("calendar_events" as any) as any)
         .delete()
-        .eq("id", delId)
-        .eq("user_id", userId);
+        .eq("id", delId);
+      if (isUuid(userId)) delQ = delQ.eq("user_id", userId);
+      const { error } = await delQ;
       if (!error) markDeleteAcked(storageKey, delId);
     } catch { /* retry next sync */ }
   }
-  const latestPending = loadPendingState(storageKey);
-  if (latestPending.upserts.length > 0) {
-    const upsertSet = new Set(latestPending.upserts);
+  const latestPending = loadPendingStateForUser(storageKey, userId);
+  const upsertIds = Object.keys(latestPending.upserts);
+  if (upsertIds.length > 0) {
+    const sentVersions = { ...latestPending.upserts };
     const localById = new Map(loadCalendarEvents(storageKey).map((e) => [e.id, e]));
-    const toPush = [...upsertSet]
+    const toPush = upsertIds
       .map((id) => localById.get(id))
       .filter((e): e is Event => Boolean(e));
     if (toPush.length > 0) {
       try {
         const rows = toPush.map((ev) => mapEventToDbRow(ev, userId, workspaceId));
         const { error } = await (supabase.from("calendar_events" as any) as any).upsert(rows, { onConflict: "id" });
-        if (!error) markUpsertsAcked(storageKey, toPush.map((e) => e.id));
+        if (!error) markUpsertsAcked(storageKey, sentVersions, userId);
       } catch { /* retry next sync */ }
     }
   }
@@ -425,11 +475,14 @@ export async function fetchCalendarEventsFromDb(
   if (!userId) return loadCalendarEvents(storageKey);
   try {
     await flushPendingCalendarMutations(userId, storageKey, workspaceId);
+    const pendingAtQueryStart = loadPendingStateForUser(storageKey, userId);
 
     let query = (supabase.from("calendar_events" as any) as any)
       .select("*")
-      .eq("user_id", userId)
       .order("start_time", { ascending: true });
+    if (isUuid(userId)) {
+      query = query.eq("user_id", userId);
+    }
     if (workspaceId) {
       query = query.eq("workspace_id", workspaceId);
     } else {
@@ -440,10 +493,13 @@ export async function fetchCalendarEventsFromDb(
     if (error || !Array.isArray(data)) return freshLocal;
 
     const dbEvents: Event[] = data.map(mapDbRowToEvent);
-    const pending = loadPendingState(storageKey);
-    const pendingDeleteSet = new Set(pending.deletes);
-    const pendingUpsertSet = new Set(pending.upserts);
-    const syncedSet = new Set(pending.synced);
+    const pendingNow = loadPendingStateForUser(storageKey, userId);
+    const pendingDeleteSet = new Set(pendingNow.deletes);
+    const pendingUpsertIds = new Set([
+      ...Object.keys(pendingAtQueryStart.upserts),
+      ...Object.keys(pendingNow.upserts),
+    ]);
+    const syncedSet = new Set(pendingNow.synced);
 
     const byId = new Map<string, Event>();
     for (const ev of dbEvents) {
@@ -455,12 +511,11 @@ export async function fetchCalendarEventsFromDb(
       if (pendingDeleteSet.has(ev.id)) continue;
       const dbMatch = byId.get(ev.id);
       if (dbMatch) {
-        if (pendingUpsertSet.has(ev.id) || updatedAtMs(ev) > updatedAtMs(dbMatch)) {
+        if (pendingUpsertIds.has(ev.id) || updatedAtMs(ev) > updatedAtMs(dbMatch)) {
           byId.set(ev.id, ev);
         }
       } else {
-        // Keep only unsynced/local-only events; do not resurrect events deleted on another device
-        if (pendingUpsertSet.has(ev.id) || !syncedSet.has(ev.id)) {
+        if (pendingUpsertIds.has(ev.id) || !syncedSet.has(ev.id)) {
           byId.set(ev.id, ev);
         } else {
           syncedSet.delete(ev.id);
@@ -469,8 +524,9 @@ export async function fetchCalendarEventsFromDb(
     }
 
     savePendingState(storageKey, {
-      upserts: pending.upserts,
-      deletes: pending.deletes,
+      ownerId: userId,
+      upserts: pendingNow.upserts,
+      deletes: pendingNow.deletes,
       synced: [...syncedSet],
     });
     const merged = Array.from(byId.values());

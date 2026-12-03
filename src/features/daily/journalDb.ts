@@ -87,6 +87,20 @@ export function setActiveJournalOwner(ownerId?: string | null): void {
   } catch { /* ignore */ }
 }
 
+export function clearJournalCaches(): void {
+  activeJournalOwner = null;
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith(BOOKS_KEY) || k.startsWith(ENTRIES_KEY))) {
+        toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) localStorage.removeItem(k);
+  } catch { /* ignore */ }
+}
+
 export const DEFAULT_JOURNAL_BOOKS: JournalBook[] = [
   {
     id: "book_daily",

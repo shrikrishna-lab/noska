@@ -2,7 +2,7 @@
  * Shared Inbox reminder store with Supabase DB sync (`public.reminders`)
  * and email delivery (`reminder-email` Edge Function).
  */
-import { getAuthUserId, supabase } from "./supabase";
+import { getAuthUserId, isUuid, supabase } from "./supabase";
 
 const fromReminders = () => supabase.from("reminders" as any) as any;
 
@@ -74,10 +74,12 @@ export async function syncReminderToDb(reminder: InboxReminder): Promise<string 
   try {
     if (reminder.dbId) {
       if (reminder.dismissed) {
-        await fromReminders().delete().eq("id", reminder.dbId).eq("user_id", userId);
+        let delQ = fromReminders().delete().eq("id", reminder.dbId);
+        if (isUuid(userId)) delQ = delQ.eq("user_id", userId);
+        await delQ;
         return null;
       }
-      await fromReminders()
+      let updQ = fromReminders()
         .update({
           title: reminder.text.slice(0, 200),
           body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
@@ -85,13 +87,14 @@ export async function syncReminderToDb(reminder: InboxReminder): Promise<string 
           page_id: reminder.pageId ?? null,
           email_notify: Boolean(reminder.emailNotify),
         })
-        .eq("id", reminder.dbId)
-        .eq("user_id", userId);
+        .eq("id", reminder.dbId);
+      if (isUuid(userId)) updQ = updQ.eq("user_id", userId);
+      await updQ;
       return reminder.dbId;
     } else if (!reminder.dismissed) {
       const { data, error } = await fromReminders()
         .insert({
-          user_id: userId,
+          ...(isUuid(userId) ? { user_id: userId } : {}),
           page_id: reminder.pageId ?? null,
           title: reminder.text.slice(0, 200),
           body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
@@ -115,7 +118,9 @@ export async function deleteReminderFromDb(dbId?: string): Promise<void> {
   const userId = await getAuthUserId();
   if (!userId) return;
   try {
-    await fromReminders().delete().eq("id", dbId).eq("user_id", userId);
+    let delQ = fromReminders().delete().eq("id", dbId);
+    if (isUuid(userId)) delQ = delQ.eq("user_id", userId);
+    await delQ;
   } catch { /* ignore */ }
 }
 
@@ -123,10 +128,10 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
   const userId = await getAuthUserId();
   if (!userId) return loadReminders();
   try {
-    const { data, error } = await fromReminders()
-      .select("id,title,body,remind_at,status,page_id,created_at,email_notify,delivered_at")
-      .eq("user_id", userId)
-      .order("remind_at", { ascending: true });
+    let q = fromReminders()
+      .select("id,title,body,remind_at,status,page_id,created_at,email_notify,delivered_at");
+    if (isUuid(userId)) q = q.eq("user_id", userId);
+    const { data, error } = await q.order("remind_at", { ascending: true });
     const freshLocal = loadReminders();
     if (error || !Array.isArray(data)) return freshLocal;
 

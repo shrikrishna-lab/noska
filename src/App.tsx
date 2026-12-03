@@ -15,6 +15,9 @@ import { blankAutomation, saveAutomation } from "./features/automations/automati
 import { refreshDefinitions } from "./intelligence/triggerService";
 import { collectLocalDiagnostics, queueLocalBugReport } from "./lib/diagnostics/localDiagnostics";
 import { getDesktopIdentity, subscribePairing, pairingVersion, desktopSignOut, saveSession, toIdentity } from "./lib/desktop/pairing";
+import { clearJournalCaches } from "./features/daily/journalDb";
+import { clearMeetingCaches } from "./lib/meetingStore";
+import { clearCalendarCaches } from "./lib/calendarStore";
 import { clearBrowserAuthState } from "./lib/desktop/browserAuth";
 import { handleShortcutEvent, useShortcuts } from "./lib/shortcuts";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
@@ -1945,6 +1948,9 @@ function AppContent() {
       }
     }
     resetIdentity();
+    clearJournalCaches();
+    clearMeetingCaches();
+    clearCalendarCaches();
     try {
       void clerk.signOut();
     } catch {}

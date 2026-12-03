@@ -87,6 +87,11 @@ export const isSupabaseConfigured = Boolean(
   !import.meta.env.VITE_SUPABASE_URL.includes("placeholder")
 );
 
+/** Returns true when a string is a canonical UUID (v1-v5). */
+export function isUuid(value: string | null | undefined): boolean {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+}
+
 /** Extracts the authenticated user ID from the active Clerk or desktop session JWT. */
 export async function getAuthUserId(): Promise<string | null> {
   const token = await currentAccessToken();

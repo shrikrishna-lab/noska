@@ -27,8 +27,14 @@ describe("Calendar Rebalance & Schedule Engine", () => {
     expect(plan.remainingConflicts).toBe(0);
     expect(plan.moves.length).toBe(2);
     expect(plan.snapshotBefore.map((s) => s.id)).toEqual(["e2", "e3"]);
+    expect(plan.snapshotBefore[0].startTime.getTime()).toBe(dt(9, 30).getTime());
+    expect(plan.snapshotBefore[0].endTime.getTime()).toBe(dt(10, 30).getTime());
+    expect(plan.snapshotBefore[1].startTime.getTime()).toBe(dt(10, 0).getTime());
+    expect(plan.snapshotBefore[1].endTime.getTime()).toBe(dt(11, 0).getTime());
     expect(plan.appliedEvents[0].startTime.getTime()).toBe(dt(10, 0).getTime());
+    expect(plan.appliedEvents[0].endTime.getTime()).toBe(dt(11, 0).getTime());
     expect(plan.appliedEvents[1].startTime.getTime()).toBe(dt(11, 0).getTime());
+    expect(plan.appliedEvents[1].endTime.getTime()).toBe(dt(12, 0).getTime());
   });
 
   it("enforces hard dayEndHour bounds and reports unplaceable events", () => {

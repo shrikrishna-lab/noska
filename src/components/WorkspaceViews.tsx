@@ -4617,7 +4617,8 @@ function InboxRoute({
     const next = reminders.map(r => r.id === id ? { ...r, dismissed: false } : r);
     saveReminders(next);
     setReminders(next);
-    if (target) void syncReminderToDb({ ...target, dismissed: false });
+    // Dismissing deleted the DB row when dbId was set, so clear stale dbId on restore to re-insert in DB
+    if (target) void syncReminderToDb({ ...target, dbId: undefined, dismissed: false });
     onToast?.("Reminder restored.");
   };
   const snoozeReminder = (id: string, hours: number) => {

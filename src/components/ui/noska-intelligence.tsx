@@ -1550,7 +1550,7 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
       if (weekKeys.has(evKey)) weekSec += durSec;
     }
     return { todaySeconds: todaySec, weekSeconds: weekSec };
-  }, [events, weekProfile]);
+  }, [events, weekProfile, toLocalDateKey(new Date())]);
 
   const realScheduledSeconds = timeRange === "today" ? todaySeconds : weekSeconds;
 
@@ -2155,6 +2155,8 @@ export function NoskaIntelligencePanel({
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // Move keyboard focus into the dialog when opened, trap Tab, and restore focus on close
   useEffect(() => {
@@ -2165,13 +2167,13 @@ export function NoskaIntelligencePanel({
     });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab" || !panelRef.current) return;
       const focusables = Array.from(
         panelRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
         )
       ).filter((el) => el.offsetParent !== null);
       if (focusables.length === 0) {
@@ -2195,7 +2197,7 @@ export function NoskaIntelligencePanel({
       window.removeEventListener("keydown", onKeyDown);
       previousFocus?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   // Left-Edge Resizer Drag Logic
   const handleResizeStart = useCallback((e: React.PointerEvent) => {

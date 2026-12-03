@@ -695,6 +695,8 @@ export function EventManager({
     let skippedConflict = 0;
     const toPersist: Array<{ id: string; title: string; startTime: Date; endTime: Date }> = [];
 
+    // Evaluate multi-event undo as one schedule: stage eligible restores first, then check against non-snapshot events
+    const stagedRestoreIds = new Set<string>();
     const working = latestEvents.map((ev) => ({ ...ev }));
     for (let i = 0; i < working.length; i++) {
       const ev = working[i];
@@ -706,19 +708,27 @@ export function EventManager({
         skippedModified++;
         continue;
       }
+      working[i] = { ...ev, startTime: s.startTime, endTime: s.endTime };
+      stagedRestoreIds.add(ev.id);
+    }
+
+    for (let i = 0; i < working.length; i++) {
+      const ev = working[i];
+      if (!stagedRestoreIds.has(ev.id)) continue;
+      const s = snapMap.get(ev.id)!;
       const restoreStart = s.startTime.getTime();
       const restoreEnd = s.endTime.getTime();
-      const hasOverlap = working.some((other) => {
-        if (other.id === ev.id) return false;
+      const hasExternalOverlap = working.some((other) => {
+        if (other.id === ev.id || stagedRestoreIds.has(other.id)) return false;
         const os = new Date(other.startTime).getTime();
         const oe = new Date(other.endTime).getTime();
         return restoreStart < oe && restoreEnd > os;
       });
-      if (hasOverlap) {
+      if (hasExternalOverlap) {
         skippedConflict++;
+        working[i] = { ...ev, startTime: s.appliedStartTime, endTime: s.appliedEndTime };
         continue;
       }
-      working[i] = { ...ev, startTime: s.startTime, endTime: s.endTime };
       toPersist.push({ id: ev.id, title: ev.title, startTime: s.startTime, endTime: s.endTime });
     }
 
@@ -1227,9 +1237,13 @@ export function EventManager({
 
   const handleCreateEvent = useCallback(() => {
     if (!newEvent.title || !newEvent.startTime || !newEvent.endTime) return;
+    const s = new Date(newEvent.startTime).getTime();
+    const e = new Date(newEvent.endTime).getTime();
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) {
+      showToast("End time must be after start time.");
+      return;
+    }
     if (isStudioBookingDraft) {
-      const s = new Date(newEvent.startTime).getTime();
-      const e = new Date(newEvent.endTime).getTime();
       const conflicts = events.some((ev) => {
         const es = new Date(ev.startTime).getTime();
         const ee = new Date(ev.endTime).getTime();
@@ -4225,7 +4239,7 @@ export function EventManager({
       </Dialog>
 
       {/* ── EVENT CREATE / EDIT MODAL ── */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) setIsStudioBookingDraft(false); setIsDialogOpen(open); }}>
         <DialogContent className="max-w-md rounded-3xl p-6 bg-white dark:bg-[#17181f] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-neutral-900 dark:text-neutral-100">
