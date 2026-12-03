@@ -40,6 +40,7 @@ export interface ConnectorConnection {
   status: "connected" | "expired" | "revoked";
   auth_mode: "oauth" | "token";
   server_url_override: string | null;
+  icon_url?: string | null;
   label: string;
   external_account_label: string;
   granted_scopes: string[];
@@ -58,6 +59,9 @@ export interface GatewayTool {
   connector_id: string;
   connector_slug: string;
   connector_name: string;
+  connection_id?: string;
+  connection_label?: string;
+  server_url?: string | null;
   sources?: string[];
   [key: string]: unknown;
 }
@@ -122,6 +126,7 @@ export const connectorGateway = {
     token: string;
     label?: string;
     serverUrl?: string;
+    iconUrl?: string;
   }): Promise<{ connection: ConnectorConnection; tool_count: number }> {
     return await authedRequest("connect/manual", {
       method: "POST",
@@ -130,6 +135,7 @@ export const connectorGateway = {
         token: input.token,
         label: input.label,
         server_url: input.serverUrl,
+        icon_url: input.iconUrl,
       }),
     });
   },
@@ -185,7 +191,12 @@ export const connectorGateway = {
 
   /** Invoke one tool on one connected platform. `tool` is the MCP tool's
    * own name on that server (NOT the prefixed agent-tool name). */
-  async callTool(connectorSlug: string, tool: string, args: Record<string, unknown> = {}): Promise<{
+  async callTool(
+    connectorSlug: string,
+    tool: string,
+    args: Record<string, unknown> = {},
+    connectionId?: string,
+  ): Promise<{
     tool: string;
     connector: string;
     result: {
@@ -197,7 +208,12 @@ export const connectorGateway = {
   }> {
     return await authedRequest("tools/call", {
       method: "POST",
-      body: JSON.stringify({ connector: connectorSlug, tool, arguments: args }),
+      body: JSON.stringify({
+        connector: connectorSlug,
+        tool,
+        arguments: args,
+        ...(connectionId ? { connection_id: connectionId } : {}),
+      }),
     });
   },
 };

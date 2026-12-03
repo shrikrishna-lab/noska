@@ -55,6 +55,9 @@ type ConnectionRow = Row & {
   auth_mode: string | null;
   /** Per-connection MCP server URL (Custom MCP Server, self-hosted). */
   server_url_override: string | null;
+  /** Optional per-connection https:// SVG icon URL. */
+  icon_url?: string | null;
+  label?: string | null;
 };
 
 /* ─── In-isolate caches (per edge-runtime instance; TTL-bounded) ─── */
@@ -344,6 +347,7 @@ interface PersistExtras {
   authMode?: "oauth" | "token";
   serverUrlOverride?: string | null;
   label?: string;
+  iconUrl?: string | null;
 }
 
 async function persistConnection(
@@ -358,11 +362,18 @@ async function persistConnection(
     ? tokens.scope.split(/[\s,]+/).filter(Boolean)
     : (connector.default_scopes ?? []);
 
-  // A reconnect supersedes any live connection for the same connector.
-  await db().from("user_connections").update({
+  // A reconnect supersedes only the live connection for the same
+  // (connector, server_url_override) pair so multiple custom MCP URLs coexist.
+  let revokeQ = db().from("user_connections").update({
     status: "revoked", revoked_at: new Date().toISOString(),
     access_token_encrypted: null, refresh_token_encrypted: null, token_hint: null,
   }).eq("user_id", userId).eq("connector_id", connector.id).eq("status", "connected");
+  if (extras.serverUrlOverride) {
+    revokeQ = revokeQ.eq("server_url_override", extras.serverUrlOverride);
+  } else {
+    revokeQ = revokeQ.is("server_url_override", null);
+  }
+  await revokeQ;
 
   const { data, error } = await db().from("user_connections").insert({
     user_id: userId,
@@ -376,6 +387,7 @@ async function persistConnection(
     granted_scopes: granted,
     auth_mode: extras.authMode ?? "oauth",
     server_url_override: extras.serverUrlOverride ?? null,
+    icon_url: extras.iconUrl ?? null,
     label: extras.label ?? "",
     external_account_label: labelFromIdToken(tokens.id_token),
     token_hint: accessToken.slice(-4),
@@ -409,6 +421,26 @@ export interface TokenConnectInput {
   /** Required for the Custom MCP Server connector; overrides the
    * catalog URL for any connector when provided. */
   serverUrl?: string;
+  /** Optional https:// SVG icon URL for custom MCP connections. */
+  iconUrl?: string;
+}
+
+function sanitizeCustomIconUrl(raw?: string | null): string | null {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw errors.validation("Icon URL must be a valid https:// URL pointing to an .svg file.");
+  }
+  if (parsed.protocol !== "https:") {
+    throw errors.validation("Icon URL must use https://.");
+  }
+  if (!parsed.pathname.toLowerCase().endsWith(".svg")) {
+    throw errors.validation("Icon URL must point to an SVG file (.svg).");
+  }
+  return parsed.toString();
 }
 
 /** Connect by pasting a token (Notion internal integration secret,
@@ -437,6 +469,7 @@ export async function connectWithToken(
   if (!/^https:\/\//i.test(serverUrl)) {
     throw errors.validation("A valid https:// MCP server URL is required.");
   }
+  const iconUrl = sanitizeCustomIconUrl(input.iconUrl);
 
   // Probe: prove the URL + token actually speak MCP before persisting.
   const probe = new McpClient({ serverUrl, accessToken: token });
@@ -453,6 +486,7 @@ export async function connectWithToken(
     authMode: "token",
     serverUrlOverride: input.serverUrl?.trim() ? serverUrl : null,
     label: String(input.label ?? "").slice(0, 200),
+    iconUrl,
   });
   await audit({
     userId, action: "connector.connected", resource: "connector",
@@ -593,7 +627,7 @@ export async function listAvailableTools(
 
   let query = db().from("user_connections").select(`
       id, connector_id, status, token_expires_at, access_token_encrypted, refresh_token_encrypted,
-      connected_at, auth_mode, server_url_override,
+      connected_at, auth_mode, server_url_override, label,
       connectors!inner(id, slug, name, mcp_server_url, is_active)
     `)
     .eq("user_id", userId).eq("status", "connected");
@@ -615,6 +649,9 @@ export async function listAvailableTools(
           connector_id: connector.id,
           connector_slug: connector.slug,
           connector_name: connector.name,
+          connection_id: connection.id,
+          connection_label: connection.label ?? "",
+          server_url: connection.server_url_override ?? null,
         })),
         unavailable: [] as Row[],
       };
@@ -627,26 +664,28 @@ export async function listAvailableTools(
         tools: [] as Row[],
         unavailable: [{
           connector_id: connector.id, connector_slug: connector.slug,
+          connection_id: connection.id,
           error: err instanceof Error ? err.message : String(err),
         }],
       };
     }
   }));
 
-  // Merge across connectors; same-named tools dedupe to the first
-  // (oldest-connection) provider with the duplicates recorded in `sources`.
-  const byName = new Map<string, Row>();
+  // Merge across connectors; keep tools from distinct custom-mcp connections
+  // separate (keyed by connection_id + name) so same-named tools do not drop.
+  const byKey = new Map<string, Row>();
   for (const { tools } of perConnection) {
     for (const tool of tools) {
       const name = String(tool.name);
-      const existing = byName.get(name);
-      if (!existing) byName.set(name, { ...tool, sources: [tool.connector_slug] });
+      const key = tool.connector_slug === "custom-mcp" ? `${tool.connection_id}:${name}` : name;
+      const existing = byKey.get(key);
+      if (!existing) byKey.set(key, { ...tool, sources: [tool.connector_slug] });
       else if (Array.isArray(existing.sources) && !existing.sources.includes(tool.connector_slug)) {
         existing.sources.push(tool.connector_slug);
       }
     }
   }
-  const merged = [...byName.values()];
+  const merged = [...byKey.values()];
   const unavailable = perConnection.flatMap((r) => r.unavailable);
 
   toolsCache.set(cacheKey, { tools: merged, unavailable, expires: Date.now() + TOOLS_CACHE_TTL_MS });
@@ -731,12 +770,19 @@ export async function callTool(
   connectorIdOrSlug: string,
   toolName: string,
   args: Record<string, unknown> = {},
+  connectionId?: string,
 ): Promise<{ tool: string; connector: string; result: McpCallResult; duration_ms: number }> {
   if (!toolName.trim()) throw errors.validation("tool is required.");
   const connector = await resolveConnector(connectorIdOrSlug);
 
-  const { data: conn, error: connErr } = await db().from("user_connections").select("*")
-    .eq("user_id", userId).eq("connector_id", connector.id).eq("status", "connected").maybeSingle();
+  let connQ = db().from("user_connections").select("*")
+    .eq("user_id", userId).eq("connector_id", connector.id).eq("status", "connected");
+  if (connectionId) {
+    connQ = connQ.eq("id", connectionId);
+  } else {
+    connQ = connQ.order("connected_at", { ascending: true }).limit(1);
+  }
+  const { data: conn, error: connErr } = await connQ.maybeSingle();
   if (connErr) throw errors.internal(connErr.message);
   if (!conn) {
     throw new PlatformError(404, "CONNECTION_REQUIRED", `Connect ${connector.name} before calling its tools.`);
@@ -880,7 +926,7 @@ export async function listConnectors(): Promise<{ connectors: Row[] }> {
 
 export async function listConnections(userId: string): Promise<{ connections: Row[] }> {
   const { data, error } = await db().from("user_connections").select(`
-      id, connector_id, status, auth_mode, server_url_override, label,
+      id, connector_id, status, auth_mode, server_url_override, icon_url, label,
       external_account_label, granted_scopes, token_hint,
       connected_at, last_used_at, revoked_at,
       connectors(slug, name, icon_url)

@@ -116,6 +116,8 @@ export interface EcosystemConnection {
   accountUsername: string;
   accountAvatarUrl?: string;
   displayName: string;
+  serverUrl?: string | null;
+  iconUrl?: string | null;
   tenantId?: string; // Tenant / Workspace ID for multi-tenant providers
   services: Record<string, ConnectionServiceState>; // serviceId -> state
   resources: ConnectionResourceItem[];
