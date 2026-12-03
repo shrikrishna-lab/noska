@@ -97,7 +97,7 @@
     "fast-check": "^4.9.0",
     "jsdom": "^29.1.1",
     "postcss": "latest",
-    "puppeteer-core": "^25.4.0",
+    "puppeteer-core": "^25.19.0",
     "tailwindcss": "latest",
     "typescript": "^5.8.0",
     "vite-plugin-image-optimizer": "^2.0.3",
