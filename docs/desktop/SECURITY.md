@@ -40,6 +40,8 @@ own `widget-*` ID).
 
 Deliberately **not** granted to `widget-*`: `fs:*`, `shell:*`, `http:*`, `updater:*`, `process:*`.
 
+All floating widget types are validated against the explicit `WIDGET_TYPES` allowlist in `src-tauri/src/spaces.rs` (the 6 legacy Spaces aliases plus the registered platform widgets, including `apple-analog-clock`, `planner-split-glass`, `habit-matrix`, `sticky-note`, `today`, and `noska-island`), and window labels are strictly `widget-<type>-<uuid>` with trailing 36-char UUID validation. On spawn, `spaces_open_widget` shows and focuses the window immediately, emits `spaces://request-sync` to `main`, and persists layout bounds asynchronously.
+
 ## 2. IPC commands
 
 There are **zero custom Rust commands** (`#[tauri::command]`). The entire

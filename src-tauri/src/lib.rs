@@ -119,12 +119,16 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
     let w_show = MenuItem::with_id(app, "widgets-show-all", "Show All Widgets", true, None::<&str>)?;
     let w_hide = MenuItem::with_id(app, "widgets-hide-all", "Hide All Widgets", true, None::<&str>)?;
+    let w_only = MenuItem::with_id(app, "widgets-only-mode", "Widgets-Only Mode (Hide App)", true, None::<&str>)?;
     let w_sep1 = PredefinedMenuItem::separator(app)?;
+    let w_today = MenuItem::with_id(app, "widget-add:today", "Add Today Agenda", true, None::<&str>)?;
+    let w_island = MenuItem::with_id(app, "widget-add:noska-island", "Add Noska Island", true, None::<&str>)?;
+    let w_clock = MenuItem::with_id(app, "widget-add:apple-analog-clock", "Add Analog Clock", true, None::<&str>)?;
+    let w_planner = MenuItem::with_id(app, "widget-add:planner-split-glass", "Add Planner & Clock", true, None::<&str>)?;
+    let w_sticky = MenuItem::with_id(app, "widget-add:sticky-note", "Add Sticky Note", true, None::<&str>)?;
+    let w_habits = MenuItem::with_id(app, "widget-add:habit-matrix", "Add Daily Habits", true, None::<&str>)?;
     let w_tasks = MenuItem::with_id(app, "widget-add:tasks", "Add Tasks Widget", true, None::<&str>)?;
-    let w_notes = MenuItem::with_id(app, "widget-add:notes", "Add Quick Notes Widget", true, None::<&str>)?;
-    let w_cal = MenuItem::with_id(app, "widget-add:calendar", "Add Calendar Widget", true, None::<&str>)?;
     let w_focus = MenuItem::with_id(app, "widget-add:focus", "Add Focus Timer Widget", true, None::<&str>)?;
-    let w_goals = MenuItem::with_id(app, "widget-add:goals", "Add Goals Widget", true, None::<&str>)?;
     let w_ai = MenuItem::with_id(app, "widget-add:ai", "Add Noska AI Widget", true, None::<&str>)?;
     let w_sep2 = PredefinedMenuItem::separator(app)?;
     let spaces_item = MenuItem::with_id(app, "spaces", "Manage Spaces…", true, None::<&str>)?;
@@ -132,7 +136,23 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         app,
         "Widgets",
         true,
-        &[&w_show, &w_hide, &w_sep1, &w_tasks, &w_notes, &w_cal, &w_focus, &w_goals, &w_ai, &w_sep2, &spaces_item],
+        &[
+            &w_show,
+            &w_hide,
+            &w_only,
+            &w_sep1,
+            &w_today,
+            &w_island,
+            &w_clock,
+            &w_planner,
+            &w_sticky,
+            &w_habits,
+            &w_tasks,
+            &w_focus,
+            &w_ai,
+            &w_sep2,
+            &spaces_item,
+        ],
     )?;
 
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
@@ -162,6 +182,12 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
                 "widgets-show-all" => spaces::set_all_widgets_visible(app, true),
                 "widgets-hide-all" => spaces::set_all_widgets_visible(app, false),
+                "widgets-only-mode" => {
+                    spaces::set_all_widgets_visible(app, true);
+                    if let Some(win) = app.get_webview_window("main") {
+                        let _ = win.hide();
+                    }
+                }
                 "pause-notifications" => desktop_lifecycle::toggle_pause(app),
                 action @ ("open" | "new-page" | "search" | "inbox" | "spaces" | "settings") => {
                     focus_main_window(app);

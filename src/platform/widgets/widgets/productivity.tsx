@@ -363,7 +363,7 @@ export function StickyNoteWidget({ ctx }: WidgetProps) {
   const handleConvertToPage = () => {
     if (!noteText.trim()) return;
     ctx.actions.onNew("blank");
-    ctx.actions.onToast?.("Note converted to new page! 📝");
+    ctx.actions.onToast?.("Note converted to new page");
   };
 
   return (
