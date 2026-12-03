@@ -5,7 +5,7 @@
  * Thought Graph, Infinite Canvas, Search, and Real-time Sync — never a silo.
  * Saving the same meeting twice is idempotent via deterministic page IDs.
  */
-import { supabase } from "../../lib/supabase";
+import { getAuthUserId } from "../../lib/supabase";
 import { savePage, type PageInput } from "../../lib/supabaseService";
 
 export interface MeetingPageActionItem {
@@ -145,8 +145,7 @@ export async function saveMeetingAsNoskaPage(
 
   let syncedToCloud = false;
   try {
-    const { data } = await supabase.auth.getUser();
-    const userId = data?.user?.id;
+    const userId = await getAuthUserId();
     if (userId) {
       await savePage(pagePayload, userId);
       syncedToCloud = true;

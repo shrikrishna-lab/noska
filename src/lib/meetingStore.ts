@@ -1,5 +1,5 @@
-import { supabase } from "./supabase";
-import { calendarKeyFor, saveCalendarEvent, deleteCalendarEvent } from "./calendarStore";
+import { getAuthUserId, supabase } from "./supabase";
+import { calendarKeyFor, loadCalendarEvents, saveCalendarEvent, deleteCalendarEvent } from "./calendarStore";
 
 export type MeetingPlatform = "google_meet" | "zoom" | "teams" | "noska_room" | "in_person";
 export type MeetingStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
@@ -85,20 +85,85 @@ function writeMeetingsLocal(meetings: MeetingRecord[], workspaceId?: string | nu
   notifyMeetingsChanged();
 }
 
-async function getCurrentAuthUserId(): Promise<string | null> {
+interface MeetingSyncState {
+  upserts: string[];
+  deletes: string[];
+  synced: string[];
+}
+
+function meetingSyncKey(workspaceId?: string | null): string {
+  return `${meetingsKeyFor(workspaceId)}:sync_state`;
+}
+
+function loadMeetingSyncState(workspaceId?: string | null): MeetingSyncState {
   try {
-    const { data } = await supabase.auth.getUser();
-    return data?.user?.id ?? null;
+    const raw = localStorage.getItem(meetingSyncKey(workspaceId));
+    if (!raw) return { upserts: [], deletes: [], synced: [] };
+    const p = JSON.parse(raw) as Partial<MeetingSyncState>;
+    return {
+      upserts: Array.isArray(p.upserts) ? p.upserts : [],
+      deletes: Array.isArray(p.deletes) ? p.deletes : [],
+      synced: Array.isArray(p.synced) ? p.synced : [],
+    };
   } catch {
-    return null;
+    return { upserts: [], deletes: [], synced: [] };
   }
 }
 
+function saveMeetingSyncState(workspaceId: string | null | undefined, state: MeetingSyncState): void {
+  try {
+    localStorage.setItem(meetingSyncKey(workspaceId), JSON.stringify(state));
+  } catch { /* ignore */ }
+}
+
+function markMeetingPendingUpsert(id: string, workspaceId?: string | null): void {
+  const st = loadMeetingSyncState(workspaceId);
+  const upserts = new Set(st.upserts);
+  const deletes = new Set(st.deletes);
+  upserts.add(id);
+  deletes.delete(id);
+  saveMeetingSyncState(workspaceId, { upserts: [...upserts], deletes: [...deletes], synced: st.synced });
+}
+
+function markMeetingUpsertAcked(id: string, workspaceId?: string | null): void {
+  const st = loadMeetingSyncState(workspaceId);
+  const upserts = new Set(st.upserts);
+  const synced = new Set(st.synced);
+  upserts.delete(id);
+  synced.add(id);
+  saveMeetingSyncState(workspaceId, { upserts: [...upserts], deletes: st.deletes, synced: [...synced] });
+}
+
+function markMeetingPendingDelete(id: string, workspaceId?: string | null): void {
+  const st = loadMeetingSyncState(workspaceId);
+  const upserts = new Set(st.upserts);
+  const deletes = new Set(st.deletes);
+  upserts.delete(id);
+  deletes.add(id);
+  saveMeetingSyncState(workspaceId, { upserts: [...upserts], deletes: [...deletes], synced: st.synced });
+}
+
+function markMeetingDeleteAcked(id: string, workspaceId?: string | null): void {
+  const st = loadMeetingSyncState(workspaceId);
+  const deletes = new Set(st.deletes);
+  const synced = new Set(st.synced);
+  deletes.delete(id);
+  synced.delete(id);
+  saveMeetingSyncState(workspaceId, { upserts: st.upserts, deletes: [...deletes], synced: [...synced] });
+}
+
 async function upsertMeetingToDb(m: MeetingRecord): Promise<void> {
-  const userId = await getCurrentAuthUserId();
+  const userId = await getAuthUserId();
   if (!userId) return;
   try {
-    await (supabase.from("meetings" as any) as any).upsert({
+    if (m.status === "cancelled") {
+      const { error: rpcErr } = await (supabase.rpc as any)("cancel_meeting_atomic", { p_meeting_id: m.id });
+      if (!rpcErr) {
+        markMeetingUpsertAcked(m.id, m.workspaceId);
+        return;
+      }
+    }
+    const { error } = await (supabase.from("meetings" as any) as any).upsert({
       id: m.id,
       user_id: userId,
       workspace_id: m.workspaceId ?? null,
@@ -119,6 +184,9 @@ async function upsertMeetingToDb(m: MeetingRecord): Promise<void> {
       page_id: m.pageId ?? null,
       updated_at: new Date().toISOString(),
     }, { onConflict: "id" });
+    if (!error) {
+      markMeetingUpsertAcked(m.id, m.workspaceId);
+    }
   } catch { /* ignore offline/schema */ }
 }
 
@@ -140,7 +208,8 @@ function syncMeetingCalendarEvent(m: MeetingRecord): void {
     reminder: true,
     reminderMinutes: 15,
     pageId: m.pageId,
-  }, calKey, m.workspaceId);
+    meetingId: m.id,
+  } as any, calKey, m.workspaceId);
 }
 
 export function createMeeting(
@@ -156,6 +225,7 @@ export function createMeeting(
     updatedAt: nowIso,
   };
   const current = loadMeetings(workspaceId);
+  markMeetingPendingUpsert(meeting.id, workspaceId);
   writeMeetingsLocal([meeting, ...current], workspaceId);
   syncMeetingCalendarEvent(meeting);
   void upsertMeetingToDb(meeting);
@@ -177,6 +247,7 @@ export function updateMeeting(
     return m;
   });
   if (updated) {
+    markMeetingPendingUpsert(id, workspaceId);
     writeMeetingsLocal(next, workspaceId);
     syncMeetingCalendarEvent(updated);
     void upsertMeetingToDb(updated);
@@ -186,24 +257,53 @@ export function updateMeeting(
 
 export function deleteMeeting(id: string, workspaceId?: string | null): void {
   const next = loadMeetings(workspaceId).filter((m) => m.id !== id);
+  markMeetingPendingDelete(id, workspaceId);
   writeMeetingsLocal(next, workspaceId);
   deleteCalendarEvent(`meeting-${id}`, calendarKeyFor(workspaceId));
   void (async () => {
-    const userId = await getCurrentAuthUserId();
+    const userId = await getAuthUserId();
     if (!userId) return;
     try {
-      await (supabase.from("meetings" as any) as any)
+      const { error: rpcErr } = await (supabase.rpc as any)("delete_meeting_atomic", { p_meeting_id: id });
+      if (!rpcErr) {
+        markMeetingDeleteAcked(id, workspaceId);
+        return;
+      }
+      const { error } = await (supabase.from("meetings" as any) as any)
         .delete()
         .eq("id", id)
         .eq("user_id", userId);
-    } catch { /* ignore */ }
+      if (!error) markMeetingDeleteAcked(id, workspaceId);
+    } catch { /* retain pending delete for retry */ }
   })();
 }
 
+/** Reconcile linked `meeting-*` calendar events against the authoritative meeting list. */
+export function reconcileMeetingCalendarEvents(
+  meetings: MeetingRecord[],
+  workspaceId?: string | null
+): void {
+  const calKey = calendarKeyFor(workspaceId);
+  const activeIds = new Set(
+    meetings.filter((m) => m.status !== "cancelled").map((m) => `meeting-${m.id}`)
+  );
+  const calEvents = loadCalendarEvents(calKey);
+  for (const ev of calEvents) {
+    if (ev.id.startsWith("meeting-") && !activeIds.has(ev.id)) {
+      deleteCalendarEvent(ev.id, calKey);
+    }
+  }
+  const existingCalIds = new Set(calEvents.map((e) => e.id));
+  for (const m of meetings) {
+    if (m.status !== "cancelled" && !existingCalIds.has(`meeting-${m.id}`)) {
+      syncMeetingCalendarEvent(m);
+    }
+  }
+}
+
 export async function fetchMeetingsFromDb(workspaceId?: string | null): Promise<MeetingRecord[]> {
-  const local = loadMeetings(workspaceId);
-  const userId = await getCurrentAuthUserId();
-  if (!userId) return local;
+  const userId = await getAuthUserId();
+  if (!userId) return loadMeetings(workspaceId);
   try {
     let query = (supabase.from("meetings" as any) as any)
       .select("*")
@@ -215,7 +315,9 @@ export async function fetchMeetingsFromDb(workspaceId?: string | null): Promise<
       query = query.is("workspace_id", null);
     }
     const { data, error } = await query;
-    if (error || !Array.isArray(data)) return local;
+    const freshLocal = loadMeetings(workspaceId);
+    if (error || !Array.isArray(data)) return freshLocal;
+
     const dbRows: MeetingRecord[] = data.map((row: any) => ({
       id: row.id,
       workspaceId: row.workspace_id ?? null,
@@ -237,15 +339,47 @@ export async function fetchMeetingsFromDb(workspaceId?: string | null): Promise<
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
+
+    const st = loadMeetingSyncState(workspaceId);
+    const pendingDeletes = new Set(st.deletes);
+    const pendingUpserts = new Set(st.upserts);
+    const syncedSet = new Set(st.synced);
+
     const byId = new Map<string, MeetingRecord>();
-    for (const m of local) byId.set(m.id, m);
-    for (const m of dbRows) byId.set(m.id, m);
+    for (const m of dbRows) {
+      if (pendingDeletes.has(m.id)) continue;
+      byId.set(m.id, m);
+      syncedSet.add(m.id);
+    }
+    for (const m of freshLocal) {
+      if (pendingDeletes.has(m.id)) continue;
+      const dbMatch = byId.get(m.id);
+      if (dbMatch) {
+        const localMs = Date.parse(m.updatedAt || "");
+        const dbMs = Date.parse(dbMatch.updatedAt || "");
+        if (pendingUpserts.has(m.id) || (Number.isFinite(localMs) && Number.isFinite(dbMs) && localMs > dbMs)) {
+          byId.set(m.id, m);
+        }
+      } else if (pendingUpserts.has(m.id) || !syncedSet.has(m.id)) {
+        byId.set(m.id, m);
+      } else {
+        syncedSet.delete(m.id);
+      }
+    }
+
+    saveMeetingSyncState(workspaceId, {
+      upserts: st.upserts,
+      deletes: st.deletes,
+      synced: [...syncedSet],
+    });
+
     const merged = Array.from(byId.values()).sort(
       (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
     );
     writeMeetingsLocal(merged, workspaceId);
+    reconcileMeetingCalendarEvents(merged, workspaceId);
     return merged;
   } catch {
-    return local;
+    return loadMeetings(workspaceId);
   }
 }
