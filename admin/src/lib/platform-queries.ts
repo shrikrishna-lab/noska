@@ -1,8 +1,30 @@
 import { supabase, SUPABASE_ENABLED, getAdminToken } from "./supabase";
 import { adminApi } from "./admin-api";
 
-export const SUPABASE_URL = String(import.meta.env.VITE_SUPABASE_URL || "https://yxgtmzksnyarlivgxujf.supabase.co").replace(/\/+$/, "");
+export const PROD_SUPABASE_URL = "https://yxgtmzksnyarlivgxujf.supabase.co";
+export const PROD_API_URL = "https://api.noska.me";
+export const PROD_MCP_URL = "https://mcp.noska.me/mcp";
+
+export const SUPABASE_URL = String(import.meta.env.VITE_SUPABASE_URL || PROD_SUPABASE_URL).replace(/\/+$/, "");
 const SUPABASE_ANON_KEY = String(import.meta.env.VITE_SUPABASE_ANON_KEY || "");
+
+/** Map the prod Supabase URL/function path to the branded public REST API URL; preserve custom/local URLs. */
+export function publicApiUrl(urlOrBase: string = SUPABASE_URL): string {
+  const clean = urlOrBase.replace(/\/+$/, "");
+  if (clean === PROD_API_URL || clean === PROD_SUPABASE_URL || clean === `${PROD_SUPABASE_URL}/functions/v1/api-v1`) {
+    return PROD_API_URL;
+  }
+  return clean.endsWith("/functions/v1/api-v1") ? clean : `${clean}/functions/v1/api-v1`;
+}
+
+/** Map the prod Supabase URL/function path to the branded public MCP URL; preserve custom/local URLs. */
+export function publicMcpUrl(urlOrBase: string = SUPABASE_URL): string {
+  const clean = urlOrBase.replace(/\/+$/, "");
+  if (clean === PROD_MCP_URL || clean === PROD_SUPABASE_URL || clean === `${PROD_SUPABASE_URL}/functions/v1/mcp`) {
+    return PROD_MCP_URL;
+  }
+  return clean.endsWith("/functions/v1/mcp") ? clean : `${clean}/functions/v1/mcp`;
+}
 
 export async function safeAdminSelect(table: string, limit = 50, orderCol = "created_at"): Promise<Record<string, unknown>[]> {
   if (!SUPABASE_ENABLED || !supabase) return [];
@@ -147,8 +169,8 @@ export async function fetchDevtoolsOverview(): Promise<Record<string, any>> {
     ]);
     return {
       endpoints: {
-        mcp: `${SUPABASE_URL}/functions/v1/mcp`,
-        apiV1: `${SUPABASE_URL}/functions/v1/api-v1`,
+        mcp: publicMcpUrl(SUPABASE_URL),
+        apiV1: publicApiUrl(SUPABASE_URL),
         adminApi: `${SUPABASE_URL}/functions/v1/admin-api`,
         webhookReceiver: `${SUPABASE_URL}/functions/v1/webhook-receiver`,
       },

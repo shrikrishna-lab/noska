@@ -1278,6 +1278,12 @@ The console lets you:
 - Run live requests
 - View response schemas
 
+**Base URL**
+
+\`\`\`
+https://api.noska.me
+\`\`\`
+
 **Authentication**
 
 \`\`\`
@@ -1290,17 +1296,17 @@ Generate an API token from **Settings → Developer & API Keys**.
 **Core endpoints**
 
 \`\`\`
-GET    /api/v1/pages              List pages
-GET    /api/v1/pages/:id          Get page
-POST   /api/v1/pages              Create page
-PATCH  /api/v1/pages/:id          Update page
-DELETE /api/v1/pages/:id          Delete page
+GET    /pages                 List pages
+GET    /pages/:id             Get page
+POST   /pages                 Create page
+PATCH  /pages/:id             Update page
+DELETE /pages/:id             Delete page
 
-GET    /api/v1/databases           List databases
-POST   /api/v1/databases           Create database
-POST   /api/v1/databases/:id/rows  Add row
+GET    /databases             List databases
+POST   /databases             Create database
+POST   /databases/:id/rows    Add row
 
-GET    /api/v1/search?q=          Search workspace
+GET    /search?q=             Search workspace
 \`\`\`
 
 **Rate limits**

@@ -24,6 +24,11 @@ import {
   X,
   Zap,
   Plug,
+  Eye,
+  Bot,
+  FileText,
+  Database,
+  CheckSquare,
 } from "lucide-react";
 import { listApiKeys, createApiKey, revokeApiKey, rotateApiKey, deleteApiKey, type ApiKeyRecord } from "../../lib/apiKeys";
 import { getAuthUserId } from "../../lib/supabase";
@@ -44,28 +49,84 @@ const EXPIRY_OPTIONS = [
   { label: "90 days", days: 90 },
 ];
 
-const PRESETS: { id: string; label: string; scopes: string[] }[] = [
+type PresetIcon = "zap" | "eye" | "bot" | "file";
+
+const PRESETS: { id: string; label: string; icon: PresetIcon; scopes: string[] }[] = [
   {
     id: "full",
-    label: "⚡ Full Access",
+    label: "Full Access",
+    icon: "zap",
     scopes: SCOPES.map((s) => s.id),
   },
   {
     id: "read_only",
-    label: "👁️ Read-Only",
+    label: "Read-Only",
+    icon: "eye",
     scopes: SCOPES.filter((s) => s.id.includes(":read")).map((s) => s.id),
   },
   {
     id: "agents",
-    label: "🤖 Agents & Tasks",
+    label: "Agents & Tasks",
+    icon: "bot",
     scopes: ["agents:read", "agents:write", "agents:run", "tasks:read", "tasks:write", "pages:read"],
   },
   {
     id: "pages_db",
-    label: "📄 Pages & DB",
+    label: "Pages & DB",
+    icon: "file",
     scopes: ["pages:read", "pages:write", "databases:read", "databases:write", "search:read"],
   },
 ];
+
+function renderPresetIcon(icon: PresetIcon) {
+  switch (icon) {
+    case "zap": return <Zap size={12} className="shrink-0" />;
+    case "eye": return <Eye size={12} className="shrink-0" />;
+    case "bot": return <Bot size={12} className="shrink-0" />;
+    case "file": return <FileText size={12} className="shrink-0" />;
+  }
+}
+
+const SCOPE_GROUPS: {
+  id: string;
+  label: string;
+  icon: "file" | "db" | "tasks" | "bot";
+  prefixes: string[];
+}[] = [
+  {
+    id: "pages",
+    label: "Pages & Knowledge",
+    icon: "file",
+    prefixes: ["pages:", "templates:", "search:"],
+  },
+  {
+    id: "databases",
+    label: "Databases & Workspaces",
+    icon: "db",
+    prefixes: ["databases:", "workspaces:", "dashboards:"],
+  },
+  {
+    id: "tasks",
+    label: "Tasks & Spaced Learning",
+    icon: "tasks",
+    prefixes: ["tasks:", "reviews:"],
+  },
+  {
+    id: "agents",
+    label: "Agents, Automations & Intelligence",
+    icon: "bot",
+    prefixes: ["agents:", "automations:", "webhooks:", "connections:", "events:", "intelligence:"],
+  },
+];
+
+function renderGroupIcon(icon: "file" | "db" | "tasks" | "bot") {
+  switch (icon) {
+    case "file": return <FileText size={12} className="shrink-0 text-[#8c887f] dark:text-white/50" />;
+    case "db": return <Database size={12} className="shrink-0 text-[#8c887f] dark:text-white/50" />;
+    case "tasks": return <CheckSquare size={12} className="shrink-0 text-[#8c887f] dark:text-white/50" />;
+    case "bot": return <Bot size={12} className="shrink-0 text-[#8c887f] dark:text-white/50" />;
+  }
+}
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "Never";
@@ -449,143 +510,87 @@ export default function ApiKeysManager({ userId, onToast }: { userId?: string | 
                         type="button"
                         onClick={() => applyPreset(p.scopes)}
                         className={cn(
-                          "whitespace-nowrap px-3 py-1 rounded-xl text-xs font-semibold transition cursor-pointer border shrink-0",
+                          "inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1b18]/30 dark:focus-visible:ring-white/30",
                           isMatch
                             ? "bg-[#1c1b18] text-white border-black shadow-xs dark:bg-white dark:text-[#1c1b18]"
-                            : "bg-white dark:bg-white/5 text-[#706c64] dark:text-white/70 hover:bg-[#ede8df] hover:text-[#1c1b18] border-[#e8e4db] dark:border-white/10"
+                            : "bg-white dark:bg-white/5 text-[#6e6a62] dark:text-white/70 hover:bg-[#ede8df] hover:text-[#1c1b18] border-[#e8e4db] dark:border-white/10"
                         )}
                       >
-                        {p.label}
+                        {renderPresetIcon(p.icon)}
+                        <span>{p.label}</span>
                       </button>
                     );
                   })}
 
-                  <button
-                    type="button"
-                    onClick={() => setNewScopes([])}
-                    className="whitespace-nowrap px-2.5 py-1 rounded-xl text-xs font-medium text-[#8c887f] hover:text-rose-600 transition cursor-pointer shrink-0"
-                  >
-                    Clear All
-                  </button>
+                  {newScopes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setNewScopes([])}
+                      className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#8c887f] hover:text-rose-600 hover:bg-rose-500/5 transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30"
+                    >
+                      <X size={11} />
+                      <span>Clear</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Categorized Scope Tags Grid */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#14161f] border border-[#e8e4db] dark:border-white/10 space-y-3 shadow-xs">
-                  {/* Pages & Content */}
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#8c887f] dark:text-white/50 mb-1.5">
-                      Pages & Knowledge
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SCOPES.filter((s) => s.id.startsWith("pages:") || s.id.startsWith("templates:") || s.id.startsWith("search:")).map((s) => {
-                        const active = newScopes.includes(s.id);
-                        return (
+                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#14161f] border border-[#e8e4db] dark:border-white/10 divide-y divide-[#e8e4db]/70 dark:divide-white/10 shadow-xs">
+                  {SCOPE_GROUPS.map((group, idx) => {
+                    const items = SCOPES.filter((s) => group.prefixes.some((prefix) => s.id.startsWith(prefix)));
+                    const selectedCount = items.filter((s) => newScopes.includes(s.id)).length;
+                    const allSelected = items.length > 0 && selectedCount === items.length;
+                    const toggleGroup = () => {
+                      const ids = items.map((s) => s.id);
+                      if (allSelected) {
+                        setNewScopes((prev) => prev.filter((id) => !ids.includes(id)));
+                      } else {
+                        setNewScopes((prev) => Array.from(new Set([...prev, ...ids])));
+                      }
+                    };
+                    return (
+                      <div key={group.id} className={cn(idx > 0 ? "pt-3" : "", idx < SCOPE_GROUPS.length - 1 ? "pb-3" : "")}>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5c5851] dark:text-white/65">
+                            {renderGroupIcon(group.icon)}
+                            <span>{group.label}</span>
+                            <span className="font-mono text-[10px] font-medium text-[#8c887f] dark:text-white/40">
+                              {selectedCount}/{items.length}
+                            </span>
+                          </div>
                           <button
-                            key={s.id}
                             type="button"
-                            onClick={() => toggleScope(s.id)}
-                            title={s.description}
-                            className={cn(
-                              "flex items-center gap-1 px-2.5 py-1 rounded-lg border font-mono text-[10.5px] transition cursor-pointer select-none",
-                              active
-                                ? "bg-blue-600 dark:bg-sky-500 text-white font-bold border-transparent shadow-xs"
-                                : "bg-[#f8f6f0] dark:bg-white/5 text-[#555] dark:text-white/70 hover:bg-[#ede8df] hover:text-[#1c1b18] border-[#e8e4db] dark:border-white/10"
-                            )}
+                            onClick={toggleGroup}
+                            className="text-[11px] font-medium text-[#8c887f] hover:text-[#1c1b18] dark:text-white/45 dark:hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:underline"
                           >
-                            {active && <Check size={11} className="stroke-[3]" />}
-                            <span>{s.id}</span>
+                            {allSelected ? "Deselect all" : "Select all"}
                           </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Databases & Workspaces */}
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#8c887f] dark:text-white/50 mb-1.5">
-                      Databases & Workspaces
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SCOPES.filter((s) => s.id.startsWith("databases:") || s.id.startsWith("workspaces:") || s.id.startsWith("dashboards:")).map((s) => {
-                        const active = newScopes.includes(s.id);
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => toggleScope(s.id)}
-                            title={s.description}
-                            className={cn(
-                              "flex items-center gap-1 px-2.5 py-1 rounded-lg border font-mono text-[10.5px] transition cursor-pointer select-none",
-                              active
-                                ? "bg-emerald-600 dark:bg-emerald-500 text-white font-bold border-transparent shadow-xs"
-                                : "bg-[#f8f6f0] dark:bg-white/5 text-[#555] dark:text-white/70 hover:bg-[#ede8df] hover:text-[#1c1b18] border-[#e8e4db] dark:border-white/10"
-                            )}
-                          >
-                            {active && <Check size={11} className="stroke-[3]" />}
-                            <span>{s.id}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Tasks & Spaced Learning */}
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#8c887f] dark:text-white/50 mb-1.5">
-                      Tasks & Spaced Learning
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SCOPES.filter((s) => s.id.startsWith("tasks:") || s.id.startsWith("reviews:")).map((s) => {
-                        const active = newScopes.includes(s.id);
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => toggleScope(s.id)}
-                            title={s.description}
-                            className={cn(
-                              "flex items-center gap-1 px-2.5 py-1 rounded-lg border font-mono text-[10.5px] transition cursor-pointer select-none",
-                              active
-                                ? "bg-purple-600 dark:bg-purple-500 text-white font-bold border-transparent shadow-xs"
-                                : "bg-[#f8f6f0] dark:bg-white/5 text-[#555] dark:text-white/70 hover:bg-[#ede8df] hover:text-[#1c1b18] border-[#e8e4db] dark:border-white/10"
-                            )}
-                          >
-                            {active && <Check size={11} className="stroke-[3]" />}
-                            <span>{s.id}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Agents & Automations */}
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#8c887f] dark:text-white/50 mb-1.5">
-                      Agents, Automations & Webhooks
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SCOPES.filter((s) => s.id.startsWith("agents:") || s.id.startsWith("automations:") || s.id.startsWith("webhooks:") || s.id.startsWith("connections:") || s.id.startsWith("events:")).map((s) => {
-                        const active = newScopes.includes(s.id);
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => toggleScope(s.id)}
-                            title={s.description}
-                            className={cn(
-                              "flex items-center gap-1 px-2.5 py-1 rounded-lg border font-mono text-[10.5px] transition cursor-pointer select-none",
-                              active
-                                ? "bg-amber-600 dark:bg-amber-500 text-white font-bold border-transparent shadow-xs"
-                                : "bg-[#f8f6f0] dark:bg-white/5 text-[#555] dark:text-white/70 hover:bg-[#ede8df] hover:text-[#1c1b18] border-[#e8e4db] dark:border-white/10"
-                            )}
-                          >
-                            {active && <Check size={11} className="stroke-[3]" />}
-                            <span>{s.id}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {items.map((s) => {
+                            const active = newScopes.includes(s.id);
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                onClick={() => toggleScope(s.id)}
+                                title={s.description}
+                                className={cn(
+                                  "flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[11px] transition cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1b18]/30 dark:focus-visible:ring-white/30",
+                                  active
+                                    ? "bg-[#1c1b18] dark:bg-white text-white dark:text-[#1c1b18] font-semibold border-transparent shadow-xs"
+                                    : "bg-[#f8f6f0] dark:bg-white/5 text-[#5c5851] dark:text-white/70 hover:bg-[#ede8df] hover:text-[#1c1b18] border-[#e8e4db] dark:border-white/10"
+                                )}
+                              >
+                                {active && <Check size={11} className="stroke-[2.75]" />}
+                                <span>{s.id}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -601,16 +606,19 @@ export default function ApiKeysManager({ userId, onToast }: { userId?: string | 
 
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={newReadOnly}
+                    aria-label="Read-Only Mode"
                     onClick={() => setNewReadOnly(!newReadOnly)}
                     className={cn(
-                      "w-10 h-5.5 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0",
+                      "w-9 h-5 rounded-full transition-colors relative cursor-pointer p-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c1b18]/30 dark:focus-visible:ring-white/30",
                       newReadOnly ? "bg-[#1c1b18] dark:bg-sky-400" : "bg-[#ede8df] dark:bg-white/15"
                     )}
                   >
                     <motion.div
-                      animate={{ x: newReadOnly ? 18 : 0 }}
+                      animate={{ x: newReadOnly ? 16 : 0 }}
                       transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                      className="w-4.5 h-4.5 rounded-full bg-white shadow-xs"
+                      className="w-4 h-4 rounded-full bg-white shadow-xs"
                     />
                   </button>
                 </div>

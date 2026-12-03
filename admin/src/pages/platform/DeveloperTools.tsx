@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Terminal, Wrench, BookOpen, Send, Webhook, Activity, Play } from "lucide-react";
 import toast from "react-hot-toast";
-import { fetchDevtoolsOverview, runLiveRequest, SUPABASE_URL } from "@/lib/platform-queries";
+import { fetchDevtoolsOverview, publicApiUrl, publicMcpUrl, runLiveRequest, SUPABASE_URL } from "@/lib/platform-queries";
 import { adminApi } from "@/lib/admin-api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -88,21 +88,61 @@ export default function DeveloperTools() {
 
   const runDiagnostics = async () => {
     setDiagRunning(true);
+    const isLocal = SUPABASE_URL.includes("127.0.0.1") || SUPABASE_URL.includes("localhost");
+    const edgeTargets = isLocal
+      ? []
+      : [
+          { name: "MCP Discovery (Public Edge)", url: "https://mcp.noska.me/.well-known/oauth-protected-resource" },
+          { name: "Public API v1 (Public Edge)", url: "https://api.noska.me/health" },
+        ];
+    const edgePromise = Promise.all(
+      edgeTargets.map(async (t) => {
+        const t0 = performance.now();
+        try {
+          const resp = await fetch(t.url, { method: "GET" });
+          return {
+            name: t.name,
+            url: t.url,
+            status: resp.status,
+            ok: resp.status >= 200 && resp.status < 400,
+            latencyMs: Math.round(performance.now() - t0),
+          };
+        } catch {
+          return { name: t.name, url: t.url, status: 0, ok: false, latencyMs: Math.round(performance.now() - t0) };
+        }
+      })
+    );
+
     try {
-      const res = await adminApi.platform.devtoolsDiagnostics();
-      setDiagResults(res.checks);
+      const [res, edgeChecks] = await Promise.all([
+        adminApi.platform.devtoolsDiagnostics(),
+        edgePromise,
+      ]);
+      setDiagResults([...edgeChecks, ...res.checks]);
     } catch {
       const targets = [
-        { name: "MCP Discovery", path: "/functions/v1/mcp/.well-known/oauth-protected-resource" },
-        { name: "Public API v1", path: "/functions/v1/api-v1" },
+        { name: "MCP Discovery (Upstream Supabase)", path: "/functions/v1/mcp/.well-known/oauth-protected-resource" },
+        { name: "Public API v1 (Upstream Supabase)", path: "/functions/v1/api-v1" },
       ];
-      const checks = await Promise.all(
+      const upstreamPromise = Promise.all(
         targets.map(async (t) => {
-          const r = await runLiveRequest(t.path, "GET", {});
-          return { name: t.name, url: `${SUPABASE_URL}${t.path}`, status: r.status, ok: r.status < 500, latencyMs: r.latencyMs };
+          const probedUrl = `${SUPABASE_URL}${t.path}`;
+          try {
+            const r = await runLiveRequest(t.path, "GET", {});
+            return {
+              name: t.name,
+              url: probedUrl,
+              status: r.status,
+              ok: r.status >= 200 && r.status < 400,
+              latencyMs: r.latencyMs,
+            };
+          } catch {
+            return { name: t.name, url: probedUrl, status: 0, ok: false, latencyMs: 0 };
+          }
         })
       );
-      setDiagResults(checks);
+      const [edgeChecks, upstreamChecks] = await Promise.all([edgePromise, upstreamPromise]);
+      setDiagResults([...edgeChecks, ...upstreamChecks]);
     } finally {
       setDiagRunning(false);
     }
@@ -213,8 +253,8 @@ export default function DeveloperTools() {
           <CardHeader><CardTitle className="text-sm">Platform Edge Endpoints & Auth</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-xs">
             {[
-              { name: "MCP Streamable HTTP", url: endpoints.mcp || `${SUPABASE_URL}/functions/v1/mcp`, auth: "Bearer nsk_... or Bearer noska_at_..." },
-              { name: "Public REST API v1", url: endpoints.apiV1 || `${SUPABASE_URL}/functions/v1/api-v1`, auth: "Bearer nsk_..." },
+              { name: "MCP Streamable HTTP", url: publicMcpUrl(endpoints.mcp || SUPABASE_URL), auth: "Bearer nsk_... or Bearer noska_at_..." },
+              { name: "Public REST API v1", url: publicApiUrl(endpoints.apiV1 || SUPABASE_URL), auth: "Bearer nsk_..." },
               { name: "Admin Control Plane API", url: endpoints.adminApi || `${SUPABASE_URL}/functions/v1/admin-api`, auth: "Admin session JWT" },
               { name: "Webhook Receiver", url: endpoints.webhookReceiver || `${SUPABASE_URL}/functions/v1/webhook-receiver`, auth: "HMAC signature" },
             ].map((ep) => (
