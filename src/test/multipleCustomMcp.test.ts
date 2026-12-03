@@ -70,7 +70,7 @@ describe("Multiple Custom MCP Connectors", () => {
     expect(gw).toContain('!parsed.pathname.toLowerCase().endsWith(".svg")');
     expect(gw).toContain('revokeQ.eq("server_url_override", extras.serverUrlOverride)');
     expect(gw).toContain('tool.connector_slug === "custom-mcp" ? `${tool.connection_id}:${name}` : name');
-    expect(gw).toContain('if (connectionId) {\r\n    connQ = connQ.eq("id", connectionId);');
+    expect(gw).toMatch(/if \(connectionId\) \{\s*connQ = connQ\.eq\("id", connectionId\);/);
   });
 
   it("keeps single custom-mcp tool names unprefixed for backward compatibility", async () => {
