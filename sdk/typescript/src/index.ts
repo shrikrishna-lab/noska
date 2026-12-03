@@ -17,8 +17,8 @@ export const DEFAULT_BASE_URL = "https://api.noska.me";
 
 export interface NoskaOptions {
   apiKey: string;
-  /** Full API base (defaults to `DEFAULT_BASE_URL` `"https://api.noska.me"` when omitted; explicit empty strings are rejected). */
-  baseUrl?: string;
+  /** Full API base (e.g. `DEFAULT_BASE_URL` `"https://api.noska.me"` or self-hosted URL). Required to prevent accidental credential transmission to production. */
+  baseUrl: string;
   /** API version header sent as `Noska-Version` (default: "2026-11-27"). */
   noskaVersion?: string;
   fetchImpl?: typeof fetch;
@@ -81,16 +81,10 @@ export class Noska {
 
   constructor(opts: NoskaOptions) {
     if (!opts.apiKey) throw new Error("Noska: apiKey is required");
-    let resolvedBaseUrl: string;
-    if (opts.baseUrl === undefined) {
-      resolvedBaseUrl = DEFAULT_BASE_URL;
-    } else {
-      const trimmed = typeof opts.baseUrl === "string" ? opts.baseUrl.trim() : "";
-      if (!trimmed) throw new Error("Noska: baseUrl must not be empty");
-      resolvedBaseUrl = trimmed;
-    }
+    const rawBaseUrl = typeof opts.baseUrl === "string" ? opts.baseUrl.trim() : "";
+    if (!rawBaseUrl) throw new Error("Noska: baseUrl is required");
     this.apiKey = opts.apiKey;
-    this.baseUrl = resolvedBaseUrl.replace(/\/+$/, "");
+    this.baseUrl = rawBaseUrl.replace(/\/+$/, "");
     this.noskaVersion = opts.noskaVersion ?? "2026-11-27";
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.maxRetries = opts.maxRetries ?? 3;

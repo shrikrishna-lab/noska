@@ -88,36 +88,60 @@ export default function DeveloperTools() {
 
   const runDiagnostics = async () => {
     setDiagRunning(true);
+    const isLocal = SUPABASE_URL.includes("127.0.0.1") || SUPABASE_URL.includes("localhost");
+    const edgeTargets = isLocal
+      ? []
+      : [
+          { name: "MCP Discovery (Public Edge)", url: "https://mcp.noska.me/.well-known/oauth-protected-resource" },
+          { name: "Public API v1 (Public Edge)", url: "https://api.noska.me/health" },
+        ];
+    const edgePromise = Promise.all(
+      edgeTargets.map(async (t) => {
+        const t0 = performance.now();
+        try {
+          const resp = await fetch(t.url, { method: "GET" });
+          return {
+            name: t.name,
+            url: t.url,
+            status: resp.status,
+            ok: resp.status >= 200 && resp.status < 400,
+            latencyMs: Math.round(performance.now() - t0),
+          };
+        } catch {
+          return { name: t.name, url: t.url, status: 0, ok: false, latencyMs: Math.round(performance.now() - t0) };
+        }
+      })
+    );
+
     try {
-      const res = await adminApi.platform.devtoolsDiagnostics();
-      setDiagResults(res.checks);
+      const [res, edgeChecks] = await Promise.all([
+        adminApi.platform.devtoolsDiagnostics(),
+        edgePromise,
+      ]);
+      setDiagResults([...edgeChecks, ...res.checks]);
     } catch {
       const targets = [
         { name: "MCP Discovery (Upstream Supabase)", path: "/functions/v1/mcp/.well-known/oauth-protected-resource" },
         { name: "Public API v1 (Upstream Supabase)", path: "/functions/v1/api-v1" },
       ];
-      const upstreamChecks = await Promise.all(
+      const upstreamPromise = Promise.all(
         targets.map(async (t) => {
-          const r = await runLiveRequest(t.path, "GET", {});
           const probedUrl = `${SUPABASE_URL}${t.path}`;
-          return { name: t.name, url: probedUrl, status: r.status, ok: r.status < 500, latencyMs: r.latencyMs };
-        })
-      );
-      const edgeTargets = [
-        { name: "MCP Discovery (Public Edge)", url: "https://mcp.noska.me/.well-known/oauth-protected-resource" },
-        { name: "Public API v1 (Public Edge)", url: "https://api.noska.me/health" },
-      ];
-      const edgeChecks = await Promise.all(
-        edgeTargets.map(async (t) => {
-          const t0 = performance.now();
           try {
-            const resp = await fetch(t.url, { method: "GET" });
-            return { name: t.name, url: t.url, status: resp.status, ok: resp.status < 500, latencyMs: Math.round(performance.now() - t0) };
+            const r = await runLiveRequest(t.path, "GET", {});
+            return {
+              name: t.name,
+              url: probedUrl,
+              status: r.status,
+              ok: r.status >= 200 && r.status < 400,
+              latencyMs: r.latencyMs,
+            };
           } catch {
-            return { name: t.name, url: t.url, status: 0, ok: false, latencyMs: Math.round(performance.now() - t0) };
+            return { name: t.name, url: probedUrl, status: 0, ok: false, latencyMs: 0 };
           }
         })
       );
+      const [edgeChecks, upstreamChecks] = await Promise.all([edgePromise, upstreamPromise]);
       setDiagResults([...edgeChecks, ...upstreamChecks]);
     } finally {
       setDiagRunning(false);

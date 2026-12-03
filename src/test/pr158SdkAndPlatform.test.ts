@@ -3,19 +3,20 @@ import { DEFAULT_BASE_URL, Noska } from "../../sdk/typescript/src/index";
 import { PROD_API_URL, PROD_MCP_URL, publicApiUrl, publicMcpUrl } from "../../admin/src/lib/platform-queries";
 
 describe("PR #158 SDK & Platform URL guards", () => {
-  it("rejects explicitly blank baseUrl before making any network request", () => {
+  it("rejects omitted or blank baseUrl before making any network request", () => {
     const fetchSpy = vi.fn();
-    expect(() => new Noska({ apiKey: "nsk_test", baseUrl: "", fetchImpl: fetchSpy as any })).toThrow("baseUrl must not be empty");
-    expect(() => new Noska({ apiKey: "nsk_test", baseUrl: "   ", fetchImpl: fetchSpy as any })).toThrow("baseUrl must not be empty");
+    expect(() => new Noska({ apiKey: "nsk_test", baseUrl: "", fetchImpl: fetchSpy as any })).toThrow("baseUrl is required");
+    expect(() => new Noska({ apiKey: "nsk_test", baseUrl: "   ", fetchImpl: fetchSpy as any })).toThrow("baseUrl is required");
+    expect(() => new Noska({ apiKey: "nsk_test", fetchImpl: fetchSpy as any } as any)).toThrow("baseUrl is required");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("defaults to DEFAULT_BASE_URL when baseUrl is omitted and preserves explicit self-hosted URLs", async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(
+  it("uses explicit DEFAULT_BASE_URL or self-hosted URL when provided", async () => {
+    const fetchSpy = vi.fn().mockImplementation(async () =>
       new Response(JSON.stringify({ data: [] }), { status: 200, headers: { "Content-Type": "application/json" } }),
     );
-    const defaultClient = new Noska({ apiKey: "nsk_test", fetchImpl: fetchSpy as any });
-    await defaultClient.pages.list();
+    const prodClient = new Noska({ apiKey: "nsk_test", baseUrl: DEFAULT_BASE_URL, fetchImpl: fetchSpy as any });
+    await prodClient.pages.list();
     expect(fetchSpy).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${DEFAULT_BASE_URL.replace(/\./g, "\\.")}/pages`)), expect.any(Object));
 
     const selfHosted = new Noska({ apiKey: "nsk_test", baseUrl: "https://selfhosted.example.com/", fetchImpl: fetchSpy as any });
