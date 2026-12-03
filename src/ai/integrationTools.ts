@@ -25,6 +25,9 @@ export interface IntegrationToolDefinition {
   params: Record<string, { type: string; desc: string; required?: boolean }>;
   connectorSlug: string;
   connectorName: string;
+  /** Optional connection ID for multi-instance connectors (e.g. multiple custom-mcp servers). */
+  connectionId?: string;
+  connectionLabel?: string;
   /** The tool's own name on the MCP server (used for tools/call). */
   originalName: string;
   /** MCP readOnlyHint → 'read' permission category; otherwise 'external'. */
@@ -68,8 +71,15 @@ function sanitizePart(value: string): string {
 
 /** `<connector>__<tool>` — must satisfy /^\w+$/ (the tool-call parser's
  * regex only matches word characters). */
-export function canonicalToolName(connectorSlug: string, mcpToolName: string): string {
-  return `${sanitizePart(connectorSlug)}__${sanitizePart(mcpToolName)}`;
+export function canonicalToolName(
+  connectorSlug: string,
+  mcpToolName: string,
+  namespaceSuffix?: string,
+): string {
+  const prefix = namespaceSuffix
+    ? `${sanitizePart(connectorSlug)}_${sanitizePart(namespaceSuffix)}`
+    : sanitizePart(connectorSlug);
+  return `${prefix}__${sanitizePart(mcpToolName)}`;
 }
 
 export function integrationCategoryForTool(name: string): "read" | "external" | null {
@@ -96,17 +106,27 @@ function flattenSchemaParams(schema: unknown): IntegrationToolDefinition["params
   return params;
 }
 
-function toDefinition(tool: GatewayTool): IntegrationToolDefinition | null {
+function toDefinition(
+  tool: GatewayTool,
+  multiInstanceNamespace?: string,
+): IntegrationToolDefinition | null {
   const originalName = String(tool.name ?? "").trim();
   const slug = String(tool.connector_slug ?? "").trim();
   if (!originalName || !slug) return null;
   const annotations = (tool.annotations ?? {}) as { readOnlyHint?: unknown };
+  const connId = typeof tool.connection_id === "string" && tool.connection_id ? tool.connection_id : undefined;
+  const connLabel = typeof tool.connection_label === "string" && tool.connection_label.trim()
+    ? tool.connection_label.trim()
+    : undefined;
+  const viaLabel = connLabel ? `${String(tool.connector_name ?? slug)}: ${connLabel}` : String(tool.connector_name ?? slug);
   return {
-    name: canonicalToolName(slug, originalName),
-    description: `${String(tool.description ?? "").trim().slice(0, 300) || "External platform tool"} [via ${String(tool.connector_name ?? slug)}]`,
+    name: canonicalToolName(slug, originalName, multiInstanceNamespace),
+    description: `${String(tool.description ?? "").trim().slice(0, 300) || "External platform tool"} [via ${viaLabel}]`,
     params: flattenSchemaParams(tool.input_schema),
     connectorSlug: slug,
     connectorName: String(tool.connector_name ?? slug),
+    connectionId: connId,
+    connectionLabel: connLabel,
     originalName,
     readOnly: annotations.readOnlyHint === true,
   };
@@ -125,16 +145,42 @@ export async function refreshIntegrationTools(force = false): Promise<void> {
   inFlight = (async () => {
     try {
       const { tools: merged, unavailable: dead } = await connectorGateway.listTools();
-      const next = new Map<string, IntegrationToolDefinition>();
-      const perConnector = new Map<string, number>();
+      // Count distinct connections per slug so single-connection slugs keep
+      // their exact existing tool names (`custom_mcp__<tool>`), while
+      // multi-connection slugs (2+ custom-mcp servers) get per-connection namespaces.
+      const connIdsBySlug = new Map<string, Set<string>>();
       for (const tool of merged) {
         const slug = String(tool.connector_slug ?? "");
-        const seen = perConnector.get(slug) ?? 0;
+        const cid = typeof tool.connection_id === "string" && tool.connection_id ? tool.connection_id : slug;
+        if (!connIdsBySlug.has(slug)) connIdsBySlug.set(slug, new Set());
+        connIdsBySlug.get(slug)!.add(cid);
+      }
+
+      const next = new Map<string, IntegrationToolDefinition>();
+      const perConnectionCap = new Map<string, number>();
+      for (const tool of merged) {
+        const slug = String(tool.connector_slug ?? "");
+        const cid = typeof tool.connection_id === "string" && tool.connection_id ? tool.connection_id : "";
+        const capKey = cid ? `${slug}:${cid}` : slug;
+        const seen = perConnectionCap.get(capKey) ?? 0;
         if (seen >= TOOLS_PER_CONNECTOR_CAP) continue;
-        const def = toDefinition(tool);
+
+        const isMulti = (connIdsBySlug.get(slug)?.size ?? 0) > 1;
+        let ns: string | undefined;
+        if (isMulti) {
+          const baseLabel = typeof tool.connection_label === "string" && tool.connection_label.trim()
+            ? tool.connection_label.trim()
+            : cid.slice(0, 8) || "server";
+          ns = baseLabel;
+        }
+        let def = toDefinition(tool, ns);
+        if (!def) continue;
+        if (next.has(def.name) && isMulti && cid) {
+          def = toDefinition(tool, `${ns ?? "server"}_${cid.slice(0, 6)}`);
+        }
         if (!def || next.has(def.name)) continue;
         next.set(def.name, def);
-        perConnector.set(slug, seen + 1);
+        perConnectionCap.set(capKey, seen + 1);
       }
       registry = next;
       connectedConnectorSlugs = [...new Set(merged.map((t) => String(t.connector_slug ?? "")).filter(Boolean))];
@@ -241,7 +287,12 @@ export function subscribeIntegrationTools(fn: () => void): () => void {
 export async function executeIntegrationTool(name: string, params: Record<string, unknown>): Promise<string> {
   const def = registry.get(String(name));
   if (!def) throw new Error(`Unknown integration tool: "${name}"`);
-  const response = await connectorGateway.callTool(def.connectorSlug, def.originalName, params ?? {});
+  const response = await connectorGateway.callTool(
+    def.connectorSlug,
+    def.originalName,
+    params ?? {},
+    def.connectionId,
+  );
   const result = response?.result ?? {};
   const text = (result.content ?? [])
     .filter((c) => c.type === "text" && typeof c.text === "string")

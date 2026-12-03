@@ -277,6 +277,7 @@ Deno.serve(async (req: Request) => {
         token,
         label: typeof body.label === "string" ? body.label : undefined,
         serverUrl,
+        iconUrl: typeof body.icon_url === "string" ? body.icon_url : undefined,
       }));
     }
 
@@ -317,7 +318,10 @@ Deno.serve(async (req: Request) => {
       if (!connectorRef) throw errors.validation("connector (id or slug) is required.");
       if (!tool) throw errors.validation("tool is required.");
       const args = (body.arguments ?? body.args ?? {}) as Record<string, unknown>;
-      return json(await callTool(userId, connectorRef, tool, args));
+      const connectionId = typeof body.connection_id === "string" && body.connection_id.trim()
+        ? body.connection_id.trim()
+        : undefined;
+      return json(await callTool(userId, connectorRef, tool, args, connectionId));
     }
 
     if ((action === "resolve-url" || action === "resources/resolve-url") && req.method === "POST") {

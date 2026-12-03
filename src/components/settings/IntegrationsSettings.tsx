@@ -106,6 +106,60 @@ function EcosystemLogo({ id, name, size = "md" }: { id: string; name?: string; s
   );
 }
 
+function isSafeSvgIconUrl(raw?: string | null): boolean {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && parsed.pathname.toLowerCase().endsWith(".svg");
+  } catch {
+    return false;
+  }
+}
+
+function formatTruncatedServerUrl(raw?: string | null): string {
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    const full = `${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`;
+    return full.length > 42 ? `${full.slice(0, 39)}...` : full;
+  } catch {
+    return raw.length > 42 ? `${raw.slice(0, 39)}...` : raw;
+  }
+}
+
+function CustomServerIcon({
+  iconUrl,
+  name,
+  size = "sm",
+}: {
+  iconUrl?: string | null;
+  name: string;
+  size?: "sm" | "md";
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [iconUrl]);
+  const safe = isSafeSvgIconUrl(iconUrl);
+  if (safe && !failed && iconUrl) {
+    const dim = size === "md" ? "h-9 w-9 rounded-xl" : "h-6 w-6 rounded-lg";
+    const imgDim = size === "md" ? "h-5 w-5" : "h-3.5 w-3.5";
+    return (
+      <div className={`${dim} border border-[var(--border)] bg-[var(--surface-1)] flex items-center justify-center shrink-0 overflow-hidden`}>
+        <img
+          src={iconUrl}
+          alt={name}
+          className={`${imgDim} object-contain`}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      </div>
+    );
+  }
+  return <EcosystemLogo id="custom-mcp" name={name} size={size} />;
+}
+
 export default function IntegrationsSettings({ onToast }: { onToast?: (m: string) => void }) {
   const [connectors, setConnectors] = useState<EcosystemConnectorDefinition[]>([]);
   const [connections, setConnections] = useState<EcosystemConnection[]>([]);
@@ -187,8 +241,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
   const [customMcpUrl, setCustomMcpUrl] = useState("");
   const [customMcpToken, setCustomMcpToken] = useState("");
   const [customMcpLabel, setCustomMcpLabel] = useState("");
+  const [customMcpIconUrl, setCustomMcpIconUrl] = useState("");
   const [customMcpBusy, setCustomMcpBusy] = useState(false);
   const [customMcpError, setCustomMcpError] = useState<string | null>(null);
+  const [iconUrlInput, setIconUrlInput] = useState("");
 
   // Reload connections and connectors
   const reloadData = useCallback(async () => {
@@ -283,6 +339,18 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
       setTokenError("Please enter a valid token or key.");
       return;
     }
+    const existingCustomCount = isCustomMcp
+      ? connections.filter((co) => co.providerId === "custom-mcp" && co.status === "connected").length
+      : 0;
+    if (isCustomMcp && existingCustomCount >= 1 && !tokenLabelInput.trim()) {
+      setTokenError("Please enter a label to distinguish this server from existing ones.");
+      return;
+    }
+    const trimmedIcon = iconUrlInput.trim();
+    if (isCustomMcp && trimmedIcon && !isSafeSvgIconUrl(trimmedIcon)) {
+      setTokenError("Icon URL must be a valid https:// URL ending in .svg.");
+      return;
+    }
     setIsConnectingToken(true);
     setTokenError(null);
     try {
@@ -290,17 +358,34 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
         token: tokenInput.trim(),
         label: tokenLabelInput.trim() || undefined,
         serverUrl: serverUrlInput.trim() || undefined,
+        iconUrl: isCustomMcp && trimmedIcon ? trimmedIcon : undefined,
       });
-      onToast?.(`Connected to ${tokenModalConnector.name}!`);
+      onToast?.(`Connected to ${tokenLabelInput.trim() || tokenModalConnector.name}!`);
       setTokenModalConnector(null);
       setTokenInput("");
       setTokenLabelInput("");
       setServerUrlInput("");
+      setIconUrlInput("");
       await reloadData();
     } catch (err: any) {
       setTokenError(err?.message || "Failed to authenticate with token.");
     } finally {
       setIsConnectingToken(false);
+    }
+  };
+
+  // Disconnect single connection (used for multi-instance Custom MCP servers)
+  const handleDisconnectConnection = async (connectionId: string, name: string) => {
+    if (!window.confirm(`Disconnect ${name}? This will revoke access and remove its tools for AI agents.`)) {
+      return;
+    }
+    try {
+      await ecosystemManager.disconnectConnection(connectionId);
+      await refreshIntegrationTools(true);
+      onToast?.(`Disconnected ${name}`);
+      await reloadData();
+    } catch (err: any) {
+      onToast?.(`Failed to disconnect: ${err?.message || err}`);
     }
   };
 
@@ -523,12 +608,22 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
       {/* ── Pinned Connector Section (Custom MCP Server at Top) ─── */}
       {pinnedConnectors.map((pinned) => {
-        const pinnedConn = connections.find((co) => co.providerId === pinned.id && co.status === "connected");
+        const pinnedConns = connections.filter((co) => co.providerId === pinned.id && co.status === "connected");
+        const requiresLabel = pinnedConns.length >= 1;
         const handlePinnedConnect = async (e: React.FormEvent) => {
           e.preventDefault();
           const urlVal = customMcpUrl.trim();
           if (!/^https:\/\//i.test(urlVal)) {
             setCustomMcpError("Enter a valid https:// MCP server URL.");
+            return;
+          }
+          if (requiresLabel && !customMcpLabel.trim()) {
+            setCustomMcpError("Enter a label so you can tell this server apart from existing ones.");
+            return;
+          }
+          const iconVal = customMcpIconUrl.trim();
+          if (iconVal && !isSafeSvgIconUrl(iconVal)) {
+            setCustomMcpError("Icon URL must be a valid https:// URL ending in .svg (or leave blank).");
             return;
           }
           setCustomMcpBusy(true);
@@ -538,11 +633,13 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
               token: customMcpToken.trim(),
               label: customMcpLabel.trim() || undefined,
               serverUrl: urlVal,
+              iconUrl: iconVal || undefined,
             });
             onToast?.(`Connected to ${customMcpLabel.trim() || pinned.name}!`);
             setCustomMcpUrl("");
             setCustomMcpToken("");
             setCustomMcpLabel("");
+            setCustomMcpIconUrl("");
             await reloadData();
           } catch (err: any) {
             setCustomMcpError(err?.message || "Could not connect to MCP server.");
@@ -566,16 +663,33 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                     <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                       Pinned
                     </span>
+                    {pinnedConns.length > 0 && (
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
+                        {pinnedConns.length} connected
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     Connect any remote MCP server by HTTPS URL and optional bearer token. Its tools become available to Noska AI automatically.
                   </p>
                 </div>
               </div>
+              {pinnedConns.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTokenModalConnector(pinned);
+                    setTokenError(null);
+                  }}
+                  className="shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
+                >
+                  + Add another server
+                </button>
+              )}
             </div>
 
             <form onSubmit={handlePinnedConnect} className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 items-end">
-              <div className="sm:col-span-5">
+              <div className="sm:col-span-4">
                 <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Server URL</label>
                 <input
                   type="url"
@@ -586,7 +700,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)] transition"
                 />
               </div>
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-2">
                 <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Bearer token (optional)</label>
                 <input
                   type="password"
@@ -597,14 +711,30 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Label (optional)</label>
+                <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
+                  Label {requiresLabel ? <span className="text-rose-500">*</span> : "(optional)"}
+                </label>
                 <input
                   type="text"
+                  required={requiresLabel}
                   value={customMcpLabel}
                   onChange={(e) => setCustomMcpLabel(e.target.value)}
-                  placeholder="e.g. Internal"
+                  placeholder="e.g. Wispr / Internal"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)] transition"
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">Icon SVG URL (optional)</label>
+                <div className="flex items-center gap-1.5">
+                  <CustomServerIcon iconUrl={customMcpIconUrl} name={customMcpLabel || pinned.name} size="sm" />
+                  <input
+                    type="url"
+                    value={customMcpIconUrl}
+                    onChange={(e) => setCustomMcpIconUrl(e.target.value)}
+                    placeholder="https://.../icon.svg"
+                    className="w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-hover)] transition"
+                  />
+                </div>
               </div>
               <div className="sm:col-span-2">
                 <button
@@ -613,7 +743,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                   className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-[var(--text)] px-3.5 py-2 text-xs font-medium text-white shadow-xs hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
                 >
                   {customMcpBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
-                  <span>{customMcpBusy ? "Connecting..." : "Connect"}</span>
+                  <span>{customMcpBusy ? "Connecting..." : requiresLabel ? "Add server" : "Connect"}</span>
                 </button>
               </div>
             </form>
@@ -624,29 +754,39 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
               </p>
             )}
 
-            {pinnedConn && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs text-[var(--text)]">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span className="font-semibold">{pinnedConn.displayName || pinnedConn.accountUsername || "Connected MCP Server"}</span>
-                  <span className="text-[var(--text-secondary)]">· {Object.values(pinnedConn.services).filter((s) => s.enabled).length} tools enabled</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedConnectorForManage(pinned)}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition cursor-pointer"
-                  >
-                    Manage
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDisconnect(pinned.id, pinned.name)}
-                    className="rounded-lg border border-red-200 bg-[var(--surface-1)] px-2.5 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
-                  >
-                    Disconnect
-                  </button>
-                </div>
+            {pinnedConns.length > 0 && (
+              <div className="space-y-2">
+                {pinnedConns.map((connItem) => {
+                  const serverLabel = connItem.displayName || connItem.accountUsername || "Connected MCP Server";
+                  const truncatedUrl = formatTruncatedServerUrl(connItem.serverUrl);
+                  return (
+                    <div
+                      key={connItem.id}
+                      data-testid={`custom-mcp-connection-${connItem.id}`}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 text-xs text-[var(--text)]">
+                        <CustomServerIcon iconUrl={connItem.iconUrl} name={serverLabel} size="sm" />
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="font-semibold truncate">{serverLabel}</span>
+                        {truncatedUrl && (
+                          <span className="text-[11px] text-[var(--text-secondary)] truncate font-mono">
+                            {truncatedUrl}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleDisconnectConnection(connItem.id, serverLabel)}
+                          className="rounded-lg border border-red-200 bg-[var(--surface-1)] px-2.5 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
+                        >
+                          Disconnect
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -1410,12 +1550,22 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
                 <div>
                   <label className="block text-xs font-medium text-[var(--text)] mb-1">
-                    Account Label <span className="text-[var(--text-muted)] font-normal">(Optional)</span>
+                    Account Label{" "}
+                    {tokenModalConnector.id === "custom-mcp" &&
+                    connections.some((co) => co.providerId === "custom-mcp" && co.status === "connected") ? (
+                      <span className="text-rose-500">*</span>
+                    ) : (
+                      <span className="text-[var(--text-muted)] font-normal">(Optional)</span>
+                    )}
                   </label>
                   <div className="relative flex items-center">
                     <Tag className="absolute left-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
                     <input
                       type="text"
+                      required={
+                        tokenModalConnector.id === "custom-mcp" &&
+                        connections.some((co) => co.providerId === "custom-mcp" && co.status === "connected")
+                      }
                       value={tokenLabelInput}
                       onChange={(e) => setTokenLabelInput(e.target.value)}
                       placeholder="e.g., Personal / Work / Staging"
@@ -1423,6 +1573,28 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                     />
                   </div>
                 </div>
+
+                {tokenModalConnector.id === "custom-mcp" && (
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text)] mb-1">
+                      Icon (SVG URL) <span className="text-[var(--text-muted)] font-normal">(Optional)</span>
+                    </label>
+                    <div className="flex items-center gap-2.5">
+                      <CustomServerIcon
+                        iconUrl={iconUrlInput}
+                        name={tokenLabelInput || tokenModalConnector.name}
+                        size="md"
+                      />
+                      <input
+                        type="url"
+                        value={iconUrlInput}
+                        onChange={(e) => setIconUrlInput(e.target.value)}
+                        placeholder="https://example.com/icon.svg"
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] focus:bg-[var(--surface-1)] focus:ring-2 focus:ring-[var(--border-hover)] focus:outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {tokenError && (
                   <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 border border-rose-200/80 flex items-start gap-2">

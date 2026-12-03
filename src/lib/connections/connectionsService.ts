@@ -80,12 +80,14 @@ export class ConnectionsService {
     token: string;
     label?: string;
     serverUrl?: string;
+    iconUrl?: string;
   }): Promise<{ connectionId: string }> {
     const res = await connectorGateway.connectManual({
       connector: input.providerId,
       token: input.token,
       label: input.label,
       serverUrl: input.serverUrl,
+      iconUrl: input.iconUrl,
     });
     this.notify();
     return { connectionId: res.connection.id };

@@ -34,6 +34,7 @@ type EcosystemEventListener = () => void;
 class EcosystemManagerClass {
   private listeners = new Set<EcosystemEventListener>();
   private cache = new Map<string, EcosystemConnection>();
+  private multiConnections = new Map<string, EcosystemConnection>();
   private resourceCache = new Map<string, ConnectionResourceItem[]>();
   private isLoaded = false;
 
@@ -69,7 +70,14 @@ class EcosystemManagerClass {
             try {
               const parsed = JSON.parse(raw) as EcosystemConnection;
               if (parsed && parsed.providerId) {
-                this.cache.set(parsed.providerId, parsed);
+                if (parsed.providerId === "custom-mcp" && parsed.id) {
+                  this.multiConnections.set(parsed.id, parsed);
+                  if (!this.cache.has(parsed.providerId)) {
+                    this.cache.set(parsed.providerId, parsed);
+                  }
+                } else {
+                  this.cache.set(parsed.providerId, parsed);
+                }
               }
             } catch {}
           }
@@ -92,10 +100,16 @@ class EcosystemManagerClass {
     }
   }
 
+  private storageKeyForConnection(conn: EcosystemConnection): string {
+    return conn.providerId === "custom-mcp"
+      ? `${STORAGE_KEY_PREFIX}${conn.providerId}__${conn.id}`
+      : `${STORAGE_KEY_PREFIX}${conn.providerId}`;
+  }
+
   private saveConnectionToStorage(conn: EcosystemConnection): void {
     try {
       if (typeof window !== "undefined" && window.localStorage) {
-        localStorage.setItem(`${STORAGE_KEY_PREFIX}${conn.providerId}`, JSON.stringify(conn));
+        localStorage.setItem(this.storageKeyForConnection(conn), JSON.stringify(conn));
         if (conn.resources && conn.resources.length > 0) {
           localStorage.setItem(`${RESOURCE_CACHE_KEY_PREFIX}${conn.providerId}`, JSON.stringify(conn.resources));
         }
@@ -105,9 +119,13 @@ class EcosystemManagerClass {
     }
   }
 
-  private removeConnectionFromStorage(providerId: string): void {
+  private removeConnectionFromStorage(providerId: string, connectionId?: string): void {
     try {
       if (typeof window !== "undefined" && window.localStorage) {
+        if (providerId === "custom-mcp" && connectionId) {
+          localStorage.removeItem(`${STORAGE_KEY_PREFIX}${providerId}__${connectionId}`);
+          return;
+        }
         localStorage.removeItem(`${STORAGE_KEY_PREFIX}${providerId}`);
         localStorage.removeItem(`${RESOURCE_CACHE_KEY_PREFIX}${providerId}`);
       }
@@ -129,6 +147,7 @@ class EcosystemManagerClass {
       }
 
       const updatedMap = new Map<string, EcosystemConnection>();
+      const updatedMulti = new Map<string, EcosystemConnection>();
 
       for (const raw of rawConnections) {
         if (raw.status === "revoked") continue;
@@ -139,7 +158,10 @@ class EcosystemManagerClass {
         const def = getEcosystemConnectorByGatewaySlug(slug);
         const providerId = def ? def.id : slug;
 
-        const existing = this.cache.get(providerId);
+        const existing =
+          providerId === "custom-mcp"
+            ? this.multiConnections.get(raw.id)
+            : this.cache.get(providerId);
 
         // Build default services state
         const servicesState: Record<string, ConnectionServiceState> = existing?.services || {};
@@ -168,6 +190,8 @@ class EcosystemManagerClass {
           accountUsername: raw.external_account_label || raw.label || "Connected Account",
           accountAvatarUrl: rawAny.metadata?.avatar_url,
           displayName: raw.label || raw.external_account_label || (def?.name ?? providerId),
+          serverUrl: rawAny.server_url_override ?? null,
+          iconUrl: rawAny.icon_url ?? null,
           tenantId: rawAny.metadata?.tenant_id || rawAny.metadata?.workspace_id,
           services: servicesState,
           resources: this.resourceCache.get(providerId) || existing?.resources || [],
@@ -179,8 +203,13 @@ class EcosystemManagerClass {
           syncError: null,
         };
 
-        // Prevent duplicates - prioritize active connection
-        updatedMap.set(providerId, conn);
+        if (providerId === "custom-mcp") {
+          updatedMulti.set(conn.id, conn);
+          if (!updatedMap.has(providerId)) updatedMap.set(providerId, conn);
+        } else {
+          // Prevent duplicates - prioritize active connection
+          updatedMap.set(providerId, conn);
+        }
         this.saveConnectionToStorage(conn);
       }
 
@@ -193,12 +222,18 @@ class EcosystemManagerClass {
       }
 
       this.cache = updatedMap;
+      this.multiConnections = updatedMulti;
       this.notify();
-      return Array.from(this.cache.values());
+      return this.getAllActiveConnections();
     } catch (err) {
       console.warn("Could not refresh ecosystem connections:", err);
-      return Array.from(this.cache.values());
+      return this.getAllActiveConnections();
     }
+  }
+
+  private getAllActiveConnections(): EcosystemConnection[] {
+    const singletons = Array.from(this.cache.values()).filter((c) => c.providerId !== "custom-mcp");
+    return [...singletons, ...Array.from(this.multiConnections.values())];
   }
 
   /* ─── Gateway catalog availability ─────────────────────────────────── */
@@ -293,6 +328,20 @@ class EcosystemManagerClass {
    */
   public getConnection(providerId: string): EcosystemConnection | undefined {
     return this.cache.get(providerId);
+  }
+
+  /**
+   * Get all active connections for a given provider ID (supports multiple
+   * live connections for `custom-mcp`, one per server URL).
+   */
+  public getConnectionsForProvider(providerId: string): EcosystemConnection[] {
+    if (providerId === "custom-mcp") {
+      return Array.from(this.multiConnections.values()).filter(
+        (c) => c.providerId === providerId && c.status !== "revoked"
+      );
+    }
+    const conn = this.cache.get(providerId);
+    return conn && conn.status !== "revoked" ? [conn] : [];
   }
 
   /**
@@ -470,7 +519,7 @@ class EcosystemManagerClass {
   public async connectEcosystem(
     providerId: string,
     authMode: ConnectionAuthMode = "oauth",
-    options?: { token?: string; serverUrl?: string; label?: string }
+    options?: { token?: string; serverUrl?: string; label?: string; iconUrl?: string }
   ): Promise<void> {
     const def = getEcosystemConnector(providerId);
     if (!def) throw new Error(`Unknown ecosystem connector: ${providerId}`);
@@ -517,21 +566,23 @@ class EcosystemManagerClass {
     }
 
     if (authMode === "token" || authMode === "api_key") {
-      if (!options?.token) throw new Error("API token / key is required.");
-      if (providerId === "custom-mcp" && !options.serverUrl?.trim()) {
+      if (providerId !== "custom-mcp" && !options?.token) throw new Error("API token / key is required.");
+      if (providerId === "custom-mcp" && !options?.serverUrl?.trim()) {
         throw new Error("A Server Endpoint URL (https://…) is required for a custom MCP server.");
       }
 
       const res = await connectorGateway.connectManual({
         connector: connectSlug,
-        token: options.token,
-        label: options.label,
-        serverUrl: options.serverUrl,
+        token: options?.token ?? "",
+        label: options?.label,
+        serverUrl: options?.serverUrl,
+        iconUrl: options?.iconUrl,
       });
 
       // The gateway validated the token with a live MCP probe — persist
       // the real connection it returned.
       const raw = (res?.connection ?? {}) as any;
+      const resolvedServerUrl = raw.server_url_override ?? options.serverUrl ?? null;
       const conn: EcosystemConnection = {
         id: raw.id || `conn-${providerId}-${Date.now()}`,
         userId: raw.user_id || "current-user",
@@ -543,6 +594,8 @@ class EcosystemManagerClass {
           : undefined,
         accountUsername: raw.external_account_label || options.label || `${def.name} User`,
         displayName: options.label || raw.label || def.name,
+        serverUrl: resolvedServerUrl,
+        iconUrl: raw.icon_url ?? options.iconUrl ?? null,
         services: this.buildDefaultServicesState(def),
         resources: [],
         grantedScopes: raw.granted_scopes || def.defaultScopes || [],
@@ -551,6 +604,16 @@ class EcosystemManagerClass {
         lastSyncedAt: new Date().toISOString(),
       };
 
+      if (providerId === "custom-mcp") {
+        // Reconnecting the same serverUrl replaces only that URL's entry.
+        for (const [existingId, existingConn] of this.multiConnections.entries()) {
+          if (existingConn.serverUrl && resolvedServerUrl && existingConn.serverUrl === resolvedServerUrl) {
+            this.multiConnections.delete(existingId);
+            this.removeConnectionFromStorage("custom-mcp", existingId);
+          }
+        }
+        this.multiConnections.set(conn.id, conn);
+      }
       this.cache.set(providerId, conn);
       this.saveConnectionToStorage(conn);
       this.notify();
@@ -575,9 +638,44 @@ class EcosystemManagerClass {
   }
 
   /**
+   * Disconnect a single connection by its connection ID (used for
+   * multi-instance connectors such as Custom MCP Server).
+   */
+  public async disconnectConnection(connectionId: string): Promise<void> {
+    const conn = this.multiConnections.get(connectionId);
+    if (connectionId && !LOCAL_ID_PREFIXES.some((p) => connectionId.startsWith(p))) {
+      try {
+        await connectorGateway.disconnect(connectionId);
+      } catch (err) {
+        console.warn(`Failed to disconnect on gateway:`, err);
+      }
+    }
+
+    if (conn) {
+      this.multiConnections.delete(connectionId);
+      this.removeConnectionFromStorage(conn.providerId, connectionId);
+      const remaining = this.getConnectionsForProvider(conn.providerId);
+      if (remaining.length > 0) {
+        this.cache.set(conn.providerId, remaining[0]);
+      } else {
+        this.cache.delete(conn.providerId);
+        this.resourceCache.delete(conn.providerId);
+      }
+    }
+    this.notify();
+  }
+
+  /**
    * Disconnect an ecosystem and revoke tokens.
    */
   public async disconnectEcosystem(providerId: string): Promise<void> {
+    if (providerId === "custom-mcp") {
+      const conns = this.getConnectionsForProvider(providerId);
+      for (const c of conns) {
+        await this.disconnectConnection(c.id);
+      }
+      return;
+    }
     const conn = this.getConnection(providerId);
     if (conn && conn.id && !LOCAL_ID_PREFIXES.some((p) => conn.id.startsWith(p))) {
       try {
