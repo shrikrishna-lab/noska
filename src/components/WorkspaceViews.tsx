@@ -333,7 +333,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
 
   const userName = (window.realtimeCollab as RealtimeCollabLike | undefined)?.getUser?.()?.userName || "Workspace Creator";
 
-  if (view === "daily" || view === "journal") return <React.Suspense fallback={<DailyJournalSkeleton />}><DailyWorkspace onToast={onToast || (() => {})} currentUserId={currentUserId} currentUsername={userName} /></React.Suspense>;
+  if (view === "daily" || view === "journal") return <React.Suspense fallback={<DailyJournalSkeleton />}><DailyWorkspace onToast={onToast || (() => {})} currentUserId={currentUserId} currentUsername={userName} workspaceId={activeWorkspaceId} /></React.Suspense>;
   if (view === "marketplace") return <React.Suspense fallback={<CardsGridSkeleton />}><MarketplacePage pages={pages} onDuplicate={onDuplicate || (() => {})} onToast={onToast} /></React.Suspense>;
   if (view === "support") return <React.Suspense fallback={<PagesListSkeleton />}><SupportTicketsView onToast={onToast} /></React.Suspense>;
   if (view === "creator") return <React.Suspense fallback={<CardsGridSkeleton />}><CreatorDashboard pages={pages} onToast={onToast} /></React.Suspense>;

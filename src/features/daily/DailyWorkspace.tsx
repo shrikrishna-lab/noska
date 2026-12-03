@@ -41,6 +41,7 @@ interface DailyWorkspaceProps {
   currentUserId?: string;
   currentUsername?: string;
   currentUserAvatar?: string;
+  workspaceId?: string | null;
 }
 
 export default function DailyWorkspace({
@@ -48,6 +49,7 @@ export default function DailyWorkspace({
   currentUserId = 'user_default',
   currentUsername = 'You',
   currentUserAvatar = '',
+  workspaceId = null,
 }: DailyWorkspaceProps) {
   const settings = getDailySettings();
   const [mode, setMode] = useState<DailyMode>(settings.defaultMode || 'personal');
@@ -264,6 +266,7 @@ export default function DailyWorkspace({
                   currentUserId={currentUserId}
                   currentUsername={currentUsername}
                   currentUserAvatar={currentUserAvatar}
+                  workspaceId={workspaceId}
                 />
               </motion.div>
             ) : activeTab === 'shelf' ? (

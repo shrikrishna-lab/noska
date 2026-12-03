@@ -24,7 +24,7 @@ import {
   Check,
   Calendar,
 } from 'lucide-react';
-import { supabase } from '../../../lib/supabase';
+import { getAuthUserId, supabase } from '../../../lib/supabase';
 import { DailyPageRecord, TeamMemberCheckIn, DailyStreakRecord } from '../types';
 import {
   getTeamCheckIns,
@@ -49,6 +49,7 @@ interface TeamDailyViewProps {
   currentUserId?: string;
   currentUsername?: string;
   currentUserAvatar?: string;
+  workspaceId?: string | null;
 }
 
 const TEAM_MOODS: Array<{ id: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
@@ -71,6 +72,7 @@ export default function TeamDailyView({
   onToast,
   currentUserId = 'user_me',
   currentUsername = 'You',
+  workspaceId = null,
 }: TeamDailyViewProps) {
   const [checkIns, setCheckIns] = useState<ExtendedCheckIn[]>([]);
   const [allPastCheckIns, setAllPastCheckIns] = useState<ExtendedCheckIn[]>([]);
@@ -92,12 +94,14 @@ export default function TeamDailyView({
     setStreak(getStreak('team_default', 'team'));
 
     try {
-      const { data: userRes } = await supabase.auth.getUser();
-      if (userRes?.user) {
-        const { data, error } = await (supabase.from('team_daily_checkins' as any) as any)
+      const authUserId = await getAuthUserId();
+      if (authUserId) {
+        let query = (supabase.from('team_daily_checkins' as any) as any)
           .select('*')
           .eq('entry_date', currentDayKey)
           .order('updated_at', { ascending: false });
+        query = workspaceId ? query.eq('workspace_id', workspaceId) : query.is('workspace_id', null);
+        const { data, error } = await query;
         if (!error && Array.isArray(data)) {
           const dbRows: ExtendedCheckIn[] = data.map((row: any) => ({
             id: row.id,
@@ -123,7 +127,7 @@ export default function TeamDailyView({
 
   useEffect(() => {
     void loadForDay();
-  }, [currentDayKey, currentUserId]);
+  }, [currentDayKey, currentUserId, workspaceId]);
 
   useEffect(() => {
     const myExisting = checkIns.find((c) => c.userId === currentUserId);
@@ -151,11 +155,12 @@ export default function TeamDailyView({
     }) as ExtendedCheckIn;
 
     try {
-      const { data: userRes } = await supabase.auth.getUser();
-      if (userRes?.user) {
+      const authUserId = await getAuthUserId();
+      if (authUserId) {
         await (supabase.from('team_daily_checkins' as any) as any).upsert({
           id: saved.id,
-          user_id: userRes.user.id,
+          user_id: authUserId,
+          workspace_id: workspaceId ?? null,
           entry_date: currentDayKey,
           user_name: currentUsername || 'You',
           working_on: workingOn.trim(),
