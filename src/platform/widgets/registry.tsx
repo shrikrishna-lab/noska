@@ -48,6 +48,7 @@ import {
   AppearanceGlassWidget,
   PlannerSplitGlassWidget,
 } from "./widgets/appleGlass";
+import { TodayWidget, NoskaIslandWidget } from "./widgets/todayAndIsland";
 import { IntegrationsHubWidget } from "./widgets/integrations";
 import {
   StreakTrackerWidget,
@@ -785,6 +786,70 @@ const DEFINITIONS: WidgetDefinition[] = [
     defaultSize: "medium",
     enabledByDefault: false,
     component: PlannerSplitGlassWidget,
+  },
+  {
+    id: "today",
+    name: "Today",
+    description: "Native daily agenda combining today's tasks, overdue items, and calendar events.",
+    category: "productivity",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium", "large"],
+    defaultSize: "medium",
+    enabledByDefault: false,
+    defaultConfig: {
+      showCompleted: false,
+      showOverdue: true,
+      maxItems: 7,
+    },
+    configSchema: [
+      { key: "showCompleted", label: "Show completed tasks", type: "toggle", defaultValue: false },
+      { key: "showOverdue", label: "Highlight overdue items", type: "toggle", defaultValue: true },
+      { key: "maxItems", label: "Max items", type: "number", defaultValue: 7 },
+    ],
+    explain: {
+      dataSource: "Todo blocks across your pages + local calendar events",
+      formula: "Open tasks due today or earlier, ordered by overdue priority",
+    },
+    component: TodayWidget,
+  },
+  {
+    id: "noska-island",
+    name: "Noska Island",
+    description: "Expandable Dynamic Island pill for agenda, focus timer, quick capture, and sync status.",
+    category: "system",
+    widgetClass: "native",
+    supportedSizes: ["small", "medium"],
+    defaultSize: "small",
+    enabledByDefault: false,
+    defaultConfig: {
+      showAgenda: true,
+      showFocus: true,
+      showCapture: true,
+      showStatus: true,
+      theme: "obsidian",
+    },
+    configSchema: [
+      { key: "showAgenda", label: "Agenda module", type: "toggle", defaultValue: true },
+      { key: "showFocus", label: "Focus timer module", type: "toggle", defaultValue: true },
+      { key: "showCapture", label: "Quick capture module", type: "toggle", defaultValue: true },
+      { key: "showStatus", label: "Sync status module", type: "toggle", defaultValue: true },
+      {
+        key: "theme",
+        label: "Pill theme",
+        type: "select",
+        defaultValue: "obsidian",
+        options: [
+          { value: "obsidian", label: "Obsidian" },
+          { value: "frosted", label: "Frosted Glass" },
+          { value: "amber", label: "Warm Amber" },
+        ],
+      },
+    ],
+    explain: {
+      dataSource: "Live workspace tasks, focus timer state, and quick-note storage",
+      formula: "Cycles enabled modules in a single expandable pill",
+    },
+    component: NoskaIslandWidget,
   },
 ];
 

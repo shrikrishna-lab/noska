@@ -524,6 +524,35 @@ const PROVIDERS: IntegrationProviderDefinition[] = [
     status: "live",
     websiteUrl: "https://higgsfield.ai",
   },
+  {
+    id: "wispr-flow",
+    slug: "wispr-flow",
+    name: "Wispr Flow",
+    description: "Read Wispr Notetaker meetings, transcripts, summaries, tasks, Scratchpad notes, and calendar events via Wispr's official MCP server (included in Wispr Free; requires Notetaker and SSO sign-in).",
+    category: "Productivity",
+    icon: "wispr",
+    brandColor: "#111110",
+    aliases: ["wispr", "wispr flow", "notetaker", "meeting notes", "transcript", "voice", "scratchpad"],
+    capabilities: {
+      oauth: true,
+      token: false,
+      multiAccount: false,
+      linkPreview: false,
+      linkMention: false,
+      search: true,
+      actions: true,
+      webhooks: false,
+      syncedDatabase: false,
+    },
+    authModes: ["oauth"],
+    permissions: [
+      "Read Wispr Notetaker meetings, summaries, attendees, and bounded transcripts",
+      "Read upcoming calendar events, pre-reads, and recurring meeting series",
+      "Read Scratchpad notes and Notetaker tasks",
+    ],
+    status: "live",
+    websiteUrl: "https://wisprflow.ai",
+  },
 ];
 
 export const CATEGORIES: ProviderCategory[] = [

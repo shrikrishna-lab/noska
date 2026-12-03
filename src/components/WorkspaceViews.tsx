@@ -16,6 +16,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   CalendarDays,
   Calendar,
+  List,
   ChevronDown,
   ChevronRight,
   ListChecks,
@@ -129,7 +130,34 @@ import { MeetingScheduler } from "./ui/meeting-scheduler";
 import { useTeams } from "../lib/TeamContext";
 import { useCompany } from "../contexts/CompanyContext";
 import { plainText, timeAgo, covers, uid, blockFor } from "../utils/helpers";
-import { loadReminders, saveReminders, subscribeReminders } from "../lib/reminders";
+import {
+  loadReminders,
+  saveReminders,
+  subscribeReminders,
+  syncReminderToDb,
+  deleteReminderFromDb,
+  fetchRemindersFromDb,
+  sendReminderEmail,
+  addReminder,
+  type InboxReminder,
+} from "../lib/reminders";
+import {
+  calendarKeyFor,
+  loadCalendarEvents,
+  saveCalendarEvent,
+  updateCalendarEvent,
+  deleteCalendarEvent,
+  fetchCalendarEventsFromDb,
+  subscribeCalendarEvents,
+  subscribeCalendarRealtime,
+} from "../lib/calendarStore";
+import {
+  loadMeetings,
+  fetchMeetingsFromDb,
+  subscribeMeetings,
+  type MeetingRecord,
+} from "../lib/meetingStore";
+import { ensureNotificationPermission, sendAppNotification } from "../lib/desktop/notify";
 import { useCalendarSync, useAutoPagesInCalendarSetting } from "../lib/calendarSync";
 import { computeAnalytics } from "../features/study/LearningAnalytics";
 import { curateWorkspace } from "../utils/curator";
@@ -146,6 +174,7 @@ import { WidgetDashboard } from "../platform/widgets";
 // support/…) inside the eagerly-parsed App chunk; these dynamic imports put
 // each behind its own chunk that only downloads when the view is opened.
 const MeetingWorkspace = React.lazy(() => import("../features/meeting/MeetingWorkspace"));
+const MeetingsHub = React.lazy(() => import("../features/meeting/MeetingsHub"));
 const MarketplacePage = React.lazy(() => import("../features/marketplace/MarketplacePage"));
 const SupportTicketsView = React.lazy(() => import("../features/support/SupportTicketsView"));
 const CreatorDashboard = React.lazy(() => import("../features/creator/CreatorDashboard"));
@@ -158,6 +187,7 @@ const EventManager = React.lazy(() =>
   import("./ui/event-manager").then((m) => ({ default: m.EventManager }))
 );
 const MonthCalendar = React.lazy(() => import("./MonthCalendar"));
+const EditorialCalendarAgenda = React.lazy(() => import("./EditorialCalendarAgenda"));
 
 function ViewLoadingFallback() {
   return <HomeDashboardSkeleton />;
@@ -303,7 +333,7 @@ export function WorkspaceView(props: WorkspaceViewProps) {
 
   const userName = (window.realtimeCollab as RealtimeCollabLike | undefined)?.getUser?.()?.userName || "Workspace Creator";
 
-  if (view === "daily" || view === "journal") return <React.Suspense fallback={<DailyJournalSkeleton />}><DailyWorkspace onToast={onToast || (() => {})} currentUserId={currentUserId} currentUsername={userName} /></React.Suspense>;
+  if (view === "daily" || view === "journal") return <React.Suspense fallback={<DailyJournalSkeleton />}><DailyWorkspace onToast={onToast || (() => {})} currentUserId={currentUserId} currentUsername={userName} workspaceId={activeWorkspaceId} /></React.Suspense>;
   if (view === "marketplace") return <React.Suspense fallback={<CardsGridSkeleton />}><MarketplacePage pages={pages} onDuplicate={onDuplicate || (() => {})} onToast={onToast} /></React.Suspense>;
   if (view === "support") return <React.Suspense fallback={<PagesListSkeleton />}><SupportTicketsView onToast={onToast} /></React.Suspense>;
   if (view === "creator") return <React.Suspense fallback={<CardsGridSkeleton />}><CreatorDashboard pages={pages} onToast={onToast} /></React.Suspense>;
@@ -348,7 +378,20 @@ export function WorkspaceView(props: WorkspaceViewProps) {
     );
   }
   if (view === "chats") return <ChatsRoute aiChats={aiChats} onAI={onAI} onOpenChat={onOpenChat} />;
-  if (view === "meetings") return <MeetingsRoute onNew={onNew} onToast={onToast} />;
+  if (view === "meetings") {
+    return (
+      <MeetingsRoute
+        pages={pages}
+        activeWorkspaceId={activeWorkspaceId}
+        onNew={onNew}
+        onAI={onAI}
+        onToast={onToast}
+        apiKey={apiKey}
+        aiProvider={aiProvider}
+        nvidiaKey={nvidiaKey}
+      />
+    );
+  }
   if (view === "meetingNote") return <MeetingNoteRoute onNew={onNew} onAI={onAI} onToast={onToast} apiKey={apiKey} aiProvider={aiProvider} nvidiaKey={nvidiaKey} pages={pages} />;
   // The rich Inbox route owns its scroll container (RouteShell) and merges
   // the live notification platform with invites + reminders.
@@ -396,9 +439,9 @@ function HomeDashboardRoute({
   const recent = [...pages].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 6);
   const calendarRows = [...pages].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   const templates = [
-    { id: "blank", title: "Blank page", icon: "📝", description: "Start a clean Noska-style page." },
-    { id: "standup", title: "Meeting note", icon: "🎤", description: "Updates, blockers, and action items." },
-    { id: "prd", title: "Task tracker", icon: "✓", description: "Goals, tasks, owners, and priorities." }
+    { id: "blank", title: "Blank page", icon: "FileText", description: "Start a clean Noska-style page." },
+    { id: "standup", title: "Meeting note", icon: "Mic", description: "Updates, blockers, and action items." },
+    { id: "prd", title: "Task tracker", icon: "CheckSquare", description: "Goals, tasks, owners, and priorities." }
   ];
 
   // Spaced Repetition Due Cards Calculation
@@ -763,7 +806,7 @@ function HomeDashboardRoute({
                   <span className={`grid h-4 w-4 place-items-center rounded border border-[var(--border-strong)] text-[10px] ${task.checked ? "bg-[var(--accent)] text-white" : ""}`}>{task.checked ? "✓" : ""}</span>
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-sm ${task.checked ? "text-[var(--muted)] line-through" : "text-[var(--text)]"}`}>{task.text || "Untitled task"}</span>
-                    <span className="block truncate text-xs text-[var(--muted)] flex items-center gap-1"><PageIcon icon={task.pageIcon} size={11} fallback="📄" /> {task.pageTitle}</span>
+                    <span className="block truncate text-xs text-[var(--muted)] flex items-center gap-1"><PageIcon icon={task.pageIcon} size={11} fallback="FileText" /> {task.pageTitle}</span>
                   </span>
                 </button>
               ))}
@@ -802,7 +845,7 @@ function HomeDashboardRoute({
             <div className="grid gap-3 sm:grid-cols-3">
               {templates.map((template) => (
                 <button key={template.id} onClick={() => onNew(template.id)} className="rounded-md border border-[var(--border)] bg-[var(--panel)] p-4 text-left hover:border-[var(--accent)]">
-                  <div className="text-2xl">{template.icon}</div>
+                  <div className="text-[var(--secondary)]"><PageIcon icon={template.icon} size={22} /></div>
                   <div className="mt-2 text-sm font-medium text-[var(--text)]">{template.title}</div>
                   <div className="mt-1 text-xs leading-5 text-[var(--secondary)]">{template.description}</div>
                 </button>
@@ -1485,7 +1528,7 @@ export function CategorizedWorkspaceLibrary({
                               : "bg-[var(--surface)] text-[var(--secondary)] border border-[var(--border)] hover:bg-[var(--surface-2)]"
                           }`}
                         >
-                          <span><PageIcon icon={team.icon} size={18} fallback="👥" /></span>
+                          <span><PageIcon icon={team.icon} size={18} fallback="Users" /></span>
                           <span>{team.name}</span>
                           <span className="rounded-full bg-black/10 dark:bg-white/15 px-1 py-0.2 text-[10px] font-bold">{count}</span>
                         </button>
@@ -1746,11 +1789,11 @@ function TasksRoute({
   // workspace keeps its own routines; legacy global keys load once and stay
   // under the null-workspace bucket.
   const routineStorageKey = `noska_daily_routines_${currentUserId || "default"}${activeWorkspaceId ? `:${activeWorkspaceId}` : ""}`;
-  const DEFAULT_ROUTINES = [
-    { id: "r1", title: "Drink a glass of water", icon: "💧", iconBg: "#fff1e6", iconColor: "#ea580c", streakDays: 3, duration: "5 min", completed: false },
-    { id: "r2", title: "Meditate to relax", icon: "🧘", iconBg: "#e8f7f2", iconColor: "#16a34a", streakDays: 6, duration: "15 min", completed: true },
-    { id: "r3", title: "Stretch for 10 minutes", icon: "🤸", iconBg: "#fdf2f8", iconColor: "#db2777", streakDays: 5, duration: "10 min", completed: false },
-    { id: "r4", title: "Review sprint deliverables", icon: "📋", iconBg: "#fff7ed", iconColor: "#c2410c", streakDays: 3, duration: "8 min", completed: false },
+  const DEFAULT_ROUTINES: RoutineItem[] = [
+    { id: "r1", title: "Drink a glass of water", icon: "water", vectorType: "water", iconBg: "#fff1e6", iconColor: "#ea580c", streakDays: 3, duration: "5 min", completed: false },
+    { id: "r2", title: "Meditate to relax", icon: "lotus", vectorType: "lotus", iconBg: "#e8f7f2", iconColor: "#16a34a", streakDays: 6, duration: "15 min", completed: true },
+    { id: "r3", title: "Stretch for 10 minutes", icon: "stretch", vectorType: "stretch", iconBg: "#fdf2f8", iconColor: "#db2777", streakDays: 5, duration: "10 min", completed: false },
+    { id: "r4", title: "Review sprint deliverables", icon: "work", vectorType: "work", iconBg: "#fff7ed", iconColor: "#c2410c", streakDays: 3, duration: "8 min", completed: false },
   ];
   const [routines, setRoutines] = useState<RoutineItem[]>(() => {
     try {
@@ -2107,7 +2150,7 @@ function TasksRoute({
       metadata: { minutes: 25, completedTask: true }
     });
     setIntelligenceTick(t => t + 1);
-    onToast?.(`🎉 Focus task "${focusSession?.taskTitle}" completed! 100 XP gained 🌟`);
+    onToast?.(`Focus task "${focusSession?.taskTitle}" completed! 100 XP gained`);
     setFocusSession(null);
   };
 
@@ -2122,7 +2165,7 @@ function TasksRoute({
             taskTitle: r.title
           });
           setIntelligenceTick(t => t + 1);
-          onToast?.(`Habit "${r.title}" completed! Streak increased to ${r.streakDays + 1} days 🔥`);
+          onToast?.(`Habit "${r.title}" completed! Streak increased to ${r.streakDays + 1} days`);
         }
         return { ...r, completed: nextDone, streakDays: nextDone ? r.streakDays + 1 : Math.max(0, r.streakDays - 1) };
       }
@@ -2147,7 +2190,7 @@ function TasksRoute({
       taskTitle: newR.title
     });
     setIntelligenceTick(t => t + 1);
-    onToast?.(`New habit "${routineData.title.trim()}" added to your daily timeline! ✨`);
+    onToast?.(`New habit "${routineData.title.trim()}" added to your daily timeline`);
   };
 
   const handleEditRoutine = (id: string, updated: Partial<RoutineItem>) => {
@@ -2158,6 +2201,11 @@ function TasksRoute({
   const handleDeleteRoutine = (id: string) => {
     setRoutines(prev => prev.filter(r => r.id !== id));
     onToast?.(`Routine habit removed`);
+  };
+
+  const handleResetRoutinesDay = () => {
+    setRoutines(prev => prev.map(r => ({ ...r, completed: false })));
+    onToast?.("Daily routine reset for a fresh day");
   };
 
   // Live Workspace Reminders & Meetings
@@ -2201,15 +2249,12 @@ function TasksRoute({
     onToast?.("Meeting removed from today's schedule");
   };
 
-  const handleSetReminderBanner = () => {
-    const title = prompt("Set morning routine reminder title:", "Daily Focus & Morning Standup");
-    if (!title?.trim()) return;
-    const time = prompt("Enter reminder time (e.g. 09:00 AM):", "09:00 AM") || "09:00 AM";
+  const handleCreateReminder = (title: string, time: string) => {
     const todayStr = new Date().toISOString().split("T")[0];
     const newRem = {
       id: `rem-${Date.now()}`,
       text: title.trim(),
-      date: `${todayStr} ${time}`,
+      date: `${todayStr} ${time || "09:00"}`,
       priority: "high" as const
     };
     const current = loadReminders();
@@ -2217,7 +2262,15 @@ function TasksRoute({
     if (typeof Notification !== "undefined" && Notification.permission !== "granted") {
       Notification.requestPermission();
     }
-    onToast?.(`Daily reminder set for ${time}: "${title.trim()}" 🔔`);
+    onToast?.(`Reminder set for ${time || "09:00"}: "${title.trim()}"`);
+  };
+
+  const handleRemoveReminder = (id: string) => {
+    const current = loadReminders();
+    const target = current.find((r) => r.id === id) as (InboxReminder | undefined);
+    saveReminders(current.filter((r) => r.id !== id));
+    if (target?.dbId) void deleteReminderFromDb(target.dbId);
+    onToast?.("Reminder dismissed");
   };
 
   const allCombinedTasks: TaskItem[] = [...localTasks, ...tasks]
@@ -2672,10 +2725,10 @@ function TasksRoute({
             }
             statusText={
               focusSession?.active
-                ? `🔥 Focus Active • ${focusSession.isPaused ? "Paused" : "Deep Work Sprint"}`
+                ? `Focus Active • ${focusSession.isPaused ? "Paused" : "Deep Work Sprint"}`
                 : pendingCount > 0
                   ? `${pendingCount} active task${pendingCount > 1 ? "s" : ""} in queue • ${overdueCount > 0 ? `${overdueCount} urgent` : "On track"}`
-                  : "All workspace deliverables completed! 🎉"
+                  : "All workspace deliverables completed"
             }
             onStartFocus={() => {
               if (focusSession?.active) {
@@ -2692,10 +2745,12 @@ function TasksRoute({
             }}
           />
           <PeachReminderBanner
-            title="Set the reminder"
-            description="Never miss your morning routine! Set a reminder to stay on track"
-            buttonLabel="Set Now"
-            onAction={handleSetReminderBanner}
+            title="Set a reminder"
+            description="Schedule a check-in or routine alert so key deliverables stay on track."
+            buttonLabel="Set Reminder"
+            reminders={liveReminders}
+            onCreateReminder={handleCreateReminder}
+            onRemoveReminder={handleRemoveReminder}
           />
         </div>
 
@@ -2805,10 +2860,16 @@ function TasksRoute({
               </div>
             </div>
 
-            {/* "MY TURN 📅" Bento Time-Blocked Habit & Task Grid (Reference Mockup) */}
+            {/* "MY TURN" Bento Time-Blocked Habit & Task Grid */}
             <MyTurnBentoGrid
               userId={currentUserId}
               workspaceTasks={allCombinedTasks}
+              onToggleWorkspaceTask={(taskId) => {
+                const matching = allCombinedTasks.find(t => t.id === taskId);
+                if (matching) {
+                  handleToggleTask(matching, { stopPropagation: () => {} } as any);
+                }
+              }}
               onToggleItem={(id, done) => {
                 if (done) {
                   recordUserActivity(currentUserId, {
@@ -2822,13 +2883,14 @@ function TasksRoute({
               onToast={onToast}
             />
 
-            {/* Daily Routine Timeline Checklist (Image 2 Daily Routine) */}
+            {/* Daily Routine Timeline Checklist */}
             <DailyRoutineTimeline
               routines={routines}
               onToggleRoutine={handleToggleRoutine}
               onAddRoutine={handleAddRoutine}
               onEditRoutine={handleEditRoutine}
               onDeleteRoutine={handleDeleteRoutine}
+              onResetDay={handleResetRoutinesDay}
             />
 
             {/* Tactile Tasks Card (Main Interactive Task Board) */}
@@ -4260,134 +4322,40 @@ function AgentCard({ name }: AgentCardProps) {
 }
 
 interface MeetingsRouteProps {
+  pages?: Page[];
+  activeWorkspaceId?: string | null;
   onNew: (template: string) => void;
+  onAI?: () => void;
   onToast?: (message: string) => void;
+  apiKey?: string;
+  aiProvider?: string;
+  nvidiaKey?: string;
 }
 
-function MeetingsRoute({ onNew, onToast }: MeetingsRouteProps) {
-  const [connected, setConnected] = useState(false);
-  const [mode, setMode] = useState<"scheduler" | "sync">("scheduler");
-  const reducedMotion = usePrefersReducedMotion();
-
+function MeetingsRoute({
+  pages = [],
+  activeWorkspaceId = null,
+  onNew,
+  onAI = () => {},
+  onToast,
+  apiKey,
+  aiProvider,
+  nvidiaKey,
+}: MeetingsRouteProps) {
   return (
-    <RouteShell title="Meetings" subtitle="Schedule, sync calendars, and capture meeting notes">
-      <div className="mb-5 inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
-        <button
-          type="button"
-          onClick={() => setMode("scheduler")}
-          className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-            mode === "scheduler"
-              ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
-              : "text-[var(--secondary)] hover:text-[var(--text)]"
-          }`}
-        >
-          <Calendar size={13} />
-          <span>Scheduler</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("sync")}
-          className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-            mode === "sync"
-              ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
-              : "text-[var(--secondary)] hover:text-[var(--text)]"
-          }`}
-        >
-          <Video size={13} />
-          <span>Sync & Integrations</span>
-        </button>
-      </div>
-      <AnimatePresence mode="wait" initial={false}>
-        {mode === "scheduler" ? (
-          <motion.div
-            key="meetings-scheduler"
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <MeetingScheduler
-              onSchedule={(details) => { onToast?.(`Meeting "${details.meetingTitle}" scheduled for ${details.startDate ? new Date(details.startDate).toLocaleDateString() : "TBD"}`); }}
-              onCancel={() => onToast?.("Meeting creation cancelled.")}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="meetings-sync"
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]"
-          >
-            <Panel title="Calendar connection">
-              <div className="space-y-3 text-sm text-[var(--secondary)]">
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--muted)]/40">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-medium text-[var(--text)]">
-                      <CalendarDays size={15} />
-                      <span>Google Calendar</span>
-                    </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${connected ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-[var(--hover)] text-[var(--muted)]"}`}>
-                      {connected ? "Connected" : "Offline"}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 text-xs text-[var(--muted)]">
-                    {connected ? "Two-way sync active for upcoming meetings." : "Connect your account to pull upcoming meetings automatically."}
-                  </div>
-                  <motion.button
-                    type="button"
-                    whileTap={reducedMotion ? undefined : { scale: 0.96 }}
-                    onClick={() => setConnected(!connected)}
-                    className={`mt-3 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      connected
-                        ? "bg-[var(--danger)]/10 text-[var(--danger)] border border-[var(--danger)]/20 hover:bg-[var(--danger)]/15"
-                        : "bg-[var(--text)] text-[var(--bg)] hover:opacity-90"
-                    }`}
-                  >
-                    {connected ? "Disconnect" : "Connect calendar"}
-                  </motion.button>
-                </div>
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                  <div className="flex items-center gap-2 font-medium text-[var(--text)]">
-                    <Mic size={15} />
-                    <span>Meeting capture</span>
-                  </div>
-                  <div className="mt-1.5 text-xs text-[var(--muted)]">Create notes, agendas, and tasks without mixing them into normal pages.</div>
-                </div>
-              </div>
-            </Panel>
-            <Panel title="Upcoming meetings">
-              <div className="grid gap-2.5">
-                {["Design review", "Weekly standup", "Planning sync"].map((meeting, index) => (
-                  <motion.div
-                    key={meeting}
-                    whileHover={reducedMotion ? undefined : { y: -1 }}
-                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition-colors hover:border-[var(--muted)]/40"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-                        <Video size={14} className="text-[var(--muted)]" />
-                        <span>{meeting}</span>
-                      </div>
-                      <div className="text-xs tabular-nums text-[var(--muted)]">Today {10 + index}:00</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onNew("standup")}
-                      className="mt-2.5 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
-                    >
-                      <Plus size={12} />
-                      <span>Create note</span>
-                    </button>
-                  </motion.div>
-                ))}
-              </div>
-            </Panel>
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <RouteShell title="Meetings" subtitle="Schedule meetings, capture AI notes, and sync to your calendar">
+      <React.Suspense fallback={<ViewLoadingFallback />}>
+        <MeetingsHub
+          pages={pages}
+          activeWorkspaceId={activeWorkspaceId}
+          onNew={onNew}
+          onAI={onAI}
+          onToast={onToast}
+          apiKey={apiKey}
+          aiProvider={aiProvider}
+          nvidiaKey={nvidiaKey}
+        />
+      </React.Suspense>
     </RouteShell>
   );
 }
@@ -4406,27 +4374,9 @@ function MeetingNoteRoute({ onNew, onAI, onToast, apiKey, aiProvider, nvidiaKey,
   return <React.Suspense fallback={<ViewLoadingFallback />}><MeetingWorkspace onNew={onNew} onAI={onAI} onToast={onToast} apiKey={apiKey} aiProvider={aiProvider} nvidiaKey={nvidiaKey} pages={pages || []} /></React.Suspense>;
 }
 
-const INBOX_STORAGE_KEY = 'noska_inbox_reminders';
-
-interface InboxReminder {
-  id: string;
-  text: string;
-  date?: string;
-  priority?: "high" | "medium" | "low";
-  dismissed?: boolean;
-  pageId?: string;
-  pageTitle?: string;
-  createdAt?: string;
-}
-
-// Canonical store lives in src/lib/reminders.ts so the AI agent's
-// create_reminder tool writes the same list the Inbox displays.
+// Canonical store & InboxReminder type live in src/lib/reminders.ts.
 function loadInboxReminders(): InboxReminder[] {
-  return loadReminders() as InboxReminder[];
-}
-
-function saveInboxReminders(reminders: InboxReminder[]): void {
-  saveReminders(reminders);
+  return loadReminders();
 }
 
 
@@ -4610,6 +4560,9 @@ function InboxRoute({
   const [newReminderText, setNewReminderText] = useState("");
   const [newReminderDate, setNewReminderDate] = useState("");
   const [newReminderPriority, setNewReminderPriority] = useState<"high" | "medium" | "low">("medium");
+  const [newReminderEmailNotify, setNewReminderEmailNotify] = useState(true);
+  const [newReminderEmailRecipient, setNewReminderEmailRecipient] = useState("");
+  const [sendingEmailIds, setSendingEmailIds] = useState<Set<string>>(() => new Set());
 
   let teamInvites: Array<{ id: string; inviter_user_id?: string; teams?: { name: string; icon?: string | null }; created_at?: string | null }> = [];
   let acceptTeamInvite: ((id: string) => Promise<void>) | undefined;
@@ -4621,15 +4574,18 @@ function InboxRoute({
     declineTeamInvite = teamsCtx.declineInvite;
   } catch { /* Graceful fallback if TeamContext not in scope */ }
 
-  useEffect(() => { saveInboxReminders(reminders); }, [reminders]);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchRemindersFromDb().then((rows) => {
+      if (!cancelled) setReminders(rows as InboxReminder[]);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // Pick up reminders created elsewhere (AI agent's create_reminder tool)
-  // without clobbering local edits: reload only when the store grew.
+  // without triggering a write-back loop.
   useEffect(() => subscribeReminders(() => {
-    setReminders((prev) => {
-      const latest = loadInboxReminders();
-      return latest.length > prev.length ? latest : prev;
-    });
+    setReminders(loadInboxReminders());
   }), []);
 
   const respond = async (inviteId: string, action: "accept" | "decline") => {
@@ -4640,22 +4596,90 @@ function InboxRoute({
     } finally { setRespondingId(null); }
   };
 
-  const completeReminder = (id: string) => { setReminders(prev => prev.map(r => r.id === id ? { ...r, dismissed: true } : r)); onToast?.("Marked as completed!"); };
-  const deleteReminderPermanently = (id: string) => { setReminders(prev => prev.filter(r => r.id !== id)); onToast?.("Reminder deleted."); };
-  const restoreReminder = (id: string) => { setReminders(prev => prev.map(r => r.id === id ? { ...r, dismissed: false } : r)); onToast?.("Reminder restored."); };
+  const completeReminder = (id: string) => {
+    const target = reminders.find((r) => r.id === id);
+    const next = reminders.map(r => r.id === id ? { ...r, dismissed: true } : r);
+    saveReminders(next);
+    setReminders(next);
+    if (target) void syncReminderToDb({ ...target, dismissed: true });
+    onToast?.("Marked as completed!");
+  };
+  const deleteReminderPermanently = (id: string) => {
+    const target = reminders.find((r) => r.id === id);
+    const next = reminders.filter(r => r.id !== id);
+    saveReminders(next);
+    setReminders(next);
+    if (target?.dbId) void deleteReminderFromDb(target.dbId);
+    onToast?.("Reminder deleted.");
+  };
+  const restoreReminder = (id: string) => {
+    const target = reminders.find((r) => r.id === id);
+    const next = reminders.map(r => r.id === id ? { ...r, dismissed: false } : r);
+    saveReminders(next);
+    setReminders(next);
+    // Dismissing deleted the DB row when dbId was set, so clear stale dbId on restore to re-insert in DB
+    if (target) void syncReminderToDb({ ...target, dbId: undefined, dismissed: false });
+    onToast?.("Reminder restored.");
+  };
   const snoozeReminder = (id: string, hours: number) => {
     const newTarget = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
-    setReminders(prev => prev.map(r => r.id === id ? { ...r, date: newTarget, dismissed: false } : r));
+    const target = reminders.find((r) => r.id === id);
+    const next = reminders.map(r =>
+      r.id === id ? { ...r, date: newTarget, dismissed: false, notifiedAt: undefined, emailSentAt: undefined } : r
+    );
+    saveReminders(next);
+    setReminders(next);
+    if (target) void syncReminderToDb({ ...target, date: newTarget, dismissed: false });
     onToast?.(`Snoozed for ${hours >= 24 ? `${hours / 24} day(s)` : `${hours} hour(s)`}.`);
+  };
+
+  const handleSendReminderEmailNow = async (rem: InboxReminder) => {
+    setSendingEmailIds((prev) => new Set(prev).add(rem.id));
+    try {
+      const res = await sendReminderEmail(rem);
+      if (res.ok) {
+        setReminders(loadInboxReminders());
+        onToast?.(`Email reminder sent${res.to ? ` to ${res.to}` : ""}`);
+      } else {
+        onToast?.(res.error || "Could not send reminder email");
+      }
+    } finally {
+      setSendingEmailIds((prev) => {
+        const next = new Set(prev);
+        next.delete(rem.id);
+        return next;
+      });
+    }
+  };
+
+  const handleTestAppNotification = async () => {
+    const granted = await ensureNotificationPermission();
+    if (!granted) {
+      onToast?.("Please allow browser/desktop notifications in your system settings");
+      return;
+    }
+    await sendAppNotification("Noska Reminders Active", "Web and Desktop reminder alerts are ready.");
+    onToast?.("Test notification sent");
   };
 
   const handleAddReminder = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newReminderText.trim()) return;
-    const item: InboxReminder = { id: uid(), text: newReminderText.trim(), date: newReminderDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), priority: newReminderPriority, dismissed: false, createdAt: new Date().toISOString() };
-    setReminders(prev => [item, ...prev]);
-    setNewReminderText(""); setNewReminderDate(""); setIsAddingReminder(false);
-    onToast?.("New reminder created!");
+    const dueIso = newReminderDate ? new Date(newReminderDate).toISOString() : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const created = addReminder({
+      text: newReminderText.trim(),
+      date: dueIso,
+      priority: newReminderPriority,
+      emailNotify: newReminderEmailNotify,
+      emailRecipient: newReminderEmailRecipient.trim() || undefined,
+    });
+    setReminders(loadInboxReminders());
+    void ensureNotificationPermission();
+    setNewReminderText("");
+    setNewReminderDate("");
+    setNewReminderEmailRecipient("");
+    setIsAddingReminder(false);
+    onToast?.(`Reminder created${created.emailNotify ? " (email + app alert enabled)" : ""}`);
   };
 
   const setPresetDate = (type: "today_evening" | "tomorrow_morning" | "two_days" | "next_week") => {
@@ -4756,7 +4780,12 @@ function InboxRoute({
           {activeReminders.length > 0 && (
             <button
               onClick={() => {
-                setReminders(prev => prev.map(r => ({ ...r, dismissed: true })));
+                const next = reminders.map((r) => ({ ...r, dismissed: true }));
+                saveReminders(next);
+                setReminders(next);
+                for (const r of reminders) {
+                  if (!r.dismissed) void syncReminderToDb({ ...r, dismissed: true });
+                }
                 onToast?.("All reminders marked as completed.");
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] border border-black/[0.06] dark:border-white/[0.08] rounded-xl transition cursor-pointer"
@@ -4847,6 +4876,23 @@ function InboxRoute({
                         className={`rounded-md px-2 py-0.5 text-[11px] font-medium capitalize transition cursor-pointer ${newReminderPriority === p ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs" : "text-slate-400 hover:text-slate-600"}`}>{p}</button>
                     ))}
                   </div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--secondary)] cursor-pointer px-1.5">
+                    <input
+                      type="checkbox"
+                      checked={newReminderEmailNotify}
+                      onChange={(e) => setNewReminderEmailNotify(e.target.checked)}
+                    />
+                    <span>Email notification</span>
+                  </label>
+                  {newReminderEmailNotify && (
+                    <input
+                      type="email"
+                      value={newReminderEmailRecipient}
+                      onChange={(e) => setNewReminderEmailRecipient(e.target.value)}
+                      placeholder="Recipient email (optional, defaults to account)"
+                      className="rounded-lg border border-black/10 dark:border-white/10 bg-white/70 dark:bg-black/20 px-2.5 py-1 text-[11px] text-[var(--text)] outline-none min-w-[210px]"
+                    />
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => setIsAddingReminder(false)} className="rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition cursor-pointer">Cancel</button>
@@ -5124,8 +5170,16 @@ function InboxRoute({
           {/* Scheduled Reminders */}
           {(activeTab === "all" || activeTab === "reminders") && filteredReminders.length > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--muted)] px-1">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--muted)] px-1 flex-wrap gap-2">
                 <span className="flex items-center gap-2"><Clock3 size={13} className="text-amber-500" />Scheduled Reminders ({filteredReminders.length})</span>
+                <button
+                  type="button"
+                  onClick={() => void handleTestAppNotification()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium normal-case tracking-normal text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
+                >
+                  <Bell size={12} />
+                  <span>Test Web & Desktop Alert</span>
+                </button>
               </div>
               <div className="rounded-3xl border border-white/60 dark:border-white/10 bg-white/70 dark:bg-[#15171e]/70 backdrop-blur-2xl p-4 sm:p-6 shadow-xl space-y-2.5">
                 {filteredReminders.map((rem) => {
@@ -5175,10 +5229,20 @@ function InboxRoute({
                             </span>
                           )}
 
-                          <div className="flex items-center gap-2 opacity-80 group-hover:opacity-100 transition text-[11px] text-[var(--muted)]">
+                          <div className="flex items-center gap-2 opacity-80 group-hover:opacity-100 transition text-[11px] text-[var(--muted)] flex-wrap">
                             <button onClick={() => snoozeReminder(rem.id, 3)} className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline cursor-pointer">+3 hrs</button>
                             <span>·</span>
                             <button onClick={() => snoozeReminder(rem.id, 24)} className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline cursor-pointer">+1 day</button>
+                            <span>·</span>
+                            <button
+                              type="button"
+                              disabled={sendingEmailIds.has(rem.id)}
+                              onClick={() => void handleSendReminderEmailNow(rem)}
+                              className="inline-flex items-center gap-1 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline cursor-pointer disabled:opacity-50"
+                            >
+                              <Mail size={11} />
+                              <span>{sendingEmailIds.has(rem.id) ? "Sending..." : rem.emailSentAt ? "Email sent (resend)" : "Send Email"}</span>
+                            </button>
                             <span>·</span>
                             <button onClick={() => deleteReminderPermanently(rem.id)} className="hover:text-red-500 hover:underline cursor-pointer">Delete</button>
                           </div>
@@ -5207,7 +5271,16 @@ function InboxRoute({
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--muted)] px-1">
                 <span>Completed History ({filteredArchived.length + filteredArchivedNotifications.length})</span>
                 {filteredArchived.length > 0 && (
-                  <button onClick={() => { setReminders(prev => prev.filter(r => !r.dismissed)); onToast?.("Cleared completed history."); }}
+                  <button onClick={() => {
+                    const removed = reminders.filter((r) => r.dismissed);
+                    const next = reminders.filter((r) => !r.dismissed);
+                    saveReminders(next);
+                    setReminders(next);
+                    for (const r of removed) {
+                      if (r.dbId) void deleteReminderFromDb(r.dbId);
+                    }
+                    onToast?.("Cleared completed history.");
+                  }}
                     className="text-xs text-red-500 hover:underline cursor-pointer">Clear all history</button>
                 )}
               </div>
@@ -5586,7 +5659,7 @@ function PageCard({ page, onSelect, scopeInfo, showScopeBadge = true }: PageCard
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[var(--surface-2)] border border-[var(--border)]/60 text-xs shadow-2xs">
-            <PageIcon icon={page.icon} size={15} fallback="📄" />
+            <PageIcon icon={page.icon} size={15} fallback="FileText" />
           </div>
           <span className="truncate text-xs sm:text-sm font-bold tracking-tight text-[var(--text)] group-hover:text-[var(--accent)] transition-colors">
             {page.title || "Untitled"}
@@ -5837,7 +5910,7 @@ export function NewPageOverlay({ page, onClose, onPagePatch, onShare, onFavorite
           <IconButton icon={ArrowUpRight} label="Open full page" onClick={() => onAction("close")} />
           <button className="flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] text-[var(--secondary)] hover:bg-[var(--hover)] border-0 bg-transparent outline-none">
             Add to
-            <PageIcon icon={page.icon} size={14} fallback="📄" />
+            <PageIcon icon={page.icon} size={14} fallback="FileText" />
             <span className="max-w-[140px] truncate text-[var(--text)]">{page.title || "New page"}</span>
             <ChevronDown size={12} />
           </button>
@@ -5965,7 +6038,7 @@ function DailyBrief({ pages, openTasks, dueReviews, onStartReview, onSelect }: {
           <button onClick={() => onSelect(lastEdited.id)} className="flex items-center gap-3 rounded-lg bg-[var(--surface)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--hover)] cursor-pointer">
             <FileText size={15} className="shrink-0 text-[var(--secondary)]" />
             <div className="min-w-0">
-              <div className="truncate text-xs font-semibold text-[var(--text)] flex items-center gap-1.5"><PageIcon icon={lastEdited.icon} size={14} fallback="??" /> {lastEdited.title || "Untitled"}</div>
+              <div className="truncate text-xs font-semibold text-[var(--text)] flex items-center gap-1.5"><PageIcon icon={lastEdited.icon} size={14} fallback="FileText" /> {lastEdited.title || "Untitled"}</div>
               <div className="truncate text-[10px] text-[var(--muted)]">continue where you left off - {timeAgo(lastEdited.updatedAt)}</div>
             </div>
           </button>
@@ -6036,53 +6109,102 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const { user } = useUser();
   const { isSynced } = useCalendarSync();
   const { enabled: autoPagesEnabled } = useAutoPagesInCalendarSetting();
-  const [calendarView, setCalendarView] = useState<"month" | "timeline">("month");
+  const [calendarView, setCalendarView] = useState<"month" | "agenda" | "timeline">("month");
   const reducedMotion = usePrefersReducedMotion();
 
   const calendarStorageKey = calendarKeyFor(activeWorkspaceId);
-  const calendarEvents: Event[] = React.useMemo(() => {
+  const [storedEvents, setStoredEvents] = useState<Event[]>(() => loadCalendarEvents(calendarStorageKey));
+  const [meetings, setMeetings] = useState<MeetingRecord[]>(() => loadMeetings(activeWorkspaceId));
+  const [reminders, setReminders] = useState<InboxReminder[]>(() => loadReminders() as InboxReminder[]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStoredEvents(loadCalendarEvents(calendarStorageKey));
+    void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => {
+      if (!cancelled) setStoredEvents(rows);
+    });
+    const unsubLocal = subscribeCalendarEvents(() => {
+      if (!cancelled) setStoredEvents(loadCalendarEvents(calendarStorageKey));
+    });
+    const unsubRealtime = subscribeCalendarRealtime(activeWorkspaceId, () => {
+      void fetchCalendarEventsFromDb(activeWorkspaceId).then((rows) => {
+        if (!cancelled) setStoredEvents(rows);
+      });
+    });
+    return () => {
+      cancelled = true;
+      unsubLocal();
+      unsubRealtime();
+    };
+  }, [calendarStorageKey, activeWorkspaceId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setMeetings(loadMeetings(activeWorkspaceId));
+    void fetchMeetingsFromDb(activeWorkspaceId).then((rows) => {
+      if (!cancelled) setMeetings(rows);
+    });
+    const unsub = subscribeMeetings(() => {
+      if (!cancelled) setMeetings(loadMeetings(activeWorkspaceId));
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [activeWorkspaceId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setReminders(loadReminders() as InboxReminder[]);
+    void fetchRemindersFromDb().then((rows) => {
+      if (!cancelled) setReminders(rows as InboxReminder[]);
+    });
+    const unsub = subscribeReminders(() => {
+      if (!cancelled) setReminders(loadReminders() as InboxReminder[]);
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, []);
+
+  const buildDerivedCalendarEvents = React.useCallback((sourcePages: Page[], baseStoredEvents: Event[]): Event[] => {
     const extractedEvents: Event[] = [];
 
-    // Extract real page milestones and blocks (only if explicitly in calendar OR autoPagesEnabled is ON)
-    pages.filter(p => !p.trashed).forEach(p => {
-      const pageIsInCalendar = p.inCalendar === true || isSynced(p.id);
+    // Derive ONLY real dated todo blocks and spaced-repetition reviews (never page updatedAt timestamps)
+    const seenIds = new Set(baseStoredEvents.map((e) => e.id));
+    const seenKeys = new Set<string>();
+    for (const e of baseStoredEvents) {
+      if (typeof e.title !== "string" || !e.title.trim()) continue;
+      const dt = new Date(e.startTime);
+      if (Number.isNaN(dt.getTime())) continue;
+      seenKeys.add(`${e.pageId || ""}|${e.title.toLowerCase()}|${dt.toISOString().slice(0, 16)}`);
+    }
 
-      // Base page updated milestone (only if page added to calendar or auto-pages option enabled)
-      if (pageIsInCalendar || autoPagesEnabled) {
-        extractedEvents.push({
-          id: `page-${p.id}`,
-          title: p.title || "Untitled Document",
-          description: plainText(p).slice(0, 120),
-          startTime: new Date(p.updatedAt || p.createdAt),
-          endTime: new Date(new Date(p.updatedAt || p.createdAt).getTime() + 3600000),
-          color: "blue",
-          category: "Document",
-          status: "confirmed",
-          isCreatedPage: true,
-          pageId: p.id,
-        });
-      }
-
-      // Extract to-do blocks and spaced repetition review dates
+    sourcePages.filter(p => !p.trashed).forEach(p => {
       (p.blocks || []).forEach(b => {
-        if (b.type === "todo" && b.text) {
-          const hasExplicitDue = !!(b as any).due;
-          // Include task if it has an explicit due date OR if the page itself was added to calendar / autoPagesEnabled is ON
-          if (hasExplicitDue || pageIsInCalendar || autoPagesEnabled) {
-            const isDone = !!b.checked;
-            const dueTime = hasExplicitDue ? new Date((b as any).due) : new Date(p.updatedAt);
-            extractedEvents.push({
-              id: `task-${p.id}-${b.id}`,
-              title: b.text,
-              description: `From page: ${p.title || "Document"}`,
-              startTime: isNaN(dueTime.getTime()) ? new Date(p.updatedAt) : dueTime,
-              endTime: new Date((isNaN(dueTime.getTime()) ? new Date(p.updatedAt) : dueTime).getTime() + 1800000),
-              color: isDone ? "green" : (b as any).priority === "urgent" ? "rose" : "purple",
-              category: "Tasks",
-              status: isDone ? "done" : "todo",
-              reminder: (b as any).priority === "urgent",
-              pageId: p.id,
-            });
+        if (b.type === "todo" && b.text && (b as any).due) {
+          const dueTime = new Date((b as any).due);
+          if (!isNaN(dueTime.getTime())) {
+            const id = `task-${p.id}-${b.id}`;
+            const dedupKey = `${p.id}|${b.text.toLowerCase()}|${dueTime.toISOString().slice(0, 16)}`;
+            if (!seenIds.has(id) && !seenKeys.has(dedupKey)) {
+              const isDone = !!b.checked;
+              extractedEvents.push({
+                id,
+                title: b.text,
+                description: `From page: ${p.title || "Document"}`,
+                startTime: dueTime,
+                endTime: new Date(dueTime.getTime() + 1800000),
+                color: isDone ? "green" : (b as any).priority === "urgent" ? "rose" : "purple",
+                category: "Tasks",
+                status: isDone ? "done" : "todo",
+                reminder: (b as any).priority === "urgent",
+                pageId: p.id,
+              });
+              seenIds.add(id);
+              seenKeys.add(dedupKey);
+            }
           }
         }
 
@@ -6090,25 +6212,33 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
         if (review && review.nextReview) {
           const revDate = new Date(review.nextReview);
           if (!isNaN(revDate.getTime())) {
-            extractedEvents.push({
-              id: `rev-${p.id}-${b.id}`,
-              title: `Review: ${b.text?.slice(0, 30) || p.title || "Flashcard"}`,
-              description: `Spaced repetition review session`,
-              startTime: revDate,
-              endTime: new Date(revDate.getTime() + 1800000),
-              color: "amber",
-              category: "Review",
-              status: "confirmed",
-              pageId: p.id,
-            });
+            const id = `rev-${p.id}-${b.id}`;
+            if (!seenIds.has(id)) {
+              extractedEvents.push({
+                id,
+                title: `Review: ${b.text?.slice(0, 30) || p.title || "Flashcard"}`,
+                description: `Spaced repetition review session`,
+                startTime: revDate,
+                endTime: new Date(revDate.getTime() + 1800000),
+                color: "amber",
+                category: "Review",
+                status: "confirmed",
+                pageId: p.id,
+              });
+              seenIds.add(id);
+            }
           }
         }
       });
     });
 
-    const stored = loadCalendarEvents(calendarStorageKey);
-    return [...stored, ...extractedEvents];
-  }, [pages, isSynced, autoPagesEnabled, calendarStorageKey]);
+    return [...baseStoredEvents, ...extractedEvents];
+  }, []);
+
+  const calendarEvents: Event[] = React.useMemo(
+    () => buildDerivedCalendarEvents(pages, storedEvents),
+    [buildDerivedCalendarEvents, pages, storedEvents]
+  );
 
   // Real Workspace Tracks derived dynamically ONLY from pages added to Calendar
   const workspaceTracks = React.useMemo(() => {
@@ -6214,6 +6344,18 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
           </button>
           <button
             type="button"
+            onClick={() => setCalendarView("agenda")}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              calendarView === "agenda"
+                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
+                : "text-[var(--secondary)] hover:text-[var(--text)]"
+            }`}
+          >
+            <List size={13} />
+            <span>Agenda</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setCalendarView("timeline")}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
               calendarView === "timeline"
@@ -6237,7 +6379,59 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
             transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
           >
             <React.Suspense fallback={<CalendarViewSkeleton />}>
-              <MonthCalendar pages={pages} onSelect={onSelect} />
+              <MonthCalendar
+                pages={pages}
+                events={calendarEvents}
+                meetings={meetings}
+                reminders={reminders}
+                onSelect={onSelect}
+                onCreateEvent={(e) => {
+                  saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
+                  onToast?.(`Scheduled "${e.title}"`);
+                }}
+                onUpdateEvent={(id, updated) => {
+                  updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
+                  onToast?.("Event updated");
+                }}
+                onDeleteEvent={(id) => {
+                  deleteCalendarEvent(id, calendarStorageKey);
+                  onToast?.("Event removed");
+                }}
+                onAddReminder={(rem) => {
+                  addReminder(rem);
+                  onToast?.(`Reminder set: "${rem.text}"`);
+                }}
+              />
+            </React.Suspense>
+          </motion.div>
+        ) : calendarView === "agenda" ? (
+          <motion.div
+            key="calendar-agenda"
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <React.Suspense fallback={<CalendarViewSkeleton />}>
+              <EditorialCalendarAgenda
+                events={calendarEvents}
+                meetings={meetings}
+                reminders={reminders}
+                onSelectPage={onSelect}
+                onCreateEvent={(e) => {
+                  saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
+                  onToast?.(`Scheduled "${e.title}"`);
+                }}
+                onUpdateEvent={(id, updated) => {
+                  updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
+                  onToast?.("Event updated");
+                }}
+                onDeleteEvent={(id) => {
+                  deleteCalendarEvent(id, calendarStorageKey);
+                  onToast?.("Event removed");
+                }}
+                onToast={onToast}
+              />
             </React.Suspense>
           </motion.div>
         ) : (
@@ -6256,13 +6450,18 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 workspaceStats={workspaceStats}
                 workspaceMilestones={workspaceMilestones}
                 onSelectTrack={(trackId) => onSelect(trackId)}
+                onSyncEvents={async () => {
+                  const freshStored = await fetchCalendarEventsFromDb(activeWorkspaceId);
+                  return buildDerivedCalendarEvents(pages, freshStored);
+                }}
                 onEventCreate={(e) => {
-                  saveCalendarEvent(e, calendarStorageKey);
+                  saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
                   onToast?.(`Event "${e.title}" scheduled`);
                 }}
                 onEventUpdate={(id, updated) => {
-                  updateCalendarEvent(id, updated, calendarStorageKey);
+                  const p = updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
                   onToast?.("Event updated");
+                  return p;
                 }}
                 onEventDelete={(id) => {
                   deleteCalendarEvent(id, calendarStorageKey);
@@ -6275,40 +6474,6 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
       </AnimatePresence>
     </RouteShell>
   );
-}
-
-const CALENDAR_STORAGE_KEY = "noska_calendar_events";
-
-function calendarKeyFor(workspaceId?: string | null): string {
-  return workspaceId ? `${CALENDAR_STORAGE_KEY}:${workspaceId}` : CALENDAR_STORAGE_KEY;
-}
-
-function loadCalendarEvents(storageKey: string = CALENDAR_STORAGE_KEY): Event[] {
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return [];
-    return JSON.parse(raw).map((e: any) => ({
-      ...e,
-      startTime: new Date(e.startTime),
-      endTime: new Date(e.endTime),
-    }));
-  } catch { return []; }
-}
-
-function saveCalendarEvent(event: Omit<Event, "id">, storageKey: string = CALENDAR_STORAGE_KEY) {
-  const events = loadCalendarEvents(storageKey);
-  events.push({ ...event, id: `user-evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` });
-  localStorage.setItem(storageKey, JSON.stringify(events));
-}
-
-function updateCalendarEvent(id: string, updated: Partial<Event>, storageKey: string = CALENDAR_STORAGE_KEY) {
-  const events = loadCalendarEvents(storageKey).map(e => e.id === id ? { ...e, ...updated } : e);
-  localStorage.setItem(storageKey, JSON.stringify(events));
-}
-
-function deleteCalendarEvent(id: string, storageKey: string = CALENDAR_STORAGE_KEY) {
-  const events = loadCalendarEvents(storageKey).filter((e) => e.id !== id);
-  localStorage.setItem(storageKey, JSON.stringify(events));
 }
 
 // ── Shared Route ────────────────────────────────────────────────────

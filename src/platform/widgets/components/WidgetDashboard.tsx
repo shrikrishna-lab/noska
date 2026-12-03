@@ -231,7 +231,7 @@ function DashboardBody({ ctx }: { ctx: WidgetRuntimeContext }) {
     for (const w of widgets) {
       addWidget(w.widgetId);
     }
-    ctx.actions.onToast?.(`Applied ${name} dashboard! ✨`);
+    ctx.actions.onToast?.(`Applied ${name} dashboard`);
   };
 
   // Real streak state — written by the Streak Tracker widget's daily check-in.

@@ -1,21 +1,77 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, CalendarDays, CheckSquare, Clock, ExternalLink, Layers, Star, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  CheckSquare,
+  Clock,
+  ExternalLink,
+  Layers,
+  Star,
+  X,
+  Plus,
+  Video,
+  Bell,
+  SlidersHorizontal,
+  Trash2,
+  Edit3,
+  Check,
+  FileText,
+} from "lucide-react";
 import type { Page } from "../lib/supabaseService";
+import type { Event } from "./ui/event-manager";
+import type { MeetingRecord } from "../lib/meetingStore";
+import type { InboxReminder } from "../lib/reminders";
 import { PageIcon } from "./PageIcon";
 import { plainText, timeAgo } from "../utils/helpers";
 import { usePrefersReducedMotion } from "./ui/loaderContract";
 
 interface MonthCalendarProps {
   pages: Page[];
+  events?: Event[];
+  meetings?: MeetingRecord[];
+  reminders?: InboxReminder[];
   onSelect?: (pageId: string) => void;
+  onCreateEvent?: (event: Omit<Event, "id">) => void;
+  onUpdateEvent?: (id: string, updated: Partial<Event>) => void;
+  onDeleteEvent?: (id: string) => void;
+  onAddReminder?: (input: {
+    text: string;
+    date: string;
+    priority: "high" | "medium" | "low";
+    emailNotify?: boolean;
+  }) => void;
+  onOpenMeeting?: (meeting: MeetingRecord) => void;
   compact?: boolean;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+interface MonthCalendarPrefs {
+  showMeetings: boolean;
+  showTasks: boolean;
+  showEvents: boolean;
+  showReminders: boolean;
+  showPages: boolean;
+  weekStartsOnMonday: boolean;
+  density: "detailed" | "compact";
+}
+
+const PREFS_STORAGE_KEY = "noska_month_cal_prefs_v1";
+const DEFAULT_PREFS: MonthCalendarPrefs = {
+  showMeetings: true,
+  showTasks: true,
+  showEvents: true,
+  showReminders: true,
+  showPages: true,
+  weekStartsOnMonday: false,
+  density: "detailed",
+};
+
+const WEEKDAYS_SUN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS_MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
+  "July", "August", "September", "October", "November", "December",
 ];
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
@@ -32,11 +88,27 @@ interface ReviewItem {
   nextReview: string;
 }
 
-/** Build a real calendar month grid for a given month (cells for the
- * leading empty weekday slots, then days 1..daysInMonth). Today is only
- * highlighted when it falls inside the viewed month. */
-export function buildMonthGrid(year: number, month: number, today = new Date()) {
-  const firstWeekday = new Date(year, month, 1).getDay();
+export interface DayItemBadge {
+  id: string;
+  kind: "meeting" | "task" | "event" | "reminder" | "page";
+  title: string;
+  timeLabel?: string;
+  done?: boolean;
+  pageId?: string;
+  eventRef?: Event;
+  meetingRef?: MeetingRecord;
+  reminderRef?: InboxReminder;
+}
+
+/** Build a real calendar month grid for a given month. */
+export function buildMonthGrid(
+  year: number,
+  month: number,
+  today = new Date(),
+  weekStartsOnMonday = false
+) {
+  const rawFirstWeekday = new Date(year, month, 1).getDay();
+  const firstWeekday = weekStartsOnMonday ? (rawFirstWeekday + 6) % 7 : rawFirstWeekday;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const isSameMonth = today.getFullYear() === year && today.getMonth() === month;
 
@@ -47,12 +119,10 @@ export function buildMonthGrid(year: number, month: number, today = new Date()) 
   return { year, month, daysInMonth, cells };
 }
 
-/** Pages grouped by the local day-of-month of their `updatedAt`, for a
- * specific month — a page only lands on a cell if it was last edited in
- * that month. */
 function byDayOfMonth(pages: Page[], year: number, month: number) {
   const map = new Map<number, Page[]>();
   for (const p of pages) {
+    if (p.trashed) continue;
     const date = new Date(p.updatedAt as string);
     if (!date.getTime()) continue;
     if (date.getFullYear() !== year || date.getMonth() !== month) continue;
@@ -63,44 +133,197 @@ function byDayOfMonth(pages: Page[], year: number, month: number) {
   return map;
 }
 
-export default function MonthCalendar({ pages, onSelect, compact = false }: MonthCalendarProps) {
+function kindBadgeClasses(kind: DayItemBadge["kind"], done?: boolean): string {
+  if (done) return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 line-through opacity-75";
+  switch (kind) {
+    case "meeting":
+      return "bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/25";
+    case "task":
+      return "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25";
+    case "reminder":
+      return "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25";
+    case "event":
+      return "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25";
+    case "page":
+    default:
+      return "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]";
+  }
+}
+
+export default function MonthCalendar({
+  pages,
+  events = [],
+  meetings = [],
+  reminders = [],
+  onSelect,
+  onCreateEvent,
+  onUpdateEvent,
+  onDeleteEvent,
+  onAddReminder,
+  onOpenMeeting,
+  compact = false,
+}: MonthCalendarProps) {
   const now = new Date();
   const reducedMotion = usePrefersReducedMotion();
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number | null>(now.getDate());
   const [liveNow, setLiveNow] = useState(() => new Date());
+  const [showCustomize, setShowCustomize] = useState(false);
+
+  const [prefs, setPrefs] = useState<MonthCalendarPrefs>(() => {
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (raw) return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+    } catch { /* ignore */ }
+    return DEFAULT_PREFS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    } catch { /* ignore */ }
+  }, [prefs]);
+
+  // Day-detail quick composer state
+  const [composerKind, setComposerKind] = useState<"event" | "reminder" | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftTime, setDraftTime] = useState("10:00");
+  const [draftCategory, setDraftCategory] = useState("Tasks");
+  const [draftEmailNotify, setDraftEmailNotify] = useState(true);
+
+  // Inline event editing inside day detail
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editEventTitle, setEditEventTitle] = useState("");
+  const [editEventTime, setEditEventTime] = useState("10:00");
 
   useEffect(() => {
     const t = setInterval(() => setLiveNow(new Date()), 60_000);
     return () => clearInterval(t);
   }, []);
 
-  const { cells } = useMemo(() => buildMonthGrid(viewYear, viewMonth, liveNow), [viewYear, viewMonth, liveNow]);
+  const weekdays = prefs.weekStartsOnMonday ? WEEKDAYS_MON : WEEKDAYS_SUN;
+  const { cells } = useMemo(
+    () => buildMonthGrid(viewYear, viewMonth, liveNow, prefs.weekStartsOnMonday),
+    [viewYear, viewMonth, liveNow, prefs.weekStartsOnMonday]
+  );
   const byDay = useMemo(() => byDayOfMonth(pages, viewYear, viewMonth), [pages, viewYear, viewMonth]);
 
+  // Combine all items (Meetings, Tasks, Events, Reminders, Pages) per day of viewed month
+  const itemsByDay = useMemo(() => {
+    const map = new Map<number, DayItemBadge[]>();
+    const pushItem = (day: number, item: DayItemBadge) => {
+      const arr = map.get(day) || [];
+      arr.push(item);
+      map.set(day, arr);
+    };
+
+    const sameViewedMonth = (d: Date) =>
+      !isNaN(d.getTime()) && d.getFullYear() === viewYear && d.getMonth() === viewMonth;
+
+    if (prefs.showMeetings) {
+      for (const m of meetings) {
+        if (m.status === "cancelled") continue;
+        const d = new Date(m.startTime);
+        if (!sameViewedMonth(d)) continue;
+        pushItem(d.getDate(), {
+          id: `mtg-${m.id}`,
+          kind: "meeting",
+          title: m.title,
+          timeLabel: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          done: m.status === "completed",
+          meetingRef: m,
+        });
+      }
+    }
+
+    for (const ev of events) {
+      const d = new Date(ev.startTime);
+      if (!sameViewedMonth(d)) continue;
+      const isMeetingEv = ev.category === "Meetings" || ev.id.startsWith("meeting-");
+      const isTaskEv = ev.category === "Tasks" || ev.id.startsWith("task-");
+      const isDocEv = ev.category === "Document" || ev.isCreatedPage;
+
+      if (isMeetingEv) {
+        if (!prefs.showMeetings) continue;
+        // Avoid duplicating if already in meetings list
+        if (meetings.some((m) => `meeting-${m.id}` === ev.id)) continue;
+      } else if (isTaskEv) {
+        if (!prefs.showTasks) continue;
+      } else if (isDocEv) {
+        if (!prefs.showPages) continue;
+      } else if (!prefs.showEvents) {
+        continue;
+      }
+
+      pushItem(d.getDate(), {
+        id: ev.id,
+        kind: isMeetingEv ? "meeting" : isTaskEv ? "task" : isDocEv ? "page" : "event",
+        title: ev.title,
+        timeLabel: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        done: ev.status === "done",
+        pageId: ev.pageId,
+        eventRef: ev,
+      });
+    }
+
+    if (prefs.showReminders) {
+      for (const rem of reminders) {
+        if (rem.dismissed || !rem.date) continue;
+        const d = new Date(rem.date);
+        if (!sameViewedMonth(d)) continue;
+        pushItem(d.getDate(), {
+          id: rem.id,
+          kind: "reminder",
+          title: rem.text,
+          timeLabel: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          reminderRef: rem,
+        });
+      }
+    }
+
+    if (prefs.showPages) {
+      for (const [day, dayPages] of byDay.entries()) {
+        for (const p of dayPages) {
+          if (events.some((ev) => ev.id === `page-${p.id}`)) continue;
+          pushItem(day, {
+            id: `pg-${p.id}`,
+            kind: "page",
+            title: p.title || "Untitled",
+            pageId: p.id,
+          });
+        }
+      }
+    }
+
+    return map;
+  }, [viewYear, viewMonth, prefs, meetings, events, reminders, byDay]);
+
+  const selectedItems = selectedDay ? itemsByDay.get(selectedDay) || [] : [];
   const selectedPages = selectedDay ? byDay.get(selectedDay) || [] : [];
 
   const stats = useMemo(() => {
     const nowIso = liveNow.toISOString();
     let pagesThisMonth = 0;
-    let pagesToday = 0;
     let openTasks = 0;
     let reviewsDue = 0;
     for (const p of pages) {
       if (p.trashed) continue;
       const upd = new Date(p.updatedAt as string);
-      if (upd.getFullYear() === liveNow.getFullYear() && upd.getMonth() === liveNow.getMonth()) pagesThisMonth++;
-      if (upd.toDateString() === liveNow.toDateString()) pagesToday++;
+      if (upd.getFullYear() === viewYear && upd.getMonth() === viewMonth) pagesThisMonth++;
       for (const b of p.blocks || []) {
         if (b.type === "todo" && !b.checked) openTasks++;
         const review = b.review as ReviewState | undefined;
         if (review && (!review.nextReview || review.nextReview <= nowIso)) reviewsDue++;
       }
     }
-    return { pagesThisMonth, pagesToday, openTasks, reviewsDue };
-  }, [pages, liveNow]);
+    const scheduledCount = Array.from(itemsByDay.values()).reduce(
+      (acc, list) => acc + list.filter((i) => i.kind !== "page").length,
+      0
+    );
+    return { pagesThisMonth, scheduledCount, openTasks, reviewsDue };
+  }, [pages, liveNow, viewYear, viewMonth, itemsByDay]);
 
   const upcomingReviews = useMemo(() => {
     const items: ReviewItem[] = [];
@@ -118,66 +341,13 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
             pageTitle: p.title || "Untitled",
             pageIcon: p.icon,
             text: (b.text || "").slice(0, 40),
-            nextReview: review.nextReview
+            nextReview: review.nextReview,
           });
         }
       }
     }
     return items.sort((a, b) => new Date(a.nextReview).getTime() - new Date(b.nextReview).getTime()).slice(0, 6);
   }, [pages, liveNow]);
-
-  const weekAhead = useMemo(() => {
-    const days: Array<{ date: Date; pages: Page[] }> = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(liveNow);
-      d.setDate(d.getDate() + i);
-      days.push({
-        date: d,
-        pages: pages.filter((p) => {
-          const upd = new Date(p.updatedAt as string);
-          return upd.toDateString() === d.toDateString() && !p.trashed;
-        })
-      });
-    }
-    return days;
-  }, [pages, liveNow]);
-
-  const studyLoad = useMemo(() => {
-    if (selectedDay === null) return null;
-    const selected = new Date(viewYear, viewMonth, selectedDay, 23, 59, 59);
-    const daysAway = Math.ceil((selected.getTime() - liveNow.getTime()) / 86_400_000);
-    if (daysAway <= 0) return null;
-
-    interface ReviewFull { nextReview?: string; suspended?: boolean; easeFactor?: number }
-    const topics = new Map<string, { label: string; pageId: string; pageIcon: string; cards: number; struggling: number }>();
-    let cardsLanding = 0;
-
-    for (const p of pages) {
-      if (p.trashed) continue;
-      const tags = Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [];
-      const label = tags[0] || p.title || "Untitled";
-      for (const b of p.blocks || []) {
-        const review = b.review as ReviewFull | undefined;
-        if (!review || review.suspended || !review.nextReview) continue;
-        const when = new Date(review.nextReview).getTime();
-        if (when > selected.getTime() || when < new Date(liveNow).setHours(0, 0, 0, 0)) continue;
-        cardsLanding += 1;
-        const t = topics.get(label) ?? { label, pageId: p.id, pageIcon: p.icon, cards: 0, struggling: 0 };
-        t.cards += 1;
-        if ((review.easeFactor ?? 2.5) < 2.35) t.struggling += 1;
-        topics.set(label, t);
-      }
-    }
-
-    const topTopics = [...topics.values()].sort((a, b) => b.struggling - a.struggling || b.cards - a.cards).slice(0, 3);
-    return {
-      daysAway,
-      cardsLanding,
-      dailyPace: Math.ceil(cardsLanding / daysAway),
-      heavy: cardsLanding / daysAway > 15,
-      topTopics,
-    };
-  }, [selectedDay, viewYear, viewMonth, pages, liveNow]);
 
   const prevMonth = () => {
     setDirection(-1);
@@ -206,20 +376,48 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
     setDirection(nextVal >= curVal ? 1 : -1);
     setViewYear(t.getFullYear());
     setViewMonth(t.getMonth());
-    setSelectedDay(null);
+    setSelectedDay(t.getDate());
   };
 
-  const todayPage = (() => {
-    const t = new Date();
-    return MONTHS[t.getMonth()] + " " + t.getDate() + ", " + t.getFullYear();
-  })();
-
   const monthKey = `${viewYear}-${viewMonth}`;
+  const maxChipsPerCell = prefs.density === "compact" ? 2 : 3;
+
+  const handleCreateOnSelectedDay = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedDay === null || !draftTitle.trim()) return;
+    const [hh, mm] = (draftTime || "10:00").split(":").map((n) => parseInt(n, 10) || 0);
+    const start = new Date(viewYear, viewMonth, selectedDay, hh, mm, 0);
+    const end = new Date(start.getTime() + 3600_000);
+
+    if (composerKind === "reminder" && onAddReminder) {
+      onAddReminder({
+        text: draftTitle.trim(),
+        date: start.toISOString(),
+        priority: "medium",
+        emailNotify: draftEmailNotify,
+      });
+    } else if (onCreateEvent) {
+      onCreateEvent({
+        title: draftTitle.trim(),
+        description: "",
+        startTime: start,
+        endTime: end,
+        color: draftCategory === "Meetings" ? "purple" : draftCategory === "Tasks" ? "blue" : "green",
+        category: draftCategory,
+        status: "confirmed",
+        reminder: true,
+        reminderMinutes: 15,
+      });
+    }
+
+    setDraftTitle("");
+    setComposerKind(null);
+  };
 
   if (compact) {
     return (
       <div className="grid grid-cols-7 gap-1.5">
-        {WEEKDAYS.map((w) => (
+        {weekdays.map((w) => (
           <div key={w} className="pb-1 text-center text-[9px] font-semibold uppercase tracking-wider text-[var(--muted)]">
             {w}
           </div>
@@ -240,25 +438,28 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
                 {cell.day}
               </div>
               <div className="mt-0.5 space-y-0.5">
-                {(byDay.get(cell.day) || []).slice(0, 2).map((p) => (
+                {(itemsByDay.get(cell.day) || []).slice(0, 2).map((item) => (
                   <button
-                    key={p.id}
-                    onClick={() => onSelect?.(p.id)}
-                    className="flex w-full items-center gap-1 truncate rounded bg-[var(--surface)] px-1 py-0.5 text-left text-[9.5px] text-[var(--text)] transition-colors hover:bg-[var(--hover)]"
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      if (item.pageId) onSelect?.(item.pageId);
+                      else if (item.meetingRef) onOpenMeeting?.(item.meetingRef);
+                    }}
+                    className={`flex w-full items-center gap-1 truncate rounded border px-1 py-0.5 text-left text-[9.5px] transition-colors ${kindBadgeClasses(item.kind, item.done)}`}
                   >
-                    <PageIcon icon={p.icon} size={9} />
-                    <span className="truncate">{p.title || "Untitled"}</span>
+                    <span className="truncate">{item.title}</span>
                   </button>
                 ))}
-                {(byDay.get(cell.day) || []).length > 2 && (
+                {(itemsByDay.get(cell.day) || []).length > 2 && (
                   <div className="px-1 text-[9px] text-[var(--muted)]">
-                    +{(byDay.get(cell.day) || []).length - 2} more
+                    +{(itemsByDay.get(cell.day) || []).length - 2} more
                   </div>
                 )}
               </div>
             </motion.div>
           ) : (
-            <div key={i} />
+            <div key={i} className="min-h-12 rounded-lg bg-[var(--surface)]/30" />
           )
         )}
       </div>
@@ -266,97 +467,179 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
   }
 
   return (
-    <div className="space-y-5">
-      {/* Toolbar: month title + segmented navigation pill */}
+    <div className="space-y-4">
+      {/* Header bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-xs">
-              <CalendarDays size={15} />
+        <div className="flex items-center gap-3">
+          <div className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+            <CalendarDays size={16} className="text-[var(--text)]" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold tracking-tight text-[var(--text)]">
+                {MONTHS[viewMonth]}
+              </h2>
+              <span className="text-base font-normal text-[var(--muted)] tabular-nums">{viewYear}</span>
             </div>
-            <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-              <motion.h2
-                key={monthKey}
-                custom={direction}
-                initial={reducedMotion ? false : { opacity: 0, y: direction * 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: direction * -10 }}
-                transition={{ duration: reducedMotion ? 0 : 0.24, ease: EASE_OUT }}
-                className="text-lg font-semibold tracking-tight text-[var(--text)]"
-              >
-                {MONTHS[viewMonth]} <span className="font-normal text-[var(--muted)]">{viewYear}</span>
-              </motion.h2>
-            </AnimatePresence>
-          </div>
-          <div className="mt-1 flex items-center gap-1.5 pl-10.5 text-[11px] text-[var(--muted)]">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
-            <span>Live · {todayPage}</span>
+            <div className="text-[11px] text-[var(--muted)]">
+              {MONTHS[liveNow.getMonth()]} {liveNow.getDate()}, {liveNow.getFullYear()}
+            </div>
           </div>
         </div>
 
-        <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0.5 shadow-xs">
-          <motion.button
+        <div className="flex items-center gap-2">
+          <button
             type="button"
-            whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-            onClick={prevMonth}
-            title="Previous month"
-            aria-label="Previous month"
-            className="grid h-7 w-7 place-items-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
-          >
-            <ChevronLeft size={14} />
-          </motion.button>
-          <motion.button
-            type="button"
-            whileTap={reducedMotion ? undefined : { scale: 0.96 }}
-            onClick={goToday}
-            className="rounded-lg px-3 py-1 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
-          >
-            Today
-          </motion.button>
-          <motion.button
-            type="button"
-            whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-            onClick={nextMonth}
-            title="Next month"
-            aria-label="Next month"
-            className="grid h-7 w-7 place-items-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
-          >
-            <ChevronRight size={14} />
-          </motion.button>
-        </div>
-      </div>
-
-      {/* Real-time stats strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        {[
-          { label: "Pages this month", value: stats.pagesThisMonth, icon: null, warn: false },
-          { label: "Edited today", value: stats.pagesToday, icon: null, warn: false },
-          { label: "Open tasks", value: stats.openTasks, icon: <CheckSquare size={14} className="text-[var(--secondary)]" />, warn: false },
-          { label: "Reviews due", value: stats.reviewsDue, icon: null, warn: stats.reviewsDue > 0 },
-        ].map((item) => (
-          <motion.div
-            key={item.label}
-            whileHover={reducedMotion ? undefined : { y: -1 }}
-            transition={{ duration: 0.18, ease: EASE_OUT }}
-            className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
-              item.warn
-                ? "border-[var(--danger)]/40 bg-[var(--danger)]/[0.06]"
-                : "border-[var(--border)] bg-[var(--surface)]/70"
+            onClick={() => setShowCustomize((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              showCustomize
+                ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--hover)]"
             }`}
           >
-            <div className="flex items-center gap-1.5 text-xl font-semibold tracking-tight tabular-nums text-[var(--text)]">
-              {item.icon}
-              <span>{item.value}</span>
-            </div>
-            <div className="mt-0.5 text-[11px] text-[var(--muted)]">{item.label}</div>
-          </motion.div>
-        ))}
+            <SlidersHorizontal size={13} />
+            <span>Customize</span>
+          </button>
+
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={prevMonth}
+              aria-label="Previous month"
+              className="grid h-7 w-7 place-items-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={goToday}
+              className="rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={nextMonth}
+              aria-label="Next month"
+              className="grid h-7 w-7 place-items-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Month grid with directional slide + crossfade */}
+      {/* Customization Panel */}
+      <AnimatePresence initial={false}>
+        {showCustomize && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                  Visible Calendar Layers
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {([
+                    { key: "showMeetings" as const, label: "Meetings", icon: Video },
+                    { key: "showTasks" as const, label: "Tasks", icon: CheckSquare },
+                    { key: "showEvents" as const, label: "Schedules", icon: Clock },
+                    { key: "showReminders" as const, label: "Reminders", icon: Bell },
+                    { key: "showPages" as const, label: "Pages", icon: FileText },
+                  ]).map((layer) => {
+                    const LayerIcon = layer.icon;
+                    const active = prefs[layer.key];
+                    return (
+                      <button
+                        key={layer.key}
+                        type="button"
+                        onClick={() => setPrefs((p) => ({ ...p, [layer.key]: !p[layer.key] }))}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+                          active
+                            ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
+                            : "border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        <LayerIcon size={12} />
+                        <span>{layer.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPrefs((p) => ({ ...p, weekStartsOnMonday: false }))}
+                    className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${!prefs.weekStartsOnMonday ? "bg-[var(--surface)] text-[var(--text)] shadow-2xs" : "text-[var(--muted)]"}`}
+                  >
+                    Sun start
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrefs((p) => ({ ...p, weekStartsOnMonday: true }))}
+                    className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${prefs.weekStartsOnMonday ? "bg-[var(--surface)] text-[var(--text)] shadow-2xs" : "text-[var(--muted)]"}`}
+                  >
+                    Mon start
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPrefs((p) => ({ ...p, density: "detailed" }))}
+                    className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${prefs.density === "detailed" ? "bg-[var(--surface)] text-[var(--text)] shadow-2xs" : "text-[var(--muted)]"}`}
+                  >
+                    Detailed
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrefs((p) => ({ ...p, density: "compact" }))}
+                    className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${prefs.density === "compact" ? "bg-[var(--surface)] text-[var(--text)] shadow-2xs" : "text-[var(--muted)]"}`}
+                  >
+                    Compact
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Stat strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {[
+          { label: "Scheduled this month", value: stats.scheduledCount, icon: CalendarDays },
+          { label: "Pages this month", value: stats.pagesThisMonth, icon: FileText },
+          { label: "Open tasks", value: stats.openTasks, icon: CheckSquare },
+          { label: "Reviews due", value: stats.reviewsDue, icon: Star },
+        ].map((item) => {
+          const StatIcon = item.icon;
+          return (
+            <div
+              key={item.label}
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5"
+            >
+              <div className="flex items-center justify-between gap-1.5 text-lg font-semibold tabular-nums text-[var(--text)]">
+                <span>{item.value}</span>
+                <StatIcon size={14} className="text-[var(--muted)]" />
+              </div>
+              <div className="mt-0.5 text-[11px] text-[var(--muted)]">{item.label}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Month grid */}
       <div className="overflow-hidden">
         <div className="grid grid-cols-7 gap-1.5 pb-1.5">
-          {WEEKDAYS.map((w) => (
+          {weekdays.map((w) => (
             <div key={w} className="text-center text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
               {w}
             </div>
@@ -381,7 +664,9 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
                   whileTap={reducedMotion ? undefined : { scale: 0.99 }}
                   transition={{ duration: 0.16, ease: EASE_OUT }}
                   onClick={() => setSelectedDay(selectedDay === cell.day ? null : cell.day)}
-                  className={`min-h-28 cursor-pointer rounded-xl border p-2 transition-colors ${
+                  className={`cursor-pointer rounded-xl border p-2 transition-colors ${
+                    prefs.density === "compact" ? "min-h-20" : "min-h-28"
+                  } ${
                     selectedDay === cell.day
                       ? "border-[var(--text)] bg-[var(--hover)] shadow-xs"
                       : cell.isToday
@@ -401,43 +686,41 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
                     >
                       {cell.day}
                     </span>
-                    {(byDay.get(cell.day) || []).length > 0 && (
-                      <span className="text-[9.5px] tabular-nums text-[var(--muted)]">
-                        {(byDay.get(cell.day) || []).length}
+                    {(itemsByDay.get(cell.day) || []).length > 0 && (
+                      <span className="text-[9.5px] font-medium tabular-nums text-[var(--muted)]">
+                        {(itemsByDay.get(cell.day) || []).length}
                       </span>
                     )}
                   </div>
+
                   <div className="mt-1.5 space-y-1">
-                    {(byDay.get(cell.day) || []).slice(0, 3).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelect?.(p.id);
-                        }}
-                        className="flex w-full items-center gap-1.5 truncate rounded-lg border border-transparent bg-[var(--surface)] px-1.5 py-1 text-left text-[11px] text-[var(--text)] transition-all hover:border-[var(--border)] hover:bg-[var(--hover)] cursor-pointer"
+                    {(itemsByDay.get(cell.day) || []).slice(0, maxChipsPerCell).map((item) => (
+                      <div
+                        key={item.id}
+                        className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium ${kindBadgeClasses(item.kind, item.done)}`}
                       >
-                        <PageIcon icon={p.icon} size={11} />
-                        <span className="truncate">{p.title || "Untitled"}</span>
-                      </button>
+                        {item.timeLabel && (
+                          <span className="shrink-0 opacity-75 text-[9.5px] tabular-nums">{item.timeLabel}</span>
+                        )}
+                        <span className="truncate">{item.title}</span>
+                      </div>
                     ))}
-                    {(byDay.get(cell.day) || []).length > 3 && (
+                    {(itemsByDay.get(cell.day) || []).length > maxChipsPerCell && (
                       <div className="px-1 text-[10px] font-medium text-[var(--muted)]">
-                        +{(byDay.get(cell.day) || []).length - 3} more
+                        +{(itemsByDay.get(cell.day) || []).length - maxChipsPerCell} more
                       </div>
                     )}
                   </div>
                 </motion.div>
               ) : (
-                <div key={`empty-${i}`} className="min-h-28 rounded-xl bg-[var(--surface)]/25" />
+                <div key={`empty-${i}`} className={`${prefs.density === "compact" ? "min-h-20" : "min-h-28"} rounded-xl bg-[var(--surface)]/25`} />
               )
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {/* Day detail panel with smooth reveal */}
+      {/* Interactive Day Inspector & Quick Add */}
       <AnimatePresence initial={false}>
         {selectedDay !== null && (
           <motion.div
@@ -446,13 +729,13 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.99 }}
             transition={{ duration: reducedMotion ? 0 : 0.22, ease: EASE_OUT }}
-            className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs"
+            className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
                 <Layers size={14} className="text-[var(--accent)]" />
                 <span>
-                  {WEEKDAYS[new Date(viewYear, viewMonth, selectedDay).getDay()]}, {MONTHS[viewMonth]} {selectedDay}
+                  {WEEKDAYS_SUN[new Date(viewYear, viewMonth, selectedDay).getDay()]}, {MONTHS[viewMonth]} {selectedDay}, {viewYear}
                 </span>
                 {new Date(viewYear, viewMonth, selectedDay).toDateString() === liveNow.toDateString() && (
                   <span className="rounded-full bg-[var(--text)] px-2 py-0.5 text-[9.5px] font-medium text-[var(--bg)]">
@@ -460,10 +743,31 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] tabular-nums text-[var(--muted)]">
-                  {selectedPages.length} page{selectedPages.length !== 1 ? "s" : ""}
-                </span>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {onCreateEvent && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setComposerKind("event");
+                      setDraftCategory("Tasks");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    <span>Add Event / Task</span>
+                  </button>
+                )}
+                {onAddReminder && (
+                  <button
+                    type="button"
+                    onClick={() => setComposerKind("reminder")}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer"
+                  >
+                    <Bell size={12} />
+                    <span>Add Reminder</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedDay(null)}
@@ -475,153 +779,228 @@ export default function MonthCalendar({ pages, onSelect, compact = false }: Mont
               </div>
             </div>
 
-            {selectedPages.length === 0 ? (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--panel)] px-3.5 py-3 text-xs text-[var(--muted)]">
-                <Clock size={13} />
-                No pages edited on this day. Open a page and edit it to pin it here.
-              </div>
-            ) : (
-              <div className="mt-3 space-y-1.5">
-                {selectedPages.map((p) => (
-                  <motion.button
-                    key={p.id}
-                    type="button"
-                    whileHover={reducedMotion ? undefined : { x: 2 }}
-                    transition={{ duration: 0.15, ease: EASE_OUT }}
-                    onClick={() => onSelect?.(p.id)}
-                    className="flex w-full items-start gap-2.5 rounded-xl border border-[var(--border)]/60 bg-[var(--panel)] px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--hover)] cursor-pointer"
+            {/* Quick Add Form for Selected Date */}
+            {composerKind && (
+              <form onSubmit={handleCreateOnSelectedDay} className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3 space-y-2.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text)]">
+                  <span>{composerKind === "reminder" ? "New Reminder for this date" : "New Schedule / Event / Meeting"}</span>
+                  <button type="button" onClick={() => setComposerKind(null)} className="text-[var(--muted)] hover:text-[var(--text)] cursor-pointer">
+                    <X size={13} />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={draftTitle}
+                    onChange={(e) => setDraftTitle(e.target.value)}
+                    placeholder={composerKind === "reminder" ? "Reminder text..." : "Event or meeting title..."}
+                    autoFocus
+                    className="flex-1 min-w-[180px] rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
+                  />
+                  <input
+                    type="time"
+                    value={draftTime}
+                    onChange={(e) => setDraftTime(e.target.value)}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
+                  />
+                  {composerKind === "event" ? (
+                    <select
+                      value={draftCategory}
+                      onChange={(e) => setDraftCategory(e.target.value)}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
+                    >
+                      <option value="Tasks">Task</option>
+                      <option value="Meetings">Meeting</option>
+                      <option value="Focus">Focus Block</option>
+                      <option value="Personal">Personal</option>
+                    </select>
+                  ) : (
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--secondary)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draftEmailNotify}
+                        onChange={(e) => setDraftEmailNotify(e.target.checked)}
+                      />
+                      <span>Email alert</span>
+                    </label>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={!draftTitle.trim()}
+                    className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
                   >
-                    <PageIcon icon={p.icon} size={14} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-medium text-[var(--text)]">{p.title || "Untitled"}</span>
-                        <span className="shrink-0 text-[10px] text-[var(--muted)]">{timeAgo(p.updatedAt)}</span>
-                      </div>
-                      <div className="mt-0.5 truncate text-[11px] text-[var(--secondary)]">
-                        {plainText(p).slice(0, 80) || "Empty page"}
-                      </div>
-                      <div className="mt-1 flex items-center gap-2 text-[10px] text-[var(--muted)]">
-                        <span>{p.blocks?.length || 0} blocks</span>
-                        {p.favorite && <Star size={10} className="fill-current text-[var(--muted)]" />}
-                      </div>
-                    </div>
-                    <ExternalLink size={12} className="mt-1 shrink-0 text-[var(--muted)]" />
-                  </motion.button>
-                ))}
-              </div>
+                    Save
+                  </button>
+                </div>
+              </form>
             )}
 
-            {studyLoad && (
-              <div className={`mt-3 rounded-xl border p-3.5 ${studyLoad.heavy ? "border-[var(--warning)]/40 bg-[var(--warning)]/[0.06]" : "border-[var(--border)] bg-[var(--panel)]"}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[var(--text)]">
-                    Study load · {studyLoad.daysAway} day{studyLoad.daysAway === 1 ? "" : "s"} out
-                  </span>
-                  <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${studyLoad.heavy ? "bg-[var(--warning)]/15 text-[var(--warning)]" : "bg-[var(--hover)] text-[var(--secondary)]"}`}>
-                    {studyLoad.cardsLanding} card{studyLoad.cardsLanding === 1 ? "" : "s"} land before this day
-                  </span>
-                </div>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--secondary)]">
-                  Pace it: ~{studyLoad.dailyPace} card{studyLoad.dailyPace === 1 ? "" : "s"}/day keeps you even.
-                  {studyLoad.heavy && " That's a heavy window — start weak topics early."}
-                </p>
-                {studyLoad.topTopics.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {studyLoad.topTopics.map((t) => (
-                      <button
-                        key={t.label}
-                        type="button"
-                        onClick={() => onSelect?.(t.pageId)}
-                        className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[10px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
-                        title={`${t.cards} cards landing${t.struggling ? ` · ${t.struggling} struggling` : ""}`}
+            {/* Day Items List */}
+            {selectedItems.length === 0 && selectedPages.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--panel)] px-3.5 py-3 text-xs text-[var(--muted)]">
+                <Clock size={13} />
+                <span>Nothing scheduled for this day yet. Use the buttons above to add an event, meeting, task, or reminder.</span>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {selectedItems.map((item) => {
+                  const ev = item.eventRef;
+                  const isStoredEditableEvent = Boolean(ev && !ev.id.startsWith("page-") && !ev.id.startsWith("task-") && !ev.id.startsWith("rev-"));
+
+                  if (editingEventId === item.id && ev && onUpdateEvent) {
+                    return (
+                      <form
+                        key={item.id}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const [hh, mm] = (editEventTime || "10:00").split(":").map((n) => parseInt(n, 10) || 0);
+                          const nextStart = new Date(ev.startTime);
+                          nextStart.setHours(hh, mm, 0, 0);
+                          const duration = new Date(ev.endTime).getTime() - new Date(ev.startTime).getTime();
+                          const nextEnd = new Date(nextStart.getTime() + Math.max(1800_000, duration));
+                          onUpdateEvent(ev.id, { title: editEventTitle.trim() || ev.title, startTime: nextStart, endTime: nextEnd });
+                          setEditingEventId(null);
+                        }}
+                        className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2.5"
                       >
-                        <PageIcon icon={t.pageIcon} size={9} />
-                        {t.label}
-                        {t.struggling > 0 && <span className="font-bold text-[var(--danger)]">{t.struggling}</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                        <input
+                          type="text"
+                          value={editEventTitle}
+                          onChange={(e) => setEditEventTitle(e.target.value)}
+                          className="flex-1 min-w-[160px] rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs text-[var(--text)] outline-none"
+                          autoFocus
+                        />
+                        <input
+                          type="time"
+                          value={editEventTime}
+                          onChange={(e) => setEditEventTime(e.target.value)}
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--text)] outline-none"
+                        />
+                        <button type="submit" className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-xs font-medium cursor-pointer">
+                          Save
+                        </button>
+                        <button type="button" onClick={() => setEditingEventId(null)} className="text-xs text-[var(--muted)] px-2 cursor-pointer">
+                          Cancel
+                        </button>
+                      </form>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--border)]/70 bg-[var(--panel)] px-3.5 py-2.5 transition-colors hover:bg-[var(--hover)]"
+                    >
+                      <div
+                        className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+                        onClick={() => {
+                          if (item.pageId) onSelect?.(item.pageId);
+                          else if (item.meetingRef) onOpenMeeting?.(item.meetingRef);
+                        }}
+                      >
+                        {isStoredEditableEvent && onUpdateEvent && ev ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onUpdateEvent(ev.id, { status: ev.status === "done" ? "confirmed" : "done" });
+                            }}
+                            className={`size-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
+                              item.done
+                                ? "bg-emerald-600 border-emerald-600 text-white"
+                                : "border-[var(--border)] bg-[var(--surface)]"
+                            }`}
+                          >
+                            {item.done && <Check size={10} strokeWidth={3} />}
+                          </button>
+                        ) : (
+                          <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold uppercase border shrink-0 ${kindBadgeClasses(item.kind, item.done)}`}>
+                            {item.kind}
+                          </span>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <div className={`truncate text-xs font-medium ${item.done ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
+                            {item.title}
+                          </div>
+                          {item.timeLabel && (
+                            <div className="text-[10.5px] text-[var(--muted)] tabular-nums">{item.timeLabel}</div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {item.pageId && (
+                          <button
+                            type="button"
+                            onClick={() => onSelect?.(item.pageId!)}
+                            className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                            title="Open page"
+                          >
+                            <ExternalLink size={12} />
+                          </button>
+                        )}
+                        {isStoredEditableEvent && ev && onUpdateEvent && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const d = new Date(ev.startTime);
+                              setEditEventTitle(ev.title);
+                              setEditEventTime(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+                              setEditingEventId(item.id);
+                            }}
+                            className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                            title="Edit event"
+                          >
+                            <Edit3 size={12} />
+                          </button>
+                        )}
+                        {isStoredEditableEvent && ev && onDeleteEvent && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteEvent(ev.id)}
+                            className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
+                            title="Delete event"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Next 7 days agenda */}
-      <div>
-        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-          <CalendarDays size={13} />
-          Next 7 days
-        </div>
-        <div className="grid grid-cols-7 gap-1.5">
-          {weekAhead.map((d) => {
-            const isToday = d.date.toDateString() === liveNow.toDateString();
-            return (
-              <motion.div
-                key={d.date.toDateString()}
-                whileHover={reducedMotion ? undefined : { y: -1 }}
-                transition={{ duration: 0.16, ease: EASE_OUT }}
-                className={`rounded-xl border p-2 transition-colors ${
-                  isToday ? "border-[var(--accent)]/50 bg-[var(--accent)]/[0.05]" : "border-[var(--border)] bg-[var(--panel)]"
-                }`}
-              >
-                <div className={`text-center text-[10px] font-semibold uppercase tracking-wide ${isToday ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>
-                  {WEEKDAYS[d.date.getDay()].slice(0, 2)}
-                </div>
-                <div className={`mt-0.5 text-center text-xs tabular-nums ${isToday ? "font-bold text-[var(--text)]" : "font-medium text-[var(--secondary)]"}`}>
-                  {d.date.getDate()}
-                </div>
-                <div className="mt-1.5 space-y-1">
-                  {d.pages.slice(0, 2).map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => onSelect?.(p.id)}
-                      className="flex w-full items-center gap-1 truncate rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-left text-[9.5px] text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
-                    >
-                      <PageIcon icon={p.icon} size={8} />
-                      <span className="truncate">{p.title || "Untitled"}</span>
-                    </button>
-                  ))}
-                  {d.pages.length > 2 && <div className="px-1 text-[9px] text-[var(--muted)]">+{d.pages.length - 2}</div>}
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Upcoming reviews */}
       {upcomingReviews.length > 0 && (
-        <div>
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-            <Clock size={13} />
-            Upcoming reviews
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div className="flex items-center justify-between gap-2 pb-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+              <Star size={13} className="text-[var(--accent)]" />
+              <span>Upcoming spaced-repetition reviews (7d)</span>
+            </div>
+            <span className="text-[11px] tabular-nums text-[var(--muted)]">{upcomingReviews.length} due</span>
           </div>
-          <div className="space-y-1.5">
-            {upcomingReviews.map((r, i) => (
-              <motion.button
-                key={`${r.pageId}-${i}`}
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {upcomingReviews.map((item, idx) => (
+              <button
+                key={`${item.pageId}-${idx}`}
                 type="button"
-                whileHover={reducedMotion ? undefined : { x: 2 }}
-                transition={{ duration: 0.15, ease: EASE_OUT }}
-                onClick={() => onSelect?.(r.pageId)}
-                className="flex w-full items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--hover)] cursor-pointer"
+                onClick={() => onSelect?.(item.pageId)}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)]/60 bg-[var(--panel)] px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--hover)] cursor-pointer"
               >
-                <PageIcon icon={r.pageIcon} size={13} />
-                <div className="min-w-0 flex-1 truncate text-xs text-[var(--text)]">
-                  <span className="font-medium">{r.pageTitle}</span>
-                  {r.text && <span className="text-[var(--secondary)]"> · {r.text}</span>}
+                <div className="flex min-w-0 items-center gap-2">
+                  <PageIcon icon={item.pageIcon} size={13} />
+                  <span className="truncate font-medium text-[var(--text)]">{item.text || item.pageTitle}</span>
                 </div>
-                <span
-                  className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-medium ${
-                    new Date(r.nextReview) <= liveNow ? "bg-[var(--danger)]/15 text-[var(--danger)]" : "bg-[var(--hover)] text-[var(--secondary)]"
-                  }`}
-                >
-                  {new Date(r.nextReview) <= liveNow ? "due" : timeAgo(r.nextReview)}
+                <span className="shrink-0 text-[10.5px] tabular-nums text-[var(--muted)]">
+                  {new Date(item.nextReview).toLocaleDateString([], { month: "short", day: "numeric" })}
                 </span>
-              </motion.button>
+              </button>
             ))}
           </div>
         </div>

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { computeRebalancePlan, type RebalancePlan } from "@/lib/calendar/rebalance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +29,7 @@ import {
   CheckCircle2,
   Layers,
   Kanban,
+  Sun,
   FileText,
   Trash2,
   Edit3,
@@ -120,9 +122,9 @@ export interface UserStats {
 export interface EventManagerProps {
   events?: Event[];
   onEventCreate?: (event: Omit<Event, "id">) => void;
-  onEventUpdate?: (id: string, event: Partial<Event>) => void;
+  onEventUpdate?: (id: string, event: Partial<Event>) => void | Promise<boolean | void>;
   onEventDelete?: (id: string) => void;
-  onSyncEvents?: () => Promise<void>;
+  onSyncEvents?: () => Promise<Event[] | void>;
   categories?: string[];
   colors?: { name: string; value: string; bg: string; text: string; border: string; pastelBg: string; pastelText: string; pastelBorder: string }[];
   defaultView?: "timeline" | "week" | "day" | "month" | "board" | "list";
@@ -569,13 +571,13 @@ export function EventManager({
     map.forEach((val) => {
       if (val.totalHours >= 4.5) {
         val.status = "busy";
-        val.label = `🔥 Busy (${val.totalHours.toFixed(1)}h)`;
+        val.label = `Busy (${val.totalHours.toFixed(1)}h)`;
       } else if (val.totalHours >= 2.0) {
         val.status = "moderate";
-        val.label = `⚡ Active (${val.totalHours.toFixed(1)}h)`;
+        val.label = `Active (${val.totalHours.toFixed(1)}h)`;
       } else if (val.totalHours > 0) {
         val.status = "light";
-        val.label = `🌿 Light (${val.totalHours.toFixed(1)}h)`;
+        val.label = `Light (${val.totalHours.toFixed(1)}h)`;
       } else {
         val.status = "free";
         val.label = "Free Day";
@@ -617,87 +619,155 @@ export function EventManager({
     showToast(`Extended "${event.title}" by +${addMinutes}m`);
   }, [onEventUpdate]);
 
-  // ── MULTI-STRATEGY AI REBALANCE STUDIO ENGINE ──
-  const executeSmartRebalance = useCallback((
-    strategy: "circadian" | "deepwork" | "conflicts" = "circadian",
-    customBuffer: number = rebalanceBufferMinutes
-  ) => {
-    const sorted = [...events].map(ev => ({
-      ...ev,
-      startTime: new Date(ev.startTime),
-      endTime: new Date(ev.endTime),
-    }));
+  const [lastRebalanceSnapshot, setLastRebalanceSnapshot] = useState<
+    Array<{ id: string; startTime: Date; endTime: Date; appliedStartTime: Date; appliedEndTime: Date }>
+  >([]);
+  const [isStudioBookingDraft, setIsStudioBookingDraft] = useState(false);
 
-    sorted.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
-    let adjustedCount = 0;
-    let breaksAdded = 0;
+  const rebalancePlan: RebalancePlan = useMemo(() => {
+    return computeRebalancePlan(events as any, {
+      strategy: rebalanceStrategy,
+      bufferMinutes: rebalanceBufferMinutes,
+      blockSizeMinutes: rebalanceBlockSizeMinutes,
+      protectPeak: rebalanceProtectEnergy,
+    });
+  }, [events, rebalanceStrategy, rebalanceBufferMinutes, rebalanceBlockSizeMinutes, rebalanceProtectEnergy]);
 
-    if (strategy === "conflicts") {
-      // Resolve overlapping collisions
-      for (let i = 0; i < sorted.length - 1; i++) {
-        const cur = sorted[i];
-        const next = sorted[i + 1];
-        if (cur.endTime.getTime() > next.startTime.getTime() && cur.startTime.toDateString() === next.startTime.toDateString()) {
-          const duration = next.endTime.getTime() - next.startTime.getTime();
-          const newStart = new Date(cur.endTime.getTime() + customBuffer * 60000);
-          const newEnd = new Date(newStart.getTime() + duration);
-          next.startTime = newStart;
-          next.endTime = newEnd;
-          onEventUpdate?.(next.id, { startTime: newStart, endTime: newEnd });
-          adjustedCount++;
-        }
-      }
-    } else if (strategy === "circadian") {
-      // Aligns tasks to circadian flow & inserts configurable restorative breaks
-      for (let i = 0; i < sorted.length - 1; i++) {
-        const cur = sorted[i];
-        const next = sorted[i + 1];
-        const curDurationMin = (cur.endTime.getTime() - cur.startTime.getTime()) / 60000;
+  const executeSmartRebalance = useCallback(async () => {
+    if (rebalancePlan.moves.length === 0) {
+      setIsRebalanceModalOpen(false);
+      showToast("No eligible events need moving under current bounds.");
+      return;
+    }
+    const moveMap = new Map(rebalancePlan.moves.map((m) => [m.eventId, m]));
+    setLastRebalanceSnapshot(
+      rebalancePlan.moves.map((m) => ({
+        id: m.eventId,
+        startTime: m.fromStart,
+        endTime: m.fromEnd,
+        appliedStartTime: m.toStart,
+        appliedEndTime: m.toEnd,
+      }))
+    );
+    const updated = events.map((ev) => {
+      const m = moveMap.get(ev.id);
+      if (!m) return ev;
+      return { ...ev, startTime: m.toStart, endTime: m.toEnd };
+    });
+    setEvents(updated);
+    setIsRebalanceModalOpen(false);
 
-        if (cur.startTime.toDateString() === next.startTime.toDateString()) {
-          const gapMin = (next.startTime.getTime() - cur.endTime.getTime()) / 60000;
-          if (gapMin < customBuffer || cur.endTime.getTime() > next.startTime.getTime()) {
-            const bufferMs = (curDurationMin >= 60 ? customBuffer + 5 : customBuffer) * 60000;
-            const duration = next.endTime.getTime() - next.startTime.getTime();
-            const newStart = new Date(cur.endTime.getTime() + bufferMs);
-            const newEnd = new Date(newStart.getTime() + duration);
-            next.startTime = newStart;
-            next.endTime = newEnd;
-            onEventUpdate?.(next.id, { startTime: newStart, endTime: newEnd });
-            breaksAdded++;
-            adjustedCount++;
-          }
+    const results = await Promise.all(
+      rebalancePlan.moves.map(async (m) => {
+        try {
+          const res = await onEventUpdate?.(m.eventId, { startTime: m.toStart, endTime: m.toEnd });
+          return { title: m.title, ok: res !== false };
+        } catch {
+          return { title: m.title, ok: false };
         }
+      })
+    );
+    const failed = results.filter((r) => !r.ok);
+    const appliedCount = results.length - failed.length;
+    if (failed.length > 0) {
+      showToast(
+        `Rebalance partial: ${appliedCount}/${results.length} synced; failed: ${failed.map((f) => f.title).join(", ")}`
+      );
+    } else {
+      showToast(
+        `Rebalance applied: ${rebalancePlan.moves.length} event${rebalancePlan.moves.length === 1 ? "" : "s"} moved` +
+        (rebalancePlan.unplaceable.length > 0 ? ` (${rebalancePlan.unplaceable.length} kept within bounds)` : "")
+      );
+    }
+  }, [events, onEventUpdate, rebalancePlan]);
+
+  const handleUndoRebalance = useCallback(async () => {
+    if (lastRebalanceSnapshot.length === 0) return;
+    let latestEvents = events;
+    if (onSyncEvents) {
+      try {
+        const synced = await onSyncEvents();
+        if (Array.isArray(synced)) latestEvents = synced;
+      } catch { /* fall back to current events */ }
+    }
+    const snapMap = new Map(lastRebalanceSnapshot.map((s) => [s.id, s]));
+    let skippedModified = 0;
+    let skippedConflict = 0;
+    const toPersist: Array<{ id: string; title: string; startTime: Date; endTime: Date }> = [];
+
+    // Evaluate multi-event undo as one schedule: stage eligible restores first, then check against non-snapshot events
+    const stagedRestoreIds = new Set<string>();
+    const working = latestEvents.map((ev) => ({ ...ev }));
+    for (let i = 0; i < working.length; i++) {
+      const ev = working[i];
+      const s = snapMap.get(ev.id);
+      if (!s) continue;
+      const curStart = new Date(ev.startTime).getTime();
+      const curEnd = new Date(ev.endTime).getTime();
+      if (curStart !== s.appliedStartTime.getTime() || curEnd !== s.appliedEndTime.getTime()) {
+        skippedModified++;
+        continue;
       }
-    } else if (strategy === "deepwork") {
-      // Consolidates tasks into continuous flow blocks
-      for (let i = 0; i < sorted.length - 1; i++) {
-        const cur = sorted[i];
-        const next = sorted[i + 1];
-        if (cur.startTime.toDateString() === next.startTime.toDateString()) {
-          const gapMin = (next.startTime.getTime() - cur.endTime.getTime()) / 60000;
-          if (gapMin > 0 && gapMin <= 30) {
-            const duration = next.endTime.getTime() - next.startTime.getTime();
-            const newStart = new Date(cur.endTime.getTime() + 5 * 60000);
-            const newEnd = new Date(newStart.getTime() + duration);
-            next.startTime = newStart;
-            next.endTime = newEnd;
-            onEventUpdate?.(next.id, { startTime: newStart, endTime: newEnd });
-            adjustedCount++;
-          }
-        }
-      }
+      working[i] = { ...ev, startTime: s.startTime, endTime: s.endTime };
+      stagedRestoreIds.add(ev.id);
     }
 
-    setEvents([...sorted]);
-    setIsRebalanceModalOpen(false);
-    showToast(`⚡ AI Rebalance Applied: ${adjustedCount} schedule adjustments made (${strategy.toUpperCase()} mode with +${customBuffer}m buffer)`);
-  }, [events, onEventUpdate, rebalanceBufferMinutes]);
+    for (let i = 0; i < working.length; i++) {
+      const ev = working[i];
+      if (!stagedRestoreIds.has(ev.id)) continue;
+      const s = snapMap.get(ev.id)!;
+      const restoreStart = s.startTime.getTime();
+      const restoreEnd = s.endTime.getTime();
+      const hasExternalOverlap = working.some((other) => {
+        if (other.id === ev.id || stagedRestoreIds.has(other.id)) return false;
+        const os = new Date(other.startTime).getTime();
+        const oe = new Date(other.endTime).getTime();
+        return restoreStart < oe && restoreEnd > os;
+      });
+      if (hasExternalOverlap) {
+        skippedConflict++;
+        working[i] = { ...ev, startTime: s.appliedStartTime, endTime: s.appliedEndTime };
+        continue;
+      }
+      toPersist.push({ id: ev.id, title: ev.title, startTime: s.startTime, endTime: s.endTime });
+    }
 
-  // Backward-compatible shortcut
+    setEvents(working);
+
+    const results = await Promise.all(
+      toPersist.map(async (p) => {
+        try {
+          const res = await onEventUpdate?.(p.id, { startTime: p.startTime, endTime: p.endTime });
+          return { id: p.id, title: p.title, ok: res !== false };
+        } catch {
+          return { id: p.id, title: p.title, ok: false };
+        }
+      })
+    );
+    const failed = results.filter((r) => !r.ok);
+    const failedIds = new Set(failed.map((f) => f.id));
+    if (failedIds.size > 0) {
+      setLastRebalanceSnapshot((prev) => prev.filter((s) => failedIds.has(s.id)));
+    } else {
+      setLastRebalanceSnapshot([]);
+    }
+
+    const skippedParts: string[] = [];
+    if (skippedModified > 0) skippedParts.push(`${skippedModified} edited since rebalance`);
+    if (skippedConflict > 0) skippedParts.push(`${skippedConflict} would conflict`);
+    if (failed.length > 0) skippedParts.push(`failed remote sync: ${failed.map((f) => f.title).join(", ")}`);
+
+    if (skippedParts.length > 0) {
+      showToast(`Restored ${toPersist.length - failed.length} event(s); ${skippedParts.join("; ")}`);
+    } else {
+      showToast("Rebalance undone — events restored to original times");
+    }
+  }, [events, lastRebalanceSnapshot, onEventUpdate, onSyncEvents]);
+
+  // Opens preview modal instead of silently mutating
   const handleSmartRebalance = useCallback(() => {
-    executeSmartRebalance("circadian");
-  }, [executeSmartRebalance]);
+    setIsRebalanceModalOpen(true);
+  }, []);
 
   // ── ORIGINAL FREE SLOT FINDER (1-Click Instant Discovery) ──
   const handleFindFreeSlot = useCallback(() => {
@@ -734,7 +804,7 @@ export function EventManager({
         });
         setIsCreating(true);
         setIsDialogOpen(true);
-        showToast(`⚡ Found free slot: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
+        showToast(`Found free slot: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
         return;
       }
     }
@@ -770,7 +840,7 @@ export function EventManager({
         });
         setIsCreating(true);
         setIsDialogOpen(true);
-        showToast(`⚡ Found free slot tomorrow: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
+        showToast(`Found free slot tomorrow: ${String(h).padStart(2, "0")}:00 - ${String(h + 1).padStart(2, "0")}:00`);
         return;
       }
     }
@@ -837,7 +907,7 @@ export function EventManager({
           if (hour < 12) {
             timeOfDay = "morning";
             circadianScore = 95;
-            circadianLabel = "⚡ Peak Cognitive Focus (Deep Work Window)";
+            circadianLabel = "Morning Focus Window";
             badgeCategory = "deep";
           } else if (hour >= 12 && hour < 14) {
             timeOfDay = "afternoon";
@@ -969,6 +1039,17 @@ export function EventManager({
   const availableSlotsCount = discoveredDaySlots.length;
 
   const handleBookSlot = useCallback((slot: { startTime: Date; endTime: Date; formattedTime: string; badgeCategory: string }) => {
+    const slotStart = new Date(slot.startTime).getTime();
+    const slotEnd = new Date(slot.endTime).getTime();
+    const hasConflict = events.some((ev) => {
+      const es = new Date(ev.startTime).getTime();
+      const ee = new Date(ev.endTime).getTime();
+      return slotStart < ee && slotEnd > es;
+    });
+    if (hasConflict) {
+      showToast(`Conflict detected at ${slot.formattedTime} — another event was just scheduled there.`);
+      return;
+    }
     setNewEvent({
       title: slot.badgeCategory === "deep" ? "Deep Focus Block" : "Focus Session",
       description: `Scheduled in free gap: ${slot.formattedTime}`,
@@ -983,16 +1064,17 @@ export function EventManager({
       reminderMinutes: 15,
     });
     setIsCreating(true);
+    setIsStudioBookingDraft(true);
     setIsSlotsStudioOpen(false);
     setIsDialogOpen(true);
-    showToast(`⚡ Pre-filled slot: ${slot.formattedTime}`);
-  }, [colors]);
+    showToast(`Pre-filled slot: ${slot.formattedTime}`);
+  }, [colors, events]);
 
   const handleInsertBreakInSlot = useCallback((slot: { startTime: Date }) => {
     const breakEnd = new Date(slot.startTime.getTime() + 15 * 60000);
     const breakItem: Event = {
       id: `evt-break-${Date.now()}`,
-      title: "☕ Restorative Coffee Break",
+      title: "Restorative Break",
       description: "Recharge buffer between focus blocks",
       startTime: slot.startTime,
       endTime: breakEnd,
@@ -1005,7 +1087,7 @@ export function EventManager({
     };
     setEvents(prev => [...prev, breakItem]);
     onEventCreate?.(breakItem);
-    showToast("☕ Restorative break inserted into open slot");
+    showToast("Break inserted into open slot");
   }, [onEventCreate]);
 
   const handleBatchFillSlots = useCallback(() => {
@@ -1155,6 +1237,23 @@ export function EventManager({
 
   const handleCreateEvent = useCallback(() => {
     if (!newEvent.title || !newEvent.startTime || !newEvent.endTime) return;
+    const s = new Date(newEvent.startTime).getTime();
+    const e = new Date(newEvent.endTime).getTime();
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) {
+      showToast("End time must be after start time.");
+      return;
+    }
+    if (isStudioBookingDraft) {
+      const conflicts = events.some((ev) => {
+        const es = new Date(ev.startTime).getTime();
+        const ee = new Date(ev.endTime).getTime();
+        return s < ee && e > es;
+      });
+      if (conflicts) {
+        showToast("Conflict detected for the selected booking interval — adjust time before saving.");
+        return;
+      }
+    }
     const item: Event = {
       id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: newEvent.title.trim(),
@@ -1175,9 +1274,10 @@ export function EventManager({
     onEventCreate?.(item);
     setIsDialogOpen(false);
     setIsCreating(false);
+    setIsStudioBookingDraft(false);
     showToast(`Event "${item.title}" created`);
     setNewEvent({ title: "", description: "", color: colors[0].value, category: "Tasks", tags: [], status: "confirmed", progress: 0, reminder: false, reminderMinutes: 15 });
-  }, [newEvent, colors, onEventCreate]);
+  }, [newEvent, colors, onEventCreate, isStudioBookingDraft, events]);
 
   const handleUpdateEvent = useCallback(() => {
     if (!selectedEvent) return;
@@ -1364,7 +1464,7 @@ export function EventManager({
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-6 right-8 z-50 px-4 py-2.5 rounded-2xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold shadow-2xl flex items-center gap-2 border border-white/20"
+            className="fixed top-6 right-8 z-[70] px-4 py-2.5 rounded-2xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold shadow-2xl flex items-center gap-2 border border-white/20"
           >
             <Sparkles size={14} className="text-amber-400" />
             <span>{toastMessage}</span>
@@ -1458,14 +1558,14 @@ export function EventManager({
               id: "pages" as const,
               title: "Knowledge Pages",
               value: `${summaryMetrics.totalPages}`,
-              sub: "Synced in calendar",
+              sub: "Active pages",
               icon: <FileText size={14} className="text-[var(--muted)]" />,
             },
             {
               id: "balance" as const,
               title: "Workload Balance",
-              value: Number(summaryMetrics.totalTimeSpentHours) > 15 ? "Moderate" : "Optimal",
-              sub: "0 burnout risk",
+              value: Number(summaryMetrics.totalTimeSpentHours) > 15 ? "Heavy" : "Balanced",
+              sub: `${summaryMetrics.totalTimeSpentHours}h scheduled`,
               icon: <Activity size={14} className="text-[var(--muted)]" />,
             },
           ].map((card, idx) => (
@@ -1926,16 +2026,13 @@ export function EventManager({
         {/* ── AI SMART REBALANCE STUDIO MODAL (SOFT, SMOOTH & ULTRA-CLEAN LUXURY DESIGN) ── */}
         <AnimatePresence>
           {isRebalanceModalOpen && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/45 backdrop-blur-xs select-none"
-              onClick={(e) => { if (e.target === e.currentTarget) setIsRebalanceModalOpen(false); }}
-            >
+            <div className="fixed inset-0 z-50 bg-[var(--bg)] select-none flex flex-col overflow-hidden">
               <motion.div
-                initial={{ scale: 0.96, opacity: 0, y: 12 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.96, opacity: 0, y: 12 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="w-full max-w-4xl max-h-[92vh] flex flex-col p-5 sm:p-7 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl space-y-4 relative overflow-hidden text-[var(--text)]"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full max-w-6xl mx-auto h-full flex flex-col p-6 sm:p-8 space-y-5 relative overflow-hidden text-[var(--text)]"
               >
                 {/* Clean Editorial Header */}
                 <div className="flex items-start justify-between relative z-10 shrink-0 pb-3 border-b border-[var(--border)]">
@@ -1945,18 +2042,15 @@ export function EventManager({
                     </div>
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
-                          Smart Rebalance
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--panel)] border border-[var(--border)] text-[var(--secondary)] text-[10px] font-medium tabular-nums">
-                          {events.length} active
+                        <h3 className="text-lg font-semibold tracking-tight text-[var(--text)]">
+                          Rebalance Schedule
+                        </h3>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--panel)] border border-[var(--border)] text-[var(--secondary)] text-[11px] font-medium tabular-nums">
+                          {events.length} event{events.length === 1 ? "" : "s"}
                         </span>
                       </div>
-                      <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text)]">
-                        Rebalance Schedule
-                      </h3>
                       <p className="text-xs text-[var(--muted)]">
-                        Harmonize workload rhythm, inject restorative buffers, and resolve schedule collisions.
+                        Preview exact time adjustments within 08:00–20:00 bounds. External meetings remain locked.
                       </p>
                     </div>
                   </div>
@@ -1972,162 +2066,102 @@ export function EventManager({
                 </div>
 
                 {/* Scrollable Body */}
-                <div className="space-y-3.5 relative z-10 overflow-y-auto flex-1 overscroll-contain pr-1.5 scroll-smooth [scrollbar-width:thin]">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between px-1">
-                      <span className="text-[11px] font-semibold text-[var(--secondary)] uppercase tracking-wider">
-                        1. Optimization Strategy
+                <div className="space-y-4 relative z-10 overflow-y-auto flex-1 overscroll-contain pr-1 [scrollbar-width:thin]">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="text-xs font-semibold text-[var(--text)]">
+                        Strategy
                       </span>
-                      <span className="text-[11px] text-[var(--muted)] tabular-nums">
-                        {overlappingEventIds.size > 0 ? `${overlappingEventIds.size} overlap collisions` : "Clean schedule rhythm"}
+                      <span className="text-xs text-[var(--muted)] tabular-nums">
+                        {overlappingEventIds.size > 0 ? `${overlappingEventIds.size} overlapping` : "No overlaps detected"}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {[
                         {
                           id: "circadian" as const,
                           label: "Circadian Flow",
-                          icon: "🌿",
-                          desc: `Auto-injects +${rebalanceBufferMinutes}m rest buffers after long tasks and aligns with daily energy waves.`,
-                          badge: "Recommended",
-                          badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
-                          activeClass: "bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-500/50 shadow-[0_6px_20px_rgba(16,185,129,0.1)] ring-1.5 ring-emerald-500/40",
-                          highlight: `+${rebalanceBufferMinutes}m Rest Buffer`,
-                          accentColor: "bg-emerald-500 dark:bg-emerald-400",
-                          energyBars: [85, 50, 95, 65]
+                          Icon: Sun,
+                          desc: `Adds +${rebalanceBufferMinutes}m recovery gaps and keeps high-priority blocks in peak hours.`,
                         },
                         {
                           id: "deepwork" as const,
-                          label: "Deep Work Max",
-                          icon: "⚡",
-                          desc: `Consolidates fragmented tasks into uninterrupted ${rebalanceBlockSizeMinutes}m focused sprint blocks.`,
-                          badge: "Deep Focus",
-                          badgeClass: "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25",
-                          activeClass: "bg-sky-50/70 dark:bg-sky-950/25 border-sky-500/50 shadow-[0_6px_20px_rgba(14,165,233,0.1)] ring-1.5 ring-sky-500/40",
-                          highlight: `${rebalanceBlockSizeMinutes}m Focus Blocks`,
-                          accentColor: "bg-sky-500 dark:bg-sky-400",
-                          energyBars: [100, 100, 45, 90]
+                          label: "Deep Work",
+                          Icon: Zap,
+                          desc: `Compacts adjacent tasks up to ${rebalanceBlockSizeMinutes}m into focused sprint blocks.`,
                         },
                         {
                           id: "conflicts" as const,
-                          label: "Zero Conflict",
-                          icon: "🎯",
-                          desc: `Detects ${overlappingEventIds.size} collisions and automatically spaces overlapping tasks into free gaps.`,
-                          badge: "Collision Solver",
-                          badgeClass: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/25",
-                          activeClass: "bg-teal-50/70 dark:bg-teal-950/25 border-teal-500/50 shadow-[0_6px_20px_rgba(20,184,166,0.1)] ring-1.5 ring-teal-500/40",
-                          highlight: "0 Overlaps",
-                          accentColor: "bg-teal-500 dark:bg-teal-400",
-                          energyBars: [75, 75, 75, 75]
-                        }
+                          label: "Resolve Conflicts",
+                          Icon: CheckCircle2,
+                          desc: `Touches only overlapping events (${overlappingEventIds.size} detected) and leaves all others fixed.`,
+                        },
                       ].map(st => {
                         const isSelected = rebalanceStrategy === st.id;
+                        const StrategyIcon = st.Icon;
                         return (
-                          <div
+                          <button
                             key={st.id}
+                            type="button"
                             onClick={() => setRebalanceStrategy(st.id)}
                             className={cn(
-                              "p-4 rounded-[22px] border transition-all cursor-pointer flex flex-col justify-between select-none relative overflow-hidden",
+                              "p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col gap-1.5",
                               isSelected
-                                ? st.activeClass
-                                : "bg-white/90 dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.02)]"
+                                ? "bg-[var(--surface)] border-[var(--text)] shadow-xs"
+                                : "bg-[var(--bg)] border-[var(--border)] hover:bg-[var(--surface)]/60"
                             )}
                           >
-                            {/* Subtle halftone ring accent in top corner (Image 2) */}
-                            <div
-                              className="absolute top-0 right-0 size-20 pointer-events-none opacity-20 dark:opacity-10"
-                              style={{
-                                backgroundImage: "radial-gradient(circle, rgba(16, 185, 129, 0.4) 1px, transparent 1px)",
-                                backgroundSize: "6px 6px"
-                              }}
-                            />
-
-                            <div>
-                              <div className="flex items-center justify-between mb-2">
-                                <span className="text-xl">{st.icon}</span>
-                                <div className="flex items-center gap-1.5">
-                                  <span className={cn("text-[9.5px] font-bold px-2 py-0.5 rounded-full border", st.badgeClass)}>
-                                    {st.badge}
-                                  </span>
-                                  {isSelected && (
-                                    <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  )}
-                                </div>
-                              </div>
-                              <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{st.label}</div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">{st.desc}</p>
-                            </div>
-
-                            <div className="mt-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between">
-                              <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                                {st.highlight}
+                            <div className="flex items-center justify-between w-full">
+                              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                                <StrategyIcon size={14} className={isSelected ? "text-[var(--text)]" : "text-[var(--muted)]"} />
+                                <span>{st.label}</span>
                               </span>
-                              <div className="flex items-end gap-1 h-3 shrink-0">
-                                {st.energyBars.map((h, i) => (
-                                  <div
-                                    key={i}
-                                    className={cn(
-                                      "w-1 rounded-full transition-all",
-                                      isSelected
-                                        ? st.accentColor
-                                        : "bg-slate-300 dark:bg-slate-700"
-                                    )}
-                                    style={{ height: `${(h / 100) * 12}px` }}
-                                  />
-                                ))}
-                              </div>
+                              {isSelected && <Check size={14} className="text-[var(--text)] shrink-0" />}
                             </div>
-                          </div>
+                            <p className="text-[11px] text-[var(--muted)] leading-relaxed">{st.desc}</p>
+                          </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* ── TACTILE PARAMETER CONTROLS STRIP (CLEAN & MINIMAL) ── */}
-                  <div className="p-3 rounded-[20px] bg-white/95 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-                    {/* Rest Buffer Duration */}
+                  {/* Parameter Controls Strip */}
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <Coffee size={13} className="text-emerald-600 dark:text-emerald-400" />
-                        <span>Rest Buffer:</span>
-                      </span>
-                      <div className="inline-flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-800 gap-1 border border-slate-200/60 dark:border-slate-700/60">
+                      <span className="text-xs font-medium text-[var(--secondary)]">Buffer</span>
+                      <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] gap-0.5">
                         {[10, 15, 20, 30].map(mins => (
                           <button
                             key={mins}
                             type="button"
                             onClick={() => setRebalanceBufferMinutes(mins)}
                             className={cn(
-                              "px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer",
+                              "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
                               rebalanceBufferMinutes === mins
-                                ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs"
-                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                                ? "bg-[var(--text)] text-[var(--bg)] font-semibold"
+                                : "text-[var(--secondary)] hover:text-[var(--text)]"
                             )}
                           >
-                            +{mins}m {mins === 15 && "✨"}
+                            +{mins}m
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    {/* Sprint Block Duration */}
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <Zap size={13} className="text-sky-600 dark:text-sky-400" />
-                        <span>Sprint Block:</span>
-                      </span>
-                      <div className="inline-flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-800 gap-1 border border-slate-200/60 dark:border-slate-700/60">
+                      <span className="text-xs font-medium text-[var(--secondary)]">Sprint Block</span>
+                      <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] gap-0.5">
                         {[45, 60, 90, 120].map(mins => (
                           <button
                             key={mins}
                             type="button"
                             onClick={() => setRebalanceBlockSizeMinutes(mins)}
                             className={cn(
-                              "px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer",
+                              "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
                               rebalanceBlockSizeMinutes === mins
-                                ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs"
-                                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                                ? "bg-[var(--text)] text-[var(--bg)] font-semibold"
+                                : "text-[var(--secondary)] hover:text-[var(--text)]"
                             )}
                           >
                             {mins}m
@@ -2136,158 +2170,55 @@ export function EventManager({
                       </div>
                     </div>
 
-                    {/* Peak Energy Protection Toggle */}
                     <button
                       type="button"
                       onClick={() => setRebalanceProtectEnergy(!rebalanceProtectEnergy)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10.5px] font-bold border transition-all cursor-pointer",
+                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer",
                         rebalanceProtectEnergy
-                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-transparent"
+                          ? "bg-[var(--bg)] text-[var(--text)] border-[var(--text)]/40"
+                          : "bg-transparent text-[var(--muted)] border-[var(--border)]"
                       )}
                     >
-                      <span className={cn("size-2 rounded-full", rebalanceProtectEnergy ? "bg-emerald-500" : "bg-slate-400")} />
-                      <span>Protect Peak (09:00 - 13:00)</span>
+                      <span className={cn("size-1.5 rounded-full", rebalanceProtectEnergy ? "bg-emerald-500" : "bg-[var(--muted)]")} />
+                      <span>Protect Peak (09:00–13:00)</span>
                     </button>
                   </div>
 
-                  {/* ── 5x7 DOT MATRIX HARMONY SCORECARD & SPECTRUM HUD (SOFT SLATE/EMERALD) ── */}
-                  <div className="p-4 rounded-[24px] bg-slate-900 dark:bg-[#0c111c] text-slate-100 border border-slate-800 shadow-[0_8px_24px_rgba(15,23,42,0.12)] relative overflow-hidden">
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10">
-                      {/* Left: 5x7 Dot Matrix Neural Efficiency Readout in Soft Mint */}
-                      <div className="flex items-center gap-3 shrink-0">
-                        <div className="p-2.5 rounded-2xl bg-black/50 border border-slate-800 shadow-inner">
-                          <DotMatrixNumber
-                            value={events.length === 0 ? "100" : String(Math.max(92, 100 - overlappingEventIds.size * 8))}
-                            dotColor="#10b981"
-                            size="md"
-                          />
-                        </div>
-                        <div>
-                          <div className="text-[10px] font-bold tracking-wider uppercase text-emerald-400 flex items-center gap-1.5">
-                            <span className="size-1.5 rounded-full bg-emerald-400" />
-                            <span>Neural Rhythm Harmony</span>
-                          </div>
-                          <div className="text-base font-bold text-white">
-                            {events.length === 0 ? "100% Balanced Flow" : overlappingEventIds.size > 0 ? "Optimization Ready" : "100% Conflict-Free"}
-                          </div>
-                          <div className="text-[10px] text-slate-400 mt-0.5 font-normal">
-                            Real data synchronized across {events.length} active schedule items
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right: Circadian 24-Hour Energy Curve Spectrum */}
-                      <div className="flex-1 w-full max-w-sm space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-bold text-slate-300">
-                          <span>Circadian Energy Curve</span>
-                          <span className="text-emerald-400 font-semibold">{rebalanceStrategy.toUpperCase()} MODE</span>
-                        </div>
-                        <DotSpectrumBar
-                          totalCols={28}
-                          activeCols={events.length > 0 ? Math.min(28, Math.max(16, events.length * 4)) : 22}
-                          rows={2}
-                          className="py-0.5"
-                        />
-                        <div className="flex items-center justify-between text-[9px] text-slate-400 font-medium">
-                          <span>08:00 Peak</span>
-                          <span>13:00 Buffer</span>
-                          <span>17:00 Deep Focus</span>
-                          <span>21:00 Rest</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ── LIVE VISUAL SCHEDULE TRANSFORMATION DIFF (BEFORE VS AFTER) ── */}
-                  <div className="p-4 rounded-[24px] bg-white/95 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 space-y-3">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  {/* Schedule Preview (Before vs After) */}
+                  <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--border)] space-y-3">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[var(--text)]">
                       <span className="flex items-center gap-1.5">
-                        <Sliders size={13} className="text-slate-500" />
-                        <span>Live Schedule Neural Transformation (Before & After Diff)</span>
+                        <Sliders size={13} className="text-[var(--muted)]" />
+                        <span>Schedule Diff (Before → After)</span>
                       </span>
-                      <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                        {rebalanceStrategy === "circadian"
-                          ? `🌿 Injected +${rebalanceBufferMinutes}m Buffers`
-                          : rebalanceStrategy === "deepwork"
-                            ? `⚡ Compacted into ${rebalanceBlockSizeMinutes}m Sprints`
-                            : `🎯 Eliminated ${overlappingEventIds.size} Collisions`}
+                      <span className="text-[11px] text-[var(--secondary)] font-medium tabular-nums">
+                        {rebalancePlan.moves.length} move{rebalancePlan.moves.length === 1 ? "" : "s"} · {rebalancePlan.remainingConflicts} conflict{rebalancePlan.remainingConflicts === 1 ? "" : "s"} left
                       </span>
                     </div>
 
-                    {/* Dynamic Real-Data Display or Seed Button */}
                     {events.length === 0 ? (
-                      <div className="py-6 px-4 rounded-[20px] bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center text-center space-y-2.5">
-                        <Sparkles size={22} className="text-emerald-600 dark:text-emerald-400" />
-                        <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Your schedule is currently clear
+                      <div className="py-8 px-4 rounded-xl bg-[var(--surface)]/50 border border-dashed border-[var(--border)] text-center space-y-1">
+                        <div className="text-xs font-semibold text-[var(--text)]">
+                          No scheduled events to rebalance
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm font-normal">
-                          Add tasks to your schedule or click below to seed 3 realistic tasks to test the neural rebalance in 1 click.
+                        <p className="text-xs text-[var(--muted)]">
+                          Add events or sync a calendar first to preview schedule adjustments.
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const now = new Date();
-                            const sample1: Event = {
-                              id: `sample-${Date.now()}-1`,
-                              title: "Product Architecture Sprint",
-                              startTime: new Date(now.getTime() + 30 * 60000),
-                              endTime: new Date(now.getTime() + 110 * 60000),
-                              color: "#059669",
-                              category: "Tasks",
-                              status: "in-progress",
-                              tags: ["Design", "Architecture"],
-                              reminder: true
-                            };
-                            const sample2: Event = {
-                              id: `sample-${Date.now()}-2`,
-                              title: "Sprint Discovery & Review",
-                              startTime: new Date(now.getTime() + 110 * 60000),
-                              endTime: new Date(now.getTime() + 170 * 60000),
-                              color: "#0284c7",
-                              category: "Meeting",
-                              status: "confirmed",
-                              tags: ["Sprint", "Review"],
-                              reminder: true
-                            };
-                            const sample3: Event = {
-                              id: `sample-${Date.now()}-3`,
-                              title: "Frontend Engineering Sprint",
-                              startTime: new Date(now.getTime() + 180 * 60000),
-                              endTime: new Date(now.getTime() + 270 * 60000),
-                              color: "#0d9488",
-                              category: "Work",
-                              status: "todo",
-                              tags: ["Development"],
-                              reminder: false
-                            };
-                            setEvents([sample1, sample2, sample3]);
-                            onEventCreate?.(sample1);
-                            onEventCreate?.(sample2);
-                            onEventCreate?.(sample3);
-                            showToast("✨ Seeded 3 live workspace tasks into schedule!");
-                          }}
-                          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Plus size={13} />
-                          <span>Seed 3 Real Tasks to Test</span>
-                        </button>
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {/* Panel 1: Current Schedule (Before) */}
-                        <div className="p-3.5 rounded-[20px] bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
-                          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            <span>Current Schedule (Before)</span>
-                            <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                              {overlappingEventIds.size > 0 ? `⚠️ ${overlappingEventIds.size} Collisions` : "Tight Gaps"}
+                        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--secondary)]">
+                            <span>Current Schedule</span>
+                            <span className="text-[var(--muted)] font-normal">
+                              {overlappingEventIds.size > 0 ? `${overlappingEventIds.size} overlapping` : "No overlaps"}
                             </span>
                           </div>
 
                           <div className="space-y-1.5">
-                            {events.slice(0, 3).map((ev) => {
+                            {events.slice(0, 5).map((ev) => {
                               const isOverlap = overlappingEventIds.has(ev.id);
                               return (
                                 <div
@@ -2315,106 +2246,89 @@ export function EventManager({
                           </div>
                         </div>
 
-                        {/* Panel 2: Optimized Neural Schedule (After AI) */}
+                        {/* Panel 2: Real Rebalance Preview (Exact Engine Output) */}
                         <div className="p-3.5 rounded-[20px] bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-500/20 space-y-2 relative overflow-hidden">
                           <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                            <span>Optimized Rhythm (After AI)</span>
+                            <span>Previewed Result ({rebalancePlan.moves.length} move{rebalancePlan.moves.length === 1 ? "" : "s"})</span>
                             <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                               <CheckCircle2 size={11} />
-                              <span>100% Conflict Free</span>
+                              <span>
+                                {rebalancePlan.remainingConflicts === 0
+                                  ? "0 conflicts remaining"
+                                  : `${rebalancePlan.remainingConflicts} conflict(s) remaining`}
+                              </span>
                             </span>
                           </div>
 
-                          <div className="space-y-1.5">
-                            {events.slice(0, 3).map((ev, idx) => {
-                              const simulatedStart = new Date(new Date(ev.startTime).getTime() + idx * (rebalanceBufferMinutes * 60000));
-                              return (
-                                <React.Fragment key={ev.id}>
-                                  <div className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-800/90 border border-emerald-500/30 shadow-xs flex items-center justify-between gap-2 text-slate-800 dark:text-slate-200">
-                                    <div className="flex items-center gap-2 truncate">
-                                      <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-                                      <span className="font-semibold truncate">{ev.title}</span>
-                                    </div>
-                                    <div className="text-[10.5px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">
-                                      {simulatedStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                                    </div>
+                          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                            {rebalancePlan.moves.length === 0 ? (
+                              <div className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-800/90 border border-emerald-500/20 text-slate-600 dark:text-slate-300">
+                                No events need moving under current bounds and settings.
+                              </div>
+                            ) : (
+                              rebalancePlan.moves.map((m) => (
+                                <div key={m.eventId} className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-800/90 border border-emerald-500/30 shadow-xs flex items-center justify-between gap-2 text-slate-800 dark:text-slate-200">
+                                  <div className="flex items-center gap-2 truncate">
+                                    <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                                    <span className="font-semibold truncate">{m.title}</span>
                                   </div>
-
-                                  {/* Injected Buffer Indicator */}
-                                  {idx < Math.min(2, events.length - 1) && (
-                                    <div className="py-1 px-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5">
-                                      <span>🌿 Injected +{rebalanceBufferMinutes}m Restorative Buffer</span>
-                                    </div>
-                                  )}
-                                </React.Fragment>
-                              );
-                            })}
+                                  <div className="text-[10.5px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">
+                                    {m.fromStart.toLocaleDateString([], { month: "short", day: "numeric" })} · {m.fromStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} → {m.toStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                            {rebalancePlan.unplaceable.length > 0 && (
+                              <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10.5px] text-amber-800 dark:text-amber-200">
+                                {rebalancePlan.unplaceable.length} event(s) kept unchanged: {rebalancePlan.unplaceable[0].reason}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
                     )}
                   </div>
 
-                  {/* ── 3 SOFT CLAYMORPHYS STAT CARDS ── */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="p-3.5 rounded-[20px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_8px_rgba(0,0,0,0.02)] text-center">
-                      <div className="flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium mb-0.5">
-                        <CheckCircle2 size={13} className="text-emerald-500" />
-                        <span>Conflicts Defused</span>
-                      </div>
-                      <div className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                        {overlappingEventIds.size > 0 ? `${overlappingEventIds.size} Resolved` : "0 (Clear)"}
-                      </div>
-                      <div className="text-[10px] font-medium text-emerald-700/80 dark:text-emerald-300/80 mt-0.5">
-                        100% Conflict-Free
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-[20px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_8px_rgba(0,0,0,0.02)] text-center">
-                      <div className="flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium mb-0.5">
-                        <Coffee size={13} className="text-sky-500" />
-                        <span>Rest Injected</span>
-                      </div>
-                      <div className="text-lg sm:text-xl font-bold text-sky-600 dark:text-sky-400">
-                        +{rebalanceBufferMinutes}m / block
-                      </div>
-                      <div className="text-[10px] font-medium text-sky-700/80 dark:text-sky-300/80 mt-0.5">
-                        Optimal HRV Sync
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-[20px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_8px_rgba(0,0,0,0.02)] text-center">
-                      <div className="flex items-center justify-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 font-medium mb-0.5">
-                        <HeartPulse size={13} className="text-teal-500" />
-                        <span>Burnout Guard</span>
-                      </div>
-                      <div className="text-lg sm:text-xl font-bold text-teal-600 dark:text-teal-400">
-                        0% Safe Flow
-                      </div>
-                      <div className="text-[10px] font-medium text-teal-700/80 dark:text-teal-300/80 mt-0.5">
-                        Ultradian Shield Active
-                      </div>
-                    </div>
+                  {/* Compact Summary Strip (unclipped) */}
+                  <div className="px-3.5 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--secondary)]">
+                    <span>
+                      <strong className="text-[var(--text)]">{rebalancePlan.moves.length}</strong> planned move{rebalancePlan.moves.length === 1 ? "" : "s"} ·{" "}
+                      <strong className="text-[var(--text)]">{rebalancePlan.remainingConflicts}</strong> conflict{rebalancePlan.remainingConflicts === 1 ? "" : "s"} remaining
+                    </span>
+                    <span className="text-[11px] text-[var(--muted)]">
+                      {rebalancePlan.unplaceable.length === 0 ? "Proposed moves within 08:00–20:00 bounds" : `${rebalancePlan.unplaceable.length} kept within bounds`} · {rebalanceProtectEnergy ? "Peak 09:00–13:00 protected" : "Peak unlocked"}
+                    </span>
                   </div>
                 </div>
 
                 {/* ── FOOTER ACTIONS (CLEAN & SOPHISTICATED) ── */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-200/80 dark:border-slate-800/80 relative z-10 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsRebalanceModalOpen(false)}
-                    className="px-5 py-2.5 rounded-2xl text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
+                <div className="flex items-center justify-between pt-3 border-t border-slate-200/80 dark:border-slate-800/80 relative z-10 shrink-0 gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsRebalanceModalOpen(false)}
+                      className="px-5 py-2.5 rounded-2xl text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    {lastRebalanceSnapshot.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleUndoRebalance}
+                        className="px-4 py-2.5 rounded-2xl text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition cursor-pointer"
+                      >
+                        Undo Last Rebalance
+                      </button>
+                    )}
+                  </div>
 
                   <button
                     type="button"
-                    onClick={() => executeSmartRebalance(rebalanceStrategy, rebalanceBufferMinutes)}
+                    onClick={() => executeSmartRebalance()}
                     className="px-6 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold tracking-wide shadow-[0_4px_16px_rgba(15,23,42,0.18)] dark:shadow-[0_4px_16px_rgba(255,255,255,0.18)] transition cursor-pointer flex items-center gap-2"
                   >
                     <Sparkles size={14} className="text-emerald-400 dark:text-emerald-600" />
-                    <span>Apply AI Rebalance ({rebalanceStrategy === "circadian" ? "Circadian Flow" : rebalanceStrategy === "deepwork" ? "Deep Work" : "Zero Conflict"})</span>
+                    <span>Apply Rebalance ({rebalancePlan.moves.length})</span>
                   </button>
                 </div>
               </motion.div>
@@ -2425,29 +2339,26 @@ export function EventManager({
         {/* ── DEDICATED SCHEDULE STUDIO & BENTO DASHBOARD (IMAGES 1, 2, 3, 4, 5 INSPIRATION - 100% REAL DATA) ── */}
         <AnimatePresence>
           {isSlotsStudioOpen && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/45 backdrop-blur-xs select-none"
-              onClick={(e) => { if (e.target === e.currentTarget) setIsSlotsStudioOpen(false); }}
-            >
+            <div className="fixed inset-0 z-50 bg-[var(--bg)] select-none flex flex-col overflow-hidden">
               <motion.div
-                initial={{ scale: 0.96, opacity: 0, y: 12 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.96, opacity: 0, y: 12 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="w-full max-w-4xl max-h-[92vh] flex flex-col p-5 sm:p-7 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-2xl space-y-4 relative overflow-hidden text-[var(--text)]"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full max-w-6xl mx-auto h-full flex flex-col p-6 sm:p-8 space-y-5 relative overflow-hidden text-[var(--text)]"
               >
                 {/* Clean Editorial Header */}
                 <div className="flex items-start justify-between relative z-10 shrink-0 pb-3 border-b border-[var(--border)]">
                   <div className="space-y-0.5">
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
-                      Workspace Schedule
-                    </span>
                     <h2 className="text-lg sm:text-xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2">
-                      <span>Daily & Weekly Studio</span>
-                      <span className="text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] font-medium tabular-nums">
-                        {events.length} items
+                      <span>Schedule Studio</span>
+                      <span className="text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] font-medium tabular-nums">
+                        {events.length} event{events.length === 1 ? "" : "s"}
                       </span>
                     </h2>
+                    <p className="text-xs text-[var(--muted)]">
+                      Inspect open focus windows and book events against your real schedule.
+                    </p>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -2505,8 +2416,8 @@ export function EventManager({
                       className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
                       title="Add new event to schedule"
                     >
-                      <span>✏️</span>
-                      <span className="hidden sm:inline">+ Add Note...</span>
+                      <Plus size={13} />
+                      <span className="hidden sm:inline">Add Event</span>
                     </button>
 
                     {/* Sleek Close Button */}
@@ -2520,32 +2431,36 @@ export function EventManager({
                   </div>
                 </div>
 
-                {/* ── 3-TAB STUDIO VIEW SWITCHER (STUDIO | RHYTHM MATRIX | SPECTRUM LOAD) ── */}
-                <div className="flex items-center justify-between p-1 rounded-2xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs relative z-10 shrink-0">
+                {/* Clean 3-Tab Studio Switcher */}
+                <div className="flex items-center justify-between p-1 rounded-xl bg-[var(--panel)] border border-[var(--border)] relative z-10 shrink-0">
                   <div className="flex items-center gap-1">
                     {[
-                      { id: "studio" as const, label: "📋 Schedule Bento", desc: "Day Capsules & Tasks" },
-                      { id: "matrix" as const, label: "🎛️ Rhythm Matrix", desc: "Matrix Sequencer" },
-                      { id: "metrics" as const, label: "📊 Spectrum Load", desc: "LED Meter & Breakdown" },
-                    ].map(tab => (
+                      { id: "studio" as const, label: "Overview", Icon: CalendarDays },
+                      { id: "matrix" as const, label: "Week Grid", Icon: Grid3x3 },
+                      { id: "metrics" as const, label: "Focus Metrics", Icon: Activity },
+                    ].map(tab => {
+                      const TabIcon = tab.Icon;
+                      return (
                       <button
                         key={tab.id}
                         type="button"
                         onClick={() => setScheduleStudioTab(tab.id)}
                         className={cn(
-                          "px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
+                          "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5",
                           scheduleStudioTab === tab.id
-                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
-                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                            ? "bg-[var(--text)] text-[var(--bg)] font-semibold"
+                            : "text-[var(--secondary)] hover:text-[var(--text)]"
                         )}
                       >
+                        <TabIcon size={13} />
                         <span>{tab.label}</span>
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
 
-                  <div className="text-[11px] font-semibold text-slate-400 hidden sm:block pr-2">
-                    {liveNow.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} • 100% Real Workspace Data
+                  <div className="text-[11px] font-medium text-[var(--muted)] hidden sm:block pr-2 tabular-nums">
+                    {liveNow.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {availableSlotsCount} open gap{availableSlotsCount === 1 ? "" : "s"}
                   </div>
                 </div>
 
@@ -2776,7 +2691,7 @@ export function EventManager({
                             No events scheduled for this day
                           </div>
                           <p className="text-[11px] text-slate-400">
-                            Click &ldquo;+ Add Note...&rdquo; above or book an open gap below to add real focus tasks!
+                            Click &ldquo;+ Add Event&rdquo; above or book an open gap below to add real focus tasks!
                           </p>
                         </div>
                       ) : (
@@ -2993,7 +2908,7 @@ export function EventManager({
                                     onClick={() => handleInsertBreakInSlot(slot)}
                                     className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700 transition cursor-pointer"
                                   >
-                                    ☕ +15m
+                                    +15m Break
                                   </button>
                                   <button
                                     type="button"
@@ -3021,7 +2936,7 @@ export function EventManager({
                       <div className="flex items-center justify-between px-1">
                         <div>
                           <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                            Rhythm Matrix Sequencer
+                            Weekly Schedule Grid
                           </h3>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
                             1-Click interactive schedule matrix. Click any block to view or book real events.
@@ -3234,21 +3149,16 @@ export function EventManager({
                   </div>
                 )}
 
-                {/* ── FOOTER ACTIONS ── */}
-                <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 dark:border-slate-800 relative z-10 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleBatchFillSlots}
-                    className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Sparkles size={13} className="text-amber-500" />
-                    <span>Auto-Fill All Gaps</span>
-                  </button>
+                {/* Footer Actions */}
+                <div className="flex items-center justify-between pt-3 border-t border-[var(--border)] relative z-10 shrink-0">
+                  <span className="text-xs text-[var(--muted)]">
+                    Booking checks for conflicts before saving.
+                  </span>
 
                   <button
                     type="button"
                     onClick={() => setIsSlotsStudioOpen(false)}
-                    className="px-6 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold transition shadow-xs cursor-pointer"
+                    className="px-5 py-2 rounded-xl bg-[var(--text)] text-[var(--bg)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     Done
                   </button>
@@ -4148,7 +4058,7 @@ export function EventManager({
                       {load && load.totalHours > 0 && (
                         <div className="pt-1 text-[9px] font-semibold text-neutral-400 border-t border-black/[0.03] dark:border-white/[0.04] flex items-center justify-between">
                           <span>{load.totalHours.toFixed(1)}h work</span>
-                          {load.status === "busy" && <span className="text-rose-500">🔥 High</span>}
+                          {load.status === "busy" && <span className="text-rose-500">High</span>}
                         </div>
                       )}
                     </div>
@@ -4267,7 +4177,7 @@ export function EventManager({
                         <div>
                           <div className="text-xs text-neutral-400">Stress Level</div>
                           <div className={`text-base font-bold ${load?.status === "busy" ? "text-rose-500" : "text-emerald-500"}`}>
-                            {load?.status === "busy" ? "🔥 High" : "🌿 Normal"}
+                            {load?.status === "busy" ? "High" : "Normal"}
                           </div>
                         </div>
                       </div>
@@ -4329,7 +4239,7 @@ export function EventManager({
       </Dialog>
 
       {/* ── EVENT CREATE / EDIT MODAL ── */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) setIsStudioBookingDraft(false); setIsDialogOpen(open); }}>
         <DialogContent className="max-w-md rounded-3xl p-6 bg-white dark:bg-[#17181f] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-neutral-900 dark:text-neutral-100">

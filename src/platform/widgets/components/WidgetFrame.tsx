@@ -7,7 +7,7 @@
  * system.
  */
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
   Bell,
@@ -222,6 +222,7 @@ export function WidgetFrame({
     );
   }
 
+  const prefersReducedMotion = useReducedMotion();
   const Icon = WIDGET_CATEGORY_ICONS[definition.category] ?? FileText;
   const sizeIndex = definition.supportedSizes.indexOf(instance.size);
   const nextSize =
@@ -231,11 +232,11 @@ export function WidgetFrame({
 
   return (
     <motion.section
-      layout
-      initial={{ opacity: 0, scale: 0.96, y: 8 }}
+      layout={!prefersReducedMotion}
+      initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96, y: 8 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.94, y: 4 }}
-      transition={{ type: "spring", stiffness: 450, damping: 32 }}
+      transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 450, damping: 32 }}
       className={`group relative flex flex-col overflow-hidden rounded-[24px] border border-white/70 dark:border-white/[0.1] bg-white/75 dark:bg-[#17181c]/75 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_10px_30px_-8px_rgba(18,18,24,0.1)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_34px_-8px_rgba(0,0,0,0.55)] transition-shadow duration-200 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_38px_-10px_rgba(18,18,24,0.16)] dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_16px_40px_-10px_rgba(0,0,0,0.65)] [contain:content] transform-gpu ${
         SIZE_CLASS[instance.size]
       } ${dragging ? "opacity-60 ring-2 ring-[#1c1b18]/25 dark:ring-white/30 scale-[0.98]" : ""}`}

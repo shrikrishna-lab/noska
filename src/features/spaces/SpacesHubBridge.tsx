@@ -313,6 +313,10 @@ export default function SpacesHubBridge({
         return;
       }
 
+      const unlistenRequestSync = await listen("spaces://request-sync", () => {
+        void broadcastSnapshot();
+      });
+
       const unlistenMutation = await listen<SpacesMutationPayload>(
         SPACES_MUTATION_EVENT,
         (event) => {
@@ -579,9 +583,10 @@ export default function SpacesHubBridge({
 
       if (disposed) {
         unlistenNav();
+        unlistenRequestSync();
         unlistenMutation();
       } else {
-        unlisteners.push(unlistenNav, unlistenMutation);
+        unlisteners.push(unlistenNav, unlistenRequestSync, unlistenMutation);
       }
     })();
 

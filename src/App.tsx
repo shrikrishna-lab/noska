@@ -18,6 +18,9 @@ import { blankAutomation, saveAutomation } from "./features/automations/automati
 import { refreshDefinitions } from "./intelligence/triggerService";
 import { collectLocalDiagnostics, queueLocalBugReport } from "./lib/diagnostics/localDiagnostics";
 import { getDesktopIdentity, subscribePairing, pairingVersion, desktopSignOut, saveSession, toIdentity } from "./lib/desktop/pairing";
+import { clearJournalCaches } from "./features/daily/journalDb";
+import { clearMeetingCaches } from "./lib/meetingStore";
+import { clearCalendarCaches } from "./lib/calendarStore";
 import { clearBrowserAuthState } from "./lib/desktop/browserAuth";
 import { handleShortcutEvent, useShortcuts } from "./lib/shortcuts";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
@@ -60,11 +63,13 @@ import { CompanyProvider } from "./contexts/CompanyContext";
 import StackedColumn from "./features/stacking/StackedColumn";
 import SplitWorkspaceRenderer from "./features/split/SplitWorkspaceRenderer";
 import { motion, AnimatePresence } from "framer-motion";
+import { FileText } from "lucide-react";
 import { encryptData, decryptData } from "./features/encryption/Encryption";
 import { aiManager } from "./ai/AIManager";
 import { initializeMemory } from "./ai/memory";
 import { publishWorkspaceEvent } from "./ai/runtime";
 import { startTriggerService } from "./intelligence/triggerService";
+import { startReminderScheduler } from "./lib/reminderScheduler";
 import { realtimeCollab } from "./lib/realtimeCollab";
 (window as any).realtimeCollab = realtimeCollab;
 import { auditEngine } from "./lib/auditEngine";
@@ -694,7 +699,7 @@ function AppContent() {
         const id = uid();
         const blocks = content ? textToBlocks(content) : [{ id: uid(), type: "text", text: "" }];
         const page = {
-          id, title, icon: icon || "📝", cover: null,
+          id, title, icon: icon || "FileText", cover: null,
           parentId: null, favorite: false, trashed: false,
           tags: tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [],
           updatedAt: now(), blocks,
@@ -772,6 +777,12 @@ function AppContent() {
       onNotify: showToast,
     });
   }, [isSignedIn, clerkUser?.id]);
+
+  useEffect(() => {
+    return startReminderScheduler((reminder) => {
+      showToast(`Reminder: ${reminder.text}`);
+    });
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -1355,7 +1366,7 @@ function AppContent() {
             const defaultInitialPage: Page = {
               id: uid(),
               title: "Getting Started",
-              icon: "🚀",
+              icon: "Rocket",
               favorite: false,
               trashed: false,
               tags: [],
@@ -1382,7 +1393,7 @@ function AppContent() {
               {
                 id: uid(),
                 title: "Getting Started",
-                icon: "🚀",
+                icon: "Rocket",
                 favorite: true,
                 trashed: false,
                 tags: ["welcome", "guide"],
@@ -1395,7 +1406,7 @@ function AppContent() {
               {
                 id: uid(),
                 title: "Mobile Projects & Tasks",
-                icon: "🎯",
+                icon: "Target",
                 favorite: true,
                 trashed: false,
                 tags: ["work", "active"],
@@ -1440,7 +1451,7 @@ function AppContent() {
             const defaultPage: Page = {
               id: uid(),
               title: "Getting Started",
-              icon: "🚀",
+              icon: "Rocket",
               favorite: true,
               trashed: false,
               tags: ["welcome"],
@@ -1755,7 +1766,7 @@ function AppContent() {
         if (!draft || !Array.isArray(draft.blocks) || draft.blocks.length === 0) continue;
         const timestamp = now();
         result.push({
-          id: uid(), title: (draft.title || "Untitled").slice(0, 120), icon: draft.icon || "📝",
+          id: uid(), title: (draft.title || "Untitled").slice(0, 120), icon: draft.icon || "FileText",
           favorite: false, trashed: false, tags: Array.isArray(draft.tags) ? draft.tags : [], parentId: null,
           createdAt: timestamp, updatedAt: timestamp,
           lineage: [{ action: "created" as const, timestamp, detail: draft.sourceFile ? `Imported from ${draft.sourceFile} during onboarding` : "Imported during onboarding" }],
@@ -1769,7 +1780,7 @@ function AppContent() {
       // same "~20640d ago" epoch-fallback display bug in timeAgo().
       const timestamp = now();
       result.push({
-        id: uid(), title: "Getting Started", icon: "🚀",
+        id: uid(), title: "Getting Started", icon: "Rocket",
         favorite: false, trashed: false, tags: [], parentId: null,
         createdAt: timestamp, updatedAt: timestamp,
         lineage: [{ action: "created" as const, timestamp, detail: "Default starter page" }],
@@ -1795,7 +1806,7 @@ function AppContent() {
     // starterPages itself is empty.
     const fallbackTimestamp = now();
     const starterPagesList: Page[] = realStarterPages && realStarterPages.length > 0 ? realStarterPages : [{
-      id: uid(), title: "Getting Started", icon: "🚀",
+      id: uid(), title: "Getting Started", icon: "Rocket",
       favorite: false, trashed: false, tags: [], parentId: null,
       createdAt: fallbackTimestamp, updatedAt: fallbackTimestamp,
       lineage: [{ action: "created" as const, timestamp: fallbackTimestamp, detail: "Fallback starter page" }],
@@ -1949,6 +1960,9 @@ function AppContent() {
       }
     }
     resetIdentity();
+    clearJournalCaches();
+    clearMeetingCaches();
+    clearCalendarCaches();
     try {
       void clerk.signOut();
     } catch {}
@@ -2814,13 +2828,13 @@ function AppContent() {
       form: "Untitled form"
     };
     const templateIcons: Record<string, string> = {
-      tasks: "✅", prd: "✅", projects: "🔎", docs: "📄",
-      brainstorm: "💡", goals: "🏁", standup: "🗓️"
+      tasks: "CheckSquare", prd: "CheckSquare", projects: "Search", docs: "FileText",
+      brainstorm: "Lightbulb", goals: "Flag", standup: "Calendar"
     };
     const next: Page = ensurePageEntity({
       id: uid(),
       title: options.title?.trim() || templateTitles[template] || "Untitled",
-      icon: templateIcons[template] || "📝",
+      icon: templateIcons[template] || "FileText",
       cover: null,
       parentId,
       content: [],
@@ -3060,7 +3074,7 @@ function AppContent() {
   const buildBlankPage = (parentId: string | null = null): Page => ensurePageEntity({
     id: uid(),
     title: "Untitled",
-    icon: "📝",
+    icon: "FileText",
     cover: null,
     parentId,
     content: [],
@@ -3101,7 +3115,7 @@ function AppContent() {
     const subpage = ensurePageEntity({
       id: subpageId,
       title: title || "Untitled",
-      icon: "📄",
+      icon: "FileText",
       cover: null,
       parentId: parentPageId,
       content: [],
@@ -3312,7 +3326,7 @@ function AppContent() {
     const next = ensurePageEntity({
       id: uid(),
       title: templateTitles[resolved] || "Untitled",
-      icon: resolved === "tasks" || resolved === "prd" ? "✅" : resolved === "projects" ? "🔎" : resolved === "docs" ? "📄" : resolved === "brainstorm" ? "💡" : resolved === "goals" ? "🏁" : resolved === "standup" ? "🗓️" : "📝",
+      icon: resolved === "tasks" || resolved === "prd" ? "CheckSquare" : resolved === "projects" ? "Search" : resolved === "docs" ? "FileText" : resolved === "brainstorm" ? "Lightbulb" : resolved === "goals" ? "Flag" : resolved === "standup" ? "Calendar" : "FileText",
       cover: null,
       parentId: null,
       favorite: false,
@@ -3707,7 +3721,7 @@ function AppContent() {
     return (
       <div className="flex h-full items-center justify-center bg-[var(--bg)] text-[var(--muted)]">
         <div className="flex flex-col items-center gap-3">
-          <span className="text-4xl">📝</span>
+          <FileText className="h-9 w-9 text-[var(--muted)]" />
           <span className="text-sm">No pages yet. Create one to get started.</span>
           <button
             onClick={openNewPage}
@@ -3742,20 +3756,20 @@ function AppContent() {
   };
   selectByOffsetRef.current = selectByOffset;
   const viewMeta = {
-    home: ["🏠", "Home"],
-    calendar: ["📅", "Calendar"],
-    inbox: ["📥", "Inbox"],
-    library: ["⊞", "Library"],
-    tasks: ["✓", "My Tasks"],
-    marketplace: ["🏪", "Marketplace"],
-    support: ["🎫", "Support Tickets"],
-    chats: ["#", "Chats"],
-    meetings: ["*", "Meetings"],
-    meetingNote: ["*", "AI meeting note"],
-    shared: ["+", "Shared"],
-    teamspace: ["🏠", workspaceName]
+    home: ["Home", "Home"],
+    calendar: ["Calendar", "Calendar"],
+    inbox: ["Inbox", "Inbox"],
+    library: ["LayoutGrid", "Library"],
+    tasks: ["CheckSquare", "My Tasks"],
+    marketplace: ["Store", "Marketplace"],
+    support: ["Ticket", "Support Tickets"],
+    chats: ["MessageSquare", "Chats"],
+    meetings: ["Video", "Meetings"],
+    meetingNote: ["Sparkles", "AI meeting note"],
+    shared: ["Users", "Shared"],
+    teamspace: ["Home", workspaceName]
   };
-  const topPage = appView === "page" ? activePage : { ...activePage, icon: viewMeta[appView]?.[0] || "📌", title: viewMeta[appView]?.[1] || activePage.title };
+  const topPage = appView === "page" ? activePage : { ...activePage, icon: viewMeta[appView]?.[0] || "Pin", title: viewMeta[appView]?.[1] || activePage.title };
 
   const handleOpenSettings = (tab?: string) => {
     setSettingsInitialTab(tab || "General");
@@ -3885,7 +3899,7 @@ function AppContent() {
           const fresh: Page[] = drafts.map((d) => ensurePageEntity({
             id: uid(),
             title: (d.title || "Untitled").slice(0, 120),
-            icon: d.icon || "📝",
+            icon: d.icon || "FileText",
             cover: null,
             parentId: null,
             content: [],

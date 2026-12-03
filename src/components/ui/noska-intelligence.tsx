@@ -1,12 +1,10 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// NOSKA MANAGER INTELLIGENCE (NMI) v1.0
+// NOSKA SCHEDULE INSIGHTS (Rule-Based Engine)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// A self-contained, AGI-grade scheduling intelligence engine
-// Built by the Noska Engineering Team — Proprietary Technology
-// No external AI models — fully deterministic + heuristic reasoning
-// Capabilities: Cognitive modeling, pattern recognition, NLP chat,
-//   proactive insights, autonomous scheduling, burnout prediction,
-//   multi-objective optimization, and self-monitoring intelligence
+// Deterministic, rule-based scheduling analysis & action engine.
+// Runs locally over your calendar events (no external AI calls).
+// Capabilities: Conflict detection, workload heuristics, intent routing,
+//   actionable insights, and confirmation-gated schedule adjustments.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
@@ -16,7 +14,7 @@ import {
   AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, Coffee,
   Flame, Moon, Sun, Target, BarChart2, HeartPulse, RefreshCw,
   ChevronRight, ChevronDown, MessageCircle, Settings2, Lightbulb, BrainCircuit,
-  Timer, CalendarCheck, Layers, ArrowRight, ArrowUpRight, Check, Gauge, Eye,
+  Timer, CalendarCheck, CalendarDays, Layers, ArrowRight, ArrowUpRight, Check, Gauge, Eye,
   Shuffle, BellRing, Bookmark, Repeat, FileText, Play, Pause, Plus, Users,
   Globe, Mic, Maximize2, Minimize2, GripVertical, Home, Search, Scale,
   MoreHorizontal, Bell, Award, Trophy, Pin
@@ -389,7 +387,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (week.burnoutRisk === "critical" || week.burnoutRisk === "high") {
     insights.push({
       id: mkId(), type: "critical", category: "wellness",
-      title: "⚠️ Burnout Risk Detected",
+      title: "High Workload Streak Detected",
       description: `You've had ${week.consecutiveHeavyDays} consecutive days with ${BURNOUT_DAILY_THRESHOLD}+ hours of work. Your cognitive reserves are depleting.`,
       reasoning: `I analyzed your weekly workload and found ${week.consecutiveHeavyDays} consecutive days exceeding ${BURNOUT_DAILY_THRESHOLD}h. Research shows sustained cognitive load without recovery leads to decreased performance, decision fatigue, and burnout. Immediate intervention recommended.`,
       priority: 10, timestamp: now,
@@ -398,9 +396,9 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   } else if (week.burnoutRisk === "moderate") {
     insights.push({
       id: mkId(), type: "warning", category: "wellness",
-      title: "🔶 Moderate Stress Accumulation",
+      title: "Moderate Workload Accumulation",
       description: `${week.consecutiveHeavyDays} heavy days in a row. Consider lightening tomorrow.`,
-      reasoning: `Your workload has been consistently above ${BURNOUT_DAILY_THRESHOLD}h for ${week.consecutiveHeavyDays} days. While not critical yet, continued heavy loading without recovery increases burnout probability by ~40% per additional day.`,
+      reasoning: `Rule check: ${week.consecutiveHeavyDays} consecutive days met or exceeded ${BURNOUT_DAILY_THRESHOLD}h of scheduled events. Consider adding recovery gaps.`,
       priority: 8, timestamp: now,
       action: { label: "Suggest Lighter Schedule", actionId: "lighten_day" }
     });
@@ -411,7 +409,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (conflictDays.length > 0) {
     insights.push({
       id: mkId(), type: "warning", category: "conflict",
-      title: `🔴 ${conflictDays.length} Day${conflictDays.length > 1 ? "s" : ""} With Overlapping Events`,
+      title: `${conflictDays.length} Day${conflictDays.length > 1 ? "s" : ""} With Overlapping Events`,
       description: `Schedule conflicts detected on: ${conflictDays.map(d => new Date(d.date).toLocaleDateString([], { weekday: "short" })).join(", ")}. Events overlap and need resolution.`,
       reasoning: `I cross-referenced all event time ranges and detected temporal overlaps on ${conflictDays.length} day(s). Overlapping events cause context-switching penalties (~23 min recovery per switch, per UCI research) and likely mean one task will be missed.`,
       priority: 9, timestamp: now,
@@ -425,7 +423,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (marathonDays.length > 0) {
     insights.push({
       id: mkId(), type: "suggestion", category: "wellness",
-      title: `☕ ${marathonDays.length} Marathon Session${marathonDays.length > 1 ? "s" : ""} Detected`,
+      title: `${marathonDays.length} Marathon Session${marathonDays.length > 1 ? "s" : ""} Detected`,
       description: `You have ${MARATHON_THRESHOLD_HOURS}+ hour blocks without breaks on ${marathonDays.map(d => new Date(d.date).toLocaleDateString([], { weekday: "short" })).join(", ")}.`,
       reasoning: `Cognitive performance degrades significantly after ~90 minutes of sustained focus (Ericsson et al.). Your schedule has ${marathonDays.length} day(s) with ${MARATHON_THRESHOLD_HOURS}h+ unbroken work. Inserting 15-minute micro-breaks improves sustained attention by ~28%.`,
       priority: 7, timestamp: now,
@@ -457,7 +455,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (misaligned.length > 0) {
     insights.push({
       id: mkId(), type: "suggestion", category: "optimization",
-      title: "🧠 Energy-Task Misalignment",
+      title: "Energy-Task Misalignment",
       description: `${misaligned.length} high-demand task${misaligned.length > 1 ? "s" : ""} scheduled during low-energy periods. Consider moving to peak hours (10-12 AM or 3-5 PM).`,
       reasoning: `I analyzed each event's cognitive demand against your circadian energy curve. ${misaligned.map(e => `"${e.title}" at ${new Date(e.startTime).getHours()}:00`).slice(0, 3).join(", ")} ${misaligned.length > 3 ? `(+${misaligned.length - 3} more)` : ""} are scheduled during energy troughs. Moving to peak windows could improve focus quality by ~35%.`,
       priority: 5, timestamp: now,
@@ -473,9 +471,9 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (upcoming.length > 0) {
     insights.push({
       id: mkId(), type: "warning", category: "deadline",
-      title: `⏰ ${upcoming.length} Task${upcoming.length > 1 ? "s" : ""} Due Within 48 Hours`,
+      title: `${upcoming.length} Task${upcoming.length > 1 ? "s" : ""} Due Within 48 Hours`,
       description: `${upcoming.map(e => `"${e.title}"`).slice(0, 3).join(", ")} ${upcoming.length > 3 ? `and ${upcoming.length - 3} more` : ""} need attention soon.`,
-      reasoning: `These events are approaching their scheduled time with status still at "todo" or "confirmed". Proactive completion or rescheduling prevents last-minute cramming, which increases error rates by ~50%.`,
+      reasoning: `Rule check: ${upcoming.length} scheduled item(s) end within 48 hours and are not marked done.`,
       priority: 8, timestamp: now
     });
   }
@@ -495,7 +493,7 @@ function generateInsights(events: Event[], currentDate: Date): NMIInsight[] {
   if (week.scheduleScore < 50) {
     insights.push({
       id: mkId(), type: "warning", category: "optimization",
-      title: `📊 Schedule Score: ${week.scheduleScore}/100`,
+      title: `Schedule Score: ${week.scheduleScore}/100`,
       description: "Your schedule has significant room for optimization. Multiple factors are pulling your score down.",
       reasoning: `Score breakdown: Balance (${Math.max(0, 25 - Math.round(week.stdDeviation * 5))}/25), Conflicts (${Math.max(0, 20 - week.totalConflicts * 5)}/20), Rest compliance, Energy alignment, and Focus blocks are all factored in.`,
       priority: 5, timestamp: now,
@@ -1517,6 +1515,7 @@ function loadChatHistory(): ChatMessage[] {
 // ── SECTION 11: MatchaTimeTrackerCard (Isolated for 60fps silky performance) ──
 
 interface MatchaTimeTrackerCardProps {
+  events: Event[];
   weekProfile: WeekProfile;
   timeRange: "today" | "week";
   setTimeRange: React.Dispatch<React.SetStateAction<"today" | "week">>;
@@ -1524,15 +1523,64 @@ interface MatchaTimeTrackerCardProps {
   onAddFocusClick: () => void;
 }
 
+function toLocalDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
+  events,
   weekProfile,
   timeRange,
   setTimeRange,
   onShowToast,
   onAddFocusClick
 }: MatchaTimeTrackerCardProps) {
-  const [timerSeconds, setTimerSeconds] = useState(26160); // 07:16:00
-  const [isTimerRunning, setIsTimerRunning] = useState(true);
+  const { todaySeconds, weekSeconds } = useMemo(() => {
+    const todayKey = toLocalDateKey(new Date());
+    const weekKeys = new Set(weekProfile.days.map((d) => d.date));
+    let todaySec = 0;
+    let weekSec = 0;
+    for (const ev of events) {
+      const s = new Date(ev.startTime).getTime();
+      const e = new Date(ev.endTime).getTime();
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
+      const durSec = Math.round((e - s) / 1000);
+      const evKey = toLocalDateKey(new Date(s));
+      if (evKey === todayKey) todaySec += durSec;
+      if (weekKeys.has(evKey)) weekSec += durSec;
+    }
+    return { todaySeconds: todaySec, weekSeconds: weekSec };
+  }, [events, weekProfile, toLocalDateKey(new Date())]);
+
+  const realScheduledSeconds = timeRange === "today" ? todaySeconds : weekSeconds;
+
+  const [hasSavedTimer] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("noska_nmi_timer_seconds") !== null;
+    } catch {
+      return false;
+    }
+  });
+  const [timerSeconds, setTimerSeconds] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem("noska_nmi_timer_seconds");
+      if (saved !== null) return Math.max(0, Number(saved) || 0);
+    } catch {}
+    return realScheduledSeconds;
+  });
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+
+  useEffect(() => {
+    if (!hasSavedTimer && !isTimerRunning && timerSeconds === 0 && realScheduledSeconds > 0) {
+      setTimerSeconds(realScheduledSeconds);
+    }
+  }, [hasSavedTimer, isTimerRunning, realScheduledSeconds, timerSeconds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("noska_nmi_timer_seconds", String(timerSeconds));
+    } catch {}
+  }, [timerSeconds]);
 
   useEffect(() => {
     if (!isTimerRunning) return;
@@ -1542,7 +1590,8 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
     return () => clearInterval(interval);
   }, [isTimerRunning]);
 
-  const score = Math.min(100, Math.max(15, weekProfile.scheduleScore || 78));
+  const weekTotalHours = Math.round((weekSeconds / 3600) * 10) / 10;
+  const score = Math.min(100, Math.max(0, weekProfile.scheduleScore || 0));
   const radius = 54;
   const circum = 2 * Math.PI * radius;
   const progressRatio = score / 100;
@@ -1568,7 +1617,7 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
             TIME TRACKER
           </span>
           <span className="text-[11.5px] font-medium text-white/80 block mt-0.5">
-            Week total: <strong className="text-white font-bold">{Math.round(weekProfile.days.reduce((acc, d) => acc + (d.totalHours || 0), 0) || 4)}h</strong>
+            Week total: <strong className="text-white font-bold">{weekTotalHours}h</strong>
           </span>
         </div>
 
@@ -1580,7 +1629,8 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
             onClick={() => setTimeRange(r => r === "today" ? "week" : "today")}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#31532a]/85 hover:bg-[#3b6233] backdrop-blur-md border border-white/20 text-white text-[11px] font-bold cursor-pointer transition shadow-xs"
           >
-            <span>📅 {timeRange === "today" ? "Today" : "This Week"}</span>
+            <CalendarDays size={12} />
+            <span>{timeRange === "today" ? "Today" : "This Week"}</span>
             <ChevronDown size={12} className="opacity-80" />
           </motion.button>
 
@@ -1589,8 +1639,8 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => {
-              setTimerSeconds(26160);
-              onShowToast?.("Time tracker synced with today's schedule");
+              setTimerSeconds(realScheduledSeconds);
+              onShowToast?.("Time tracker synced with real schedule hours");
             }}
             className="size-8 rounded-full bg-[#31532a]/85 hover:bg-[#3b6233] text-white/90 hover:text-white flex items-center justify-center border border-white/20 transition cursor-pointer"
             title="Sync / Refresh Time Tracker"
@@ -1725,7 +1775,7 @@ export function NoskaIntelligencePanel({
   isOpen, onClose, events, onEventCreate, onEventUpdate, onEventDelete,
   currentDate, userName, onShowToast, workspaceTracks = [], workspaceStats
 }: NoskaIntelligencePanelProps) {
-  const [activeTab, setActiveTab] = useState<"home" | "insights" | "chat" | "autopilot">("home");
+  const [activeTab, setActiveTab] = useState<"home" | "insights" | "chat">("home");
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>(() => loadChatHistory());
   const [chatInput, setChatInput] = useState("");
   const [isThinking, setIsThinking] = useState(false);
@@ -2098,12 +2148,56 @@ export function NoskaIntelligencePanel({
       return 560;
     }
   });
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(true);
   const [isResizing, setIsResizing] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Move keyboard focus into the dialog when opened, trap Tab, and restore focus on close
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const frame = requestAnimationFrame(() => {
+      panelRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const focusables = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [isOpen]);
 
   // Left-Edge Resizer Drag Logic
   const handleResizeStart = useCallback((e: React.PointerEvent) => {
@@ -2167,18 +2261,20 @@ export function NoskaIntelligencePanel({
     };
     setChatHistory(prev => [...prev, userMsg]);
     setChatInput("");
-    setIsThinking(true);
 
-    // Simulate thinking delay for realism
-    setTimeout(() => {
-      const intent = classifyIntent(msg);
-      const response = generateChatResponse(intent, events, currentDate);
-      setChatHistory(prev => [...prev, response]);
-      setIsThinking(false);
-    }, 400 + Math.random() * 600);
+    const intent = classifyIntent(msg);
+    const response = generateChatResponse(intent, events, currentDate);
+    setChatHistory(prev => [...prev, response]);
+    setIsThinking(false);
   }, [chatInput, events, currentDate]);
 
   const handleActionExecute = useCallback((actionId: string, data?: any) => {
+    if (actionId === "delete_event" || actionId === "full_optimize") {
+      const label = actionId === "delete_event" ? "delete this event" : "run full schedule optimization across your events";
+      if (typeof window !== "undefined" && !window.confirm(`Confirm: ${label}?`)) {
+        return;
+      }
+    }
     const result = executeAction(actionId, data, events, currentDate, onEventCreate, onEventUpdate, onEventDelete);
     const sysMsg: ChatMessage = {
       id: `msg-${Date.now()}`,
@@ -2329,6 +2425,11 @@ export function NoskaIntelligencePanel({
 
           {/* Panel */}
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Schedule Insights"
+            tabIndex={-1}
             initial={{ x: "100%", opacity: 0.5 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: "100%", opacity: 0.5 }}
@@ -2369,10 +2470,9 @@ export function NoskaIntelligencePanel({
             <div className="shrink-0 px-3.5 py-2.5 bg-[var(--surface)] border-b border-[var(--border)] flex items-center justify-between gap-2.5">
               <div className="flex-1 inline-flex p-1 rounded-xl bg-[var(--panel)] border border-[var(--border)] gap-1 relative overflow-hidden">
                 {([
-                  { id: "home" as const, label: "Home", icon: <Home size={13.5} />, badge: 0 },
+                  { id: "home" as const, label: "Overview", icon: <Home size={13.5} />, badge: 0 },
                   { id: "insights" as const, label: "Insights", icon: <Sparkles size={13.5} />, badge: visibleInsights.length, badgeColor: "bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]" },
                   { id: "chat" as const, label: "Assistant", icon: <MessageCircle size={13.5} />, badge: 0 },
-                  { id: "autopilot" as const, label: "Auto-Pilot", icon: <Settings2 size={13.5} />, badge: Object.values(autoPilot).filter(Boolean).length, badgeColor: "bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]" }
                 ]).map(tab => {
                   const isActive = activeTab === tab.id;
                   return (
@@ -2455,6 +2555,7 @@ export function NoskaIntelligencePanel({
                   >
                     {/* ── LUSH MATCHA GREEN TIME TRACKER CARD (MATCHING USER DESIGN) ── */}
                     <MatchaTimeTrackerCard
+                      events={events}
                       weekProfile={weekProfile}
                       timeRange={timeRange}
                       setTimeRange={setTimeRange}
@@ -3429,13 +3530,20 @@ export function NoskaIntelligencePanel({
 
                             <div className="text-xs leading-relaxed whitespace-pre-wrap">
                               {msg.content.split("\n").map((line, i) => {
-                                let processed = line
-                                  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-                                  .replace(/##\s(.+)/g, '<h3 class="text-sm font-bold mt-2 mb-1">$1</h3>');
                                 if (line.startsWith("| ") && line.endsWith(" |")) {
                                   return <span key={i} className="block font-mono text-[10px] opacity-80">{line}</span>;
                                 }
-                                return <span key={i} className="block" dangerouslySetInnerHTML={{ __html: processed }} />;
+                                const renderBold = (text: string) =>
+                                  text.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+                                    part.startsWith("**") && part.endsWith("**") && part.length > 4
+                                      ? <strong key={idx}>{part.slice(2, -2)}</strong>
+                                      : <React.Fragment key={idx}>{part}</React.Fragment>
+                                  );
+                                const headingMatch = line.match(/^##\s+(.+)$/);
+                                if (headingMatch) {
+                                  return <h3 key={i} className="text-sm font-bold mt-2 mb-1">{renderBold(headingMatch[1])}</h3>;
+                                }
+                                return <span key={i} className="block">{renderBold(line)}</span>;
                               })}
                             </div>
 
@@ -3771,148 +3879,6 @@ export function NoskaIntelligencePanel({
                   </motion.div>
                 )}
 
-                {/* ──── DELOS APP GRID AUTO-PILOT TAB ──── */}
-                {activeTab === "autopilot" && (
-                  <motion.div
-                    key="autopilot"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                    className="p-5 space-y-3.5"
-                  >
-                    <div className="rounded-3xl border border-emerald-500/20 bg-gradient-to-r from-emerald-950/30 via-teal-950/20 to-neutral-900/40 p-5 shadow-sm">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <BrainCircuit size={17} className="text-emerald-500" />
-                        <h3 className="text-xs font-bold text-neutral-900 dark:text-neutral-100">Autonomous Schedule Automation</h3>
-                      </div>
-                      <p className="text-[11px] text-neutral-600 dark:text-neutral-300 leading-relaxed">
-                        Enable autonomous guardians to let NMI proactively optimize your calendar, balance workload, and shield against cognitive burnout.
-                      </p>
-                    </div>
-
-                    {/* Matcha Progress Goals Widget (Image 2 Style) */}
-                    <div className="p-4 rounded-3xl bg-gradient-to-br from-emerald-50/90 to-teal-50/70 dark:from-emerald-950/40 dark:to-teal-950/30 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between">
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <TrendingUp size={13} className="text-emerald-600 dark:text-emerald-400" />
-                          <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">Progress Goals</span>
-                        </div>
-                        <div className="flex items-baseline gap-2 mt-1">
-                          <span className="text-2xl font-black text-neutral-900 dark:text-neutral-100">{weekProfile.scheduleScore}%</span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-white dark:bg-neutral-800 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-200/50">
-                            +12% Flow
-                          </span>
-                        </div>
-                      </div>
-                      <motion.button
-                        type="button"
-                        whileHover={{ scale: 1.08 }}
-                        whileTap={{ scale: 0.92 }}
-                        onClick={() => handleActionExecute("auto_balance_week")}
-                        className="size-9 rounded-full bg-emerald-700 text-white flex items-center justify-center shadow-sm cursor-pointer"
-                        title="Optimize goal progression"
-                      >
-                        <Plus size={16} />
-                      </motion.button>
-                    </div>
-
-                    {([
-                      {
-                        key: "wellnessGuardian" as const, icon: <HeartPulse size={19} />,
-                        title: "Wellness Guardian", color: "text-rose-500", pastel: "bg-rose-50 dark:bg-rose-950/50 border-rose-200/60",
-                        desc: "Monitors cognitive load and proactively prevents burnout by suggesting recovery when load exceeds safe thresholds."
-                      },
-                      {
-                        key: "autoBreaks" as const, icon: <Coffee size={19} />,
-                        title: "Smart Break Insertion", color: "text-amber-500", pastel: "bg-amber-50 dark:bg-amber-950/50 border-amber-200/60",
-                        desc: "Automatically inserts 15-min recovery breaks after 90+ minutes of consecutive scheduled work."
-                      },
-                      {
-                        key: "autoBalance" as const, icon: <Shuffle size={19} />,
-                        title: "Week Auto-Balance", color: "text-blue-500", pastel: "bg-blue-50 dark:bg-blue-950/50 border-blue-200/60",
-                        desc: "Detects weekly workload imbalances and redistributes tasks across days for optimal cognitive flow."
-                      },
-                      {
-                        key: "autoConflictResolve" as const, icon: <Shield size={19} />,
-                        title: "Conflict Auto-Resolve", color: "text-violet-500", pastel: "bg-purple-50 dark:bg-purple-950/50 border-purple-200/60",
-                        desc: "Instantly resolves overlapping events by inserting 15-min buffers between conflicting items."
-                      },
-                      {
-                        key: "focusProtection" as const, icon: <Target size={19} />,
-                        title: "Focus Block Protection", color: "text-indigo-500", pastel: "bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200/60",
-                        desc: "Protects deep focus sessions from being fragmented by adjacent scheduling. Maintains buffer zones."
-                      },
-                      {
-                        key: "autoTagging" as const, icon: <Bookmark size={19} />,
-                        title: "Smart Auto-Tagging", color: "text-emerald-500", pastel: "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/60",
-                        desc: "Automatically tags events based on title keywords (e.g., 'review' → #Review, 'meeting' → #Meeting)."
-                      },
-                      {
-                        key: "autoPrioritize" as const, icon: <TrendingUp size={19} />,
-                        title: "Deadline Priority Engine", color: "text-orange-500", pastel: "bg-orange-50 dark:bg-orange-950/50 border-orange-200/60",
-                        desc: "Auto-escalates priority of tasks approaching their deadline. Surfaces urgent items in insights."
-                      },
-                      {
-                        key: "smartReminders" as const, icon: <BellRing size={19} />,
-                        title: "Context-Aware Reminders", color: "text-cyan-500", pastel: "bg-cyan-50 dark:bg-cyan-950/50 border-cyan-200/60",
-                        desc: "Sets smart reminder timing based on event type — earlier for high-prep events, just-in-time for routine tasks."
-                      },
-                    ]).map(item => (
-                      <motion.div
-                        key={item.key}
-                        whileHover={{ y: -2, scale: 1.01 }}
-                        transition={{ type: "spring", stiffness: 450, damping: 25 }}
-                        className="rounded-3xl border border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#15161e]/90 p-4.5 flex items-start justify-between gap-3 shadow-[0_4px_20px_rgba(0,0,0,0.02)] hover:shadow-md transition-shadow"
-                      >
-                        <div className="flex items-start gap-3.5">
-                          <div className={`size-11 rounded-2xl flex items-center justify-center shrink-0 border ${item.pastel} ${item.color} shadow-xs`}>
-                            {item.icon}
-                          </div>
-                          <div>
-                            <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-100">{item.title}</h4>
-                            <p className="text-[10.5px] text-neutral-500 dark:text-neutral-400 mt-0.5 leading-relaxed max-w-[320px]">
-                              {item.desc}
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setAutoPilot(prev => ({ ...prev, [item.key]: !prev[item.key] }))}
-                          className={cn(
-                            "relative shrink-0 w-11 h-[24px] rounded-full transition-colors duration-200 cursor-pointer mt-1",
-                            autoPilot[item.key]
-                              ? "bg-neutral-900 dark:bg-white"
-                              : "bg-neutral-200 dark:bg-neutral-700"
-                          )}
-                        >
-                          <motion.div
-                            animate={{ x: autoPilot[item.key] ? 22 : 2 }}
-                            transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                            className={cn(
-                              "absolute top-[3px] size-4.5 rounded-full shadow-sm",
-                              autoPilot[item.key]
-                                ? "bg-white dark:bg-neutral-900"
-                                : "bg-[var(--surface-1)]"
-                            )}
-                          />
-                        </button>
-                      </motion.div>
-                    ))}
-
-                    {/* NMI Status Footer */}
-                    <div className="mt-5 pt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
-                      <div className="flex items-center justify-between text-[11px] text-neutral-400 font-medium">
-                        <span>NMI Engine {NMI_VERSION} • {Object.values(autoPilot).filter(Boolean).length}/{Object.keys(autoPilot).length} active modules</span>
-                        <span className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
-                          <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-                          Online
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
               </AnimatePresence>
             </div>
           </motion.div>

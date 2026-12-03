@@ -3,7 +3,7 @@
  * two-way sync between the main hub window and floating widget windows.
  */
 
-/** Mirrors the Rust-side WIDGET_TYPES allowlist in spaces.rs — must stay in sync. */
+/** Legacy 6 floating widget aliases; platform widget slugs from registry.tsx are also allowed. */
 export const WIDGET_TYPES_ALLOWLIST = ["tasks", "notes", "calendar", "focus", "goals", "ai"] as const;
 
 export type TaskPriority = "high" | "medium" | "low";

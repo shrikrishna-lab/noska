@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Clock, Bell, Calendar, Check, Plus, MoreHorizontal, ChevronLeft, ChevronRight,
+  Clock, Bell, BellRing, Calendar, Check, Plus, MoreHorizontal, ChevronLeft, ChevronRight,
   Flame, Sparkles, CheckCircle2, Play, Users, MessageSquare, Edit3, ArrowRight,
   Video, Coffee, Sun, Dumbbell, BookOpen, AlertCircle, CheckSquare, Trash2,
-  Smile, ShieldAlert, HeartHandshake, Eye, Sparkle, Target, Send, X, Zap
+  Smile, ShieldAlert, HeartHandshake, Eye, Sparkle, Target, Send, X, Zap,
+  LayoutGrid, List, RefreshCw, RotateCcw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BentoVectorIcon, BENTO_VECTOR_CATALOG, type BentoVectorType, TactileGlyph, type TactileGlyphName } from "./TactileVectorLibrary";
@@ -179,51 +180,145 @@ export function HeroProjectGridBanner({
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. PEACH ROUTINE & REMINDER BANNER (Image 2 Peach Hero)
 // ─────────────────────────────────────────────────────────────────────────────
+export interface PeachReminderItem {
+  id: string;
+  text: string;
+  date?: string;
+}
+
 export interface PeachReminderBannerProps {
   title?: string;
   description?: string;
   buttonLabel?: string;
   onAction?: () => void;
+  reminders?: PeachReminderItem[];
+  onCreateReminder?: (title: string, time: string) => void;
+  onRemoveReminder?: (id: string) => void;
   className?: string;
 }
 
 export function PeachReminderBanner({
-  title = "Set the reminder",
-  description = "Never miss your morning routine! Set a reminder to stay on track",
-  buttonLabel = "Set Now",
+  title = "Set a reminder",
+  description = "Schedule a check-in or routine alert so key deliverables stay on track.",
+  buttonLabel = "Set Reminder",
   onAction,
+  reminders = [],
+  onCreateReminder,
+  onRemoveReminder,
   className
 }: PeachReminderBannerProps) {
+  const [isComposing, setIsComposing] = useState(false);
+  const [remTitle, setRemTitle] = useState("Daily Focus & Standup");
+  const [remTime, setRemTime] = useState("09:00");
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!remTitle.trim()) return;
+    if (onCreateReminder) {
+      onCreateReminder(remTitle.trim(), remTime || "09:00");
+    } else {
+      onAction?.();
+    }
+    setIsComposing(false);
+  };
+
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[32px] p-6 sm:p-7 bg-[#ffe7db] dark:bg-[#2b1f1a] border border-[#fbd3bf] dark:border-[#473024] shadow-[0_12px_32px_rgba(249,115,22,0.08)] flex items-center justify-between gap-6",
+        "relative overflow-hidden rounded-[32px] p-6 sm:p-7 bg-[#ffe7db] dark:bg-[#2b1f1a] border border-[#fbd3bf] dark:border-[#473024] shadow-[0_12px_32px_rgba(249,115,22,0.08)] flex flex-col justify-between gap-4",
         className
       )}
     >
-      <div className="space-y-2.5 max-w-sm relative z-10">
-        <h3 className="text-xl sm:text-[22px] font-black text-[#431407] dark:text-[#ffedd5] tracking-tight leading-snug">
-          {title}
-        </h3>
-        <p className="text-xs sm:text-[13px] text-[#7c2d12]/85 dark:text-[#fed7aa]/80 leading-relaxed font-medium">
-          {description}
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-2 max-w-sm relative z-10">
+          <div className="flex items-center gap-2">
+            <h3 className="text-xl sm:text-[22px] font-black text-[#431407] dark:text-[#ffedd5] tracking-tight leading-snug">
+              {title}
+            </h3>
+            {reminders.length > 0 && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#5c240c]/10 dark:bg-[#ffedd5]/15 text-[#5c240c] dark:text-[#fed7aa]">
+                {reminders.length} active
+              </span>
+            )}
+          </div>
+          <p className="text-xs sm:text-[13px] text-[#7c2d12]/85 dark:text-[#fed7aa]/80 leading-relaxed font-medium">
+            {description}
+          </p>
+        </div>
 
-        <div className="pt-1">
-          <motion.button
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={onAction}
-            className="px-5 py-2.5 rounded-full bg-[#5c240c] hover:bg-[#431806] text-white text-xs sm:text-[13px] font-bold shadow-[0_6px_16px_rgba(92,36,12,0.35)] transition cursor-pointer"
-          >
-            {buttonLabel}
-          </motion.button>
+        <div className="relative z-10 size-14 sm:size-16 rounded-2xl bg-gradient-to-br from-[#fb923c] to-[#ea580c] text-white flex items-center justify-center shadow-[0_10px_24px_rgba(234,88,12,0.3)] shrink-0">
+          <BellRing className="size-7 sm:size-8" strokeWidth={2.2} />
         </div>
       </div>
 
-      <div className="relative z-10">
-        <Bell3DGraphic className="w-20 h-20 sm:w-24 sm:h-24" />
-      </div>
+      {isComposing ? (
+        <form onSubmit={handleSave} className="relative z-10 flex flex-wrap items-center gap-2 pt-1">
+          <input
+            type="text"
+            value={remTitle}
+            onChange={(e) => setRemTitle(e.target.value)}
+            placeholder="Reminder title..."
+            autoFocus
+            className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-white/95 dark:bg-[#1b1411] border border-[#fbd3bf] dark:border-[#5c3a28] text-xs font-semibold text-[#431407] dark:text-[#ffedd5] outline-none"
+          />
+          <input
+            type="time"
+            value={remTime}
+            onChange={(e) => setRemTime(e.target.value)}
+            className="px-2.5 py-2 rounded-xl bg-white/95 dark:bg-[#1b1411] border border-[#fbd3bf] dark:border-[#5c3a28] text-xs font-semibold text-[#431407] dark:text-[#ffedd5] outline-none"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-[#5c240c] hover:bg-[#431806] text-white text-xs font-bold transition cursor-pointer"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsComposing(false)}
+            className="px-2.5 py-2 rounded-xl text-xs font-semibold text-[#7c2d12] dark:text-[#fed7aa] hover:bg-black/5 cursor-pointer"
+          >
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <div className="relative z-10 flex items-center justify-between gap-3 flex-wrap pt-1">
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            type="button"
+            onClick={() => (onCreateReminder ? setIsComposing(true) : onAction?.())}
+            className="px-5 py-2 rounded-full bg-[#5c240c] hover:bg-[#431806] text-white text-xs sm:text-[13px] font-bold shadow-[0_6px_16px_rgba(92,36,12,0.28)] transition cursor-pointer flex items-center gap-1.5"
+          >
+            <Plus size={14} strokeWidth={2.5} />
+            <span>{buttonLabel}</span>
+          </motion.button>
+
+          {reminders.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {reminders.slice(0, 2).map((r) => (
+                <span
+                  key={r.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/75 dark:bg-black/25 text-[11px] font-semibold text-[#5c240c] dark:text-[#ffedd5] border border-[#fbd3bf]/80 dark:border-[#5c3a28]"
+                >
+                  <Clock size={11} />
+                  <span className="max-w-[140px] truncate">{r.text}</span>
+                  {onRemoveReminder && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveReminder(r.id)}
+                      className="opacity-60 hover:opacity-100 cursor-pointer"
+                      title="Dismiss reminder"
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -897,6 +992,7 @@ export function DailyRoutineTimeline({
   onAddRoutine,
   onEditRoutine,
   onDeleteRoutine,
+  onResetDay,
   className
 }: {
   routines: RoutineItem[];
@@ -904,6 +1000,7 @@ export function DailyRoutineTimeline({
   onAddRoutine?: (routine: { title: string; duration: string; vectorType: BentoVectorType; streakDays: number }) => void;
   onEditRoutine?: (id: string, updated: Partial<RoutineItem>) => void;
   onDeleteRoutine?: (id: string) => void;
+  onResetDay?: () => void;
   className?: string;
 }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -976,16 +1073,29 @@ export function DailyRoutineTimeline({
           )}
         </div>
 
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          type="button"
-          onClick={handleOpenAdd}
-          className="px-3 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
-        >
-          <Plus size={13} strokeWidth={2.6} />
-          <span>Add routine</span>
-        </motion.button>
+        <div className="flex items-center gap-2">
+          {completedCount > 0 && onResetDay && (
+            <button
+              type="button"
+              onClick={onResetDay}
+              className="px-2.5 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 text-xs font-bold transition cursor-pointer flex items-center gap-1"
+              title="Reset today's routine checkmarks (keeps streaks)"
+            >
+              <RotateCcw size={11} />
+              <span>Reset day</span>
+            </button>
+          )}
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            type="button"
+            onClick={handleOpenAdd}
+            className="px-3 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
+          >
+            <Plus size={13} strokeWidth={2.6} />
+            <span>Add routine</span>
+          </motion.button>
+        </div>
       </div>
 
       {/* DEDICATED ROUTINE CREATOR / EDITOR MODAL */}
@@ -1179,9 +1289,9 @@ export function DailyRoutineTimeline({
                     )}>
                       {item.title}
                     </h5>
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 pt-0.5">
-                      <span className="text-amber-600 dark:text-amber-400">🔥</span>
-                      <span>Streak {item.completed ? item.streakDays + 1 : item.streakDays} days</span>
+                    <div className="flex items-center gap-1 text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 pt-0.5">
+                      <Flame size={12} className="text-amber-500" />
+                      <span>Streak {item.streakDays} days</span>
                     </div>
                   </div>
                 </div>
@@ -1682,54 +1792,132 @@ export const BENTO_THEMES = [
   { id: "rose", label: "Rose Petal", bg: "bg-[#fff1f2] dark:bg-[#36151b]" },
 ];
 
+interface MyTurnStoreState {
+  title: string;
+  layout: "grid" | "list";
+  days: Record<string, BentoTimeBlockItem[]>;
+}
+
+function buildBlocksFromWorkspaceTasks(tasks: any[]): BentoTimeBlockItem[] {
+  const pendingFirst = [...tasks].sort((a, b) => Number(Boolean(a.checked)) - Number(Boolean(b.checked)));
+  return pendingFirst.slice(0, 6).map((t) => {
+    const isUrgent = t.priority === "urgent" || t.priority === "high";
+    const timeMatch = typeof t.due === "string" && /\d{1,2}:\d{2}/.test(t.due) ? t.due.match(/\d{1,2}:\d{2}/)?.[0] : undefined;
+    return {
+      id: `task-${t.id}`,
+      linkedTaskId: t.id,
+      title: t.text || t.title || "Workspace Task",
+      timeSlot: timeMatch || (isUrgent ? "Priority" : undefined),
+      iconType: isUrgent ? "rocket" : t.checked ? "sun" : "work",
+      completed: Boolean(t.checked),
+      theme: isUrgent ? "bg-[#fff1f2] dark:bg-[#36151b]" : "bg-[#f0f9ff] dark:bg-[#182836]",
+    };
+  });
+}
+
 export function MyTurnBentoGrid({
   userId = "default",
   workspaceTasks = [],
   onToggleItem,
+  onToggleWorkspaceTask,
   onToast,
   className
 }: {
   userId?: string;
   workspaceTasks?: any[];
   onToggleItem?: (id: string, completed: boolean) => void;
+  onToggleWorkspaceTask?: (taskId: string) => void;
   onToast?: (message: string) => void;
   className?: string;
 }) {
-  const storageKey = `noska_my_turn_bento_${userId}`;
+  const storageKey = `noska_my_turn_bento_${userId}_v2`;
+  const todayIso = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const [selectedIsoDate, setSelectedIsoDate] = useState<string>(todayIso);
 
-  const [items, setItems] = useState<BentoTimeBlockItem[]>(() => {
+  const [store, setStore] = useState<MyTurnStoreState>(() => {
     try {
       if (typeof localStorage !== "undefined") {
         const saved = localStorage.getItem(storageKey);
-        if (saved) return JSON.parse(saved);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === "object" && parsed.days) {
+            return {
+              title: parsed.title || "My Turn",
+              layout: parsed.layout === "list" ? "list" : "grid",
+              days: parsed.days,
+            };
+          }
+        }
       }
     } catch {}
-    return [
-      { id: "b1", title: "Wake up at 9:00", iconType: "alarm", completed: true, theme: "bg-[#faf6e9] dark:bg-[#2c2618]" },
-      { id: "b2", title: "Make the bed", iconType: "bed", completed: true, theme: "bg-white dark:bg-[#1c1d29]" },
-      { id: "b3", title: "Take supplements", iconType: "pill", completed: false, theme: "bg-white dark:bg-[#1c1d29]" },
-      { id: "b4", title: "Light stretching", iconType: "stretch", completed: false, theme: "bg-white dark:bg-[#1c1d29]" },
-      { id: "b5", title: "Lunch", iconType: "lunch", completed: true, theme: "bg-[#f0f9ff] dark:bg-[#182836]" },
-      { id: "b6", title: "Enjoy coffee time", iconType: "coffee", completed: true, theme: "bg-white dark:bg-[#1c1d29]" },
-      { id: "b7", title: "Evening sprint sync", timeSlot: "17:00", iconType: "work", completed: false, theme: "bg-[#fdf4ff] dark:bg-[#2d1b33]" },
-    ];
+    return {
+      title: "My Turn",
+      layout: "grid",
+      days: {
+        [todayIso]: buildBlocksFromWorkspaceTasks(workspaceTasks),
+      },
+    };
   });
 
+  // Seed today from real workspaceTasks if today has never been populated yet and tasks load asynchronously
+  useEffect(() => {
+    if (workspaceTasks.length === 0) return;
+    setStore((prev) => {
+      const existingToday = prev.days[todayIso];
+      if (existingToday && existingToday.length > 0) {
+        // Keep linked tasks in sync with real workspaceTasks completion/title
+        let changed = false;
+        const synced = existingToday.map((item) => {
+          if (!item.linkedTaskId) return item;
+          const real = workspaceTasks.find((t) => t.id === item.linkedTaskId);
+          if (!real) return item;
+          const realDone = Boolean(real.checked);
+          const realTitle = real.text || real.title || item.title;
+          if (item.completed !== realDone || item.title !== realTitle) {
+            changed = true;
+            return { ...item, completed: realDone, title: realTitle };
+          }
+          return item;
+        });
+        return changed ? { ...prev, days: { ...prev.days, [todayIso]: synced } } : prev;
+      }
+      return {
+        ...prev,
+        days: { ...prev.days, [todayIso]: buildBlocksFromWorkspaceTasks(workspaceTasks) },
+      };
+    });
+  }, [workspaceTasks, todayIso]);
+
+  const items = useMemo(() => store.days[selectedIsoDate] || [], [store.days, selectedIsoDate]);
+
+  const [isEditingHeaderTitle, setIsEditingHeaderTitle] = useState(false);
+  const [headerTitleDraft, setHeaderTitleDraft] = useState(store.title);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<BentoTimeBlockItem | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editTime, setEditTime] = useState("");
   const [editIcon, setEditIcon] = useState<BentoVectorType>("journal");
   const [editTheme, setEditTheme] = useState(BENTO_THEMES[0].bg);
+  const [editLinkedTaskId, setEditLinkedTaskId] = useState<string | undefined>(undefined);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
 
   useEffect(() => {
     try {
       if (typeof localStorage !== "undefined") {
-        localStorage.setItem(storageKey, JSON.stringify(items));
+        localStorage.setItem(storageKey, JSON.stringify(store));
       }
     } catch {}
-  }, [items, storageKey]);
+  }, [store, storageKey]);
+
+  const setItemsForSelectedDay = (updater: (prev: BentoTimeBlockItem[]) => BentoTimeBlockItem[]) => {
+    setStore((prev) => ({
+      ...prev,
+      days: {
+        ...prev.days,
+        [selectedIsoDate]: updater(prev.days[selectedIsoDate] || []),
+      },
+    }));
+  };
 
   const completedCount = items.filter(i => i.completed).length;
   const totalCount = items.length;
@@ -1745,44 +1933,65 @@ export function MyTurnBentoGrid({
     return dayLabels.map((label, idx) => {
       const d = new Date(monday);
       d.setDate(monday.getDate() + idx);
-      const isToday = d.toDateString() === now.toDateString();
-      const isPast = d < now && !isToday;
+      const isoDate = d.toISOString().split("T")[0];
+      const isToday = isoDate === todayIso;
+      const dayItems = store.days[isoDate] || [];
+      const dayDone = dayItems.filter((x) => x.completed).length;
 
       let progress: "full" | "half" | "none" = "none";
-      if (isToday) {
-        progress = completedCount === totalCount && totalCount > 0 ? "full" : completedCount > 0 ? "half" : "none";
-      } else if (isPast) {
-        progress = "full";
+      if (dayItems.length > 0) {
+        progress = dayDone === dayItems.length ? "full" : dayDone > 0 ? "half" : "none";
       }
 
       return {
         day: isToday ? "Today" : label,
         num: d.getDate(),
         isToday,
+        isSelected: isoDate === selectedIsoDate,
         progress,
-        isoDate: d.toISOString().split("T")[0]
+        isoDate,
+        count: dayItems.length,
       };
     });
-  }, [completedCount, totalCount]);
+  }, [store.days, todayIso, selectedIsoDate]);
 
   const realHeaderDate = useMemo(() => {
-    const now = new Date();
+    const d = new Date(`${selectedIsoDate}T12:00:00`);
     return {
-      dayMonth: `${now.getDate()} ${now.toLocaleDateString('en-US', { month: 'short' })}`,
-      year: now.getFullYear()
+      dayMonth: `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}`,
+      year: d.getFullYear()
     };
-  }, []);
+  }, [selectedIsoDate]);
 
   const handleToggle = (id: string) => {
-    setItems(prev => prev.map(item => {
-      if (item.id === id) {
-        const next = !item.completed;
-        if (next) onToast?.(`Completed "${item.title}"! Checked on your daily turn ✓`);
-        onToggleItem?.(id, next);
-        return { ...item, completed: next };
-      }
-      return item;
-    }));
+    const target = items.find((i) => i.id === id);
+    if (!target) return;
+    const next = !target.completed;
+    setItemsForSelectedDay(prev => prev.map(item =>
+      item.id === id ? { ...item, completed: next } : item
+    ));
+    if (target.linkedTaskId && onToggleWorkspaceTask) {
+      onToggleWorkspaceTask(target.linkedTaskId);
+    }
+    if (next) onToast?.(`Completed "${target.title}"`);
+    onToggleItem?.(id, next);
+  };
+
+  const handleSyncWorkspaceTasks = () => {
+    if (workspaceTasks.length === 0) {
+      onToast?.("No workspace tasks to sync yet — create one below.");
+      return;
+    }
+    const existingLinked = new Set(items.map((i) => i.linkedTaskId).filter(Boolean));
+    const additions = buildBlocksFromWorkspaceTasks(
+      workspaceTasks.filter((t) => !t.checked && !existingLinked.has(t.id))
+    );
+    if (additions.length === 0) {
+      onToast?.("All pending workspace tasks are already in this day.");
+      return;
+    }
+    setItemsForSelectedDay((prev) => [...prev, ...additions]);
+    onToast?.(`Synced ${additions.length} workspace task${additions.length > 1 ? "s" : ""} into ${store.title}`);
   };
 
   const handleOpenEdit = (item: BentoTimeBlockItem, e?: React.MouseEvent) => {
@@ -1792,6 +2001,7 @@ export function MyTurnBentoGrid({
     setEditTime(item.timeSlot || "");
     setEditIcon((item.iconType as BentoVectorType) || "journal");
     setEditTheme(item.theme || BENTO_THEMES[0].bg);
+    setEditLinkedTaskId(item.linkedTaskId);
   };
 
   const handleSaveEdit = (e: React.FormEvent) => {
@@ -1799,19 +2009,20 @@ export function MyTurnBentoGrid({
     if (!editTitle.trim()) return;
 
     if (editingItem) {
-      setItems(prev => prev.map(item => {
+      setItemsForSelectedDay(prev => prev.map(item => {
         if (item.id === editingItem.id) {
           return {
             ...item,
             title: editTitle.trim(),
             timeSlot: editTime.trim() || undefined,
             iconType: editIcon,
-            theme: editTheme
+            theme: editTheme,
+            linkedTaskId: editLinkedTaskId,
           };
         }
         return item;
       }));
-      onToast?.(`Updated bento block "${editTitle.trim()}" ✨`);
+      onToast?.(`Updated "${editTitle.trim()}"`);
       setEditingItem(null);
     } else {
       const newItem: BentoTimeBlockItem = {
@@ -1820,22 +2031,23 @@ export function MyTurnBentoGrid({
         timeSlot: editTime.trim() || undefined,
         iconType: editIcon,
         completed: false,
-        theme: editTheme
+        theme: editTheme,
+        linkedTaskId: editLinkedTaskId,
       };
-      setItems(prev => [...prev, newItem]);
-      onToast?.(`Added "${editTitle.trim()}" to My Turn bento grid!`);
+      setItemsForSelectedDay(prev => [...prev, newItem]);
+      onToast?.(`Added "${editTitle.trim()}"`);
       setIsPickerOpen(false);
     }
   };
 
   const handleDeleteCard = (id: string) => {
-    setItems(prev => prev.filter(item => item.id !== id));
-    onToast?.("Bento card removed from your daily turn");
+    setItemsForSelectedDay(prev => prev.filter(item => item.id !== id));
+    onToast?.("Block removed");
     setEditingItem(null);
   };
 
   const handleMoveOrder = (id: string, direction: "left" | "right") => {
-    setItems(prev => {
+    setItemsForSelectedDay(prev => {
       const index = prev.findIndex(item => item.id === id);
       if (index < 0) return prev;
       const targetIndex = direction === "left" ? index - 1 : index + 1;
@@ -1851,6 +2063,7 @@ export function MyTurnBentoGrid({
   const handleImportWorkspaceTask = (task: any) => {
     if (!task) return;
     setEditTitle(task.text || task.title || "Workspace Task");
+    setEditLinkedTaskId(task.id);
     if (task.priority === "urgent" || task.priority === "high") {
       setEditIcon("rocket");
       setEditTheme("bg-[#fff1f2] dark:bg-[#36151b]");
@@ -1858,7 +2071,7 @@ export function MyTurnBentoGrid({
       setEditIcon("work");
       setEditTheme("bg-[#f0f9ff] dark:bg-[#182836]");
     }
-    onToast?.(`Imported "${task.text || task.title}" into customizer!`);
+    onToast?.(`Linked "${task.text || task.title}"`);
   };
 
   const filteredCatalog = selectedCategory === "All"
@@ -1866,40 +2079,98 @@ export function MyTurnBentoGrid({
     : BENTO_VECTOR_CATALOG.filter(c => c.category === selectedCategory);
 
   return (
-    <div className={cn("p-6 sm:p-7 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs space-y-6 relative", className)}>
-      {/* Top Header: Real Date Indicator & "MY TURN 📅" */}
-      <div className="flex items-center justify-between">
+    <div className={cn("p-6 sm:p-7 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs space-y-5 relative", className)}>
+      {/* Top Header: Real Date Indicator & Editable Title */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <span className="text-xs font-bold text-neutral-400 block tracking-wider">
             {realHeaderDate.dayMonth} • {realHeaderDate.year}
           </span>
-          <h2 className="text-2xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2">
-            <span>MY TURN</span>
-            <TactileGlyph name="calendar" className="size-5.5 text-emerald-600 dark:text-emerald-400" />
-          </h2>
+          {isEditingHeaderTitle ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setStore((prev) => ({ ...prev, title: headerTitleDraft.trim() || "My Turn" }));
+                setIsEditingHeaderTitle(false);
+              }}
+              className="flex items-center gap-1.5 mt-0.5"
+            >
+              <input
+                type="text"
+                value={headerTitleDraft}
+                onChange={(e) => setHeaderTitleDraft(e.target.value)}
+                autoFocus
+                onBlur={() => {
+                  setStore((prev) => ({ ...prev, title: headerTitleDraft.trim() || "My Turn" }));
+                  setIsEditingHeaderTitle(false);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-neutral-800 border border-[var(--border)] text-lg font-black text-neutral-900 dark:text-neutral-100 outline-none w-48"
+              />
+            </form>
+          ) : (
+            <div className="flex items-center gap-2 group/title">
+              <h2 className="text-2xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2">
+                <span>{store.title}</span>
+                <Calendar className="size-5 text-emerald-600 dark:text-emerald-400" />
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeaderTitleDraft(store.title);
+                  setIsEditingHeaderTitle(true);
+                }}
+                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 opacity-0 group-hover/title:opacity-100 transition cursor-pointer"
+                title="Rename section"
+              >
+                <Edit3 size={13} />
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Counter: ☑ X / Y & Add Button */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-black text-neutral-800 dark:text-neutral-200">
+        {/* Counter, Layout Toggle, Sync & Add Button */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-black text-neutral-800 dark:text-neutral-200">
             <CheckSquare size={13} className="text-emerald-500" />
             <span>{completedCount} / {totalCount}</span>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setStore((prev) => ({ ...prev, layout: prev.layout === "grid" ? "list" : "grid" }))}
+            className="p-2 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 transition cursor-pointer"
+            title={store.layout === "grid" ? "Switch to compact list" : "Switch to bento grid"}
+          >
+            {store.layout === "grid" ? <List size={13} /> : <LayoutGrid size={13} />}
+          </button>
+
+          {workspaceTasks.length > 0 && (
+            <button
+              type="button"
+              onClick={handleSyncWorkspaceTasks}
+              className="px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+              title="Sync pending workspace tasks into this day"
+            >
+              <RefreshCw size={12} />
+              <span>Sync Tasks</span>
+            </button>
+          )}
+
           <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
             type="button"
             onClick={() => {
               setEditingItem(null);
               setEditTitle("");
               setEditTime("");
-              setEditIcon("alarm");
+              setEditIcon("work");
               setEditTheme(BENTO_THEMES[0].bg);
+              setEditLinkedTaskId(undefined);
               setIsPickerOpen(true);
             }}
-            className="px-3 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
-            title="Add Bento Card from Vector Library"
+            className="px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
+            title="Add block"
           >
             <Plus size={13} strokeWidth={2.6} />
             <span>Add Block</span>
@@ -2099,151 +2370,207 @@ export function MyTurnBentoGrid({
         )}
       </AnimatePresence>
 
-      {/* Week Day Progress Rings Ribbon (Real Current Week) */}
+      {/* Interactive Week Day Progress Rings Ribbon (Real Current Week) */}
       <div className="grid grid-cols-7 gap-1.5 text-center">
         {currentWeekDays.map((d) => (
-          <div key={d.num} className="flex flex-col items-center gap-1">
+          <button
+            key={d.isoDate}
+            type="button"
+            onClick={() => setSelectedIsoDate(d.isoDate)}
+            className="flex flex-col items-center gap-1 cursor-pointer group/day"
+            title={`View blocks for ${d.isoDate}${d.count > 0 ? ` (${d.count} blocks)` : ""}`}
+          >
             <span className={cn(
-              "text-[10.5px] font-bold",
-              d.isToday ? "text-emerald-600 dark:text-emerald-400" : "text-neutral-400"
+              "text-[10.5px] font-bold transition-colors",
+              d.isSelected
+                ? "text-emerald-600 dark:text-emerald-400"
+                : d.isToday
+                  ? "text-neutral-700 dark:text-neutral-200"
+                  : "text-neutral-400 group-hover/day:text-neutral-600 dark:group-hover/day:text-neutral-300"
             )}>
               {d.day}
             </span>
 
             <div className={cn(
               "size-8 sm:size-9 rounded-full flex items-center justify-center text-xs font-black transition-all relative",
-              d.isToday
-                ? "bg-emerald-500 text-white ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-neutral-900 shadow-md"
+              d.isSelected
+                ? "bg-emerald-600 text-white ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-neutral-900 shadow-sm"
                 : d.progress === "full"
                 ? "bg-emerald-500 text-white"
                 : d.progress === "half"
                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-b-4 border-emerald-500"
-                : "border border-neutral-200 dark:border-neutral-700 text-neutral-500"
+                : "border border-neutral-200 dark:border-neutral-700 text-neutral-500 group-hover/day:border-neutral-400"
             )}>
               {d.num}
             </div>
-          </div>
+          </button>
         ))}
       </div>
 
-      {/* Bento Grid Time-Blocked Cards with Hover Edit Controls & Rich Customization */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
-        {items.map((item) => {
-          const isDone = item.completed;
-          return (
-            <motion.div
-              key={item.id}
-              layout
-              whileHover={{ y: -4, scale: 1.025 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => handleToggle(item.id)}
-              animate={isDone ? { scale: [0.97, 1.02, 1] } : { scale: 1 }}
-              transition={{ duration: 0.35 }}
-              className={cn(
-                "group p-4 rounded-[26px] relative flex flex-col justify-between h-36 sm:h-40 cursor-pointer transition-all duration-300 overflow-hidden select-none",
-                isDone
-                  ? "bg-gradient-to-br from-[#f7fbf8] via-[#f2f8f4] to-[#eaf5ee] dark:from-[#17231c] dark:via-[#141e18] dark:to-[#111914] border-2 border-emerald-500/35 dark:border-emerald-500/40 shadow-[0_12px_32px_-4px_rgba(16,185,129,0.15)]"
-                  : cn("border border-black/[0.08] dark:border-white/[0.08] shadow-xs hover:shadow-md", item.theme || "bg-white dark:bg-[#1a1b28]")
-              )}
-            >
-              {/* 1. TEXTURED BACKGROUND PATTERN OVERLAY (Appears on complete) */}
-              {isDone && (
-                <>
-                  <div
-                    className="absolute inset-0 pointer-events-none opacity-[0.25] dark:opacity-[0.12]"
-                    style={{
-                      backgroundImage: `radial-gradient(#059669 1px, transparent 1px)`,
-                      backgroundSize: '12px 12px'
-                    }}
-                  />
-                  <motion.div
-                    initial={{ x: "-100%", opacity: 0 }}
-                    animate={{ x: "200%", opacity: [0, 0.6, 0] }}
-                    transition={{ duration: 0.9, ease: "easeInOut" }}
-                    className="absolute inset-0 bg-gradient-to-r from-transparent via-white/60 dark:via-white/20 to-transparent skew-x-12 pointer-events-none"
-                  />
-                </>
-              )}
-
-              {/* Hover Edit Pencil Button */}
+      {/* Empty State or Bento Grid / List Cards */}
+      {items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/60 p-6 text-center space-y-3">
+          <p className="text-xs font-medium text-[var(--muted)]">
+            No blocks planned for {realHeaderDate.dayMonth}. Add a custom block or sync tasks from your workspace.
+          </p>
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            {workspaceTasks.length > 0 && (
               <button
                 type="button"
-                onClick={(e) => handleOpenEdit(item, e)}
-                className="absolute top-2.5 right-2.5 z-30 size-7 rounded-full bg-white/90 dark:bg-black/60 hover:bg-white text-neutral-600 dark:text-neutral-300 opacity-0 group-hover:opacity-100 transition shadow-xs flex items-center justify-center cursor-pointer"
-                title="Edit bento card"
+                onClick={handleSyncWorkspaceTasks}
+                className="px-3.5 py-1.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
               >
-                <Edit3 size={12} strokeWidth={2.4} />
+                <RefreshCw size={12} />
+                <span>Sync Workspace Tasks</span>
               </button>
-
-              {/* Top Row: Time Slot & Status Pill */}
-              <div className="flex items-center justify-between z-10 pr-6 group-hover:pr-8 transition-all">
-                <div className="flex items-center gap-1.5">
-                  {item.timeSlot && (
-                    <span className={cn(
-                      "text-[10.5px] font-extrabold px-2 py-0.5 rounded-full tracking-tight transition-colors",
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setEditingItem(null);
+                setEditTitle("");
+                setEditTime("");
+                setEditIcon("work");
+                setEditTheme(BENTO_THEMES[0].bg);
+                setEditLinkedTaskId(undefined);
+                setIsPickerOpen(true);
+              }}
+              className="px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs font-bold text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer flex items-center gap-1"
+            >
+              <Plus size={12} />
+              <span>Add Custom Block</span>
+            </button>
+          </div>
+        </div>
+      ) : store.layout === "list" ? (
+        <div className="space-y-2">
+          {items.map((item) => {
+            const isDone = item.completed;
+            return (
+              <div
+                key={item.id}
+                onClick={() => handleToggle(item.id)}
+                className={cn(
+                  "group flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition cursor-pointer select-none",
+                  isDone
+                    ? "bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-500/30"
+                    : cn("border-black/[0.07] dark:border-white/[0.08] hover:border-black/15", item.theme || "bg-white dark:bg-[#1a1b28]")
+                )}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggle(item.id);
+                    }}
+                    className={cn(
+                      "size-5 rounded-full flex items-center justify-center shrink-0 transition",
                       isDone
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400"
-                    )}>
+                        ? "bg-emerald-600 text-white"
+                        : "border-2 border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800"
+                    )}
+                  >
+                    {isDone && <Check size={11} strokeWidth={3} />}
+                  </button>
+                  <BentoVectorIcon name={item.iconType} className="w-7 h-7 shrink-0" />
+                  <span className={cn("text-sm font-bold truncate", isDone ? "line-through text-neutral-400" : "text-neutral-900 dark:text-neutral-100")}>
+                    {item.title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {item.timeSlot && (
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-300">
                       {item.timeSlot}
                     </span>
                   )}
-                  {isDone && (
-                    <span className="text-[9.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-                      ✓ Done
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => handleOpenEdit(item, e)}
+                    className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                    title="Edit block"
+                  >
+                    <Edit3 size={13} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+          {items.map((item) => {
+            const isDone = item.completed;
+            return (
+              <motion.div
+                key={item.id}
+                layout
+                whileHover={{ y: -3 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleToggle(item.id)}
+                className={cn(
+                  "group p-4 rounded-2xl relative flex flex-col justify-between h-36 sm:h-40 cursor-pointer transition-colors duration-200 overflow-hidden select-none",
+                  isDone
+                    ? "bg-emerald-50/75 dark:bg-[#14221a] border border-emerald-500/35"
+                    : cn("border border-black/[0.08] dark:border-white/[0.08] shadow-xs hover:shadow-md", item.theme || "bg-white dark:bg-[#1a1b28]")
+                )}
+              >
+                {/* Hover Edit Pencil Button */}
+                <button
+                  type="button"
+                  onClick={(e) => handleOpenEdit(item, e)}
+                  className="absolute top-2.5 right-2.5 z-30 size-7 rounded-full bg-white/90 dark:bg-black/60 hover:bg-white text-neutral-600 dark:text-neutral-300 opacity-0 group-hover:opacity-100 transition shadow-xs flex items-center justify-center cursor-pointer"
+                  title="Edit block"
+                >
+                  <Edit3 size={12} strokeWidth={2.4} />
+                </button>
+
+                {/* Top Row: Time Slot & Single Clean Status Check */}
+                <div className="flex items-center justify-between gap-2 z-10 pr-7">
+                  <div>
+                    {item.timeSlot && (
+                      <span className={cn(
+                        "text-[10.5px] font-bold px-2 py-0.5 rounded-full tracking-tight transition-colors",
+                        isDone
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400"
+                      )}>
+                        {item.timeSlot}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={cn(
+                    "size-5 rounded-full flex items-center justify-center transition-all shrink-0",
+                    isDone
+                      ? "bg-emerald-600 text-white"
+                      : "border border-neutral-300 dark:border-neutral-600 bg-white/70 dark:bg-neutral-800/70 opacity-60 group-hover:opacity-100"
+                  )}>
+                    {isDone && <Check size={11} strokeWidth={3} />}
+                  </div>
                 </div>
 
-                {/* Top-Right Tactile 3D Rosette Check Stamp */}
-                <AnimatePresence>
-                  {isDone && (
-                    <motion.div
-                      initial={{ scale: 0, rotate: -25 }}
-                      animate={{ scale: 1, rotate: -6 }}
-                      exit={{ scale: 0, rotate: -25 }}
-                      transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                    >
-                      <TactileCheckmarkBadge variant="obsidian" size="sm" showSparkles={true} />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                {/* Middle Title */}
+                <div className="text-center my-auto z-10 px-1">
+                  <h4 className={cn(
+                    "text-xs sm:text-[13px] font-bold leading-snug transition-colors line-clamp-2",
+                    isDone
+                      ? "text-emerald-950 dark:text-emerald-100 line-through decoration-emerald-600/40"
+                      : "text-neutral-900 dark:text-neutral-100"
+                  )}>
+                    {item.title}
+                  </h4>
+                </div>
 
-              {/* Middle Title */}
-              <div className="text-center my-auto z-10 px-1">
-                <h4 className={cn(
-                  "text-xs sm:text-[13px] font-black leading-snug transition-colors",
-                  isDone
-                    ? "text-emerald-950 dark:text-emerald-100"
-                    : "text-neutral-900 dark:text-neutral-100"
-                )}>
-                  {item.title}
-                </h4>
-              </div>
-
-              {/* Bottom Vector with Animated Completion Glow */}
-              <div className="relative flex items-center justify-center pt-1 z-10">
-                <motion.div
-                  animate={isDone ? { scale: [1, 1.1, 1], y: [0, -3, 0] } : { scale: 1, y: 0 }}
-                  transition={{ duration: 0.5, ease: "easeOut" }}
-                  className="relative"
-                >
-                  <BentoVectorIcon name={item.iconType} className="w-12 h-12 sm:w-14 sm:h-14" />
-
-                  {isDone && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 0.4, scale: 1.2 }}
-                      className="absolute inset-0 -z-10 rounded-full bg-emerald-400 blur-md pointer-events-none"
-                    />
-                  )}
-                </motion.div>
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
+                {/* Bottom Vector */}
+                <div className="relative flex items-center justify-center pt-1 z-10">
+                  <BentoVectorIcon name={item.iconType} className="w-11 h-11 sm:w-12 sm:h-12" />
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

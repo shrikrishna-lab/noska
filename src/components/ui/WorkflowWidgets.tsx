@@ -5,7 +5,7 @@ import {
   Layers, Trophy, Sparkles, Users, ArrowUpRight, TrendingUp, CreditCard,
   ArrowRight, DollarSign, Calendar, ChevronRight, CheckCheck, ShieldCheck,
   Settings, Edit3, Sliders, Flame, Zap, Target, BookOpen, Wand2, RefreshCw,
-  SlidersHorizontal, Activity, Search, RotateCw
+  SlidersHorizontal, Activity, Search, RotateCw, Rocket, Clock, User
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TactileGlyph } from "./TactileVectorLibrary";
@@ -376,11 +376,13 @@ export function QuickScopeFilter({
 
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { label: "Urgent", key: "urgent", count: priorityDetails.urgent, color: "text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20", icon: "🔥" },
-                    { label: "High", key: "high", count: priorityDetails.high, color: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20", icon: "⚡" },
-                    { label: "Medium", key: "medium", count: priorityDetails.medium, color: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20", icon: "📋" },
-                    { label: "Low", key: "low", count: priorityDetails.low, color: "text-slate-600 dark:text-slate-400 bg-slate-500/10 border-slate-500/20", icon: "💤" },
-                  ].map((p) => (
+                    { label: "Urgent", key: "urgent", count: priorityDetails.urgent, color: "text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20", Icon: Flame },
+                    { label: "High", key: "high", count: priorityDetails.high, color: "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20", Icon: Zap },
+                    { label: "Medium", key: "medium", count: priorityDetails.medium, color: "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20", Icon: Layers },
+                    { label: "Low", key: "low", count: priorityDetails.low, color: "text-slate-600 dark:text-slate-400 bg-slate-500/10 border-slate-500/20", Icon: Clock },
+                  ].map((p) => {
+                    const PriorityIcon = p.Icon;
+                    return (
                     <button
                       key={p.key}
                       type="button"
@@ -393,11 +395,12 @@ export function QuickScopeFilter({
                       )}
                     >
                       <span className="flex items-center gap-1">
-                        <span>{p.icon}</span> <span>{p.label}</span>
+                        <PriorityIcon className="h-3.5 w-3.5" /> <span>{p.label}</span>
                       </span>
                       <span className="font-bold">{p.count}</span>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -463,7 +466,8 @@ export function QuickScopeFilter({
                     : "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 border-slate-200/70 dark:border-slate-700/60 hover:bg-slate-100"
                 )}
               >
-                <span>🔥 Urgent</span>
+                <Flame className="h-3 w-3" />
+                <span>Urgent</span>
               </button>
 
               <button
@@ -1089,6 +1093,7 @@ export function GoalStepperCard({
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
+          onClick={(e) => e.stopPropagation()}
           className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-900/80 border border-black/10 dark:border-white/10 space-y-2.5 text-xs"
         >
           <div className="font-bold text-neutral-800 dark:text-neutral-200">Customize Milestone Roadmap</div>
@@ -1128,41 +1133,45 @@ export function GoalStepperCard({
             <Layers size={13} />
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-black/[0.05] dark:border-white/[0.06] shadow-2xs">
-            <CheckCircle2 size={15} className="text-emerald-500 fill-emerald-500/15 shrink-0" />
-            <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 truncate">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--border)] shadow-2xs">
+            <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="text-xs font-semibold text-[var(--text)] truncate">
               {targetName}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-xs font-bold shrink-0">
-            <Sparkles size={13} className="text-emerald-500" />
+          <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[11px] font-semibold shrink-0">
+            <Sparkles size={12} className="text-emerald-600 dark:text-emerald-400" />
             <span>Stretch goals</span>
           </div>
         </div>
       </div>
 
-      {/* 5-Step Stepped Gradient Progress Track */}
-      <div className="space-y-3">
-        {/* Stepped Pill Bar */}
-        <div className="h-10 rounded-full bg-gradient-to-r from-[#0a2e1d] via-[#1db954] to-neutral-200 dark:to-neutral-800 p-1 flex items-center justify-between shadow-inner">
+      {/* 5-Step Stepped Progress Track */}
+      <div className="space-y-2.5">
+        <div className="h-9 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border border-[var(--border)] p-1 flex items-center justify-between">
           {steps.map((item) => (
             <button
               key={item.step}
               type="button"
-              onClick={() => handleStep(item.step)}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStep(item.step);
+              }}
               className={cn(
-                "size-8 rounded-full flex items-center justify-center font-bold text-xs transition-transform cursor-pointer shadow-xs",
-                item.step <= activeStep
-                  ? "bg-white text-emerald-700 shadow-md scale-105"
-                  : "bg-white/40 dark:bg-white/10 text-neutral-400"
+                "size-7 rounded-full flex items-center justify-center font-semibold text-xs transition-transform cursor-pointer",
+                item.done
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : item.active
+                    ? "bg-[var(--text)] text-[var(--bg)] shadow-sm scale-105"
+                    : "bg-transparent text-[var(--muted)] hover:text-[var(--text)]"
               )}
               title={item.label}
             >
               {item.done ? (
-                <Check size={14} strokeWidth={3} className="text-emerald-600" />
+                <Check size={13} strokeWidth={2.75} />
               ) : item.isPlus ? (
-                <Plus size={14} strokeWidth={2.5} className="text-neutral-500" />
+                <Plus size={13} strokeWidth={2.25} />
               ) : (
                 <span className="text-[11px]">{item.step}</span>
               )}
@@ -1171,13 +1180,14 @@ export function GoalStepperCard({
         </div>
 
         {/* Step Labels Row */}
-        <div className="grid grid-cols-5 text-center text-[10.5px] font-bold">
+        <div className="grid grid-cols-5 gap-1 text-center text-[10.5px] font-medium">
           {steps.map((s) => (
             <span
               key={s.step}
+              title={s.label}
               className={cn(
                 "truncate px-0.5",
-                s.active ? "text-emerald-600 dark:text-emerald-400 underline font-black" : s.done ? "text-neutral-900 dark:text-white" : "text-neutral-400"
+                s.active ? "text-[var(--text)] font-semibold" : s.done ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted)]"
               )}
             >
               {s.label}
@@ -1186,11 +1196,11 @@ export function GoalStepperCard({
         </div>
       </div>
 
-      {/* Bottom Pro-Tip Callout Banner — Dynamic Noska Intelligence */}
-      <div className="p-2.5 rounded-full bg-emerald-500/[0.07] border border-emerald-500/20 text-center flex items-center justify-center gap-1.5">
-        <Sparkles size={13} className="text-emerald-500 shrink-0" />
-        <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
-          <strong className="font-bold">Tip:</strong> {currentTip}
+      {/* Bottom Pro-Tip Callout Banner */}
+      <div className="px-3 py-2 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-[var(--border)] flex items-center gap-2">
+        <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <span className="text-[11px] leading-snug text-[var(--muted)]">
+          <strong className="font-semibold text-[var(--text)]">Tip:</strong> {currentTip}
         </span>
       </div>
     </div>
@@ -1208,7 +1218,7 @@ export function GoalStepperCard({
               <div className="flex items-center justify-between border-b border-black/5 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="size-8 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-bold">
-                    🚀
+                    <Rocket size={15} />
                   </div>
                   <div>
                     <h3 className="font-bold text-base">{cardTitle} • Milestone Telemetry</h3>
@@ -1368,53 +1378,53 @@ export function SocialHabitRaceCard({
       {/* Dual Race Tracks */}
       <div className="space-y-3">
         {/* Lane 1: Peer */}
-        <div className="relative h-11 rounded-full bg-white/70 dark:bg-black/25 border border-amber-900/10 dark:border-white/10 p-1 flex items-center">
+        <div className="relative h-10 rounded-full bg-[var(--panel)] border border-[var(--border)] p-1 flex items-center">
           <motion.div
             initial={{ width: "30%" }}
-            animate={{ width: `${Math.min(90, Math.max(25, (points.peer / (points.peer + points.user || 1)) * 100))}%` }}
+            animate={{ width: `${Math.min(90, Math.max(20, (points.peer / (points.peer + points.user || 1)) * 100))}%` }}
             transition={{ duration: 0.8, ease: "easeOut" }}
-            className="h-full rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-end pr-1 shadow-xs relative"
+            className="h-full rounded-full bg-amber-500/15 dark:bg-amber-400/15 flex items-center justify-end pr-1 relative"
           >
-            <div className="size-8 rounded-full bg-gradient-to-tr from-rose-300 to-amber-200 border-2 border-white shadow-md flex items-center justify-center text-xs font-bold text-neutral-800">
-              👩‍💼
+            <div className="size-7 rounded-full bg-[var(--surface)] border border-[var(--border)] shadow-xs flex items-center justify-center text-[11px] font-semibold text-[var(--text)]">
+              <User size={13} />
             </div>
           </motion.div>
-          <span className="absolute right-4 text-[11px] font-bold text-amber-900/60 dark:text-amber-200/60">
+          <span className="absolute right-3.5 text-[11px] font-medium text-[var(--muted)]">
             {leadDifference > 0 ? `${activePeerName} is ${leadDifference} pts ahead` : `${activePeerName}: ${points.peer} pts`}
           </span>
         </div>
 
         {/* Lane 2: User */}
-        <div className="relative h-11 rounded-full bg-white/70 dark:bg-black/25 border border-amber-900/10 dark:border-white/10 p-1 flex items-center">
+        <div className="relative h-10 rounded-full bg-[var(--panel)] border border-[var(--border)] p-1 flex items-center">
           <motion.div
             initial={{ width: "20%" }}
-            animate={{ width: `${Math.min(90, Math.max(25, (points.user / (points.peer + points.user || 1)) * 100))}%` }}
+            animate={{ width: `${Math.min(90, Math.max(20, (points.user / (points.peer + points.user || 1)) * 100))}%` }}
             transition={{ duration: 0.8, delay: 0.1, ease: "easeOut" }}
-            className="h-full rounded-full bg-amber-200/80 dark:bg-amber-800/40 flex items-center justify-end pr-1 shadow-xs relative"
+            className="h-full rounded-full bg-emerald-500/15 dark:bg-emerald-400/15 flex items-center justify-end pr-1 relative"
           >
-            <div className="size-8 rounded-full bg-gradient-to-tr from-sky-300 to-indigo-300 border-2 border-white shadow-md flex items-center justify-center text-xs font-bold text-neutral-800">
-              👨‍💻
+            <div className="size-7 rounded-full bg-[var(--text)] border border-[var(--border)] shadow-xs flex items-center justify-center text-[10px] font-semibold text-[var(--bg)]">
+              You
             </div>
           </motion.div>
-          <span className="absolute right-4 text-[11px] font-bold text-amber-900/60 dark:text-amber-200/60">
-            {leadDifference < 0 ? `You're leading by ${Math.abs(leadDifference)} pts!` : `You: ${points.user} pts`}
+          <span className="absolute right-3.5 text-[11px] font-medium text-[var(--muted)]">
+            {leadDifference < 0 ? `Leading by ${Math.abs(leadDifference)} pts` : `You: ${points.user} pts`}
           </span>
         </div>
       </div>
 
-      {/* Motivational Caption & AI Suggestion */}
-      <p className="text-xs text-amber-950/80 dark:text-amber-200/80 leading-relaxed">
-        With <strong>engaging challenges</strong> and a <strong>social leaderboard</strong>, our habit tracker lets you compete with teammates, making it fun and motivating to <strong>reach your goals together</strong>.
+      {/* Motivational Caption */}
+      <p className="text-xs text-[var(--muted)] leading-relaxed">
+        Compete on weekly habit streaks with teammates and keep daily momentum visible.
       </p>
 
       <div className="flex items-center justify-between pt-1">
-        <span className="text-[11px] font-bold text-amber-800/80 dark:text-amber-300 flex items-center gap-1">
+        <span className="text-[11px] font-semibold text-[var(--muted)] flex items-center gap-1.5">
           <Trophy size={13} className="text-amber-500" /> Weekly Challenge #{challengeNumber}
         </span>
         <button
           type="button"
           onClick={handleLog}
-          className="px-3.5 py-1.5 rounded-full bg-amber-900/15 hover:bg-amber-900/25 dark:bg-white/15 dark:hover:bg-white/25 text-amber-950 dark:text-white text-xs font-bold transition cursor-pointer shadow-xs active:scale-95"
+          className="px-3.5 py-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] hover:opacity-90 text-xs font-semibold transition cursor-pointer shadow-xs active:scale-95"
         >
           + Log Habit (+5)
         </button>
@@ -1626,79 +1636,101 @@ export function ProgressGoalsCard({
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
+          onClick={(e) => e.stopPropagation()}
           className="p-3 rounded-2xl bg-neutral-50 dark:bg-neutral-900/80 border border-black/10 dark:border-white/10 space-y-2 text-xs"
         >
           <div className="font-bold text-neutral-800 dark:text-neutral-200">Select Goal Tracking Metric</div>
           <div className="grid grid-cols-2 gap-1.5">
             {[
-              { id: "steps", label: "👟 Daily Steps", default: 20500 },
-              { id: "words", label: "📝 Real Workspace Words", default: 12400 },
-              { id: "tasks", label: "✓ Tasks Completed", default: 25 },
-              { id: "focus", label: "⏱️ Focus Minutes", default: 240 }
-            ].map((opt) => (
+              { id: "steps", label: "Daily Steps", icon: Activity, default: 20500 },
+              { id: "words", label: "Workspace Words", icon: FileText, default: 12400 },
+              { id: "tasks", label: "Tasks Completed", icon: Check, default: 25 },
+              { id: "focus", label: "Focus Minutes", icon: Clock, default: 240 }
+            ].map((opt) => {
+              const OptIcon = opt.icon;
+              return (
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => handleSelectMode(opt.id as any)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelectMode(opt.id as any);
+                }}
                 className={cn(
-                  "p-2 rounded-xl text-left font-bold transition cursor-pointer border",
+                  "flex items-center gap-1.5 p-2 rounded-xl text-left font-semibold transition cursor-pointer border",
                   metricMode === opt.id
                     ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-300 shadow-2xs"
-                    : "bg-white dark:bg-neutral-800 border-black/5 dark:border-white/5 text-neutral-600 dark:text-neutral-300"
+                    : "bg-[var(--panel)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]"
                 )}
               >
-                {opt.label}
+                <OptIcon size={12} className="shrink-0" />
+                <span>{opt.label}</span>
               </button>
-            ))}
+            );})}
           </div>
         </motion.div>
       )}
 
       {/* Matcha Soft Curved Canvas */}
       <div className="relative p-5 rounded-3xl bg-gradient-to-br from-[#eaf2dc] via-[#e3edd2] to-[#d8e7c3] dark:from-[#23311f] dark:via-[#1c2819] dark:to-[#172014] border border-[#d2e3be] dark:border-[#2e4028] shadow-inner overflow-hidden min-h-[150px] flex flex-col justify-between">
-        {/* Top Right Olive Green Action Button */}
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold text-[#5e7734] dark:text-[#a0c56e]">
+            Goal target: {targetVal.toLocaleString()}
+          </span>
           <motion.button
             type="button"
-            whileHover={{ scale: 1.12, rotate: 90 }}
-            whileTap={{ scale: 0.92 }}
-            onClick={handleAdd}
-            className="size-9 rounded-full bg-[#526626] hover:bg-[#43541e] text-white shadow-md flex items-center justify-center cursor-pointer transition-colors"
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.94 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleAdd();
+            }}
+            className="size-8 rounded-full bg-[#43541e] hover:bg-[#364417] text-white shadow-sm flex items-center justify-center cursor-pointer transition-colors"
             title={`Add ${formattedBoost} ${activeLabel}`}
           >
-            <Plus size={18} strokeWidth={2.5} />
+            <Plus size={15} strokeWidth={2.5} />
           </motion.button>
         </div>
 
-        {/* Bottom Metrics and Glowing Lime Progress Arc */}
+        {/* Bottom Metrics and Clean SVG Progress Ring */}
         <div className="flex items-end justify-between pt-4 relative">
           <div>
-            <span className="text-xs font-bold text-[#5e7734] dark:text-[#a0c56e] block mb-0.5">
+            <span className="text-xs font-semibold text-[#5e7734] dark:text-[#a0c56e] block mb-0.5">
               {activeLabel}
             </span>
             <motion.h3
               key={count}
-              initial={{ scale: 0.92, opacity: 0.8 }}
+              initial={{ scale: 0.94, opacity: 0.8 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="text-3xl sm:text-4xl font-black text-[#2f4214] dark:text-[#dcf2b6] tracking-tight leading-none"
+              className="text-3xl sm:text-4xl font-bold text-[#2f4214] dark:text-[#dcf2b6] tracking-tight leading-none"
             >
               {formattedCount}
             </motion.h3>
           </div>
 
-          {/* Floating Pill + Lime Progress Arc Badge */}
-          <div className="relative flex items-center">
-            {/* Background Arc Graphic */}
-            <div className="size-16 rounded-full border-4 border-[#b9d992]/40 border-t-[#8fc944] -rotate-45 shrink-0 opacity-80" />
-            
+          <div className="relative flex items-center gap-2">
             <motion.div
               key={boosts}
-              initial={{ scale: 0.8, y: 5 }}
+              initial={{ scale: 0.9, y: 3 }}
               animate={{ scale: 1, y: 0 }}
-              className="absolute -left-3 top-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#1f2d1b] shadow-md border border-black/5 dark:border-white/10 text-xs font-black text-[#374e18] dark:text-[#c7e997]"
+              className="px-2.5 py-1 rounded-full bg-white/90 dark:bg-[#1f2d1b] shadow-xs border border-black/5 dark:border-white/10 text-[11px] font-bold text-[#374e18] dark:text-[#c7e997]"
             >
               {formattedBoost}
             </motion.div>
+            <svg width="48" height="48" viewBox="0 0 48 48" className="-rotate-90 shrink-0">
+              <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(143,201,68,0.28)" strokeWidth="4.5" />
+              <circle
+                cx="24"
+                cy="24"
+                r="19"
+                fill="none"
+                stroke="#6ca82b"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 19}
+                strokeDashoffset={2 * Math.PI * 19 * (1 - Math.min(1, count / Math.max(1, targetVal)))}
+              />
+            </svg>
           </div>
         </div>
       </div>
