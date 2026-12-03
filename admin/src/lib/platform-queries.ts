@@ -11,7 +11,7 @@ const SUPABASE_ANON_KEY = String(import.meta.env.VITE_SUPABASE_ANON_KEY || "");
 /** Map the prod Supabase URL/function path to the branded public REST API URL; preserve custom/local URLs. */
 export function publicApiUrl(urlOrBase: string = SUPABASE_URL): string {
   const clean = urlOrBase.replace(/\/+$/, "");
-  if (clean === PROD_SUPABASE_URL || clean === `${PROD_SUPABASE_URL}/functions/v1/api-v1`) {
+  if (clean === PROD_API_URL || clean === PROD_SUPABASE_URL || clean === `${PROD_SUPABASE_URL}/functions/v1/api-v1`) {
     return PROD_API_URL;
   }
   return clean.endsWith("/functions/v1/api-v1") ? clean : `${clean}/functions/v1/api-v1`;
@@ -20,7 +20,7 @@ export function publicApiUrl(urlOrBase: string = SUPABASE_URL): string {
 /** Map the prod Supabase URL/function path to the branded public MCP URL; preserve custom/local URLs. */
 export function publicMcpUrl(urlOrBase: string = SUPABASE_URL): string {
   const clean = urlOrBase.replace(/\/+$/, "");
-  if (clean === PROD_SUPABASE_URL || clean === `${PROD_SUPABASE_URL}/functions/v1/mcp`) {
+  if (clean === PROD_MCP_URL || clean === PROD_SUPABASE_URL || clean === `${PROD_SUPABASE_URL}/functions/v1/mcp`) {
     return PROD_MCP_URL;
   }
   return clean.endsWith("/functions/v1/mcp") ? clean : `${clean}/functions/v1/mcp`;

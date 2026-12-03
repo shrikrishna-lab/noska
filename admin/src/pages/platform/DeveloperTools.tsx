@@ -93,13 +93,14 @@ export default function DeveloperTools() {
       setDiagResults(res.checks);
     } catch {
       const targets = [
-        { name: "MCP Discovery", path: "/functions/v1/mcp/.well-known/oauth-protected-resource", displayUrl: `${publicMcpUrl(SUPABASE_URL).replace(/\/mcp$/, "")}/.well-known/oauth-protected-resource` },
-        { name: "Public API v1", path: "/functions/v1/api-v1", displayUrl: publicApiUrl(SUPABASE_URL) },
+        { name: "MCP Discovery", path: "/functions/v1/mcp/.well-known/oauth-protected-resource" },
+        { name: "Public API v1", path: "/functions/v1/api-v1" },
       ];
       const checks = await Promise.all(
         targets.map(async (t) => {
           const r = await runLiveRequest(t.path, "GET", {});
-          return { name: t.name, url: t.displayUrl, status: r.status, ok: r.status < 500, latencyMs: r.latencyMs };
+          const probedUrl = `${SUPABASE_URL}${t.path}`;
+          return { name: t.name, url: probedUrl, status: r.status, ok: r.status < 500, latencyMs: r.latencyMs };
         })
       );
       setDiagResults(checks);
