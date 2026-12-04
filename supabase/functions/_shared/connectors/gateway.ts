@@ -536,9 +536,12 @@ export async function testConnection(userId: string, connectionId: string): Prom
     }
     return { ok: true, tool_count: tools.length };
   } catch (err) {
+    const errDetail = err instanceof McpTransportError && err.body
+      ? `${err.message}: ${err.body.slice(0, 220)}`
+      : (err instanceof Error ? err.message : String(err));
     if (err instanceof McpTransportError && (err.status === 401 || err.status === 403)) {
       await markConnectionExpired(userId, connection);
-      throw new PlatformError(401, "CONNECTION_EXPIRED", `${connector.name} rejected the access token — reconnect it.`);
+      throw new PlatformError(401, "CONNECTION_EXPIRED", `${connector.name} rejected the access token (${errDetail}) — reconnect it.`);
     }
     throw err;
   }
@@ -680,12 +683,15 @@ export async function listAvailableTools(
       if (err instanceof McpTransportError && (err.status === 401 || err.status === 403)) {
         await markConnectionExpired(userId, connection);
       }
+      const errDetail = err instanceof McpTransportError && err.body
+        ? `${err.message}: ${err.body.slice(0, 220)}`
+        : (err instanceof Error ? err.message : String(err));
       return {
         tools: [] as Row[],
         unavailable: [{
           connector_id: connector.id, connector_slug: connector.slug,
           connection_id: connection.id,
-          error: err instanceof Error ? err.message : String(err),
+          error: errDetail,
         }],
       };
     }
@@ -846,9 +852,12 @@ export async function callTool(
   } catch (err) {
     await logToolCall(userId, connector, connection, toolName, "failure",
       err instanceof Error ? err.message : String(err), Date.now() - startedAt);
+    const errDetail = err instanceof McpTransportError && err.body
+      ? `${err.message}: ${err.body.slice(0, 220)}`
+      : (err instanceof Error ? err.message : String(err));
     if (err instanceof McpTransportError && (err.status === 401 || err.status === 403)) {
       await markConnectionExpired(userId, connection);
-      throw new PlatformError(401, "CONNECTION_EXPIRED", `${connector.name} rejected the access token — reconnect it.`);
+      throw new PlatformError(401, "CONNECTION_EXPIRED", `${connector.name} rejected the access token (${errDetail}) — reconnect it.`);
     }
     throw err;
   }

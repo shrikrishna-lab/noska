@@ -700,3 +700,115 @@ export async function respondToGoogleCalendarEvent(opts: {
     opts.workspaceId
   );
 }
+
+/* ─── Phase 3: Search & Free/Busy Suggest Time ────────────────────────── */
+
+export async function searchGoogleCalendarEvents(opts: {
+  query: string;
+  pageSize?: number;
+  gw?: GoogleCalendarGateway;
+}): Promise<Event[]> {
+  const gw = opts.gw ?? defaultGateway;
+  const q = opts.query.trim();
+  if (!q) return [];
+  const payload = asRecord(
+    await callCalendarTool("search_events", { query: q, pageSize: opts.pageSize ?? 50 }, gw)
+  );
+  const rows = Array.isArray(payload.events)
+    ? payload.events
+    : Array.isArray(payload.items)
+      ? payload.items
+      : [];
+  const calInfo: GoogleCalendarInfo = { id: "primary", summary: "Primary Calendar", primary: true };
+  const syncedAtIso = new Date().toISOString();
+  return rows
+    .map((r) => mapGoogleMcpEventToNoskaEvent(asRecord(r), calInfo, syncedAtIso))
+    .filter((e): e is Event => e !== null);
+}
+
+export interface SuggestedTimeSlot {
+  startTime: Date;
+  endTime: Date;
+}
+
+export async function suggestGoogleCalendarTimes(opts: {
+  durationMinutes: number;
+  startTime: Date;
+  endTime: Date;
+  attendeeEmails?: string[];
+  existingEvents?: Event[];
+  gw?: GoogleCalendarGateway;
+}): Promise<SuggestedTimeSlot[]> {
+  const gw = opts.gw ?? defaultGateway;
+  const tz = localTimeZone();
+  try {
+    const payload = asRecord(
+      await callCalendarTool(
+        "suggest_time",
+        {
+          durationMinutes: opts.durationMinutes,
+          startTime: formatGoogleMcpLocalTime(opts.startTime),
+          endTime: formatGoogleMcpLocalTime(opts.endTime),
+          timeZone: tz,
+          ...(opts.attendeeEmails && opts.attendeeEmails.length > 0
+            ? { attendeeEmails: opts.attendeeEmails }
+            : {}),
+        },
+        gw
+      )
+    );
+    const rawSlots = Array.isArray(payload.suggestions)
+      ? payload.suggestions
+      : Array.isArray(payload.slots)
+        ? payload.slots
+        : Array.isArray(payload.times)
+          ? payload.times
+          : [];
+    const parsed: SuggestedTimeSlot[] = [];
+    for (const s of rawSlots) {
+      const r = asRecord(s);
+      const st = parseGoogleEventDate(r.startTime ?? r.start).date;
+      const en = parseGoogleEventDate(r.endTime ?? r.end).date;
+      if (!Number.isNaN(st.getTime()) && !Number.isNaN(en.getTime())) {
+        parsed.push({ startTime: st, endTime: en });
+      }
+    }
+    if (parsed.length > 0) return parsed;
+  } catch {
+    // Fall back to local gap-finding across existing calendar_events
+  }
+
+  const busy = (opts.existingEvents ?? [])
+    .map((e) => ({ start: new Date(e.startTime).getTime(), end: new Date(e.endTime).getTime() }))
+    .filter((b) => Number.isFinite(b.start) && Number.isFinite(b.end) && b.end > b.start)
+    .sort((a, b) => a.start - b.start);
+
+  const slots: SuggestedTimeSlot[] = [];
+  const durMs = Math.max(15, opts.durationMinutes) * 60_000;
+  let cursor = Math.max(opts.startTime.getTime(), Date.now());
+  const limit = opts.endTime.getTime();
+  while (cursor + durMs <= limit && slots.length < 6) {
+    const hour = new Date(cursor).getHours();
+    if (hour < 9) {
+      const d = new Date(cursor);
+      d.setHours(9, 0, 0, 0);
+      cursor = d.getTime();
+      continue;
+    }
+    if (hour >= 18) {
+      const d = new Date(cursor);
+      d.setDate(d.getDate() + 1);
+      d.setHours(9, 0, 0, 0);
+      cursor = d.getTime();
+      continue;
+    }
+    const conflict = busy.find((b) => cursor < b.end && cursor + durMs > b.start);
+    if (conflict) {
+      cursor = conflict.end;
+    } else {
+      slots.push({ startTime: new Date(cursor), endTime: new Date(cursor + durMs) });
+      cursor += durMs + 15 * 60_000;
+    }
+  }
+  return slots;
+}

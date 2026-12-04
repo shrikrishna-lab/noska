@@ -10,6 +10,7 @@ import {
   getScratchpadNotes,
   getUpcomingMeeting,
   getUpcomingMeetings,
+  listWisprTools,
   searchMeetings,
   WISPR_FLOW_CONNECTOR_SLUG,
   WISPR_FLOW_MCP_SERVER_URL,
@@ -169,18 +170,59 @@ describe("Wispr Flow MCP Connector & Note Taker Persistence", () => {
     expect(addedSecond).toBe(0);
   });
 
-  it("evaluates Wispr capture requirements with exact missing reason and fix", () => {
-    const disconnected = evaluateWisprCaptureRequirements({ connected: false });
-    expect(disconnected.ready).toBe(false);
-    expect(disconnected.issues[0].id).toBe("not_connected");
-    expect(disconnected.issues[0].fix).toContain("SSO");
+  it("evaluates Wispr capture requirements with exact cause (a)-(e) and stale-success conflict", () => {
+    // (a) MCP disabled in Wispr desktop app (0 tools, no gateway error, no prior success)
+    const mcpOff = evaluateWisprCaptureRequirements({ connected: true, toolNames: [] });
+    expect(mcpOff.ready).toBe(false);
+    expect(mcpOff.issues[0].id).toBe("mcp_disabled");
+    expect(mcpOff.issues[0].fix).toContain("Enable MCP in the Wispr desktop app");
 
+    // (b) Cloud Sync off
     const cloudOff = evaluateWisprCaptureRequirements({
       connected: true,
       error: "Cloud Sync is disabled",
     });
     expect(cloudOff.ready).toBe(false);
     expect(cloudOff.issues[0].id).toBe("cloud_sync_off");
+    expect(cloudOff.issues[0].fix).toContain("Turn on Cloud Sync");
+
+    // (c) Gateway/connection failure (expired / rejected token / decrypt error)
+    const connErr = evaluateWisprCaptureRequirements({
+      connected: true,
+      connectionStatus: "expired",
+    });
+    expect(connErr.ready).toBe(false);
+    expect(connErr.issues[0].id).toBe("connection_problem");
+    expect(connErr.issues[0].fix).toBe("Connection problem — reconnect Wispr.");
+    expect(connErr.issues[0].action).toBe("reconnect");
+
+    // Stale-success-then-failure: must report connection broke, NOT MCP-off!
+    const staleThenFail = evaluateWisprCaptureRequirements({
+      connected: true,
+      toolNames: [],
+      hadRecentSuccess: true,
+    });
+    expect(staleThenFail.ready).toBe(false);
+    expect(staleThenFail.issues[0].id).toBe("connection_problem");
+    expect(staleThenFail.issues[0].title).toContain("broke since last check");
+
+    // (d) Account not SSO
+    const ssoErr = evaluateWisprCaptureRequirements({
+      connected: true,
+      error: "Email+password cannot authorize SSO",
+    });
+    expect(ssoErr.ready).toBe(false);
+    expect(ssoErr.issues[0].id).toBe("sso_required");
+    expect(ssoErr.issues[0].fix).toContain("Google/Apple/Microsoft/SSO");
+
+    // (e) Wispr desktop app not running
+    const appErr = evaluateWisprCaptureRequirements({
+      connected: true,
+      error: "Wispr desktop app not running on Mac/Windows",
+    });
+    expect(appErr.ready).toBe(false);
+    expect(appErr.issues[0].id).toBe("app_not_running");
+    expect(appErr.issues[0].fix).toContain("Mac/Windows");
 
     const ready = evaluateWisprCaptureRequirements({
       connected: true,
@@ -188,6 +230,41 @@ describe("Wispr Flow MCP Connector & Note Taker Persistence", () => {
     });
     expect(ready.ready).toBe(true);
     expect(ready.issues).toEqual([]);
+  });
+
+  it("listWisprTools passes conn.connector_id (not conn.id), force=true, and surfaces unavailable error", async () => {
+    const listTools = vi.fn().mockResolvedValue({
+      tools: [{ name: "search_meetings", connector_slug: "wispr-flow" }],
+      unavailable: [],
+    });
+    const gw: WisprFlowGateway = {
+      listConnections: vi.fn().mockResolvedValue([
+        {
+          id: "user-conn-row-id",
+          connector_id: "catalog-connector-id",
+          status: "connected",
+          auth_mode: "oauth",
+          connectors: { slug: "wispr-flow" },
+        },
+      ]),
+      listTools,
+      startConnect: vi.fn(),
+      disconnect: vi.fn(),
+      callTool: vi.fn(),
+    };
+
+    const tools = await listWisprTools(gw, { force: true });
+    expect(tools).toHaveLength(1);
+    expect(listTools).toHaveBeenCalledWith({
+      connectorId: "catalog-connector-id",
+      force: true,
+    });
+
+    listTools.mockResolvedValueOnce({
+      tools: [],
+      unavailable: [{ connector_slug: "wispr-flow", error: "401 token rejected" }],
+    });
+    await expect(listWisprTools(gw, { force: true })).rejects.toThrow(/expired/i);
   });
 
   it("fetches getUpcomingMeeting with fallback to list_upcoming_meetings", async () => {

@@ -39,6 +39,7 @@ import { ecosystemManager } from "../../lib/connections/ecosystemManager";
 import {
   classifyWisprError,
   evaluateWisprCaptureRequirements,
+  findAnyWisprFlowMcpConnection,
   findWisprFlowMcpConnection,
   getMeeting as fetchWisprMeeting,
   getScratchpadNotes,
@@ -179,8 +180,10 @@ export default function MeetingWorkspace({
     } catch { /* ignore */ }
   }, []);
   const [wisprToolNames, setWisprToolNames] = useState<string[] | undefined>(undefined);
+  const [wisprConnectionStatus, setWisprConnectionStatus] = useState<string | null>(null);
   const [wisprRequirementsError, setWisprRequirementsError] = useState<string | null>(null);
   const [wisprCheckLoading, setWisprCheckLoading] = useState(false);
+  const [wisprHadSuccess, setWisprHadSuccess] = useState(false);
   const [wisprUpcoming, setWisprUpcoming] = useState<WisprCalendarEventItem[]>([]);
   const [wisprUpcomingLoading, setWisprUpcomingLoading] = useState(false);
 
@@ -291,20 +294,23 @@ export default function MeetingWorkspace({
     ]);
   }, []);
 
-  const recheckWisprCaptureReadiness = useCallback(async () => {
+  const recheckWisprCaptureReadiness = useCallback(async (force = false) => {
     setWisprCheckLoading(true);
     setWisprRequirementsError(null);
     try {
-      const conn = await findWisprFlowMcpConnection();
-      const connected = Boolean(conn);
+      const conn = await findAnyWisprFlowMcpConnection();
+      setWisprConnectionStatus(conn?.status ?? null);
+      const connected = Boolean(conn && conn.status === "connected");
       setWisprConnected(connected);
-      if (!connected) {
+      if (!conn || conn.status !== "connected") {
         setWisprToolNames(undefined);
         setWisprUpcoming([]);
         return;
       }
-      const tools = await listWisprTools();
-      setWisprToolNames(tools.map((t) => t.name));
+      const tools = await listWisprTools(undefined, { force });
+      const names = tools.map((t) => t.name);
+      setWisprToolNames(names);
+      if (names.length > 0) setWisprHadSuccess(true);
       setWisprUpcomingLoading(true);
       const upcoming = await fetchWisprUpcomingMeetings().catch(() => []);
       setWisprUpcoming(upcoming);
@@ -322,7 +328,7 @@ export default function MeetingWorkspace({
 
   useEffect(() => {
     if (workspaceMode === "live" && captureMode === "wispr") {
-      void recheckWisprCaptureReadiness();
+      void recheckWisprCaptureReadiness(false);
     }
   }, [workspaceMode, captureMode, recheckWisprCaptureReadiness]);
 
@@ -330,10 +336,12 @@ export default function MeetingWorkspace({
     () =>
       evaluateWisprCaptureRequirements({
         connected: wisprConnected,
+        connectionStatus: wisprConnectionStatus,
         error: wisprRequirementsError || wisprError,
         toolNames: wisprToolNames,
+        hadRecentSuccess: wisprHadSuccess || wisprMeetings.length > 0,
       }),
-    [wisprConnected, wisprRequirementsError, wisprError, wisprToolNames]
+    [wisprConnected, wisprConnectionStatus, wisprRequirementsError, wisprError, wisprToolNames, wisprHadSuccess, wisprMeetings.length]
   );
 
   const handleStartNoskaCapture = async () => {
@@ -1157,19 +1165,21 @@ export default function MeetingWorkspace({
                         </div>
                       ))}
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {!wisprConnected && (
+                        {wisprReadiness.issues.some((i) => i.action === "connect" || i.action === "reconnect") && (
                           <button
                             type="button"
                             onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
                             className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
                           >
-                            Connect Wispr Flow (SSO)
+                            {wisprReadiness.issues.some((i) => i.action === "reconnect")
+                              ? "Reconnect Wispr Flow (SSO)"
+                              : "Connect Wispr Flow (SSO)"}
                           </button>
                         )}
                         <button
                           type="button"
                           disabled={wisprCheckLoading}
-                          onClick={() => void recheckWisprCaptureReadiness()}
+                          onClick={() => void recheckWisprCaptureReadiness(true)}
                           className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
                         >
                           {wisprCheckLoading ? "Checking..." : "Recheck"}
@@ -1186,7 +1196,7 @@ export default function MeetingWorkspace({
                           <button
                             type="button"
                             disabled={wisprCheckLoading}
-                            onClick={() => void recheckWisprCaptureReadiness()}
+                            onClick={() => void recheckWisprCaptureReadiness(true)}
                             className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[11px] text-[var(--text)] cursor-pointer"
                           >
                             {wisprCheckLoading ? "Refreshing..." : "Refresh"}

@@ -160,11 +160,14 @@ import {
   GoogleCalendarConflictError,
   isGoogleCalendarSyncStale,
   loadGoogleCalendarSyncStatus,
+  searchGoogleCalendarEvents,
   setSelectedGoogleCalendarIds,
   subscribeGoogleCalendarSync,
+  suggestGoogleCalendarTimes,
   syncGoogleCalendarEvents,
   updateGoogleCalendarEvent,
   type GoogleCalendarSyncStatus,
+  type SuggestedTimeSlot,
 } from "../lib/connections/googleCalendarSync";
 import {
   loadMeetings,
@@ -6165,6 +6168,31 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const [newGcalReminder, setNewGcalReminder] = useState(15);
   const [newGcalBusy, setNewGcalBusy] = useState(false);
 
+  // Phase 3: Search, per-calendar visibility toggle, Find a Time (free/busy)
+  const [calSearchQuery, setCalSearchQuery] = useState("");
+  const [hiddenGcalIds, setHiddenGcalIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("noska_gcal_hidden_calendars_v1");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const toggleCalendarVisibility = React.useCallback((calId: string) => {
+    setHiddenGcalIds((prev) => {
+      const next = prev.includes(calId) ? prev.filter((id) => id !== calId) : [...prev, calId];
+      try {
+        localStorage.setItem("noska_gcal_hidden_calendars_v1", JSON.stringify(next));
+      } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
+  const [showFindTimeModal, setShowFindTimeModal] = useState(false);
+  const [findTimeDuration, setFindTimeDuration] = useState(30);
+  const [findTimeAttendees, setFindTimeAttendees] = useState("");
+  const [suggestedSlots, setSuggestedSlots] = useState<SuggestedTimeSlot[]>([]);
+  const [findTimeLoading, setFindTimeLoading] = useState(false);
+
   const handleSyncGoogleCalendar = React.useCallback(
     async (overrideCalIds?: string[]) => {
       setGcalSyncing(true);
@@ -6329,10 +6357,59 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
     return [...baseStoredEvents, ...extractedEvents];
   }, []);
 
-  const calendarEvents: Event[] = React.useMemo(
-    () => buildDerivedCalendarEvents(pages, storedEvents),
-    [buildDerivedCalendarEvents, pages, storedEvents]
-  );
+  const calendarEvents: Event[] = React.useMemo(() => {
+    const base = buildDerivedCalendarEvents(pages, storedEvents);
+    const hiddenSet = new Set(hiddenGcalIds);
+    const q = calSearchQuery.trim().toLowerCase();
+    return base.filter((ev) => {
+      const anyEv = ev as any;
+      if (anyEv.source === "google" && anyEv.sourceCalendarId && hiddenSet.has(String(anyEv.sourceCalendarId))) {
+        return false;
+      }
+      if (!q) return true;
+      const titleMatch = ev.title?.toLowerCase().includes(q);
+      const descMatch = ev.description?.toLowerCase().includes(q);
+      const locMatch = typeof anyEv.location === "string" && anyEv.location.toLowerCase().includes(q);
+      const attMatch = Array.isArray(ev.attendees) && ev.attendees.some((a) => String(a).toLowerCase().includes(q));
+      return Boolean(titleMatch || descMatch || locMatch || attMatch);
+    });
+  }, [buildDerivedCalendarEvents, calSearchQuery, hiddenGcalIds, pages, storedEvents]);
+
+  // Surface upcoming Google Meet link (within next 24h)
+  const nextGoogleMeetEvent = React.useMemo(() => {
+    const now = Date.now();
+    const horizon = now + 24 * 3600_000;
+    return calendarEvents
+      .filter((ev) => {
+        const anyEv = ev as any;
+        if (!anyEv.meetingUrl) return false;
+        const ms = new Date(ev.startTime).getTime();
+        return Number.isFinite(ms) && ms >= now - 15 * 60_000 && ms <= horizon;
+      })
+      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())[0];
+  }, [calendarEvents]);
+
+  // Surface reminders/notifications for upcoming Google events via existing sendAppNotification
+  useEffect(() => {
+    const now = Date.now();
+    for (const ev of calendarEvents) {
+      const anyEv = ev as any;
+      if (anyEv.source !== "google") continue;
+      const startMs = new Date(ev.startTime).getTime();
+      const remMs = (ev.reminderMinutes ?? 15) * 60_000;
+      if (Number.isFinite(startMs) && startMs > now && startMs - now <= remMs) {
+        const key = `noska_gcal_notified_${ev.id}`;
+        try {
+          if (sessionStorage.getItem(key)) continue;
+          sessionStorage.setItem(key, "1");
+        } catch { /* ignore */ }
+        void sendAppNotification(
+          `Upcoming: ${ev.title}`,
+          `Starts at ${new Date(ev.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+        );
+      }
+    }
+  }, [calendarEvents]);
 
   const handleCreateUnifiedEvent = React.useCallback(
     async (e: Omit<Event, "id"> & { id?: string }) => {
@@ -6511,6 +6588,30 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
       subtitle="Month overview, daily pages, and scheduled events"
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs shadow-xs">
+            <Search size={12} className="text-[var(--muted)]" />
+            <input
+              type="text"
+              value={calSearchQuery}
+              onChange={(e) => setCalSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && gcalConnected && calSearchQuery.trim()) {
+                  void searchGoogleCalendarEvents({ query: calSearchQuery }).then((hits) => {
+                    if (hits.length > 0) {
+                      onToast?.(`Found ${hits.length} matching Google Calendar event${hits.length === 1 ? "" : "s"}`);
+                    }
+                  }).catch(() => {});
+                }
+              }}
+              placeholder="Search title, attendee..."
+              className="w-36 sm:w-44 bg-transparent text-xs text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+            />
+            {calSearchQuery && (
+              <button type="button" onClick={() => setCalSearchQuery("")} className="text-[var(--muted)] hover:text-[var(--text)] cursor-pointer">
+                <X size={11} />
+              </button>
+            )}
+          </div>
           {gcalConnected && (
             <div className="relative flex items-center gap-1.5">
               <button
@@ -6520,6 +6621,17 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
               >
                 <Plus size={12} />
                 <span>New Google Event</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSuggestedSlots([]);
+                  setShowFindTimeModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer shadow-xs"
+              >
+                <Sparkles size={12} />
+                <span>Find a Time</span>
               </button>
               <button
                 type="button"
@@ -6625,6 +6737,45 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
           >
             {gcalStatus.needsReconnect ? "Reconnect Google Calendar" : "Retry"}
           </button>
+        </div>
+      )}
+      {gcalConnected && (gcalStatus.calendars.length > 0 || nextGoogleMeetEvent) && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {gcalStatus.calendars.map((cal) => {
+              const visible = !hiddenGcalIds.includes(cal.id);
+              return (
+                <button
+                  key={cal.id}
+                  type="button"
+                  onClick={() => toggleCalendarVisibility(cal.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                    visible
+                      ? "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+                      : "border-dashed border-[var(--border)] bg-transparent text-[var(--muted)] opacity-60"
+                  }`}
+                  title={visible ? "Click to hide in view (stays synced)" : "Click to show in view"}
+                >
+                  <span
+                    className="size-2 rounded-full shrink-0"
+                    style={{ backgroundColor: cal.backgroundColor || "#3b82f6" }}
+                  />
+                  <span>{cal.summary}</span>
+                </button>
+              );
+            })}
+          </div>
+          {nextGoogleMeetEvent && (
+            <a
+              href={(nextGoogleMeetEvent as any).meetingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
+            >
+              <span>Join Meet: {nextGoogleMeetEvent.title}</span>
+              <ArrowUpRight size={12} />
+            </a>
+          )}
         </div>
       )}
       <AnimatePresence mode="wait" initial={false}>
@@ -6907,6 +7058,90 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 Cancel
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showFindTimeModal && (
+        <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4" onClick={() => setShowFindTimeModal(false)}>
+          <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--text)]">Find a Free Time (Google Free/Busy)</h3>
+              <button type="button" onClick={() => setShowFindTimeModal(false)} className="text-[var(--muted)] hover:text-[var(--text)] cursor-pointer">
+                <X size={15} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={findTimeDuration}
+                onChange={(e) => setFindTimeDuration(Number(e.target.value))}
+                className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)]"
+              >
+                <option value={15}>15 minutes</option>
+                <option value={30}>30 minutes</option>
+                <option value={45}>45 minutes</option>
+                <option value={60}>60 minutes</option>
+              </select>
+              <button
+                type="button"
+                disabled={findTimeLoading}
+                onClick={async () => {
+                  setFindTimeLoading(true);
+                  try {
+                    const emails = findTimeAttendees.split(/[,\s]+/).map((s) => s.trim()).filter((s) => s.includes("@"));
+                    const start = new Date();
+                    const end = new Date(start.getTime() + 7 * 86_400_000);
+                    const slots = await suggestGoogleCalendarTimes({
+                      durationMinutes: findTimeDuration,
+                      startTime: start,
+                      endTime: end,
+                      attendeeEmails: emails,
+                      existingEvents: calendarEvents,
+                    });
+                    setSuggestedSlots(slots);
+                  } finally {
+                    setFindTimeLoading(false);
+                  }
+                }}
+                className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3 py-1.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {findTimeLoading ? "Checking..." : "Find Free Slots"}
+              </button>
+            </div>
+            <input
+              type="text"
+              value={findTimeAttendees}
+              onChange={(e) => setFindTimeAttendees(e.target.value)}
+              placeholder="Attendee emails (optional, comma-separated)"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+            />
+            {suggestedSlots.length > 0 && (
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {suggestedSlots.map((slot, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs">
+                    <span className="text-[var(--text)]">
+                      {slot.startTime.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      {" – "}
+                      {slot.endTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fmt = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+                        setNewGcalStart(fmt(slot.startTime));
+                        setNewGcalEnd(fmt(slot.endTime));
+                        setNewGcalAttendees(findTimeAttendees);
+                        setShowFindTimeModal(false);
+                        setShowNewGcalModal(true);
+                      }}
+                      className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                    >
+                      Schedule
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

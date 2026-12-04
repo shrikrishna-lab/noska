@@ -187,6 +187,19 @@ function pickArray(obj: Record<string, unknown>, keys: string[]): unknown[] {
   return [];
 }
 
+export async function findAnyWisprFlowMcpConnection(
+  gw: WisprFlowGateway = defaultGateway
+): Promise<ConnectorConnection | null> {
+  const connections = await gw.listConnections();
+  return (
+    connections.find(
+      (c) =>
+        c.connectors?.slug?.toLowerCase() === WISPR_FLOW_CONNECTOR_SLUG &&
+        c.auth_mode === "oauth"
+    ) ?? null
+  );
+}
+
 export async function findWisprFlowMcpConnection(
   gw: WisprFlowGateway = defaultGateway
 ): Promise<ConnectorConnection | null> {
@@ -202,15 +215,35 @@ export async function findWisprFlowMcpConnection(
 }
 
 export async function listWisprTools(
-  gw: WisprFlowGateway = defaultGateway
+  gw: WisprFlowGateway = defaultGateway,
+  opts: { force?: boolean } = {}
 ): Promise<GatewayTool[]> {
-  const conn = await findWisprFlowMcpConnection(gw);
+  const conn = await findAnyWisprFlowMcpConnection(gw);
   if (!conn) {
     throw new WisprFlowError("not_connected", "Wispr Flow is not connected.");
   }
+  if (conn.status === "expired") {
+    throw new WisprFlowError("auth_expired", "Connection problem — reconnect Wispr.");
+  }
   try {
-    const { tools } = await gw.listTools({ connectorId: conn.id });
-    return tools;
+    const res = await gw.listTools({
+      connectorId: conn.connector_id || undefined,
+      force: opts.force,
+    } as any);
+    const unavail = (res.unavailable ?? []).find(
+      (u) =>
+        u.connector_slug?.toLowerCase() === WISPR_FLOW_CONNECTOR_SLUG ||
+        (conn.connector_id && (u as any).connector_id === conn.connector_id)
+    );
+    if (unavail) {
+      throw new Error(unavail.error || "Connection problem — reconnect Wispr.");
+    }
+    return (res.tools ?? []).filter(
+      (t) =>
+        !t.connector_slug ||
+        t.connector_slug.toLowerCase() === WISPR_FLOW_CONNECTOR_SLUG ||
+        (Array.isArray(t.sources) && t.sources.includes(WISPR_FLOW_CONNECTOR_SLUG))
+    );
   } catch (err) {
     throw classifyWisprError(err);
   }
@@ -457,43 +490,60 @@ export async function getUpcomingMeeting(
 }
 
 export interface WisprCaptureRequirementIssue {
-  id: "not_connected" | "auth_expired" | "sso_required" | "hipaa_blocked" | "cloud_sync_off" | "mcp_unavailable";
+  id:
+    | "not_connected"
+    | "connection_problem"
+    | "sso_required"
+    | "hipaa_blocked"
+    | "cloud_sync_off"
+    | "app_not_running"
+    | "mcp_disabled";
   title: string;
   detail: string;
   fix: string;
+  action: "connect" | "reconnect" | "recheck";
 }
 
 export function evaluateWisprCaptureRequirements(opts: {
   connected: boolean;
+  connectionStatus?: string | null;
   error?: string | null;
   toolNames?: string[];
+  hadRecentSuccess?: boolean;
 }): { ready: boolean; issues: WisprCaptureRequirementIssue[] } {
   const issues: WisprCaptureRequirementIssue[] = [];
-  const errLower = (opts.error || "").toLowerCase();
+  const errRaw = opts.error || "";
+  const errLower = errRaw.toLowerCase();
+
+  if (opts.connectionStatus === "expired") {
+    issues.push({
+      id: "connection_problem",
+      title: "Connection problem",
+      detail: "Your Wispr Flow connection expired or was rejected.",
+      fix: "Connection problem — reconnect Wispr.",
+      action: "reconnect",
+    });
+    return { ready: false, issues };
+  }
 
   if (!opts.connected) {
     issues.push({
       id: "not_connected",
       title: "Wispr Flow is not connected",
       detail: "Noska needs an authorized Wispr Flow MCP connection to import meetings and transcripts.",
-      fix: "Click Connect Wispr Flow (SSO) using Google, Apple, Microsoft, or Enterprise SSO — email+password accounts cannot authorize MCP.",
+      fix: "Sign in to Wispr with Google/Apple/Microsoft/SSO.",
+      action: "connect",
     });
     return { ready: false, issues };
   }
 
-  if (errLower.includes("expired") || errLower.includes("401") || errLower.includes("unauthorized")) {
-    issues.push({
-      id: "auth_expired",
-      title: "Wispr Flow session expired",
-      detail: "Your OAuth session could not be refreshed automatically.",
-      fix: "Reconnect Wispr Flow with SSO in Settings → Integrations or using the button below.",
-    });
-  } else if (errLower.includes("sso")) {
+  if (errLower.includes("sso") || errLower.includes("password")) {
     issues.push({
       id: "sso_required",
       title: "SSO account required",
       detail: "Wispr MCP authorization only supports SSO accounts (Google, Apple, Microsoft, or Enterprise SSO).",
-      fix: "Sign in to Wispr with SSO and reconnect.",
+      fix: "Sign in to Wispr with Google/Apple/Microsoft/SSO.",
+      action: "reconnect",
     });
   } else if (errLower.includes("hipaa")) {
     issues.push({
@@ -501,20 +551,47 @@ export function evaluateWisprCaptureRequirements(opts: {
       title: "HIPAA BAA blocks MCP access",
       detail: "Accounts with an active HIPAA Business Associate Agreement have MCP tools disabled by Wispr.",
       fix: "Use Noska (built-in) capture for this workspace, or use a non-HIPAA Wispr account.",
+      action: "recheck",
     });
   } else if (errLower.includes("cloud sync")) {
     issues.push({
       id: "cloud_sync_off",
       title: "Cloud Sync is turned off",
       detail: "Meetings recorded with Cloud Sync off are invisible to Wispr MCP.",
-      fix: "Open Wispr Flow on Mac/Windows → Settings → enable Cloud Sync and MCP.",
+      fix: "Turn on Cloud Sync in the Wispr desktop app, then click Recheck.",
+      action: "recheck",
+    });
+  } else if (
+    errLower.includes("not running") ||
+    errLower.includes("mac") ||
+    errLower.includes("windows") ||
+    errLower.includes("desktop app")
+  ) {
+    issues.push({
+      id: "app_not_running",
+      title: "Wispr desktop app not running",
+      detail: "Wispr Notetaker requires the Wispr desktop app on Mac or Windows.",
+      fix: "Open the Wispr desktop app on Mac/Windows.",
+      action: "recheck",
+    });
+  } else if (
+    errRaw ||
+    (opts.hadRecentSuccess && opts.toolNames && opts.toolNames.length === 0)
+  ) {
+    issues.push({
+      id: "connection_problem",
+      title: opts.hadRecentSuccess ? "Wispr connection broke since last check" : "Connection problem",
+      detail: errRaw || "Gateway tools check returned empty after a previous successful Wispr fetch.",
+      fix: "Connection problem — reconnect Wispr.",
+      action: "reconnect",
     });
   } else if (opts.toolNames && opts.toolNames.length === 0) {
     issues.push({
-      id: "mcp_unavailable",
-      title: "No Wispr MCP tools exposed",
+      id: "mcp_disabled",
+      title: "MCP disabled in the Wispr desktop app",
       detail: "The connection is active, but Wispr returned 0 MCP tools.",
-      fix: "Enable MCP in the Wispr desktop app (Mac/Windows) with Cloud Sync on, then click Recheck.",
+      fix: "Enable MCP in the Wispr desktop app (Mac/Windows), then click Recheck.",
+      action: "recheck",
     });
   }
 
