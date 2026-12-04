@@ -37,6 +37,7 @@ export interface GoogleCalendarSyncStatus {
   syncedCount: number;
   removedCount: number;
   lastError: string | null;
+  lastDiagnostics?: string | null;
   needsReconnect?: boolean;
   calendars: GoogleCalendarInfo[];
 }
@@ -82,6 +83,7 @@ export function loadGoogleCalendarSyncStatus(): GoogleCalendarSyncStatus {
       syncedCount: typeof parsed.syncedCount === "number" ? parsed.syncedCount : 0,
       removedCount: typeof parsed.removedCount === "number" ? parsed.removedCount : 0,
       lastError: typeof parsed.lastError === "string" ? parsed.lastError : null,
+      lastDiagnostics: typeof parsed.lastDiagnostics === "string" ? parsed.lastDiagnostics : null,
       needsReconnect: Boolean(parsed.needsReconnect),
       calendars: Array.isArray(parsed.calendars) ? parsed.calendars : [],
     };
@@ -97,6 +99,35 @@ function saveGoogleCalendarSyncStatus(status: GoogleCalendarSyncStatus): void {
   notifySyncListeners();
 }
 
+export function sanitizeGoogleCalendarError(rawMessage: string): {
+  userMessage: string;
+  needsReconnect: boolean;
+  diagnostics: string;
+} {
+  const diagnostics = rawMessage.slice(0, 500);
+  const lower = rawMessage.toLowerCase();
+  if (lower.includes("403") || lower.includes("refused") || lower.includes("forbidden") || lower.includes("permission")) {
+    return {
+      userMessage: "Google Calendar refused the connection — reconnect it.",
+      needsReconnect: true,
+      diagnostics,
+    };
+  }
+  if (lower.includes("expired") || lower.includes("401") || lower.includes("unauthorized") || lower.includes("connection_expired")) {
+    return {
+      userMessage: "Your Google login expired — reconnect Google Calendar.",
+      needsReconnect: true,
+      diagnostics,
+    };
+  }
+  // Never dump raw JSON-RPC into the UI
+  const stripped = rawMessage.replace(/\{[\s\S]*$/m, "").replace(/[:\s]+$/, "").trim();
+  return {
+    userMessage: stripped || "Google Calendar sync failed — please retry or reconnect.",
+    needsReconnect: false,
+    diagnostics,
+  };
+}
 export function isGoogleCalendarSyncStale(maxAgeMs = STALE_SYNC_MS): boolean {
   const st = loadGoogleCalendarSyncStatus();
   if (!st.lastSyncedAt) return true;
@@ -459,17 +490,20 @@ export async function syncGoogleCalendarEvents(opts: {
       lastSyncedAt: syncedAtIso,
     };
   } catch (err: any) {
-    const message = err?.message || "Google Calendar sync failed.";
-    const needsReconnect =
-      Boolean(err?.needsReconnect) ||
-      /expired|reconnect|401|unauthorized|CONNECTION_EXPIRED/i.test(message);
+    const rawMessage = err?.message || "Google Calendar sync failed.";
+    const { userMessage, needsReconnect: inferredReconnect, diagnostics } = sanitizeGoogleCalendarError(rawMessage);
+    const needsReconnect = Boolean(err?.needsReconnect) || inferredReconnect;
     const prev = loadGoogleCalendarSyncStatus();
     saveGoogleCalendarSyncStatus({
       ...prev,
-      lastError: message,
+      lastError: userMessage,
+      lastDiagnostics: diagnostics,
       needsReconnect,
     });
-    throw err;
+    const cleanErr = new Error(userMessage) as Error & { needsReconnect?: boolean; diagnostics?: string };
+    cleanErr.needsReconnect = needsReconnect;
+    cleanErr.diagnostics = diagnostics;
+    throw cleanErr;
   }
 }
 

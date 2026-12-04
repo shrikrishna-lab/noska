@@ -634,3 +634,188 @@ export async function getScratchpadNotes(
     };
   });
 }
+
+export async function searchAllMeetings(
+  params: { query?: string; attendee?: string; startDate?: string; endDate?: string } = {},
+  gw: WisprFlowGateway = defaultGateway
+): Promise<{ meetings: WisprMeetingSummaryItem[]; totalCount: number; truncated: boolean }> {
+  const all: WisprMeetingSummaryItem[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  let totalCount = 0;
+
+  for (let page = 0; page < 50; page++) {
+    const res = await searchMeetings({ ...params, cursor, limit: 50 }, gw);
+    for (const m of res.meetings) {
+      if (seen.has(m.id)) continue;
+      seen.add(m.id);
+      all.push(m);
+    }
+    const resTotal = (res as { totalCount?: number }).totalCount;
+    if (typeof resTotal === "number" && resTotal > totalCount) {
+      totalCount = resTotal;
+    }
+    if (!res.nextCursor || res.nextCursor === cursor || all.length >= 1000) {
+      return {
+        meetings: all,
+        totalCount: Math.max(totalCount, all.length),
+        truncated: Boolean(res.nextCursor) && all.length >= 1000,
+      };
+    }
+    cursor = res.nextCursor;
+  }
+  return { meetings: all, totalCount: Math.max(totalCount, all.length), truncated: true };
+}
+
+export async function getAllScratchpadNotes(
+  query = "",
+  gw: WisprFlowGateway = defaultGateway
+): Promise<WisprScratchpadNote[]> {
+  const all: WisprScratchpadNote[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+
+  for (let page = 0; page < 25; page++) {
+    const args: Record<string, unknown> = { limit: 50 };
+    if (query.trim()) args.query = query.trim();
+    if (cursor) args.cursor = cursor;
+    const payload = await callWisprTool("search_scratchpad_notes", args, gw);
+    const rPayload = asRecord(payload);
+    const rows = Array.isArray(payload)
+      ? payload
+      : pickArray(rPayload, ["notes", "items", "results"]);
+    for (const item of rows) {
+      const r = asRecord(item);
+      const id = pickStr(r, ["id", "note_id"], `note-${all.length}`);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      all.push({
+        id,
+        title: pickStr(r, ["title", "name"], "Scratchpad Note"),
+        content: pickStr(r, ["content", "body", "text"]),
+        updatedAt: pickStr(r, ["updated_at", "updatedAt", "created_at"]) || undefined,
+        raw: r,
+      });
+    }
+    const nextCursor = pickStr(rPayload, ["next_cursor", "nextCursor", "cursor"]) || undefined;
+    if (!nextCursor || nextCursor === cursor || all.length >= 1000) break;
+    cursor = nextCursor;
+  }
+  return all;
+}
+
+export async function getScratchpadNote(
+  noteId: string,
+  gw: WisprFlowGateway = defaultGateway
+): Promise<WisprScratchpadNote | null> {
+  const payload = await callWisprTool("get_scratchpad_note", { note_id: noteId, id: noteId }, gw);
+  const r = asRecord(asRecord(payload).note ?? payload);
+  const id = pickStr(r, ["id", "note_id"]);
+  if (!id) return null;
+  return {
+    id,
+    title: pickStr(r, ["title", "name"], "Scratchpad Note"),
+    content: pickStr(r, ["content", "body", "text"]),
+    updatedAt: pickStr(r, ["updated_at", "updatedAt", "created_at"]) || undefined,
+    raw: r,
+  };
+}
+
+export interface WisprTaskItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  assignee?: string;
+  dueDate?: string;
+  meetingId?: string;
+  raw: Record<string, unknown>;
+}
+
+function mapWisprTask(item: unknown, idx = 0): WisprTaskItem {
+  const r = asRecord(item);
+  return {
+    id: pickStr(r, ["id", "task_id"], `wtask-${idx}`),
+    title: pickStr(r, ["title", "text", "description", "name"], "Untitled Task"),
+    completed: Boolean(r.completed ?? r.done ?? r.status === "completed"),
+    assignee: pickStr(r, ["assignee", "owner"]) || undefined,
+    dueDate: pickStr(r, ["due_date", "dueDate"]) || undefined,
+    meetingId: pickStr(r, ["meeting_id", "meetingId"]) || undefined,
+    raw: r,
+  };
+}
+
+export async function searchAllWisprTasks(
+  query = "",
+  gw: WisprFlowGateway = defaultGateway
+): Promise<WisprTaskItem[]> {
+  const all: WisprTaskItem[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+
+  for (let page = 0; page < 25; page++) {
+    const args: Record<string, unknown> = { limit: 50 };
+    if (query.trim()) args.query = query.trim();
+    if (cursor) args.cursor = cursor;
+    const payload = await callWisprTool("search_tasks", args, gw);
+    const rPayload = asRecord(payload);
+    const rows = Array.isArray(payload)
+      ? payload
+      : pickArray(rPayload, ["tasks", "items", "results"]);
+    for (let i = 0; i < rows.length; i++) {
+      const mapped = mapWisprTask(rows[i], all.length + i);
+      if (seen.has(mapped.id)) continue;
+      seen.add(mapped.id);
+      all.push(mapped);
+    }
+    const nextCursor = pickStr(rPayload, ["next_cursor", "nextCursor", "cursor"]) || undefined;
+    if (!nextCursor || nextCursor === cursor || all.length >= 1000) break;
+    cursor = nextCursor;
+  }
+  return all;
+}
+
+export async function getWisprTask(
+  taskId: string,
+  gw: WisprFlowGateway = defaultGateway
+): Promise<WisprTaskItem | null> {
+  const payload = await callWisprTool("get_task", { task_id: taskId, id: taskId }, gw);
+  const r = asRecord(asRecord(payload).task ?? payload);
+  if (!pickStr(r, ["id", "task_id", "title", "text"])) return null;
+  return mapWisprTask(r);
+}
+
+export async function addWisprTask(
+  input: { title: string; meetingId?: string; assignee?: string; dueDate?: string },
+  gw: WisprFlowGateway = defaultGateway
+): Promise<WisprTaskItem> {
+  const payload = await callWisprTool(
+    "add_task",
+    {
+      title: input.title,
+      ...(input.meetingId ? { meeting_id: input.meetingId } : {}),
+      ...(input.assignee ? { assignee: input.assignee } : {}),
+      ...(input.dueDate ? { due_date: input.dueDate } : {}),
+    },
+    gw
+  );
+  const r = asRecord(asRecord(payload).task ?? payload);
+  return mapWisprTask(Object.keys(r).length > 0 ? r : { title: input.title, completed: false });
+}
+
+export async function updateWisprTask(
+  input: { taskId: string; title?: string; completed?: boolean; dueDate?: string },
+  gw: WisprFlowGateway = defaultGateway
+): Promise<WisprTaskItem> {
+  const payload = await callWisprTool(
+    "update_task",
+    {
+      task_id: input.taskId,
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.completed !== undefined ? { completed: input.completed } : {}),
+      ...(input.dueDate !== undefined ? { due_date: input.dueDate } : {}),
+    },
+    gw
+  );
+  const r = asRecord(asRecord(payload).task ?? payload);
+  return mapWisprTask(Object.keys(r).length > 0 ? r : { id: input.taskId, title: input.title ?? "", completed: Boolean(input.completed) });
+}

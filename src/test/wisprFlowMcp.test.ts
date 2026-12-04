@@ -3,15 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 import { IntegrationRegistry } from "../lib/connections/registry";
 import { EcosystemRegistry } from "../lib/connections/ecosystemRegistry";
 import {
+  addWisprTask,
   classifyWisprError,
   evaluateWisprCaptureRequirements,
   findWisprFlowMcpConnection,
+  getAllScratchpadNotes,
   getMeeting,
   getScratchpadNotes,
   getUpcomingMeeting,
   getUpcomingMeetings,
   listWisprTools,
+  searchAllMeetings,
+  searchAllWisprTasks,
   searchMeetings,
+  updateWisprTask,
   WISPR_FLOW_CONNECTOR_SLUG,
   WISPR_FLOW_MCP_SERVER_URL,
   type WisprFlowGateway,
@@ -291,5 +296,92 @@ describe("Wispr Flow MCP Connector & Note Taker Persistence", () => {
     };
     const next = await getUpcomingMeeting(gw);
     expect(next?.title).toBe("Weekly Design");
+  });
+
+  it("pages through searchAllMeetings, getAllScratchpadNotes, and manages Wispr tasks", async () => {
+    const gw: WisprFlowGateway = {
+      listConnections: vi.fn(),
+      listTools: vi.fn(),
+      startConnect: vi.fn(),
+      disconnect: vi.fn(),
+      callTool: vi.fn().mockImplementation(async (_slug, tool, args) => {
+        if (tool === "search_meetings") {
+          if (!args.cursor) {
+            return {
+              result: {
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify({
+                      meetings: [{ id: "m1", title: "Meeting 1", start_time: "2026-12-04T09:00:00Z" }],
+                      next_cursor: "cur-2",
+                      total_count: 2,
+                    }),
+                  },
+                ],
+              },
+            };
+          }
+          return {
+            result: {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    meetings: [{ id: "m2", title: "Meeting 2", start_time: "2026-12-04T10:00:00Z" }],
+                    total_count: 2,
+                  }),
+                },
+              ],
+            },
+          };
+        }
+        if (tool === "search_scratchpad_notes") {
+          return {
+            result: {
+              content: [{ type: "text", text: JSON.stringify({ notes: [{ id: "n1", title: "Idea", content: "Ship it" }] }) }],
+            },
+          };
+        }
+        if (tool === "search_tasks") {
+          return {
+            result: {
+              content: [{ type: "text", text: JSON.stringify({ tasks: [{ id: "t1", title: "Follow up", completed: false }] }) }],
+            },
+          };
+        }
+        if (tool === "add_task") {
+          return {
+            result: {
+              content: [{ type: "text", text: JSON.stringify({ id: "t2", title: args.title, completed: false }) }],
+            },
+          };
+        }
+        if (tool === "update_task") {
+          return {
+            result: {
+              content: [{ type: "text", text: JSON.stringify({ id: args.task_id, title: "Follow up", completed: args.completed }) }],
+            },
+          };
+        }
+        return { result: {} };
+      }),
+    };
+
+    const allM = await searchAllMeetings({}, gw);
+    expect(allM.meetings.map((m) => m.id)).toEqual(["m1", "m2"]);
+    expect(allM.totalCount).toBe(2);
+
+    const notes = await getAllScratchpadNotes("", gw);
+    expect(notes).toHaveLength(1);
+
+    const tasks = await searchAllWisprTasks("", gw);
+    expect(tasks).toHaveLength(1);
+
+    const added = await addWisprTask({ title: "Send deck", meetingId: "m1" }, gw);
+    expect(added.id).toBe("t2");
+
+    const updated = await updateWisprTask({ taskId: "t1", completed: true }, gw);
+    expect(updated.completed).toBe(true);
   });
 });

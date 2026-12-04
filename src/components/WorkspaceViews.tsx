@@ -6726,17 +6726,32 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
       {gcalStatus.lastError && gcalConnected && (
         <div className="mb-3 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
           <span>Google Calendar sync issue: {gcalStatus.lastError}</span>
-          <button
-            type="button"
-            onClick={() =>
-              gcalStatus.needsReconnect
-                ? void ecosystemManager.connectEcosystem("google-workspace", "oauth", { gatewaySlug: "google-calendar" })
-                : void handleSyncGoogleCalendar()
-            }
-            className="underline font-semibold shrink-0 cursor-pointer"
-          >
-            {gcalStatus.needsReconnect ? "Reconnect Google Calendar" : "Retry"}
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            {gcalStatus.lastDiagnostics && (
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(gcalStatus.lastDiagnostics || "").then(() => {
+                    onToast?.("Diagnostics copied");
+                  }).catch(() => {});
+                }}
+                className="underline opacity-80 hover:opacity-100 cursor-pointer"
+              >
+                Copy diagnostics
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                gcalStatus.needsReconnect
+                  ? void ecosystemManager.connectEcosystem("google-workspace", "oauth", { gatewaySlug: "google-calendar" })
+                  : void handleSyncGoogleCalendar()
+              }
+              className="underline font-semibold cursor-pointer"
+            >
+              {gcalStatus.needsReconnect ? "Reconnect Google Calendar" : "Retry"}
+            </button>
+          </div>
         </div>
       )}
       {gcalConnected && (gcalStatus.calendars.length > 0 || nextGoogleMeetEvent) && (

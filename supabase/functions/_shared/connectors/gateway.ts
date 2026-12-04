@@ -516,6 +516,22 @@ export async function connectWithToken(
   return { connector: safeConnector(connector), connection, tool_count: tools.length };
 }
 
+function safeTransportErrorSummary(err: unknown): string {
+  if (err instanceof McpTransportError) {
+    if (err.body) {
+      try {
+        const parsed = JSON.parse(err.body) as { error?: { message?: unknown }; message?: unknown };
+        const msg = parsed?.error?.message ?? parsed?.message;
+        if (typeof msg === "string" && msg.trim()) {
+          return `${err.message}: ${msg.trim().slice(0, 180)}`;
+        }
+      } catch { /* ignore non-JSON body */ }
+    }
+    return err.message;
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
 /** Health check for the settings UI: reconnects to the MCP server and
  * re-activates an expired connection if the server accepts the token. */
 export async function testConnection(userId: string, connectionId: string): Promise<{ ok: boolean; tool_count: number }> {
@@ -536,9 +552,7 @@ export async function testConnection(userId: string, connectionId: string): Prom
     }
     return { ok: true, tool_count: tools.length };
   } catch (err) {
-    const errDetail = err instanceof McpTransportError && err.body
-      ? `${err.message}: ${err.body.slice(0, 220)}`
-      : (err instanceof Error ? err.message : String(err));
+    const errDetail = safeTransportErrorSummary(err);
     if (err instanceof McpTransportError && (err.status === 401 || err.status === 403)) {
       await markConnectionExpired(userId, connection);
       throw new PlatformError(401, "CONNECTION_EXPIRED", `${connector.name} rejected the access token (${errDetail}) — reconnect it.`);
@@ -683,9 +697,7 @@ export async function listAvailableTools(
       if (err instanceof McpTransportError && (err.status === 401 || err.status === 403)) {
         await markConnectionExpired(userId, connection);
       }
-      const errDetail = err instanceof McpTransportError && err.body
-        ? `${err.message}: ${err.body.slice(0, 220)}`
-        : (err instanceof Error ? err.message : String(err));
+      const errDetail = safeTransportErrorSummary(err);
       return {
         tools: [] as Row[],
         unavailable: [{

@@ -37,21 +37,25 @@ import { calendarKeyFor, saveCalendarEvent } from "../../lib/calendarStore";
 import type { Page } from "../../lib/supabaseService";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
 import {
+  addWisprTask,
   classifyWisprError,
   evaluateWisprCaptureRequirements,
   findAnyWisprFlowMcpConnection,
   findWisprFlowMcpConnection,
+  getAllScratchpadNotes,
   getMeeting as fetchWisprMeeting,
-  getScratchpadNotes,
   getUpcomingMeetings as fetchWisprUpcomingMeetings,
   listMeetingSeries,
   listWisprTools,
-  searchMeetings as searchWisprMeetings,
+  searchAllMeetings as searchAllWisprMeetings,
+  searchAllWisprTasks,
+  updateWisprTask,
   type WisprCalendarEventItem,
   type WisprMeetingDetail,
   type WisprMeetingSeries,
   type WisprMeetingSummaryItem,
   type WisprScratchpadNote,
+  type WisprTaskItem,
 } from "../../lib/connections/wisprFlowMcp";
 import {
   saveMeetingAsNoskaPage,
@@ -85,6 +89,7 @@ interface ExtractedTask {
   priority: "High" | "Medium" | "Low";
   deadline: string;
   status: "Pending" | "In Progress" | "Done";
+  wisprSynced?: boolean;
 }
 
 const TABS = [
@@ -203,12 +208,16 @@ export default function MeetingWorkspace({
     }
   });
   const [wisprStale, setWisprStale] = useState(false);
-  const [wisprCursor, setWisprCursor] = useState<string | undefined>(undefined);
+  const [wisprTotalCount, setWisprTotalCount] = useState<number>(0);
+  const [wisprLastSyncedAt, setWisprLastSyncedAt] = useState<string | null>(null);
   const [wisprLoading, setWisprLoading] = useState(false);
   const [wisprSeries, setWisprSeries] = useState<WisprMeetingSeries[]>([]);
+  const [wisprTasks, setWisprTasks] = useState<WisprTaskItem[]>([]);
   const [activeWisprMeeting, setActiveWisprMeeting] = useState<WisprMeetingDetail | null>(null);
   const [wisprDetailLoading, setWisprDetailLoading] = useState(false);
   const [scratchpadNotes, setScratchpadNotes] = useState<WisprScratchpadNote[]>([]);
+  const [scratchpadQuery, setScratchpadQuery] = useState("");
+  const [savedScratchpadIds, setSavedScratchpadIds] = useState<Record<string, boolean>>({});
   const [scratchpadLoading, setScratchpadLoading] = useState(false);
   const [savedPageId, setSavedPageId] = useState<string | null>(activeMeeting?.pageId ?? null);
 
@@ -504,7 +513,7 @@ export default function MeetingWorkspace({
     }
   };
 
-  const refreshWisprConnectionAndMeetings = useCallback(async (opts: { append?: boolean; cursor?: string } = {}) => {
+  const refreshWisprConnectionAndMeetings = useCallback(async () => {
     setWisprChecking(true);
     setWisprError(null);
     try {
@@ -516,24 +525,20 @@ export default function MeetingWorkspace({
         return;
       }
       setWisprLoading(true);
-      const res = await searchWisprMeetings({
+      const res = await searchAllWisprMeetings({
         query: wisprQuery.trim() || undefined,
         attendee: wisprAttendeeFilter.trim() || undefined,
-        cursor: opts.cursor,
-        limit: 20,
       });
       setWisprStale(false);
-      setWisprCursor(res.nextCursor);
-      setWisprMeetings((prev) => {
-        const next = opts.append ? [...prev, ...res.meetings] : res.meetings;
-        try {
-          localStorage.setItem("noska_wispr_meetings_cache_v1", JSON.stringify(next.slice(0, 40)));
-        } catch {}
-        return next;
-      });
-      if (!opts.append) {
-        void listMeetingSeries().then(setWisprSeries).catch(() => {});
-      }
+      setWisprHadSuccess(true);
+      setWisprTotalCount(res.totalCount);
+      setWisprLastSyncedAt(new Date().toISOString());
+      setWisprMeetings(res.meetings);
+      try {
+        localStorage.setItem("noska_wispr_meetings_cache_v1", JSON.stringify(res.meetings.slice(0, 40)));
+      } catch { /* ignore */ }
+      void listMeetingSeries().then(setWisprSeries).catch(() => {});
+      void searchAllWisprTasks(wisprQuery.trim()).then(setWisprTasks).catch(() => {});
     } catch (err) {
       const classified = classifyWisprError(err);
       setWisprError(classified.message);
@@ -547,21 +552,28 @@ export default function MeetingWorkspace({
     }
   }, [wisprQuery, wisprAttendeeFilter, wisprMeetings.length]);
 
+  const refreshScratchpad = useCallback(async () => {
+    setScratchpadLoading(true);
+    setWisprError(null);
+    try {
+      const conn = await findWisprFlowMcpConnection();
+      setWisprConnected(Boolean(conn));
+      if (!conn) return;
+      const notes = await getAllScratchpadNotes(scratchpadQuery);
+      setScratchpadNotes(notes);
+      setWisprHadSuccess(true);
+    } catch (err) {
+      setWisprError(classifyWisprError(err).message);
+    } finally {
+      setScratchpadLoading(false);
+    }
+  }, [scratchpadQuery]);
+
   useEffect(() => {
     if (workspaceMode === "wispr_library") {
       void refreshWisprConnectionAndMeetings();
     } else if (workspaceMode === "scratchpad") {
-      setScratchpadLoading(true);
-      setWisprError(null);
-      void findWisprFlowMcpConnection()
-        .then(async (conn) => {
-          setWisprConnected(Boolean(conn));
-          if (!conn) return;
-          const notes = await getScratchpadNotes();
-          setScratchpadNotes(notes);
-        })
-        .catch((err) => setWisprError(classifyWisprError(err).message))
-        .finally(() => setScratchpadLoading(false));
+      void refreshScratchpad();
     }
   }, [workspaceMode]);
 
@@ -595,11 +607,51 @@ export default function MeetingWorkspace({
           priority: "Medium",
           deadline: t.dueDate || "Not specified",
           status: t.completed ? "Done" : "Pending",
+          wisprSynced: true,
         }))
       );
+
+      // Persist imported Wispr meeting into shared calendar_events (source='wispr', idempotent by sourceEventId)
+      const startDate = detail.startTime ? new Date(detail.startTime) : new Date();
+      const validStart = Number.isNaN(startDate.getTime()) ? new Date() : startDate;
+      const endDate = new Date(validStart.getTime() + (detail.durationMinutes || 30) * 60_000);
+      saveCalendarEvent(
+        {
+          id: `wispr_mtg_${detail.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+          title: detail.title,
+          description: detail.summary || detail.notes || "Imported from Wispr Flow",
+          startTime: validStart,
+          endTime: endDate,
+          color: "purple",
+          category: "Meeting",
+          status: "confirmed",
+          attendees: detail.attendees.map((a) => a.name).filter(Boolean),
+          source: "wispr",
+          sourceEventId: detail.id,
+        } as any,
+        calendarKeyFor(activeWorkspaceId),
+        activeWorkspaceId
+      );
+
+      // Deduped import of Wispr tasks into Noska tasks
+      if (detail.tasks.length > 0) {
+        syncActionItemsToNoskaTasks(
+          detail.id,
+          detail.title,
+          detail.tasks.map((t) => ({
+            id: t.id,
+            text: t.title,
+            assignee: t.assignee,
+            dueDate: t.dueDate,
+            done: t.completed,
+          }))
+        );
+      }
+
       setWorkspaceMode("live");
       setActiveTab(detail.summary ? "summary" : "notes");
-      pushTimeline(`Loaded Wispr meeting "${detail.title}"`);
+      pushTimeline(`Imported Wispr meeting "${detail.title}"`);
+      onToast?.(`Imported "${detail.title}" into Note Taker & Calendar`);
     } catch (err) {
       setWisprError(classifyWisprError(err).message);
     } finally {
@@ -731,6 +783,16 @@ export default function MeetingWorkspace({
               <h3 className="text-sm font-semibold text-[var(--text)]">Wispr Notetaker Meetings</h3>
               <p className="text-xs text-[var(--muted)]">
                 Search titles, summaries, and notes from your connected Wispr account (transcripts are not searched by Wispr).
+                {wisprMeetings.length > 0 && (
+                  <span className="ml-1.5 font-medium text-[var(--secondary)]">
+                    Showing {wisprMeetings.length} of {Math.max(wisprTotalCount, wisprMeetings.length)}
+                  </span>
+                )}
+                {wisprLastSyncedAt && (
+                  <span className="ml-1.5 text-[var(--muted)]">
+                    · Synced {new Date(wisprLastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                )}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -890,16 +952,42 @@ export default function MeetingWorkspace({
             </div>
           )}
 
-          {wisprCursor && wisprConnected && (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                disabled={wisprLoading}
-                onClick={() => void refreshWisprConnectionAndMeetings({ append: true, cursor: wisprCursor })}
-                className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-4 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
-              >
-                {wisprLoading ? "Loading..." : "Load more meetings"}
-              </button>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/50 px-3.5 py-2.5 text-[11px] text-[var(--secondary)] leading-relaxed">
+            <strong className="text-[var(--text)]">What Wispr MCP exposes:</strong> Notetaker meetings recorded with <strong>Cloud Sync on</strong>, transcripts, summaries, tasks, Scratchpad notes, and upcoming calendar events.{" "}
+            <strong className="text-[var(--text)]">Unavailable via MCP:</strong> dictation history, Notetaker chat history, and meetings recorded with Cloud Sync off.
+          </div>
+
+          {wisprTasks.length > 0 && (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/40 p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--text)]">Wispr Account Tasks ({wisprTasks.length})</span>
+                <span className="text-[11px] text-[var(--muted)]">Synced two-way via Wispr MCP</span>
+              </div>
+              <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                {wisprTasks.map((wt) => (
+                  <div key={wt.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const updated = await updateWisprTask({ taskId: wt.id, completed: !wt.completed });
+                          setWisprTasks((prev) => prev.map((x) => (x.id === wt.id ? updated : x)));
+                          onToast?.(`Updated "${wt.title}" in Wispr`);
+                        } catch (err: any) {
+                          onToast?.(classifyWisprError(err).message);
+                        }
+                      }}
+                      className="flex items-center gap-2 text-left min-w-0 flex-1 cursor-pointer"
+                    >
+                      <span className={`size-3.5 rounded border flex items-center justify-center shrink-0 ${wt.completed ? "bg-emerald-600 border-emerald-600 text-white" : "border-[var(--border)]"}`}>
+                        {wt.completed && <Check size={9} strokeWidth={3} />}
+                      </span>
+                      <span className={`truncate ${wt.completed ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>{wt.title}</span>
+                    </button>
+                    {wt.dueDate && <span className="text-[10px] text-[var(--muted)] shrink-0">{wt.dueDate}</span>}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -907,57 +995,108 @@ export default function MeetingWorkspace({
 
       {workspaceMode === "scratchpad" && (
         <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-[var(--text)]">Wispr Scratchpad Notes (Read-only)</h3>
               <p className="text-xs text-[var(--muted)]">
                 Read Scratchpad notes from your Wispr account and save any note as a real Noska page.
+                {scratchpadNotes.length > 0 && <span className="ml-1.5 font-medium">({scratchpadNotes.length} loaded)</span>}
               </p>
             </div>
-            {!wisprConnected && (
-              <button
-                type="button"
-                onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
-                className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold cursor-pointer"
-              >
-                Connect Wispr Flow
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {wisprConnected ? (
+                <button
+                  type="button"
+                  disabled={scratchpadLoading}
+                  onClick={() => void refreshScratchpad()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw size={12} className={scratchpadLoading ? "animate-spin" : ""} />
+                  <span>Refresh</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
+                  className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  Connect Wispr Flow
+                </button>
+              )}
+            </div>
           </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void refreshScratchpad();
+            }}
+            className="flex items-center gap-2"
+          >
+            <div className="flex items-center gap-2 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5">
+              <Search size={13} className="text-[var(--muted)]" />
+              <input
+                type="text"
+                value={scratchpadQuery}
+                onChange={(e) => setScratchpadQuery(e.target.value)}
+                placeholder="Search Scratchpad notes..."
+                className="w-full bg-transparent text-xs text-[var(--text)] outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!wisprConnected || scratchpadLoading}
+              className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+            >
+              Search
+            </button>
+          </form>
+
           {scratchpadLoading ? (
             <div className="py-10 text-center text-xs text-[var(--muted)] flex items-center justify-center gap-2">
               <Loader2 size={14} className="animate-spin" />
               <span>Loading Scratchpad notes...</span>
             </div>
           ) : scratchpadNotes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/40 p-8 text-center text-xs text-[var(--muted)]">
-              {wisprConnected ? "No Scratchpad notes found." : "Connect Wispr Flow to view your Scratchpad notes."}
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/40 p-8 text-center text-xs text-[var(--muted)] space-y-1.5">
+              <p className="font-medium text-[var(--text)]">
+                {wisprConnected ? "No Scratchpad notes found." : "Connect Wispr Flow to view your Scratchpad notes."}
+              </p>
+              <p>
+                Wispr MCP only exposes Scratchpad notes with Cloud Sync enabled — dictation history and Notetaker chats are not exposed by Wispr&apos;s MCP server.
+              </p>
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
-              {scratchpadNotes.map((note) => (
-                <div key={note.id} className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-sm font-semibold text-[var(--text)]">{note.title}</h4>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void saveMeetingAsNoskaPage({
-                          meetingId: note.id,
-                          wisprMeetingId: `scratchpad-${note.id}`,
-                          title: note.title,
-                          notes: note.content,
-                          workspaceId: activeWorkspaceId,
-                        }).then(() => onToast?.(`Saved "${note.title}" as Noska page`))
-                      }
-                      className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
-                    >
-                      Save as Page
-                    </button>
+              {scratchpadNotes.map((note) => {
+                const isSaved = Boolean(savedScratchpadIds[note.id]);
+                return (
+                  <div key={note.id} className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-semibold text-[var(--text)]">{note.title}</h4>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void saveMeetingAsNoskaPage({
+                            meetingId: note.id,
+                            wisprMeetingId: `scratchpad-${note.id}`,
+                            title: note.title,
+                            notes: note.content,
+                            workspaceId: activeWorkspaceId,
+                          }).then(() => {
+                            setSavedScratchpadIds((prev) => ({ ...prev, [note.id]: true }));
+                            onToast?.(`Saved "${note.title}" as Noska page`);
+                          })
+                        }
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
+                      >
+                        {isSaved ? "Saved ✓" : "Save as Page"}
+                      </button>
+                    </div>
+                    <p className="text-xs text-[var(--secondary)] whitespace-pre-wrap">{note.content}</p>
                   </div>
-                  <p className="text-xs text-[var(--secondary)] whitespace-pre-wrap">{note.content}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -1569,22 +1708,42 @@ export default function MeetingWorkspace({
                 className="space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-[var(--muted)]">Meeting Action Items</span>
+                  <span className="text-xs text-[var(--muted)]">
+                    Meeting Action Items {activeWisprMeeting && wisprConnected ? "· New/toggled tasks sync to Wispr" : "· Noska tasks"}
+                  </span>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={async () => {
+                      const localId = uid();
+                      const title = "New action item";
+                      let wisprSynced = false;
+                      let finalId = localId;
+                      if (activeWisprMeeting && wisprConnected) {
+                        try {
+                          const created = await addWisprTask({
+                            title,
+                            meetingId: activeWisprMeeting.id,
+                            assignee: participants[0] || undefined,
+                          });
+                          finalId = created.id || localId;
+                          wisprSynced = true;
+                        } catch {
+                          wisprSynced = false;
+                        }
+                      }
                       setTasks((prev) => [
                         ...prev,
                         {
-                          id: uid(),
-                          task: "New action item",
+                          id: finalId,
+                          task: title,
                           owner: participants[0] || speakerLabel,
                           priority: "Medium",
                           deadline: "This week",
                           status: "Pending",
+                          wisprSynced,
                         },
-                      ])
-                    }
+                      ]);
+                    }}
                     className="inline-flex items-center gap-1 rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-xs font-semibold cursor-pointer"
                   >
                     <Plus size={12} />
@@ -1606,15 +1765,19 @@ export default function MeetingWorkspace({
                         <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              const nextDone = t.status !== "Done";
                               setTasks((prev) =>
                                 prev.map((x) =>
                                   x.id === t.id
-                                    ? { ...x, status: x.status === "Done" ? "Pending" : "Done" }
+                                    ? { ...x, status: nextDone ? "Done" : "Pending" }
                                     : x
                                 )
-                              )
-                            }
+                              );
+                              if (t.wisprSynced && wisprConnected) {
+                                void updateWisprTask({ taskId: t.id, completed: nextDone }).catch(() => {});
+                              }
+                            }}
                             className={`size-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
                               t.status === "Done"
                                 ? "bg-emerald-600 border-emerald-600 text-white"
@@ -1623,6 +1786,9 @@ export default function MeetingWorkspace({
                           >
                             {t.status === "Done" && <Check size={10} strokeWidth={3} />}
                           </button>
+                          <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium shrink-0 ${t.wisprSynced ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-[var(--surface)] text-[var(--muted)]"}`}>
+                            {t.wisprSynced ? "Wispr" : "Noska-only"}
+                          </span>
                           <input
                             type="text"
                             value={t.task}
