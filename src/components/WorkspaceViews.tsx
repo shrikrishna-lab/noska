@@ -154,12 +154,16 @@ import {
 } from "../lib/calendarStore";
 import { ecosystemManager } from "../lib/connections/ecosystemManager";
 import {
+  createGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
   getSelectedGoogleCalendarIds,
+  GoogleCalendarConflictError,
   isGoogleCalendarSyncStale,
   loadGoogleCalendarSyncStatus,
   setSelectedGoogleCalendarIds,
   subscribeGoogleCalendarSync,
   syncGoogleCalendarEvents,
+  updateGoogleCalendarEvent,
   type GoogleCalendarSyncStatus,
 } from "../lib/connections/googleCalendarSync";
 import {
@@ -6134,6 +6138,32 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const [gcalStatus, setGcalStatus] = useState<GoogleCalendarSyncStatus>(() => loadGoogleCalendarSyncStatus());
   const [selectedGcalIds, setSelectedGcalIds] = useState<string[] | null>(() => getSelectedGoogleCalendarIds());
   const [showGcalPicker, setShowGcalPicker] = useState(false);
+  const [gcalConflict, setGcalConflict] = useState<{
+    localEvent: Event;
+    remoteEvent: Event;
+    updates: Partial<Event>;
+  } | null>(null);
+  const [gcalRecurringDeleteTarget, setGcalRecurringDeleteTarget] = useState<Event | null>(null);
+  const [showNewGcalModal, setShowNewGcalModal] = useState(false);
+  const [newGcalTitle, setNewGcalTitle] = useState("");
+  const [newGcalCalId, setNewGcalCalId] = useState("primary");
+  const [newGcalStart, setNewGcalStart] = useState(() => {
+    const d = new Date();
+    d.setHours(d.getHours() + 1, 0, 0, 0);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  });
+  const [newGcalEnd, setNewGcalEnd] = useState(() => {
+    const d = new Date();
+    d.setHours(d.getHours() + 2, 0, 0, 0);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  });
+  const [newGcalLocation, setNewGcalLocation] = useState("");
+  const [newGcalDesc, setNewGcalDesc] = useState("");
+  const [newGcalAttendees, setNewGcalAttendees] = useState("");
+  const [newGcalRecurrence, setNewGcalRecurrence] = useState("");
+  const [newGcalMeet, setNewGcalMeet] = useState(true);
+  const [newGcalReminder, setNewGcalReminder] = useState(15);
+  const [newGcalBusy, setNewGcalBusy] = useState(false);
 
   const handleSyncGoogleCalendar = React.useCallback(
     async (overrideCalIds?: string[]) => {
@@ -6304,6 +6334,93 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
     [buildDerivedCalendarEvents, pages, storedEvents]
   );
 
+  const handleCreateUnifiedEvent = React.useCallback(
+    async (e: Omit<Event, "id"> & { id?: string }) => {
+      if (gcalConnected && ((e as any).source === "google" || e.category === "Google Calendar")) {
+        try {
+          await createGoogleCalendarEvent({
+            summary: e.title,
+            startTime: new Date(e.startTime),
+            endTime: new Date(e.endTime),
+            calendarId: (e as any).sourceCalendarId || "primary",
+            description: e.description,
+            location: (e as any).location,
+            attendeeEmails: Array.isArray(e.attendees) ? e.attendees : undefined,
+            recurrenceRule: (e as any).recurrenceRule,
+            reminderMinutes: e.reminder ? (e.reminderMinutes ?? 15) : undefined,
+            workspaceId: activeWorkspaceId,
+          });
+          onToast?.(`Created "${e.title}" in Google Calendar`);
+        } catch (err: any) {
+          onToast?.(err?.message || "Failed to create event in Google Calendar");
+        }
+        return;
+      }
+      saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
+      onToast?.(`Scheduled "${e.title}"`);
+    },
+    [activeWorkspaceId, calendarStorageKey, gcalConnected, onToast]
+  );
+
+  const handleUpdateUnifiedEvent = React.useCallback(
+    async (id: string, updated: Partial<Event>): Promise<boolean> => {
+      const existing = storedEvents.find((ev) => ev.id === id);
+      if (existing && (existing as any).source === "google") {
+        try {
+          await updateGoogleCalendarEvent({
+            existingEvent: existing,
+            updates: updated,
+            workspaceId: activeWorkspaceId,
+          });
+          onToast?.("Updated in Google Calendar");
+          return true;
+        } catch (err: any) {
+          if (err instanceof GoogleCalendarConflictError) {
+            setGcalConflict({
+              localEvent: err.localEvent,
+              remoteEvent: err.remoteEvent,
+              updates: updated,
+            });
+            return false;
+          }
+          onToast?.(err?.message || "Failed to update Google Calendar event");
+          return false;
+        }
+      }
+      const ok = await updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
+      onToast?.("Event updated");
+      return ok;
+    },
+    [activeWorkspaceId, calendarStorageKey, onToast, storedEvents]
+  );
+
+  const handleDeleteUnifiedEvent = React.useCallback(
+    async (id: string) => {
+      const existing = storedEvents.find((ev) => ev.id === id);
+      if (existing && (existing as any).source === "google") {
+        const anyEv = existing as any;
+        if (anyEv.recurrenceRule || anyEv.recurring) {
+          setGcalRecurringDeleteTarget(existing);
+          return;
+        }
+        try {
+          await deleteGoogleCalendarEvent({
+            existingEvent: existing,
+            scope: "single",
+            workspaceId: activeWorkspaceId,
+          });
+          onToast?.("Deleted from Google Calendar");
+        } catch (err: any) {
+          onToast?.(err?.message || "Failed to delete Google Calendar event");
+        }
+        return;
+      }
+      deleteCalendarEvent(id, calendarStorageKey);
+      onToast?.("Event removed");
+    },
+    [activeWorkspaceId, calendarStorageKey, onToast, storedEvents]
+  );
+
   // Real Workspace Tracks derived dynamically ONLY from pages added to Calendar
   const workspaceTracks = React.useMemo(() => {
     const active = pages.filter(p => !p.trashed && (p.inCalendar === true || isSynced(p.id)));
@@ -6396,6 +6513,14 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
         <div className="flex flex-wrap items-center gap-2">
           {gcalConnected && (
             <div className="relative flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowNewGcalModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer shadow-xs"
+              >
+                <Plus size={12} />
+                <span>New Google Event</span>
+              </button>
               <button
                 type="button"
                 disabled={gcalSyncing}
@@ -6518,18 +6643,9 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 meetings={meetings}
                 reminders={reminders}
                 onSelect={onSelect}
-                onCreateEvent={(e) => {
-                  saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
-                  onToast?.(`Scheduled "${e.title}"`);
-                }}
-                onUpdateEvent={(id, updated) => {
-                  updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
-                  onToast?.("Event updated");
-                }}
-                onDeleteEvent={(id) => {
-                  deleteCalendarEvent(id, calendarStorageKey);
-                  onToast?.("Event removed");
-                }}
+                onCreateEvent={(e) => void handleCreateUnifiedEvent(e)}
+                onUpdateEvent={(id, updated) => void handleUpdateUnifiedEvent(id, updated)}
+                onDeleteEvent={(id) => void handleDeleteUnifiedEvent(id)}
                 onAddReminder={(rem) => {
                   addReminder(rem);
                   onToast?.(`Reminder set: "${rem.text}"`);
@@ -6551,18 +6667,9 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 meetings={meetings}
                 reminders={reminders}
                 onSelectPage={onSelect}
-                onCreateEvent={(e) => {
-                  saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
-                  onToast?.(`Scheduled "${e.title}"`);
-                }}
-                onUpdateEvent={(id, updated) => {
-                  updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
-                  onToast?.("Event updated");
-                }}
-                onDeleteEvent={(id) => {
-                  deleteCalendarEvent(id, calendarStorageKey);
-                  onToast?.("Event removed");
-                }}
+                onCreateEvent={(e) => void handleCreateUnifiedEvent(e)}
+                onUpdateEvent={(id, updated) => void handleUpdateUnifiedEvent(id, updated)}
+                onDeleteEvent={(id) => void handleDeleteUnifiedEvent(id)}
                 onToast={onToast}
               />
             </React.Suspense>
@@ -6584,27 +6691,225 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 workspaceMilestones={workspaceMilestones}
                 onSelectTrack={(trackId) => onSelect(trackId)}
                 onSyncEvents={async () => {
+                  if (gcalConnected) {
+                    await handleSyncGoogleCalendar();
+                  }
                   const freshStored = await fetchCalendarEventsFromDb(activeWorkspaceId);
                   return buildDerivedCalendarEvents(pages, freshStored);
                 }}
-                onEventCreate={(e) => {
-                  saveCalendarEvent(e, calendarStorageKey, activeWorkspaceId);
-                  onToast?.(`Event "${e.title}" scheduled`);
-                }}
-                onEventUpdate={(id, updated) => {
-                  const p = updateCalendarEvent(id, updated, calendarStorageKey, activeWorkspaceId);
-                  onToast?.("Event updated");
-                  return p;
-                }}
-                onEventDelete={(id) => {
-                  deleteCalendarEvent(id, calendarStorageKey);
-                  onToast?.("Event removed");
-                }}
+                onEventCreate={(e) => void handleCreateUnifiedEvent(e)}
+                onEventUpdate={(id, updated) => handleUpdateUnifiedEvent(id, updated)}
+                onEventDelete={(id) => void handleDeleteUnifiedEvent(id)}
               />
             </React.Suspense>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Google Calendar Phase 2 Modals: Create / Conflict / Recurring Delete */}
+      {showNewGcalModal && (
+        <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4" onClick={() => setShowNewGcalModal(false)}>
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newGcalTitle.trim()) return;
+              setNewGcalBusy(true);
+              try {
+                const attendeeEmails = newGcalAttendees
+                  .split(/[,\s]+/)
+                  .map((s) => s.trim())
+                  .filter((s) => s.includes("@"));
+                await createGoogleCalendarEvent({
+                  summary: newGcalTitle.trim(),
+                  startTime: new Date(newGcalStart),
+                  endTime: new Date(newGcalEnd),
+                  calendarId: newGcalCalId || "primary",
+                  location: newGcalLocation.trim() || undefined,
+                  description: newGcalDesc.trim() || undefined,
+                  attendeeEmails,
+                  recurrenceRule: newGcalRecurrence || undefined,
+                  addGoogleMeetUrl: newGcalMeet,
+                  reminderMinutes: newGcalReminder,
+                  workspaceId: activeWorkspaceId,
+                });
+                onToast?.(`Created "${newGcalTitle.trim()}" in Google Calendar`);
+                setNewGcalTitle("");
+                setNewGcalLocation("");
+                setNewGcalDesc("");
+                setNewGcalAttendees("");
+                setShowNewGcalModal(false);
+              } catch (err: any) {
+                onToast?.(err?.message || "Failed to create Google Calendar event");
+              } finally {
+                setNewGcalBusy(false);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--text)]">New Google Calendar Event</h3>
+              <button type="button" onClick={() => setShowNewGcalModal(false)} className="text-[var(--muted)] hover:text-[var(--text)] cursor-pointer">
+                <X size={15} />
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={newGcalTitle}
+              onChange={(e) => setNewGcalTitle(e.target.value)}
+              placeholder="Event title"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+            />
+            {gcalStatus.calendars.length > 0 && (
+              <select
+                value={newGcalCalId}
+                onChange={(e) => setNewGcalCalId(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+              >
+                {gcalStatus.calendars.map((c) => (
+                  <option key={c.id} value={c.id}>{c.summary}</option>
+                ))}
+              </select>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <input type="datetime-local" value={newGcalStart} onChange={(e) => setNewGcalStart(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)]" />
+              <input type="datetime-local" value={newGcalEnd} onChange={(e) => setNewGcalEnd(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)]" />
+            </div>
+            <input
+              type="text"
+              value={newGcalLocation}
+              onChange={(e) => setNewGcalLocation(e.target.value)}
+              placeholder="Location (optional)"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+            />
+            <input
+              type="text"
+              value={newGcalAttendees}
+              onChange={(e) => setNewGcalAttendees(e.target.value)}
+              placeholder="Attendees (comma-separated emails)"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select value={newGcalRecurrence} onChange={(e) => setNewGcalRecurrence(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)]">
+                <option value="">Does not repeat</option>
+                <option value="RRULE:FREQ=DAILY">Daily</option>
+                <option value="RRULE:FREQ=WEEKLY">Weekly</option>
+                <option value="RRULE:FREQ=MONTHLY">Monthly</option>
+              </select>
+              <select value={newGcalReminder} onChange={(e) => setNewGcalReminder(Number(e.target.value))} className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)]">
+                <option value={10}>10m before</option>
+                <option value={15}>15m before</option>
+                <option value={30}>30m before</option>
+                <option value={60}>1h before</option>
+              </select>
+            </div>
+            <textarea
+              rows={2}
+              value={newGcalDesc}
+              onChange={(e) => setNewGcalDesc(e.target.value)}
+              placeholder="Description (optional)"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+            />
+            <label className="flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
+              <input type="checkbox" checked={newGcalMeet} onChange={(e) => setNewGcalMeet(e.target.checked)} />
+              <span>Add Google Meet video link</span>
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowNewGcalModal(false)} className="rounded-xl border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text)] cursor-pointer">Cancel</button>
+              <button type="submit" disabled={newGcalBusy} className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-50 cursor-pointer">
+                {newGcalBusy ? "Creating..." : "Create Event"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {gcalConflict && (
+        <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl space-y-3">
+            <h3 className="text-sm font-semibold text-[var(--text)]">Google Calendar Conflict</h3>
+            <p className="text-xs text-[var(--secondary)]">
+              &ldquo;{gcalConflict.localEvent.title}&rdquo; was modified in Google Calendar since your last sync. Choose which version to keep:
+            </p>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3 text-xs space-y-1">
+              <div><strong>Google&apos;s version:</strong> {gcalConflict.remoteEvent.title} ({new Date(gcalConflict.remoteEvent.startTime).toLocaleString()})</div>
+              <div><strong>Your edit:</strong> {gcalConflict.updates.title ?? gcalConflict.localEvent.title}</div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await updateCalendarEvent(gcalConflict.localEvent.id, gcalConflict.remoteEvent, calendarStorageKey, activeWorkspaceId);
+                  setGcalConflict(null);
+                  onToast?.("Kept Google Calendar's version");
+                }}
+                className="rounded-xl border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer"
+              >
+                Keep Google&apos;s
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await updateGoogleCalendarEvent({
+                    existingEvent: gcalConflict.localEvent,
+                    updates: gcalConflict.updates,
+                    forceOverwrite: true,
+                    workspaceId: activeWorkspaceId,
+                  });
+                  setGcalConflict(null);
+                  onToast?.("Saved your edit to Google Calendar");
+                }}
+                className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                Keep Mine
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {gcalRecurringDeleteTarget && (
+        <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl space-y-3">
+            <h3 className="text-sm font-semibold text-[var(--text)]">Delete Recurring Google Event</h3>
+            <p className="text-xs text-[var(--secondary)]">
+              &ldquo;{gcalRecurringDeleteTarget.title}&rdquo; is part of a recurring series. Delete just this occurrence or the entire series?
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await deleteGoogleCalendarEvent({ existingEvent: gcalRecurringDeleteTarget, scope: "single", workspaceId: activeWorkspaceId });
+                  setGcalRecurringDeleteTarget(null);
+                  onToast?.("Deleted this occurrence from Google Calendar");
+                }}
+                className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
+              >
+                Delete This Event Only
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await deleteGoogleCalendarEvent({ existingEvent: gcalRecurringDeleteTarget, scope: "series", workspaceId: activeWorkspaceId });
+                  setGcalRecurringDeleteTarget(null);
+                  onToast?.("Deleted entire series from Google Calendar");
+                }}
+                className="rounded-xl bg-rose-600 text-white px-3 py-2 text-xs font-semibold hover:bg-rose-700 cursor-pointer"
+              >
+                Delete Entire Series
+              </button>
+              <button
+                type="button"
+                onClick={() => setGcalRecurringDeleteTarget(null)}
+                className="rounded-xl px-3 py-1.5 text-xs text-[var(--muted)] cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </RouteShell>
   );
 }

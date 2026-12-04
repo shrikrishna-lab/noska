@@ -7,7 +7,14 @@
  */
 
 import { connectorGateway, type ConnectorConnection, type GatewayTool } from "../connectorGateway";
-import { reconcileExternalCalendarSource, type CalendarEventSource } from "../calendarStore";
+import {
+  calendarKeyFor,
+  deleteCalendarEvent,
+  reconcileExternalCalendarSource,
+  saveCalendarEvent,
+  updateCalendarEvent,
+  type CalendarEventSource,
+} from "../calendarStore";
 import { parseToolResult } from "../../platform/widgets/providers/gatewayData";
 import type { Event } from "../../components/ui/event-manager";
 
@@ -36,7 +43,7 @@ export interface GoogleCalendarSyncStatus {
 
 export interface GoogleCalendarGateway {
   listConnections(): Promise<ConnectorConnection[]>;
-  listTools(opts?: { force?: boolean }): Promise<{ tools: GatewayTool[] }>;
+  listTools(opts?: { force?: boolean }): Promise<{ tools: GatewayTool[]; unavailable?: Array<{ connector_slug: string; error: string }> }>;
   callTool(slug: string, tool: string, args: Record<string, unknown>): Promise<{ result?: any }>;
 }
 
@@ -356,9 +363,19 @@ export async function syncGoogleCalendarEvents(opts: {
     }
 
     // Ensure gateway tools cache includes google-calendar right after OAuth connect
-    const { tools } = await gw.listTools({ force: true }).catch(() => ({ tools: [] as GatewayTool[] }));
+    const toolsRes = await gw.listTools({ force: true }).catch(() => ({
+      tools: [] as GatewayTool[],
+      unavailable: [] as Array<{ connector_slug: string; error: string }>,
+    }));
+    const unavail = (toolsRes.unavailable ?? []).find((u) => u.connector_slug === GOOGLE_CALENDAR_SLUG);
+    if (unavail) {
+      throw new Error(unavail.error || "Google Calendar MCP server is currently unavailable.");
+    }
+    const tools = toolsRes.tools ?? [];
     const hasListEvents = tools.some(
-      (t) => t.connector_slug === GOOGLE_CALENDAR_SLUG && t.name === "list_events"
+      (t) =>
+        (t.connector_slug === GOOGLE_CALENDAR_SLUG || (Array.isArray(t.sources) && t.sources.includes(GOOGLE_CALENDAR_SLUG))) &&
+        t.name === "list_events"
     );
     if (tools.length > 0 && !hasListEvents) {
       throw new Error("Google Calendar MCP server did not expose list_events.");
@@ -454,4 +471,232 @@ export async function syncGoogleCalendarEvents(opts: {
     });
     throw err;
   }
+}
+
+/* ─── Phase 2: Manage (Create / Update / Delete / Respond via Gateway) ── */
+
+export class GoogleCalendarConflictError extends Error {
+  localEvent: Event;
+  remoteEvent: Event;
+  constructor(localEvent: Event, remoteEvent: Event) {
+    super("This Google Calendar event changed remotely since your last sync.");
+    this.name = "GoogleCalendarConflictError";
+    this.localEvent = localEvent;
+    this.remoteEvent = remoteEvent;
+  }
+}
+
+export async function createGoogleCalendarEvent(opts: {
+  summary: string;
+  startTime: Date;
+  endTime: Date;
+  calendarId?: string;
+  description?: string;
+  location?: string;
+  attendeeEmails?: string[];
+  recurrenceRule?: string;
+  addGoogleMeetUrl?: boolean;
+  reminderMinutes?: number;
+  allDay?: boolean;
+  timeZone?: string;
+  workspaceId?: string | null;
+  gw?: GoogleCalendarGateway;
+}): Promise<Event> {
+  const gw = opts.gw ?? defaultGateway;
+  const calendarId = opts.calendarId || "primary";
+  const tz = opts.timeZone || localTimeZone();
+  const args: Record<string, unknown> = {
+    calendarId,
+    summary: opts.summary,
+    startTime: formatGoogleMcpLocalTime(opts.startTime),
+    endTime: formatGoogleMcpLocalTime(opts.endTime),
+    timeZone: tz,
+    ...(opts.description ? { description: opts.description } : {}),
+    ...(opts.location ? { location: opts.location } : {}),
+    ...(opts.attendeeEmails && opts.attendeeEmails.length > 0 ? { attendeeEmails: opts.attendeeEmails } : {}),
+    ...(opts.addGoogleMeetUrl ? { addGoogleMeetUrl: true } : {}),
+    ...(opts.allDay ? { allDay: true } : {}),
+    ...(opts.recurrenceRule ? { recurrenceData: { rrule: opts.recurrenceRule } } : {}),
+    ...(typeof opts.reminderMinutes === "number"
+      ? {
+          useDefaultReminders: false,
+          overrideReminders: [{ method: "popup", minutes: opts.reminderMinutes }],
+        }
+      : {}),
+  };
+
+  const payload = asRecord(await callCalendarTool("create_event", args, gw));
+  const rawEvent = asRecord(payload.event ?? payload);
+  const calInfo =
+    loadGoogleCalendarSyncStatus().calendars.find((c) => c.id === calendarId) ?? {
+      id: calendarId,
+      summary: calendarId === "primary" ? "Primary Calendar" : calendarId,
+      primary: calendarId === "primary",
+    };
+  const syncedAtIso = new Date().toISOString();
+  const mapped =
+    mapGoogleMcpEventToNoskaEvent(rawEvent, calInfo, syncedAtIso) ??
+    ({
+      id: sanitizeEventId(calendarId, pickStr(rawEvent, ["id", "eventId"], `new-${Date.now()}`)),
+      title: opts.summary,
+      description: opts.description || "",
+      startTime: opts.startTime,
+      endTime: opts.endTime,
+      color: "blue",
+      category: "Google Calendar",
+      status: "confirmed",
+      reminder: typeof opts.reminderMinutes === "number",
+      reminderMinutes: opts.reminderMinutes ?? 15,
+      source: "google" as CalendarEventSource,
+      sourceEventId: pickStr(rawEvent, ["id", "eventId"]),
+      sourceCalendarId: calendarId,
+      attendees: opts.attendeeEmails ?? [],
+      recurrenceRule: opts.recurrenceRule,
+      timezone: tz,
+      location: opts.location,
+      lastSyncedAt: syncedAtIso,
+      updatedAt: syncedAtIso,
+    } as Event);
+
+  return saveCalendarEvent(mapped, calendarKeyFor(opts.workspaceId), opts.workspaceId);
+}
+
+export async function updateGoogleCalendarEvent(opts: {
+  existingEvent: Event;
+  updates: Partial<Event>;
+  forceOverwrite?: boolean;
+  workspaceId?: string | null;
+  gw?: GoogleCalendarGateway;
+}): Promise<Event> {
+  const gw = opts.gw ?? defaultGateway;
+  const anyExisting = opts.existingEvent as any;
+  const calendarId = String(anyExisting.sourceCalendarId || "primary");
+  const eventId = String(anyExisting.sourceEventId || "");
+  if (!eventId) {
+    throw new Error("Missing Google Calendar eventId — re-sync before editing.");
+  }
+
+  const calInfo =
+    loadGoogleCalendarSyncStatus().calendars.find((c) => c.id === calendarId) ?? {
+      id: calendarId,
+      summary: String(anyExisting.calendarSummary || "Primary Calendar"),
+    };
+
+  if (!opts.forceOverwrite) {
+    try {
+      const remotePayload = asRecord(await callCalendarTool("get_event", { calendarId, eventId }, gw));
+      const remoteRaw = asRecord(remotePayload.event ?? remotePayload);
+      const remoteEtag = pickStr(remoteRaw, ["etag"]);
+      const remoteUpdated = pickStr(remoteRaw, ["updated", "updatedTime", "lastModified"]);
+      const localEtag = typeof anyExisting.etag === "string" ? anyExisting.etag : "";
+      const localUpdated = typeof anyExisting.googleUpdatedAt === "string" ? anyExisting.googleUpdatedAt : "";
+      if ((localEtag && remoteEtag && localEtag !== remoteEtag) || (localUpdated && remoteUpdated && localUpdated !== remoteUpdated)) {
+        const remoteMapped = mapGoogleMcpEventToNoskaEvent(remoteRaw, calInfo, new Date().toISOString());
+        if (remoteMapped) {
+          throw new GoogleCalendarConflictError(opts.existingEvent, remoteMapped);
+        }
+      }
+    } catch (err) {
+      if (err instanceof GoogleCalendarConflictError) throw err;
+    }
+  }
+
+  const nextStart = opts.updates.startTime ? new Date(opts.updates.startTime) : new Date(opts.existingEvent.startTime);
+  const nextEnd = opts.updates.endTime ? new Date(opts.updates.endTime) : new Date(opts.existingEvent.endTime);
+  const tz = String((opts.updates as any).timezone || anyExisting.timezone || localTimeZone());
+
+  const prevAttendees = new Set<string>(Array.isArray(opts.existingEvent.attendees) ? opts.existingEvent.attendees : []);
+  const nextAttendees = Array.isArray(opts.updates.attendees)
+    ? new Set<string>(opts.updates.attendees)
+    : prevAttendees;
+  const addedAttendeeEmails = [...nextAttendees].filter((e) => e.includes("@") && !prevAttendees.has(e));
+  const removedAttendeeEmails = [...prevAttendees].filter((e) => e.includes("@") && !nextAttendees.has(e));
+
+  const args: Record<string, unknown> = {
+    calendarId,
+    eventId,
+    summary: opts.updates.title ?? opts.existingEvent.title,
+    description: opts.updates.description ?? opts.existingEvent.description ?? "",
+    startTime: formatGoogleMcpLocalTime(nextStart),
+    endTime: formatGoogleMcpLocalTime(nextEnd),
+    timeZone: tz,
+    ...(typeof (opts.updates as any).location === "string"
+      ? { location: (opts.updates as any).location }
+      : typeof anyExisting.location === "string"
+        ? { location: anyExisting.location }
+        : {}),
+    ...(addedAttendeeEmails.length > 0 ? { addedAttendeeEmails } : {}),
+    ...(removedAttendeeEmails.length > 0 ? { removedAttendeeEmails } : {}),
+  };
+
+  const payload = asRecord(await callCalendarTool("update_event", args, gw));
+  const rawEvent = asRecord(payload.event ?? payload);
+  const syncedAtIso = new Date().toISOString();
+  const mapped = mapGoogleMcpEventToNoskaEvent(rawEvent, calInfo, syncedAtIso);
+  const mergedUpdates: Partial<Event> = mapped
+    ? {
+        ...mapped,
+        id: opts.existingEvent.id,
+      }
+    : ({
+        ...opts.updates,
+        startTime: nextStart,
+        endTime: nextEnd,
+        updatedAt: syncedAtIso,
+      } as Partial<Event>);
+
+  await updateCalendarEvent(opts.existingEvent.id, mergedUpdates, calendarKeyFor(opts.workspaceId), opts.workspaceId);
+  return { ...opts.existingEvent, ...mergedUpdates } as Event;
+}
+
+export async function deleteGoogleCalendarEvent(opts: {
+  existingEvent: Event;
+  scope?: "single" | "series";
+  workspaceId?: string | null;
+  gw?: GoogleCalendarGateway;
+}): Promise<void> {
+  const gw = opts.gw ?? defaultGateway;
+  const anyExisting = opts.existingEvent as any;
+  const calendarId = String(anyExisting.sourceCalendarId || "primary");
+  let eventId = String(anyExisting.sourceEventId || "");
+  if (!eventId) {
+    throw new Error("Missing Google Calendar eventId — re-sync before deleting.");
+  }
+  if (opts.scope === "series") {
+    // Google recurring instance IDs end with `_YYYYMMDDTHHMMSSZ` or `_YYYYMMDD`
+    eventId = eventId.replace(/_\d{8}(T\d{6}Z)?$/, "");
+  }
+
+  await callCalendarTool("delete_event", { calendarId, eventId }, gw);
+  deleteCalendarEvent(opts.existingEvent.id, calendarKeyFor(opts.workspaceId));
+}
+
+export async function respondToGoogleCalendarEvent(opts: {
+  existingEvent: Event;
+  responseStatus: "accepted" | "declined" | "tentative";
+  responseComment?: string;
+  workspaceId?: string | null;
+  gw?: GoogleCalendarGateway;
+}): Promise<void> {
+  const gw = opts.gw ?? defaultGateway;
+  const anyExisting = opts.existingEvent as any;
+  const calendarId = String(anyExisting.sourceCalendarId || "primary");
+  const eventId = String(anyExisting.sourceEventId || "");
+  if (!eventId) throw new Error("Missing Google Calendar eventId.");
+  await callCalendarTool(
+    "respond_to_event",
+    {
+      calendarId,
+      eventId,
+      responseStatus: opts.responseStatus,
+      ...(opts.responseComment ? { responseComment: opts.responseComment } : {}),
+    },
+    gw
+  );
+  await updateCalendarEvent(
+    opts.existingEvent.id,
+    { status: opts.responseStatus === "tentative" ? "in-review" : "confirmed" },
+    calendarKeyFor(opts.workspaceId),
+    opts.workspaceId
+  );
 }
