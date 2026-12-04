@@ -67,7 +67,7 @@ export default function MeetingsHub({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "scheduled" | "completed">("all");
   const [googleConn, setGoogleConn] = useState<EcosystemConnection | undefined>(() =>
-    ecosystemManager.getConnection("google-workspace")
+    ecosystemManager.getGatewayConnection("google-calendar")
   );
   const [wisprConn, setWisprConn] = useState<EcosystemConnection | undefined>(() =>
     ecosystemManager.getConnection("wispr-flow")
@@ -104,14 +104,14 @@ export default function MeetingsHub({
   }, [activeWorkspaceId]);
 
   useEffect(() => {
-    setGoogleConn(ecosystemManager.getConnection("google-workspace"));
+    setGoogleConn(ecosystemManager.getGatewayConnection("google-calendar"));
     setWisprConn(ecosystemManager.getConnection("wispr-flow"));
     void ecosystemManager.refreshConnections().then(() => {
-      setGoogleConn(ecosystemManager.getConnection("google-workspace"));
+      setGoogleConn(ecosystemManager.getGatewayConnection("google-calendar"));
       setWisprConn(ecosystemManager.getConnection("wispr-flow"));
     });
     return ecosystemManager.subscribe(() => {
-      setGoogleConn(ecosystemManager.getConnection("google-workspace"));
+      setGoogleConn(ecosystemManager.getGatewayConnection("google-calendar"));
       setWisprConn(ecosystemManager.getConnection("wispr-flow"));
     });
   }, []);
@@ -203,7 +203,7 @@ export default function MeetingsHub({
     setGoogleSyncDiagnostics(null);
     setIsConnectingGoogle(true);
     try {
-      await ecosystemManager.connectEcosystem("google-workspace", "oauth");
+      await ecosystemManager.connectEcosystem("google-workspace", "oauth", { gatewaySlug: "google-calendar" });
       onToast?.("Complete Google Calendar authorization in the opened window");
     } catch (err: any) {
       const msg = err?.message || "Could not start Google Calendar connection";
@@ -220,7 +220,7 @@ export default function MeetingsHub({
   const handleDisconnectGoogleCalendar = async () => {
     setGoogleSyncError(null);
     try {
-      await ecosystemManager.disconnectEcosystem("google-workspace");
+      await ecosystemManager.disconnectGatewaySlug("google-calendar");
       setLastGoogleSyncCount(null);
       onToast?.("Google Calendar disconnected");
     } catch (err: any) {

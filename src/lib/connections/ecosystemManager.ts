@@ -34,6 +34,7 @@ type EcosystemEventListener = () => void;
 class EcosystemManagerClass {
   private listeners = new Set<EcosystemEventListener>();
   private cache = new Map<string, EcosystemConnection>();
+  private gatewayCache = new Map<string, EcosystemConnection>();
   private multiConnections = new Map<string, EcosystemConnection>();
   private resourceCache = new Map<string, ConnectionResourceItem[]>();
   private isLoaded = false;
@@ -147,6 +148,7 @@ class EcosystemManagerClass {
       }
 
       const updatedMap = new Map<string, EcosystemConnection>();
+      const updatedGatewayMap = new Map<string, EcosystemConnection>();
       const updatedMulti = new Map<string, EcosystemConnection>();
 
       for (const raw of rawConnections) {
@@ -210,6 +212,7 @@ class EcosystemManagerClass {
           // Prevent duplicates - prioritize active connection
           updatedMap.set(providerId, conn);
         }
+        updatedGatewayMap.set(slug, conn);
         this.saveConnectionToStorage(conn);
       }
 
@@ -220,8 +223,14 @@ class EcosystemManagerClass {
           updatedMap.set(k, v);
         }
       }
+      for (const [slug, v] of this.gatewayCache.entries()) {
+        if (v.id?.startsWith("pending-") && !updatedGatewayMap.has(slug)) {
+          updatedGatewayMap.set(slug, v);
+        }
+      }
 
       this.cache = updatedMap;
+      this.gatewayCache = updatedGatewayMap;
       this.multiConnections = updatedMulti;
       this.notify();
       return this.getAllActiveConnections();
@@ -328,6 +337,14 @@ class EcosystemManagerClass {
    */
   public getConnection(providerId: string): EcosystemConnection | undefined {
     return this.cache.get(providerId);
+  }
+
+  /**
+   * Get active connection for a specific gateway catalog slug (e.g.
+   * "google-calendar" vs "gmail" when both belong to "google-workspace").
+   */
+  public getGatewayConnection(gatewaySlug: string): EcosystemConnection | undefined {
+    return this.gatewayCache.get(gatewaySlug);
   }
 
   /**
@@ -519,13 +536,15 @@ class EcosystemManagerClass {
   public async connectEcosystem(
     providerId: string,
     authMode: ConnectionAuthMode = "oauth",
-    options?: { token?: string; serverUrl?: string; label?: string; iconUrl?: string }
+    options?: { token?: string; serverUrl?: string; label?: string; iconUrl?: string; gatewaySlug?: string }
   ): Promise<void> {
     const def = getEcosystemConnector(providerId);
     if (!def) throw new Error(`Unknown ecosystem connector: ${providerId}`);
 
     await this.refreshCatalog();
-    const connectSlug = this.resolveConnectSlug(def);
+    const connectSlug = options?.gatewaySlug
+      ? (this.isGatewaySlugLive(options.gatewaySlug) ? options.gatewaySlug : null)
+      : this.resolveConnectSlug(def);
     if (!connectSlug) {
       throw new Error(`${def.name} isn't available in your workspace's connector catalog yet.`);
     }
@@ -547,6 +566,7 @@ class EcosystemManagerClass {
         updatedAt: new Date().toISOString(),
       };
       this.cache.set(providerId, pending);
+      this.gatewayCache.set(connectSlug, pending);
       this.notify();
 
       try {
@@ -559,6 +579,7 @@ class EcosystemManagerClass {
       } catch (err) {
         // Roll the pending state back so the card returns to "Connect".
         this.cache.delete(providerId);
+        this.gatewayCache.delete(connectSlug);
         this.notify();
         throw err;
       }
@@ -688,6 +709,27 @@ class EcosystemManagerClass {
     this.cache.delete(providerId);
     this.resourceCache.delete(providerId);
     this.removeConnectionFromStorage(providerId);
+    this.notify();
+  }
+
+  /**
+   * Disconnect a specific gateway catalog slug (e.g. "google-calendar"
+   * without disconnecting sibling slugs under "google-workspace").
+   */
+  public async disconnectGatewaySlug(gatewaySlug: string): Promise<void> {
+    const conn = this.gatewayCache.get(gatewaySlug);
+    if (conn && conn.id && !LOCAL_ID_PREFIXES.some((p) => conn.id.startsWith(p))) {
+      try {
+        await connectorGateway.disconnect(conn.id);
+      } catch (err) {
+        console.warn(`Failed to disconnect ${gatewaySlug} on gateway:`, err);
+      }
+    }
+    this.gatewayCache.delete(gatewaySlug);
+    if (conn && this.cache.get(conn.providerId)?.id === conn.id) {
+      this.cache.delete(conn.providerId);
+      this.removeConnectionFromStorage(conn.providerId);
+    }
     this.notify();
   }
 }
