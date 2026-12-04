@@ -29,8 +29,8 @@ import { MeetingScheduler } from "../../components/ui/meeting-scheduler";
 import MeetingWorkspace from "./MeetingWorkspace";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
 import type { EcosystemConnection } from "../../lib/connections/types";
-import { createCalendarEvent } from "../../platform/widgets/providers/gatewayData";
 import {
+  createGoogleCalendarEvent,
   loadGoogleCalendarSyncStatus,
   subscribeGoogleCalendarSync,
   syncGoogleCalendarEvents,
@@ -274,7 +274,7 @@ export default function MeetingsHub({
   const upcomingCount = meetings.filter((m) => m.status === "scheduled" || m.status === "in_progress").length;
   const completedCount = meetings.filter((m) => m.status === "completed").length;
 
-  const handleQuickCreate = (e: React.FormEvent) => {
+  const handleQuickCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!qTitle.trim()) return;
     const start = qDate ? new Date(qDate) : new Date();
@@ -298,11 +298,37 @@ export default function MeetingsHub({
       },
       activeWorkspaceId
     );
+    const attendeeEmails = qAttendees
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.includes("@"));
     setQTitle("");
     setQUrl("");
     setQAttendees("");
     setQAgenda("");
     setIsQuickAdding(false);
+
+    if (isGoogleConnected) {
+      try {
+        const gEv = await createGoogleCalendarEvent({
+          summary: created.title,
+          startTime: new Date(created.startTime),
+          endTime: new Date(created.endTime),
+          description: created.description || undefined,
+          location: created.meetingUrl || PLATFORM_LABELS[qPlatform] || undefined,
+          attendeeEmails,
+          addGoogleMeetUrl: qPlatform === "google_meet" && !created.meetingUrl,
+          workspaceId: activeWorkspaceId,
+        });
+        if ((gEv as any).meetingUrl && !created.meetingUrl) {
+          updateMeeting(created.id, { meetingUrl: (gEv as any).meetingUrl }, activeWorkspaceId);
+        }
+        onToast?.(`Scheduled "${created.title}" & shared to Google Calendar`);
+        return;
+      } catch {
+        // Non-blocking fallback
+      }
+    }
     onToast?.(`Scheduled "${created.title}" & synced to Calendar`);
   };
 
@@ -592,6 +618,36 @@ export default function MeetingsHub({
                             <Mic size={12} />
                             <span>AI Note Taker</span>
                           </button>
+                          {isGoogleConnected && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const gEv = await createGoogleCalendarEvent({
+                                    summary: m.title,
+                                    startTime: new Date(m.startTime),
+                                    endTime: new Date(m.endTime),
+                                    description: m.description || undefined,
+                                    location: m.meetingUrl || PLATFORM_LABELS[m.platform] || undefined,
+                                    attendeeEmails: m.attendees.filter((a) => a.includes("@")),
+                                    addGoogleMeetUrl: m.platform === "google_meet" && !m.meetingUrl,
+                                    workspaceId: activeWorkspaceId,
+                                  });
+                                  if ((gEv as any).meetingUrl && !m.meetingUrl) {
+                                    updateMeeting(m.id, { meetingUrl: (gEv as any).meetingUrl }, activeWorkspaceId);
+                                  }
+                                  onToast?.(`Shared "${m.title}" to Google Calendar`);
+                                } catch (err: any) {
+                                  onToast?.(err?.message || "Failed to share to Google Calendar");
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[var(--panel)] hover:bg-[var(--hover)] border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text)] cursor-pointer"
+                              title="Share this meeting directly to Google Calendar"
+                            >
+                              <CalendarDays size={12} />
+                              <span>Share to Google</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onNew("standup")}
@@ -751,13 +807,19 @@ export default function MeetingsHub({
                 let syncedGoogle = false;
                 if (details.syncGoogleCalendar && isGoogleConnected) {
                   try {
-                    await createCalendarEvent({
+                    const gEv = await createGoogleCalendarEvent({
                       summary: created.title,
-                      start: created.startTime,
-                      end: created.endTime,
+                      startTime: new Date(created.startTime),
+                      endTime: new Date(created.endTime),
                       description: created.description || undefined,
                       location: created.meetingUrl || PLATFORM_LABELS[platform] || undefined,
+                      attendeeEmails: created.attendees.filter((a) => a.includes("@")),
+                      addGoogleMeetUrl: platform === "google_meet" && !created.meetingUrl,
+                      workspaceId: activeWorkspaceId,
                     });
+                    if ((gEv as any).meetingUrl && !created.meetingUrl) {
+                      updateMeeting(created.id, { meetingUrl: (gEv as any).meetingUrl }, activeWorkspaceId);
+                    }
                     syncedGoogle = true;
                   } catch {
                     // Non-blocking: local + Supabase DB save already succeeded
