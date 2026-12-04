@@ -35,6 +35,7 @@ import { IntegrationRegistry } from "../../lib/connections/registry";
 import { computeMoreIntegrationsExtras } from "../../lib/connections/catalogMerge";
 import { openExternal } from "../../lib/desktop/links";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
+import { connectorGateway } from "../../lib/connectorGateway";
 import { InlineAction } from "../ui/inline-action";
 import {
   ECOSYSTEM_REGISTRY,
@@ -214,21 +215,27 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
   const [manageTab, setManageTab] = useState<"services" | "resources" | "permissions" | "danger">("services");
   const [resourceSearch, setResourceSearch] = useState("");
   const [isSyncingResources, setIsSyncingResources] = useState(false);
+  const [togglingServiceId, setTogglingServiceId] = useState<string | null>(null);
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [connectionTestResult, setConnectionTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  // Escape key closes modals
+  // Escape key closes top-most connector dialog without closing parent SettingsModal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (tokenModalConnector) {
-          setTokenModalConnector(null);
-          setTokenError(null);
-        } else if (selectedConnectorForManage) {
-          setSelectedConnectorForManage(null);
-        }
+      if (e.key !== "Escape") return;
+      if (tokenModalConnector) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setTokenModalConnector(null);
+        setTokenError(null);
+      } else if (selectedConnectorForManage) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setSelectedConnectorForManage(null);
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
   }, [tokenModalConnector, selectedConnectorForManage]);
 
   // Tool summary state
@@ -423,6 +430,62 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
       setIsSyncingResources(false);
     }
   };
+
+  const openManageModal = useCallback((connector: EcosystemConnectorDefinition) => {
+    setSelectedConnectorForManage(connector);
+    setManageTab("services");
+    setResourceSearch("");
+    setConnectionTestResult(null);
+  }, []);
+
+  const handleTestConnection = useCallback(
+    async (conn: EcosystemConnection | undefined, connectorName: string) => {
+      if (!conn?.id) return;
+      setIsTestingConnection(true);
+      setConnectionTestResult(null);
+      try {
+        const res = await connectorGateway.testConnection(conn.id);
+        const msg = res.ok
+          ? `${connectorName} is healthy — ${res.tool_count} tool${res.tool_count === 1 ? "" : "s"} available.`
+          : `${connectorName} check returned unhealthy status.`;
+        setConnectionTestResult({ ok: res.ok, message: msg });
+        if (res.ok) {
+          await ecosystemManager.refreshConnections();
+          await refreshIntegrationTools(true);
+        }
+      } catch (err: any) {
+        setConnectionTestResult({
+          ok: false,
+          message: err?.message || `Failed to verify ${connectorName} connection.`,
+        });
+      } finally {
+        setIsTestingConnection(false);
+      }
+    },
+    [refreshIntegrationTools]
+  );
+
+  const handleToggleAllServices = useCallback(
+    async (connector: EcosystemConnectorDefinition, enable: boolean) => {
+      const conn = ecosystemManager.getConnection(connector.id);
+      setTogglingServiceId("__all__");
+      try {
+        for (const service of connector.services) {
+          const isEnabled = conn?.services[service.id]?.enabled ?? service.defaultEnabled;
+          if (isEnabled !== enable) {
+            await ecosystemManager.toggleService(connector.id, service.id, enable);
+          }
+        }
+        await refreshIntegrationTools(true);
+        onToast?.(`${enable ? "Enabled" : "Disabled"} all ${connector.name} services.`);
+      } catch (err: any) {
+        onToast?.(`Failed to update services: ${err?.message || err}`);
+      } finally {
+        setTogglingServiceId(null);
+      }
+    },
+    [onToast, refreshIntegrationTools]
+  );
 
   // Pinned connectors (e.g. Custom MCP Server) render in their own top section, never in the grid below.
   const pinnedConnectors = useMemo(() => connectors.filter((c) => c.isPinned), [connectors]);
@@ -940,11 +1003,8 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedConnectorForManage(connector);
-                          setManageTab("services");
-                        }}
-                        className="flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                        onClick={() => openManageModal(connector)}
+                        className="flex items-center gap-1.5 rounded-xl bg-[var(--text)] px-3 py-1.5 text-xs font-medium text-[var(--surface-1)] shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
                       >
                         <SlidersHorizontal className="h-3 w-3" />
                         <span>Manage</span>
@@ -1073,365 +1133,594 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
       {/* ── Manage Drawer / Modal ────────────────────────────────── */}
       {selectedConnectorForManage &&
         createPortal(
-          <div
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedConnectorForManage(null);
-            }}
-          >
-            <div
-              className="relative flex h-[82vh] max-h-[720px] w-full max-w-2xl flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <EcosystemLogo id={selectedConnectorForManage.id} name={selectedConnectorForManage.name} size="md" />
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="font-serif text-lg font-medium text-[var(--text)]">
-                        {selectedConnectorForManage.name}
-                      </h2>
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.2 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
-                        Connected
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-secondary)]">
-                      Configure enabled services, selected resources, and scopes.
-                    </p>
-                  </div>
-                </div>
+          (() => {
+            const manageConn = ecosystemManager.getConnection(selectedConnectorForManage.id);
+            const connStatus = manageConn?.status ?? "connected";
+            const isHealthyStatus = connStatus === "connected" || connStatus === "syncing";
+            const statusLabel =
+              connStatus === "connected"
+                ? "Connected"
+                : connStatus === "expired" || connStatus === "reauth_required"
+                  ? "Needs Re-auth"
+                  : connStatus === "error"
+                    ? "Error"
+                    : connStatus;
+            const accountLabel =
+              manageConn?.accountEmail || manageConn?.accountUsername || manageConn?.displayName;
+            const activeServiceCount = selectedConnectorForManage.services.filter(
+              (s) => manageConn?.services[s.id]?.enabled ?? s.defaultEnabled
+            ).length;
+            const allResources = manageConn?.resources || [];
+            const selectedResourceCount = allResources.filter((r) => r.selected).length;
+            const supportsOAuth = selectedConnectorForManage.authModes.includes("oauth");
+            const supportsToken = selectedConnectorForManage.authModes.some(
+              (m) => m === "token" || m === "api_key" || m === "custom_mcp"
+            );
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedConnectorForManage(null)}
-                  className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            return (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Manage ${selectedConnectorForManage.name}`}
+                className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setSelectedConnectorForManage(null);
+                }}
+              >
+                <div
+                  className="relative flex h-[84vh] max-h-[740px] w-full max-w-2xl flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Modal Tabs */}
-              <div className="flex items-center gap-1 border-b border-[var(--border)] bg-[var(--surface-1)] px-6 pt-2">
-                {[
-                  { id: "services", label: "Services", count: selectedConnectorForManage.services.length },
-                  {
-                    id: "resources",
-                    label: "Resources",
-                    count: ecosystemManager.getConnection(selectedConnectorForManage.id)?.resources.length || 0,
-                  },
-                  { id: "permissions", label: "Permissions" },
-                  { id: "danger", label: "Settings" },
-                ].map((tab) => {
-                  const active = manageTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setManageTab(tab.id as any)}
-                      className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
-                        active
-                          ? "border-[var(--text)] text-[var(--text)] font-semibold"
-                          : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      {tab.count !== undefined && (
-                        <span className="rounded-full bg-[var(--surface-2)] px-1.5 py-0.2 text-[9px] text-[var(--text-secondary)]">
-                          {tab.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Modal Body */}
-              <div className="flex-1 overflow-y-auto p-6">
-                {/* ── TAB 1: Services Toggles ────────────────────────── */}
-                {manageTab === "services" && (
-                  <div className="space-y-3">
-                    <div className="rounded-xl bg-amber-50/70 border border-amber-200/60 p-3 text-xs text-amber-900 flex items-start gap-2.5">
-                      <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-                      <div>
-                        <strong className="font-semibold">Granular Service Control:</strong> Toggling a service off hides its capabilities from AI agents while keeping other services active.
-                      </div>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {selectedConnectorForManage.services.map((service) => {
-                        const conn = ecosystemManager.getConnection(selectedConnectorForManage.id);
-                        const isEnabled = conn?.services[service.id]?.enabled ?? service.defaultEnabled;
-
-                        return (
-                          <div
-                            key={service.id}
-                            className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5 shadow-xs"
+                  {/* Modal Header */}
+                  <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-6 py-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <EcosystemLogo id={selectedConnectorForManage.id} name={selectedConnectorForManage.name} size="md" />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-serif text-lg font-medium text-[var(--text)] truncate">
+                            {selectedConnectorForManage.name}
+                          </h2>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                              isHealthyStatus
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                            }`}
                           >
-                            <div className="flex items-start gap-3">
-                              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text)]">
-                                <BrandIcon id={service.icon || service.id || selectedConnectorForManage.id} name={service.name || selectedConnectorForManage.name} className="h-4 w-4" />
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <h4 className="text-xs font-semibold text-[var(--text)]">{service.name}</h4>
-                                  {isEnabled && (
-                                    <span className="rounded-full bg-emerald-50 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-700 border border-emerald-200/60">
-                                      Active
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{service.description}</p>
-
-                                <div className="mt-2 flex flex-wrap gap-1">
-                                  {service.toolNames.map((tn) => (
-                                    <span
-                                      key={tn}
-                                      className="rounded bg-[var(--surface-2)] px-1.5 py-0.2 text-[9px] font-mono text-[var(--text-secondary)]"
-                                    >
-                                      {tn}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Toggle switch */}
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await ecosystemManager.toggleService(
-                                  selectedConnectorForManage.id,
-                                  service.id,
-                                  !isEnabled
-                                );
-                                await refreshIntegrationTools(true);
-                              }}
-                              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                isEnabled ? "bg-[var(--text)]" : "bg-[var(--surface-3)]"
-                              }`}
-                            >
-                              <span
-                                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-[var(--surface-1)] shadow ring-0 transition duration-200 ease-in-out ${
-                                  isEnabled ? "translate-x-4" : "translate-x-0"
-                                }`}
-                              />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* ── TAB 2: Resources Selection ────────────────────── */}
-                {manageTab === "resources" && (
-                  <div className="space-y-3">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <h4 className="text-xs font-semibold text-[var(--text)]">Granular Resource Access</h4>
-                        <p className="text-[11px] text-[var(--text-secondary)]">
-                          Select which repositories, drives, or calendars agents can inspect.
+                            {statusLabel}
+                          </span>
+                          {manageConn?.authMode && (
+                            <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] uppercase">
+                              {manageConn.authMode === "oauth" ? "OAuth" : "Token"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                          {accountLabel
+                            ? `${accountLabel} · Configure services, resources, and permissions.`
+                            : "Configure enabled services, selected resources, and scopes."}
                         </p>
                       </div>
+                    </div>
 
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {manageConn?.id && (
                         <button
                           type="button"
-                          onClick={() =>
-                            ecosystemManager.selectAllResources(selectedConnectorForManage.id, undefined, true)
-                          }
-                          className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
+                          disabled={isTestingConnection}
+                          onClick={() => handleTestConnection(manageConn, selectedConnectorForManage.name)}
+                          className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] disabled:opacity-50 transition-colors cursor-pointer"
+                          title="Verify live connection and refresh available tools"
                         >
-                          Select All
+                          {isTestingConnection ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Zap className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                          )}
+                          <span>{isTestingConnection ? "Testing..." : "Test"}</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            ecosystemManager.selectAllResources(selectedConnectorForManage.id, undefined, false)
-                          }
-                          className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] cursor-pointer"
-                        >
-                          Deselect All
-                        </button>
-                        <InlineAction
-                          size="sm"
-                          label="Resources"
-                          icon={<RefreshCw size={13} className={isSyncingResources ? "animate-spin text-purple-600" : ""} />}
-                          actionText="Sync Now"
-                          onAction={() => handleSyncResources(selectedConnectorForManage.id)}
-                          className="px-0 w-auto shrink-0"
-                        />
+                      )}
+                      <button
+                        type="button"
+                        aria-label="Close manage modal"
+                        onClick={() => setSelectedConnectorForManage(null)}
+                        className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Test Result Banner */}
+                  {connectionTestResult && (
+                    <div
+                      className={`mx-6 mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                        connectionTestResult.ok
+                          ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                          : "border-rose-500/25 bg-rose-500/10 text-rose-800 dark:text-rose-200"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {connectionTestResult.ok ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        ) : (
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span className="truncate">{connectionTestResult.message}</span>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setConnectionTestResult(null)}
+                        className="shrink-0 opacity-70 hover:opacity-100 cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
                     </div>
+                  )}
 
-                    {/* Resource Search */}
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-                      <input
-                        type="text"
-                        value={resourceSearch}
-                        onChange={(e) => setResourceSearch(e.target.value)}
-                        placeholder="Filter resources by name..."
-                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-9 pr-3 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Resource Items List */}
-                    {(() => {
-                      const conn = ecosystemManager.getConnection(selectedConnectorForManage.id);
-                      const allResources = conn?.resources || [];
-                      const filtered = allResources.filter(
-                        (r) =>
-                          r.name.toLowerCase().includes(resourceSearch.toLowerCase()) ||
-                          r.serviceId.toLowerCase().includes(resourceSearch.toLowerCase()) ||
-                          r.resourceType.toLowerCase().includes(resourceSearch.toLowerCase())
+                  {/* Modal Tabs */}
+                  <div className="flex items-center gap-1 border-b border-[var(--border)] bg-[var(--surface-1)] px-6 pt-2">
+                    {[
+                      { id: "services", label: "Services", count: selectedConnectorForManage.services.length },
+                      {
+                        id: "resources",
+                        label: "Resources",
+                        count: allResources.length,
+                      },
+                      { id: "permissions", label: "Permissions" },
+                      { id: "danger", label: "Settings" },
+                    ].map((tab) => {
+                      const active = manageTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setManageTab(tab.id as any)}
+                          className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
+                            active
+                              ? "border-[var(--text)] text-[var(--text)] font-semibold"
+                              : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text)]"
+                          }`}
+                        >
+                          <span>{tab.label}</span>
+                          {tab.count !== undefined && (
+                            <span className="rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">
+                              {tab.count}
+                            </span>
+                          )}
+                        </button>
                       );
+                    })}
+                  </div>
 
-                      if (filtered.length === 0) {
-                        return (
+                  {/* Modal Body */}
+                  <div className="flex-1 overflow-y-auto p-6">
+                    {/* ── TAB 1: Services Toggles ────────────────────────── */}
+                    {manageTab === "services" && (
+                      <div className="space-y-3">
+                        <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                          <Info className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
+                          <div className="flex-1">
+                            <strong className="font-semibold">Granular Service Control:</strong> Toggling a service off hides its capabilities from AI agents while keeping other services active.
+                          </div>
+                        </div>
+
+                        {selectedConnectorForManage.services.length > 0 && (
+                          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] px-0.5">
+                            <span>
+                              {activeServiceCount} of {selectedConnectorForManage.services.length} service
+                              {selectedConnectorForManage.services.length === 1 ? "" : "s"} active
+                            </span>
+                            {selectedConnectorForManage.services.length > 1 && (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={togglingServiceId !== null || activeServiceCount === selectedConnectorForManage.services.length}
+                                  onClick={() => handleToggleAllServices(selectedConnectorForManage, true)}
+                                  className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] disabled:opacity-40 cursor-pointer"
+                                >
+                                  Enable All
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={togglingServiceId !== null || activeServiceCount === 0}
+                                  onClick={() => handleToggleAllServices(selectedConnectorForManage, false)}
+                                  className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] disabled:opacity-40 cursor-pointer"
+                                >
+                                  Disable All
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {selectedConnectorForManage.services.length === 0 ? (
                           <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-1)] p-6 text-center">
-                            <Layers className="h-5 w-5 mx-auto text-[var(--text-muted)] mb-2" />
-                            <p className="text-xs font-medium text-[var(--text)]">No resources discovered yet</p>
+                            <Sparkles className="h-5 w-5 mx-auto text-[var(--text-muted)] mb-2" />
+                            <p className="text-xs font-medium text-[var(--text)]">Tools are auto-discovered</p>
                             <p className="mt-1 text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                              Use &quot;Sync Now&quot; to verify the connection and pull what it exposes. Until
-                              resources are listed here, everything the connected account can reach is governed
-                              by the Services toggles.
+                              {selectedConnectorForManage.name} exposes its tools directly from the connected server. Use{" "}
+                              <strong>Test</strong> above to verify live tools or <strong>Resources</strong> to filter accessible items.
                             </p>
                           </div>
-                        );
-                      }
+                        ) : (
+                          <div className="space-y-2.5">
+                            {selectedConnectorForManage.services.map((service) => {
+                              const isEnabled = manageConn?.services[service.id]?.enabled ?? service.defaultEnabled;
+                              const isBusy = togglingServiceId === service.id || togglingServiceId === "__all__";
 
-                      return (
-                        <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] overflow-hidden">
-                          {filtered.map((resource) => {
-                            return (
-                              <label
-                                key={resource.id}
-                                className="flex items-center justify-between p-3 hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <input
-                                    type="checkbox"
-                                    checked={resource.selected}
-                                    onChange={(e) =>
-                                      ecosystemManager.updateResourceSelection(
-                                        selectedConnectorForManage.id,
-                                        resource.id,
-                                        e.target.checked
-                                      )
-                                    }
-                                    className="h-3.5 w-3.5 rounded border-[var(--border-hover)] text-[var(--text)] focus:ring-[var(--border-hover)] cursor-pointer"
-                                  />
-                                  <div>
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="text-xs font-medium text-[var(--text)]">{resource.name}</span>
-                                      <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.2 text-[9px] text-[var(--text-secondary)]">
-                                        {resource.resourceType}
-                                      </span>
+                              return (
+                                <div
+                                  key={service.id}
+                                  className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5 shadow-xs"
+                                >
+                                  <div className="flex items-start gap-3">
+                                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text)]">
+                                      <BrandIcon id={service.icon || service.id || selectedConnectorForManage.id} name={service.name || selectedConnectorForManage.name} className="h-4 w-4" />
                                     </div>
-                                    {resource.parentName && (
-                                      <span className="text-[10px] text-[var(--text-muted)]">{resource.parentName}</span>
-                                    )}
+                                    <div>
+                                      <div className="flex items-center gap-2">
+                                        <h4 className="text-xs font-semibold text-[var(--text)]">{service.name}</h4>
+                                        {isEnabled && (
+                                          <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                            Active
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{service.description}</p>
+
+                                      <div className="mt-2 flex flex-wrap gap-1">
+                                        {service.toolNames.map((tn) => (
+                                          <span
+                                            key={tn}
+                                            className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] font-mono text-[var(--text-secondary)]"
+                                          >
+                                            {tn}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
                                   </div>
-                                </div>
 
-                                <span className="text-[10px] text-[var(--text-muted)]">
-                                  {resource.lastSyncedAt
-                                    ? `Synced ${new Date(resource.lastSyncedAt).toLocaleDateString()}`
-                                    : "Cached"}
-                                </span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-
-                {/* ── TAB 3: Permissions & Scopes ──────────────────── */}
-                {manageTab === "permissions" && (
-                  <div className="space-y-3">
-                    <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)] mb-2">
-                        <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                        <span>Security & Permissions</span>
-                      </div>
-                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed mb-3">
-                        Tokens are encrypted at rest via AES-GCM. Noska strictly protects external access tokens.
-                      </p>
-
-                      <div className="space-y-2.5">
-                        {selectedConnectorForManage.services.map((s) => (
-                          <div key={s.id} className="rounded-xl bg-[var(--surface-1)] p-3 border border-[var(--border)]">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
-                              <BrandIcon id={s.icon || s.id || selectedConnectorForManage.id} name={s.name || selectedConnectorForManage.name} className="h-3.5 w-3.5" />
-                              <span>{s.name}</span>
-                            </div>
-                            <div className="mt-2 space-y-1">
-                              {s.permissions.map((p) => (
-                                <div key={p.id} className="flex items-center justify-between text-[11px]">
-                                  <span className="text-[var(--text-secondary)]">{p.label}</span>
-                                  <span
-                                    className={`rounded px-1.5 py-0.2 text-[9px] font-medium uppercase ${
-                                      p.type === "admin"
-                                        ? "bg-rose-50 text-rose-700"
-                                        : p.type === "write"
-                                          ? "bg-amber-50 text-amber-700"
-                                          : "bg-blue-50 text-blue-700"
+                                  {/* Toggle switch */}
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={isEnabled}
+                                    aria-label={`Toggle ${service.name}`}
+                                    disabled={isBusy}
+                                    onClick={async () => {
+                                      setTogglingServiceId(service.id);
+                                      try {
+                                        await ecosystemManager.toggleService(
+                                          selectedConnectorForManage.id,
+                                          service.id,
+                                          !isEnabled
+                                        );
+                                        await refreshIntegrationTools(true);
+                                      } catch (err: any) {
+                                        onToast?.(`Failed to toggle ${service.name}: ${err?.message || err}`);
+                                      } finally {
+                                        setTogglingServiceId(null);
+                                      }
+                                    }}
+                                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+                                      isEnabled ? "bg-[var(--text)]" : "bg-[var(--surface-3)]"
                                     }`}
                                   >
-                                    {p.type}
-                                  </span>
+                                    <span
+                                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-[var(--surface-1)] shadow ring-0 transition duration-200 ease-in-out ${
+                                        isEnabled ? "translate-x-4" : "translate-x-0"
+                                      }`}
+                                    />
+                                  </button>
                                 </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* ── TAB 2: Resources Selection ────────────────────── */}
+                    {manageTab === "resources" && (
+                      <div className="space-y-3">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <h4 className="text-xs font-semibold text-[var(--text)]">
+                              Granular Resource Access
+                              {allResources.length > 0 && (
+                                <span className="ml-1.5 font-normal text-[var(--text-secondary)]">
+                                  ({selectedResourceCount} of {allResources.length} selected)
+                                </span>
+                              )}
+                            </h4>
+                            <p className="text-[11px] text-[var(--text-secondary)]">
+                              Select which repositories, drives, or calendars agents can inspect.
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={allResources.length === 0}
+                              onClick={() =>
+                                ecosystemManager.selectAllResources(selectedConnectorForManage.id, undefined, true)
+                              }
+                              className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] disabled:opacity-40 cursor-pointer"
+                            >
+                              Select All
+                            </button>
+                            <button
+                              type="button"
+                              disabled={allResources.length === 0}
+                              onClick={() =>
+                                ecosystemManager.selectAllResources(selectedConnectorForManage.id, undefined, false)
+                              }
+                              className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] disabled:opacity-40 cursor-pointer"
+                            >
+                              Deselect All
+                            </button>
+                            <InlineAction
+                              size="sm"
+                              label="Resources"
+                              icon={<RefreshCw size={13} className={isSyncingResources ? "animate-spin text-purple-600" : ""} />}
+                              actionText="Sync Now"
+                              onAction={() => handleSyncResources(selectedConnectorForManage.id)}
+                              className="px-0 w-auto shrink-0"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Resource Search */}
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+                          <input
+                            type="text"
+                            value={resourceSearch}
+                            onChange={(e) => setResourceSearch(e.target.value)}
+                            placeholder="Filter resources by name..."
+                            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] py-1.5 pl-9 pr-3 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-hover)] focus:outline-none"
+                          />
+                        </div>
+
+                        {/* Resource Items List */}
+                        {(() => {
+                          const filtered = allResources.filter(
+                            (r) =>
+                              r.name.toLowerCase().includes(resourceSearch.toLowerCase()) ||
+                              r.serviceId.toLowerCase().includes(resourceSearch.toLowerCase()) ||
+                              r.resourceType.toLowerCase().includes(resourceSearch.toLowerCase())
+                          );
+
+                          if (filtered.length === 0) {
+                            return (
+                              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-1)] p-6 text-center">
+                                <Layers className="h-5 w-5 mx-auto text-[var(--text-muted)] mb-2" />
+                                <p className="text-xs font-medium text-[var(--text)]">
+                                  {allResources.length > 0 ? "No matching resources" : "No resources discovered yet"}
+                                </p>
+                                <p className="mt-1 text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                                  {allResources.length > 0
+                                    ? "Try clearing your search filter."
+                                    : 'Use "Sync Now" to verify the connection and pull what it exposes. Until resources are listed here, everything the connected account can reach is governed by the Services toggles.'}
+                                </p>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] overflow-hidden">
+                              {filtered.map((resource) => {
+                                return (
+                                  <label
+                                    key={resource.id}
+                                    className="flex items-center justify-between p-3 hover:bg-[var(--surface-2)]/60 cursor-pointer transition-colors"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <input
+                                        type="checkbox"
+                                        checked={resource.selected}
+                                        onChange={(e) =>
+                                          ecosystemManager.updateResourceSelection(
+                                            selectedConnectorForManage.id,
+                                            resource.id,
+                                            e.target.checked
+                                          )
+                                        }
+                                        className="h-3.5 w-3.5 rounded border-[var(--border-hover)] text-[var(--text)] focus:ring-[var(--border-hover)] cursor-pointer shrink-0"
+                                      />
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-xs font-medium text-[var(--text)] truncate">{resource.name}</span>
+                                          <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)] shrink-0">
+                                            {resource.resourceType}
+                                          </span>
+                                        </div>
+                                        {resource.parentName && (
+                                          <span className="text-[10px] text-[var(--text-muted)] truncate block">{resource.parentName}</span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <span className="text-[10px] text-[var(--text-muted)] shrink-0 ml-2">
+                                      {resource.lastSyncedAt
+                                        ? `Synced ${new Date(resource.lastSyncedAt).toLocaleDateString()}`
+                                        : "Cached"}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
+
+                    {/* ── TAB 3: Permissions & Scopes ──────────────────── */}
+                    {manageTab === "permissions" && (
+                      <div className="space-y-3">
+                        {manageConn?.grantedScopes && manageConn.grantedScopes.length > 0 && (
+                          <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4">
+                            <div className="text-xs font-semibold text-[var(--text)] mb-1.5">Granted Scopes</div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {manageConn.grantedScopes.map((scope) => (
+                                <span
+                                  key={scope}
+                                  className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-mono text-[var(--text-secondary)]"
+                                >
+                                  {scope}
+                                </span>
                               ))}
                             </div>
                           </div>
-                        ))}
+                        )}
+
+                        <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)] mb-2">
+                            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            <span>Security & Permissions</span>
+                          </div>
+                          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed mb-3">
+                            Tokens are encrypted at rest via AES-GCM. Noska strictly protects external access tokens.
+                          </p>
+
+                          {selectedConnectorForManage.services.length === 0 ? (
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              Permissions are governed by the scopes granted during authorization.
+                            </p>
+                          ) : (
+                            <div className="space-y-2.5">
+                              {selectedConnectorForManage.services.map((s) => (
+                                <div key={s.id} className="rounded-xl bg-[var(--surface-1)] p-3 border border-[var(--border)]">
+                                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
+                                    <BrandIcon id={s.icon || s.id || selectedConnectorForManage.id} name={s.name || selectedConnectorForManage.name} className="h-3.5 w-3.5" />
+                                    <span>{s.name}</span>
+                                  </div>
+                                  <div className="mt-2 space-y-1">
+                                    {s.permissions.map((p) => (
+                                      <div key={p.id} className="flex items-center justify-between text-[11px]">
+                                        <span className="text-[var(--text-secondary)]">{p.label}</span>
+                                        <span
+                                          className={`rounded px-1.5 py-0.5 text-[9px] font-medium uppercase ${
+                                            p.type === "admin"
+                                              ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                                              : p.type === "write"
+                                                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                                : "bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                                          }`}
+                                        >
+                                          {p.type}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                )}
+                    )}
 
-                {/* ── TAB 4: Connection & Danger Zone ───────────────── */}
-                {manageTab === "danger" && (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4">
-                      <h4 className="text-xs font-semibold text-[var(--text)] mb-1">Re-authenticate Ecosystem</h4>
-                      <p className="text-[11px] text-[var(--text-secondary)] mb-3">
-                        Refresh authorization tokens or request updated scopes.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => handleOAuthConnect(selectedConnectorForManage)}
-                        className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition-all cursor-pointer"
-                      >
-                        Re-authorize with {selectedConnectorForManage.name}
-                      </button>
-                    </div>
+                    {/* ── TAB 4: Connection & Danger Zone ───────────────── */}
+                    {manageTab === "danger" && (
+                      <div className="space-y-4">
+                        {manageConn && (
+                          <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4 space-y-2">
+                            <h4 className="text-xs font-semibold text-[var(--text)]">Connection Details</h4>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                              <div>
+                                <span className="text-[var(--text-muted)]">Account: </span>
+                                <span className="text-[var(--text)] font-medium">{accountLabel || "Connected account"}</span>
+                              </div>
+                              <div>
+                                <span className="text-[var(--text-muted)]">Auth Mode: </span>
+                                <span className="text-[var(--text)] font-medium uppercase">{manageConn.authMode}</span>
+                              </div>
+                              <div>
+                                <span className="text-[var(--text-muted)]">Connected: </span>
+                                <span className="text-[var(--text)]">
+                                  {manageConn.connectedAt ? new Date(manageConn.connectedAt).toLocaleString() : "—"}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[var(--text-muted)]">Last Synced: </span>
+                                <span className="text-[var(--text)]">
+                                  {manageConn.lastSyncedAt ? new Date(manageConn.lastSyncedAt).toLocaleString() : "Not synced yet"}
+                                </span>
+                              </div>
+                              {manageConn.serverUrl && (
+                                <div className="sm:col-span-2 truncate">
+                                  <span className="text-[var(--text-muted)]">Server URL: </span>
+                                  <span className="font-mono text-[var(--text)]">{manageConn.serverUrl}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
-                    <div className="rounded-2xl bg-rose-50/50 border border-rose-200/80 p-4">
-                      <h4 className="text-xs font-semibold text-rose-900 mb-1">Disconnect Ecosystem</h4>
-                      <p className="text-[11px] text-rose-700/90 mb-3">
-                        Revokes access tokens and removes {selectedConnectorForManage.name} tools from AI agents.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleDisconnect(selectedConnectorForManage.id, selectedConnectorForManage.name)
-                        }
-                        className="flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-rose-700 transition-all cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Disconnect {selectedConnectorForManage.name}</span>
-                      </button>
-                    </div>
+                        <div className="rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] p-4">
+                          <h4 className="text-xs font-semibold text-[var(--text)] mb-1">
+                            {supportsOAuth ? "Re-authenticate Ecosystem" : "Update Credentials"}
+                          </h4>
+                          <p className="text-[11px] text-[var(--text-secondary)] mb-3">
+                            {supportsOAuth
+                              ? "Refresh authorization tokens or request updated scopes."
+                              : "Rotate or update the API token or server URL for this connector."}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {supportsOAuth && (
+                              <button
+                                type="button"
+                                onClick={() => handleOAuthConnect(selectedConnectorForManage)}
+                                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition-all cursor-pointer"
+                              >
+                                Re-authorize with {selectedConnectorForManage.name}
+                              </button>
+                            )}
+                            {supportsToken && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const target = selectedConnectorForManage;
+                                  setTokenModalConnector(target);
+                                  setTokenInput("");
+                                  setTokenLabelInput(manageConn?.displayName || `${target.name} Account`);
+                                  setServerUrlInput(manageConn?.serverUrl || "");
+                                  setTokenError(null);
+                                }}
+                                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-2)] transition-all cursor-pointer"
+                              >
+                                Update API Token
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="rounded-2xl bg-rose-500/10 border border-rose-500/25 p-4">
+                          <h4 className="text-xs font-semibold text-rose-800 dark:text-rose-200 mb-1">Disconnect Ecosystem</h4>
+                          <p className="text-[11px] text-rose-700/90 dark:text-rose-300/90 mb-3">
+                            Revokes access tokens and removes {selectedConnectorForManage.name} tools from AI agents.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDisconnect(selectedConnectorForManage.id, selectedConnectorForManage.name)
+                            }
+                            className="flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-rose-700 transition-all cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Disconnect {selectedConnectorForManage.name}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
-            </div>
-          </div>,
+            );
+          })(),
           document.body
         )}
 
@@ -1439,7 +1728,10 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
       {tokenModalConnector &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Connect ${tokenModalConnector.name}`}
+            className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 animate-in fade-in duration-150"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 setTokenModalConnector(null);
