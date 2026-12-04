@@ -648,7 +648,7 @@ export async function listAvailableTools(
   let query = db().from("user_connections").select(`
       id, connector_id, status, token_expires_at, access_token_encrypted, refresh_token_encrypted,
       connected_at, auth_mode, server_url_override, label,
-      connectors!inner(id, slug, name, mcp_server_url, is_active)
+      connectors!inner(id, slug, name, mcp_server_url, is_active, oauth_config)
     `)
     .eq("user_id", userId).eq("status", "connected");
   if (opts.connectorId) query = query.eq("connector_id", opts.connectorId);
@@ -733,7 +733,7 @@ export async function listConnectionResources(
   let query = db().from("user_connections").select(`
       id, connector_id, status, token_expires_at, access_token_encrypted, refresh_token_encrypted,
       connected_at, auth_mode, server_url_override,
-      connectors!inner(id, slug, name, mcp_server_url, is_active)
+      connectors!inner(id, slug, name, mcp_server_url, is_active, oauth_config)
     `)
     .eq("user_id", userId).eq("status", "connected");
   if (opts.connectorId) query = query.eq("connector_id", opts.connectorId);
