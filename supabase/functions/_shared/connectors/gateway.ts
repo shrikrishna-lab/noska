@@ -257,6 +257,7 @@ export async function startConnect(
   userId: string,
   connector: ConnectorRow,
   redirectUri: string,
+  appOrigin?: string,
 ): Promise<{ authorize_url: string; connector: Row }> {
   if (!supportsOAuth(connector)) {
     throw errors.validation(
@@ -269,7 +270,12 @@ export async function startConnect(
   const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)))
     .map((b) => b.toString(16).padStart(2, "0")).join("");
   const state = toB64Url(await encryptSecret(JSON.stringify({
-    u: userId, c: connector.id, r: redirectUri, v: verifier, iat: Date.now(),
+    u: userId,
+    c: connector.id,
+    r: redirectUri,
+    v: verifier,
+    ...(appOrigin ? { o: appOrigin } : {}),
+    iat: Date.now(),
   }), TOKEN_KEY_ENV));
 
   const url = new URL(authorizationEndpoint);
@@ -289,9 +295,9 @@ export async function startConnect(
 
 /* ─── Step 2: public callback — identity comes from the encrypted state ─── */
 
-export async function handleCallback(input: { code?: string; state?: string }): Promise<{ connector: Row; connection: Row }> {
+export async function handleCallback(input: { code?: string; state?: string }): Promise<{ connector: Row; connection: Row; appOrigin?: string }> {
   if (!input.code || !input.state) throw errors.validation("Missing code or state.");
-  let payload: { u: string; c: string; r: string; v: string; iat: number };
+  let payload: { u: string; c: string; r: string; v: string; o?: string; iat: number };
   try {
     payload = JSON.parse(await decryptSecret(fromB64Url(input.state), TOKEN_KEY_ENV));
   } catch {
@@ -325,7 +331,21 @@ export async function handleCallback(input: { code?: string; state?: string }): 
     resourceId: connector.slug, surface: "oauth",
   });
   bustUserCaches(payload.u, connector.id);
-  return { connector: safeConnector(connector), connection };
+  return {
+    connector: safeConnector(connector),
+    connection,
+    appOrigin: typeof payload.o === "string" && payload.o ? payload.o : undefined,
+  };
+}
+
+export async function appOriginFromState(state: string): Promise<string | undefined> {
+  if (!state) return undefined;
+  try {
+    const payload = JSON.parse(await decryptSecret(fromB64Url(state), TOKEN_KEY_ENV)) as { o?: unknown };
+    return typeof payload?.o === "string" && payload.o ? payload.o : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Best-effort connector slug from an OAuth state blob — used only to

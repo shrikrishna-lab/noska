@@ -25,13 +25,13 @@ declare const Deno: {
 };
 
 import { db as dbClient, SITE } from "../_shared/core/runtime.ts";
-import { verifyClerkJwtDetailed, resolveCanonicalUserId } from "../_shared/core/clerk_jwt.ts";
+import { verifyClerkJwtDetailed, resolveCanonicalUserId, resolveNoskaCorsOrigin } from "../_shared/core/clerk_jwt.ts";
 import { errors, PlatformError } from "../_shared/core/pure.ts";
 import { resolveCallbackBase } from "./callbackUrl.ts";
 import {
   listAvailableTools, listConnectors, listConnections, listConnectionResources,
   callTool, startConnect, handleCallback, revokeConnection,
-  connectWithToken, testConnection, resolveConnector, connectorSlugFromState,
+  connectWithToken, testConnection, resolveConnector, connectorSlugFromState, appOriginFromState,
   resolveExternalResource,
 } from "../_shared/connectors/gateway.ts";
 
@@ -101,10 +101,37 @@ function callbackBase(req: Request): string {
   return resolveCallbackBase(req.url, Deno.env.get("CONNECTOR_OAUTH_REDIRECT_BASE"));
 }
 
-function appRedirect(status: "connected" | "error", connectorSlug: string, message?: string): Response {
+function resolveReturnOrigin(candidate?: string | null): string | undefined {
+  if (!candidate) return undefined;
+  const allowed = resolveNoskaCorsOrigin(candidate);
+  if (!allowed) return undefined;
+  // External OAuth browser tabs cannot redirect back into tauri:// or tauri.localhost;
+  // let desktop/non-http origins fall back to the web dashboard (SITE).
+  if (!/^https?:\/\//i.test(allowed) || /^https?:\/\/tauri\.localhost$/i.test(allowed)) {
+    return undefined;
+  }
+  return allowed.replace(/\/$/, "");
+}
+
+function resolveRequestAppOrigin(req: Request): string | undefined {
+  const origin = req.headers.get("origin");
+  if (origin) return resolveReturnOrigin(origin);
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      return resolveReturnOrigin(new URL(referer).origin);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function appRedirect(status: "connected" | "error", connectorSlug: string, message?: string, appOrigin?: string): Response {
   // Back to the authenticated app (IntegrationsSettings reads the
   // connector/status/message query params once and cleans the URL).
-  const url = new URL(`${SITE}/dashboard`);
+  const baseOrigin = resolveReturnOrigin(appOrigin) ?? SITE;
+  const url = new URL(`${baseOrigin}/dashboard`);
   url.searchParams.set("connector", connectorSlug);
   url.searchParams.set("status", status);
   if (message) url.searchParams.set("message", message);
@@ -160,7 +187,7 @@ Deno.serve(async (req: Request) => {
         : `${callbackBase(req)}/callback`;
       const parsedRedirect = new URL(redirectUri);
       console.info(`[connector-gateway] /connect slug=${connector.slug} redirect=${parsedRedirect.host}${parsedRedirect.pathname}`);
-      return json(await startConnect(userId, connector, redirectUri));
+      return json(await startConnect(userId, connector, redirectUri, resolveRequestAppOrigin(req)));
     }
 
     if (action === "connect/manual" && req.method === "POST") {
@@ -244,19 +271,27 @@ Deno.serve(async (req: Request) => {
       const providerError = url.searchParams.get("error");
       if (providerError) {
         console.warn("[connector-gateway] provider returned error:", providerError);
-        return appRedirect("error", await connectorSlugFromState(state),
-          url.searchParams.get("error_description") ?? providerError);
+        return appRedirect(
+          "error",
+          await connectorSlugFromState(state),
+          url.searchParams.get("error_description") ?? providerError,
+          state ? await appOriginFromState(state) : undefined,
+        );
       }
       try {
-        const { connector } = await handleCallback({
+        const { connector, appOrigin } = await handleCallback({
           code: url.searchParams.get("code") ?? undefined,
           state,
         });
-        return appRedirect("connected", String(connector.slug));
+        return appRedirect("connected", String(connector.slug), undefined, appOrigin);
       } catch (err) {
         console.error("[connector-gateway] callback failed:", err);
-        return appRedirect("error", await connectorSlugFromState(state),
-          err instanceof Error ? err.message : "Connect failed.");
+        return appRedirect(
+          "error",
+          await connectorSlugFromState(state),
+          err instanceof Error ? err.message : "Connect failed.",
+          state ? await appOriginFromState(state) : undefined,
+        );
       }
     }
 

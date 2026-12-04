@@ -21,7 +21,7 @@ import {
 } from "./pure.ts";
 
 export const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-export const SITE = (Deno.env.get("SITE_URL") ?? "https://app.noska.me").replace(/\/$/, "");
+export const SITE = (Deno.env.get("SITE_URL") ?? "https://www.noska.me").replace(/\/$/, "");
 export const pageUrl = (id: string) => `${SITE}/my-workspace/${id}`;
 
 let _db: ReturnType<typeof createClient> | null = null;
