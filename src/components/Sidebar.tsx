@@ -1292,6 +1292,7 @@ const Sidebar = memo(function Sidebar({
                       <span className="text-[13px] font-bold text-neutral-900 dark:text-white truncate leading-tight tracking-tight">
                         {workspaceName}
                       </span>
+                      <PlanBadge size="xs" />
                       {isCurrentWorkspaceLocked && (
                         <span className="inline-flex items-center gap-1 text-[8.5px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded-md leading-none shrink-0">
                           <Lock size={8.5} /> Read-only

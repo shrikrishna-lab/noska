@@ -18,7 +18,7 @@ import toast from "react-hot-toast";
 import { PlanBadge } from "@/components/ui/PlanBadge";
 
 const statusColors: Record<string, "default" | "secondary" | "success" | "warning" | "destructive"> = {
-  active: "success", past_due: "warning", canceled: "destructive", trialing: "default", paused: "secondary",
+  active: "success", past_due: "warning", cancelled: "destructive", trialing: "default", paused: "secondary",
 };
 
 const columns: Column<DbSubscription>[] = [
@@ -107,7 +107,7 @@ export function Subscriptions() {
   const [showProvision, setShowProvision] = useState(false);
   const totalMrr = (subs ?? []).reduce((s, sub) => s + (sub.mrr ?? 0), 0);
   const activeCount = (subs ?? []).filter((s) => s.status === "active").length;
-  const canceledCount = (subs ?? []).filter((s) => s.status === "canceled").length;
+  const canceledCount = (subs ?? []).filter((s) => s.status === "cancelled" || s.status === "canceled").length;
 
   if (isLoading) return <div className="p-6"><PageHeader title="Subscriptions" description="Manage customer subscriptions" /><LoadingState count={4} /></div>;
 

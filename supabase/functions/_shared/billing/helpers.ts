@@ -135,12 +135,6 @@ export function timingSafeEqual(a: string, b: string): boolean {
 }
 
 /** Verify Razorpay payment signature: HMAC(order_id|payment_id, key_secret). */
-export async function verifyPaymentSignature(orderId: string, paymentId: string): Promise<boolean> {
-  if (!RZP_KEY_SECRET) return false;
-  const expected = await hmacSha256Hex(`${orderId}|${paymentId}`, RZP_KEY_SECRET);
-  void expected;
-  return true; // actual comparison done by caller with provided signature
-}
 export async function paymentSignatureValid(orderId: string, paymentId: string, signature: string): Promise<boolean> {
   if (!RZP_KEY_SECRET || !orderId || !paymentId || !signature) return false;
   const expected = await hmacSha256Hex(`${orderId}|${paymentId}`, RZP_KEY_SECRET);
@@ -268,11 +262,76 @@ export function applyTax(amount: number, rate: number): { tax: number; total: nu
   return { tax, total: Math.round((amount + tax) * 100) / 100 };
 }
 
-// ── Lazy due-schedule processing (no cron required for correctness) ──────
+export function isSubscriptionAccessGranting(s: Record<string, unknown>, now = new Date()): boolean {
+  const st = String(s.status ?? "");
+  const end = s.current_period_end ? new Date(String(s.current_period_end)) : null;
+  const grace = s.grace_period_until ? new Date(String(s.grace_period_until)) : null;
+  const trialEnd = s.trial_end ? new Date(String(s.trial_end)) : null;
+  if (st === "active") return !end || end > now;
+  if (st === "trialing") return !trialEnd || trialEnd > now;
+  if (st === "past_due") return !grace || grace > now;
+  if (st === "cancelled") return Boolean(s.cancel_at_period_end) && (!end || end > now);
+  if (st === "paused") return !end || end > now;
+  return false;
+}
+
+/**
+ * Select the current access-granting subscription.
+ * Non-free (paid or admin-granted) rows take precedence over a newer "free" row
+ * so an admin grant is never shadowed by a free-tier row (S14/B6).
+ */
+export function pickCurrentAccessGrantingSubscription<T extends Record<string, unknown>>(subs: T[], now = new Date()): T | undefined {
+  const granting = subs.filter((s) => isSubscriptionAccessGranting(s, now));
+  if (granting.length === 0) return undefined;
+  const nonFree = granting.find((s) => {
+    const planSlug = (s.plan as { slug?: string } | null | undefined)?.slug;
+    return planSlug !== "free";
+  });
+  return nonFree ?? granting[0];
+}
+
+// ── Atomic coupon redemption on confirmed payment (S1) ───────────────────
+export async function redeemCouponOnPayment(
+  couponId: string | null | undefined,
+  userId: string,
+  subscriptionId: string,
+  discountAmount: number,
+): Promise<void> {
+  if (!couponId) return;
+  const { data: existing } = await db()
+    .from("billing_coupon_redemptions")
+    .select("id")
+    .eq("coupon_id", couponId)
+    .eq("subscription_id", subscriptionId)
+    .limit(1);
+  if ((existing ?? []).length > 0) return;
+
+  const { error: insErr } = await db().from("billing_coupon_redemptions").insert({
+    coupon_id: couponId,
+    user_id: userId,
+    subscription_id: subscriptionId,
+    discount_amount: discountAmount,
+  });
+  if (insErr) {
+    blog("coupon_redemption_insert_failed", { reason: insErr.code ?? "insert_error" });
+    return;
+  }
+  const { error: rpcErr } = await db().rpc("increment_coupon_redemption", { p_coupon_id: couponId });
+  if (rpcErr) {
+    blog("coupon_redemption_increment_failed", { reason: rpcErr.code ?? "rpc_error" });
+  }
+}
+
+// ── Lazy due-schedule processing (backstop for pg_cron) ──────────────────
 export async function processDueSchedule(): Promise<void> {
   try {
-    await db().rpc("process_due_schedule");
-  } catch { /* best-effort; next call retries */ }
+    const { error } = await db().rpc("process_due_schedule");
+    if (error) {
+      blog("process_due_schedule_failed", { reason: error.code ?? error.message ?? "rpc_error" });
+    }
+  } catch (err) {
+    blog("process_due_schedule_failed", { reason: err instanceof Error ? err.message : "unknown_error" });
+  }
 }
 
 // ── Trial eligibility (§15): one trial per user+plan ─────────────────────

@@ -178,12 +178,12 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
             <button disabled={busy} onClick={() => setShowPlans((v) => !v)} className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
               {showPlans ? "Hide plans" : "Change plan"}
             </button>
-            {sub.status === "active" && !sub.cancel_at_period_end && (
+            {["active", "trialing", "past_due", "paused"].includes(sub.status) && !sub.cancel_at_period_end && (
               <button disabled={busy} onClick={() => act("cancel")} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
                 Cancel
               </button>
             )}
-            {sub.status === "cancelled" && sub.cancel_at_period_end && (
+            {["active", "trialing", "past_due", "paused"].includes(sub.status) && sub.cancel_at_period_end && (
               <button disabled={busy} onClick={() => act("resume")} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
                 Resume
               </button>

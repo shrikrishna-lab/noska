@@ -71,6 +71,8 @@ export const PolicyErrors = {
     new PolicyError(403, 'TOOL_NOT_ALLOWED', `Tool "${tool}" is not allowed for this credential.`, { tool }),
   roleDenied: (role: string, action: string) =>
     new PolicyError(403, 'ROLE_FORBIDDEN', `Workspace role "${role}" does not permit ${action}.`, { role }),
+  workspaceLocked: () =>
+    new PolicyError(403, 'WORKSPACE_LOCKED', 'This workspace exceeds your plan limit and is read-only. Upgrade your plan to edit.'),
   rateLimited: (retryAfterSeconds: number) =>
     new PolicyError(429, 'RATE_LIMITED', 'Rate limit exceeded. Retry after the window resets.', {
       retry_after_seconds: retryAfterSeconds,
@@ -142,11 +144,12 @@ export function authorizeTool(
 
 /** Workspace-scoped verdict — call when a tool resolves a workspace. */
 export function authorizeWorkspaceAction(
-  ctx: WorkspaceContext,
+  ctx: WorkspaceContext & { locked?: boolean },
   action: 'read' | 'write' | 'admin',
 ): void {
   if (ctx.role === 'none') throw PolicyErrors.workspaceDenied();
   if (action === 'read') return;
+  if (ctx.locked) throw PolicyErrors.workspaceLocked();
   if (action === 'write' && !roleCanWrite(ctx.role)) {
     throw PolicyErrors.roleDenied(ctx.role, 'writes');
   }

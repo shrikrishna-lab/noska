@@ -270,7 +270,7 @@ function SubscriptionActions({ onCancel, atPeriodEnd, setAtPeriodEnd }: { onCanc
   const subs = useBillingSubscriptions();
   const [id, setId] = useState("");
   const [reason, setReason] = useState("");
-  const subOptions = (subs.data ?? []).filter((s) => s.status !== "canceled");
+  const subOptions = (subs.data ?? []).filter((s) => s.status !== "cancelled" && s.status !== "canceled");
   return (
     <div className="mt-4 flex max-w-2xl gap-2 flex-wrap items-end">
       <Select value={id} onValueChange={(v) => setId(v as string)}>

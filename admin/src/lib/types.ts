@@ -1,5 +1,5 @@
 export type SubscriptionTier = "free" | "starter" | "pro" | "enterprise";
-export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "paused";
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "cancelled" | "paused" | "expired";
 export type WaitlistStatus = "waiting" | "invited" | "accepted" | "active" | "rejected";
 export type WorkspaceStatus = "active" | "suspended" | "archived";
 export type IntegrationStatus = "connected" | "disconnected" | "error";

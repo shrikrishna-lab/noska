@@ -1,7 +1,7 @@
 // GET /billing-entitlements — centralized entitlement snapshot (§6).
 // Auth: gateway-verified JWT (Clerk sub or GoTrue). No secrets. Cached 30s client-side.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { db, cors, json, requireBillingUser, toErrorBody, blog, processDueSchedule, currencyForCountry } from "../_shared/billing/helpers.ts";
+import { db, cors, json, requireBillingUser, toErrorBody, blog, processDueSchedule, currencyForCountry, pickCurrentAccessGrantingSubscription } from "../_shared/billing/helpers.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
@@ -21,18 +21,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .eq("user_id", user.sub).order("created_at", { ascending: false }).limit(5);
 
     const now = new Date();
-    const active = (subs ?? []).find((s: Record<string, unknown>) => {
-      const st = String(s.status);
-      const end = s.current_period_end ? new Date(String(s.current_period_end)) : null;
-      const grace = s.grace_period_until ? new Date(String(s.grace_period_until)) : null;
-      const trialEnd = s.trial_end ? new Date(String(s.trial_end)) : null;
-      if (st === "active") return !end || end > now;
-      if (st === "trialing") return !trialEnd || trialEnd > now;
-      if (st === "past_due") return !grace || grace > now;
-      if (st === "cancelled") return Boolean(s.cancel_at_period_end) && (!end || end > now);
-      if (st === "paused") return !end || end > now;
-      return false;
-    }) as (Record<string, unknown> & { plan?: { id: string; name: string; slug: string } }) | undefined;
+    const active = pickCurrentAccessGrantingSubscription(subs ?? [], now) as
+      (Record<string, unknown> & { plan?: { id: string; name: string; slug: string } }) | undefined;
 
     let plan = (plans ?? []).find((p: Record<string, unknown>) => p.slug === "free") ?? (plans ?? [])[0];
     if (active?.plan_id) {
@@ -72,8 +62,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     for (const u of (usageRows ?? []) as Array<{ feature_key: string; usage_value: number }>) {
       usage[u.feature_key] = (usage[u.feature_key] ?? 0) + Number(u.usage_value);
     }
-    // Workspaces live count
-    const { count: wsCount } = await db().from("workspaces").select("id", { count: "exact", head: true }).eq("owner_id", user.sub);
+    // Workspaces live count (exclude soft-deleted workspaces — S20)
+    const { count: wsCount } = await db().from("workspaces").select("id", { count: "exact", head: true }).eq("owner_id", user.sub).is("deleted_at", null);
     usage["workspaces"] = wsCount ?? 0;
 
     const remaining: Record<string, number> = {};

@@ -2228,12 +2228,22 @@ function GrantBenefitsCard({ profile }: { profile: { id: string; user_id?: strin
   const [bypassVal, setBypassVal] = useState(Boolean(profile?.bypass_waitlist));
 
   if (!profile) return null;
-  const targetUserId = profile.user_id || profile.id;
+  const canonicalUserId = profile.user_id && profile.user_id.startsWith("user_") ? profile.user_id : null;
+  const targetUserId = canonicalUserId ?? profile.id;
+  const grantEndsLabel = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 
   const handleGrantSub = async () => {
+    if (!canonicalUserId) {
+      toast.error("Cannot grant: user has no canonical Clerk user_id.");
+      return;
+    }
     try {
       await grantSub.mutateAsync({
-        user_id: targetUserId,
+        user_id: canonicalUserId,
         plan_id: subForm.plan_id || null,
         status: subForm.status,
         amount: subForm.amount ? Number(subForm.amount) : null,
@@ -2358,9 +2368,17 @@ function GrantBenefitsCard({ profile }: { profile: { id: string; user_id?: strin
                 </div>
               </div>
             </div>
+            <div className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              Duration: <span className="font-medium text-foreground">30 days, ends {grantEndsLabel}</span>
+            </div>
+            {!canonicalUserId && (
+              <div className="mt-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                Cannot grant subscription: this profile has no canonical Clerk <code>user_id</code>.
+              </div>
+            )}
             <div className="flex justify-end gap-2 mt-4">
               <Button variant="outline" size="sm" onClick={() => setOpenSub(false)}>Cancel</Button>
-              <Button size="sm" onClick={handleGrantSub} disabled={grantSub.isPending || !subForm.plan_id}>
+              <Button size="sm" onClick={handleGrantSub} disabled={grantSub.isPending || !subForm.plan_id || !canonicalUserId}>
                 {grantSub.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Grant
               </Button>
             </div>

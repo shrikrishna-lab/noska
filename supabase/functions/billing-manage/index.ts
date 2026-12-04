@@ -60,7 +60,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (action === "cancel") {
-      if (s.status === "cancelled" && s.cancel_at_period_end) {
+      if (s.cancel_at_period_end && ["active", "trialing", "past_due", "paused"].includes(s.status)) {
         return json(req, 409, { code: "SUBSCRIPTION_ALREADY_CANCELLED", message: "Subscription is already set to cancel." });
       }
       if (!["active", "trialing", "past_due", "paused"].includes(s.status)) {
@@ -88,7 +88,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (action === "resume") {
-      if (!(s.status === "cancelled" && s.cancel_at_period_end)) {
+      if (!(Boolean(s.cancel_at_period_end) && ["active", "trialing", "past_due", "paused"].includes(s.status))) {
         return json(req, 409, { code: "INVALID_SUBSCRIPTION_TRANSITION", message: "Only subscriptions cancelled at period end can be resumed." });
       }
       if (s.current_period_end && new Date(s.current_period_end) <= new Date()) {
@@ -167,7 +167,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       for (const f of (tfeats ?? []) as Array<{ feature_key: string; limit_value: number | null }>) {
         if (/^(max_|monthly_|daily_)/.test(f.feature_key)) limits[f.feature_key] = f.limit_value;
       }
-      const { count: ws } = await db().from("workspaces").select("id", { count: "exact", head: true }).eq("owner_id", user.sub);
+      const { count: ws } = await db().from("workspaces").select("id", { count: "exact", head: true }).eq("owner_id", user.sub).is("deleted_at", null);
       const { data: usage } = await db().from("billing_usage_records").select("feature_key,usage_value")
         .eq("user_id", user.sub).gte("period_start", s.current_period_start ?? new Date(0).toISOString());
       const used: Record<string, number> = { workspaces: ws ?? 0 };

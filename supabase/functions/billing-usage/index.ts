@@ -2,7 +2,7 @@
 // Body: { action: "check"|"consume", feature_key, amount?, workspace_id? }
 // Never trusts client counters; resolves via billing_active_subscription + plan features + overrides + usage.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit } from "../_shared/billing/helpers.ts";
+import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit, pickCurrentAccessGrantingSubscription } from "../_shared/billing/helpers.ts";
 
 const LIMIT_KEYS = new Set([
   "max_workspaces", "max_pages", "max_storage_mb",
@@ -27,17 +27,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const now = new Date();
     const { data: subs } = await db().from("billing_subscriptions").select("*, plan:billing_plans(id,slug)")
       .eq("user_id", user.sub).order("created_at", { ascending: false }).limit(5);
-    const active = (subs ?? []).find((s: Record<string, unknown>) => {
-      const st = String(s.status);
-      const end = s.current_period_end ? new Date(String(s.current_period_end)) : null;
-      const grace = s.grace_period_until ? new Date(String(s.grace_period_until)) : null;
-      const trialEnd = s.trial_end ? new Date(String(s.trial_end)) : null;
-      if (st === "active") return !end || end > now;
-      if (st === "trialing") return !trialEnd || trialEnd > now;
-      if (st === "past_due") return !grace || grace > now;
-      if (st === "cancelled") return Boolean(s.cancel_at_period_end) && (!end || end > now);
-      return false;
-    }) as Record<string, unknown> | undefined;
+    const active = pickCurrentAccessGrantingSubscription(subs ?? [], now) as Record<string, unknown> | undefined;
 
     let planId: string | null = (active?.plan_id as string | undefined) ?? null;
     if (!planId) {

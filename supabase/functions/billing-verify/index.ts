@@ -4,7 +4,7 @@
 // Server state is authoritative; checkout UI success is never trusted.
 // Idempotent: repeats return success without duplicates.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit, paymentSignatureValid, rzpRequest, stripeRequest, transitionSubscription, queueBillingEmail, billingEmailHtml } from "../_shared/billing/helpers.ts";
+import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit, paymentSignatureValid, rzpRequest, stripeRequest, stripeConfigured, razorpayConfigured, transitionSubscription, queueBillingEmail, billingEmailHtml, redeemCouponOnPayment } from "../_shared/billing/helpers.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
@@ -86,6 +86,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const t = await transitionSubscription(subId, "active", "activated", { provider_payment_id: paymentId, provider_order_id: orderId });
     if (!t.ok) return json(req, 409, { code: t.code ?? "INVALID_SUBSCRIPTION_TRANSITION", message: "Could not activate subscription." });
 
+    await redeemCouponOnPayment(
+      (s as { coupon_id?: string | null }).coupon_id,
+      user.sub,
+      subId,
+      Number((s.metadata as Record<string, unknown> | null)?.discount ?? 0),
+    );
+    await cancelSupersededSubscription(s);
+
     // Trial history marker (first paid activation consumes trial eligibility implicitly via paid status)
     blog("subscription_activated", { plan_cycle: s.billing_cycle });
     // Billing emails (fire-and-forget; never block the transaction)
@@ -157,6 +165,13 @@ async function verifyStripeSession(req: Request, user: { sub: string }, sessionI
   }, { onConflict: "provider_invoice_id" });
   const t = await transitionSubscription(s.id, "active", "activated", { stripe_session_id: sessionId, payment_intent: pi });
   if (!t.ok) return json(req, 409, { code: t.code ?? "INVALID_SUBSCRIPTION_TRANSITION", message: "Could not activate subscription." });
+  await redeemCouponOnPayment(
+    (s as { coupon_id?: string | null }).coupon_id,
+    user.sub,
+    s.id,
+    Number(s.metadata?.discount ?? 0),
+  );
+  await cancelSupersededSubscription(s);
   await notifyEmail(user.sub, "Welcome to Noska", billingEmailHtml("Payment successful", [`Your subscription is now active.`]));
   blog("subscription_activated", { via: "stripe" });
   return json(req, 200, { ok: true, subscription_id: s.id, status: "active" });
@@ -178,10 +193,55 @@ async function notifyEmail(userId: string, subject: string, html: string): Promi
   } catch { /* ignore */ }
 }
 
+async function cancelSupersededSubscription(newSub: { id: string; metadata?: Record<string, unknown> | null }): Promise<void> {
+  const upgradeFromId = typeof newSub.metadata?.upgrade_from === "string" ? newSub.metadata.upgrade_from : "";
+  if (!upgradeFromId || upgradeFromId === newSub.id) return;
+  const { data: oldRow } = await db()
+    .from("billing_subscriptions")
+    .select("id,status,provider_subscription_id,cancel_at_period_end")
+    .eq("id", upgradeFromId)
+    .maybeSingle();
+  const oldSub = oldRow as { id: string; status: string; provider_subscription_id: string | null; cancel_at_period_end: boolean } | null;
+  if (!oldSub || !["active", "trialing", "past_due", "paused"].includes(oldSub.status) || oldSub.cancel_at_period_end) {
+    return;
+  }
+  if (oldSub.provider_subscription_id) {
+    try {
+      if (oldSub.provider_subscription_id.startsWith("sub_") && stripeConfigured()) {
+        await stripeRequest("POST", `/subscriptions/${oldSub.provider_subscription_id}`, { cancel_at_period_end: "true" });
+      } else if (razorpayConfigured()) {
+        await rzpRequest("POST", `/subscriptions/${oldSub.provider_subscription_id}/cancel`, {});
+      }
+    } catch { /* best-effort provider cancel; local state + webhooks converge */ }
+  }
+  const nowIso = new Date().toISOString();
+  await db().from("billing_subscriptions").update({
+    cancel_at_period_end: true,
+    cancelled_at: nowIso,
+    updated_at: nowIso,
+  }).eq("id", oldSub.id);
+  await db().from("billing_subscription_events").insert([
+    {
+      subscription_id: oldSub.id,
+      event_type: "cancelled",
+      old_status: oldSub.status,
+      new_status: oldSub.status,
+      metadata: { at: "period_end", by: "upgrade", superseded_by: newSub.id },
+    },
+    {
+      subscription_id: newSub.id,
+      event_type: "upgrade_from_cancelled",
+      old_status: "active",
+      new_status: "active",
+      metadata: { cancelled_subscription_id: oldSub.id },
+    },
+  ]);
+}
+
 // Mirror a Stripe Subscription into our row (status + period + trial).
 async function activateFromStripeSubscription(
   req: Request, user: { sub: string },
-  s: { id: string; user_id: string; status: string; currency: string; amount: number },
+  s: { id: string; user_id: string; status: string; currency: string; amount: number; coupon_id?: string | null; metadata?: Record<string, unknown> | null },
   stripeSubId: string, sessionId: string,
 ): Promise<Response> {
   const sub = await stripeRequest("GET", `/subscriptions/${stripeSubId}`);
@@ -210,6 +270,13 @@ async function activateFromStripeSubscription(
     stripe_subscription_id: stripeSubId, stripe_session_id: sessionId,
   });
   if (!t.ok) return json(req, 409, { code: t.code ?? "INVALID_SUBSCRIPTION_TRANSITION", message: "Could not activate subscription." });
+  await redeemCouponOnPayment(
+    s.coupon_id,
+    user.sub,
+    s.id,
+    Number(s.metadata?.discount ?? 0),
+  );
+  await cancelSupersededSubscription(s);
   await notifyEmail(user.sub, "Welcome to Noska", billingEmailHtml("Subscription active", [
     internal === "trialing" ? `Your trial is active.` : `Your subscription is now active and renews automatically.`,
   ]));

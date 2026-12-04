@@ -3,7 +3,7 @@
 // Server-validates plan, coupon, trial eligibility; server-calculates price,
 // tax, seats. NEVER grants access — only billing-verify / webhooks activate.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit, razorpayConfigured, rzpRequest, stripeConfigured, stripeRequest, currencyForCountry, trialEligible, getTaxRate, applyTax, queueBillingEmail, billingEmailHtml } from "../_shared/billing/helpers.ts";
+import { db, cors, json, requireBillingUser, toErrorBody, blog, HttpError, rateLimit, razorpayConfigured, rzpRequest, stripeConfigured, stripeRequest, currencyForCountry, trialEligible, getTaxRate, applyTax, queueBillingEmail, billingEmailHtml, redeemCouponOnPayment } from "../_shared/billing/helpers.ts";
 
 type Provider = "stripe" | "razorpay";
 function pickProvider(body: Record<string, unknown>): Provider {
@@ -173,8 +173,7 @@ async function checkoutPlan(req: Request, user: { sub: string; email?: string },
     await db().from("billing_trial_history").upsert({ user_id: user.sub, plan_id: p.id, started_at: nowT.toISOString(), ended_at: trialEnd.toISOString() }, { onConflict: "user_id,plan_id" });
     await db().from("billing_subscription_events").insert({ subscription_id: sid, event_type: "created", old_status: null, new_status: "trialing", metadata: { source: "checkout", coupon: priced.couponCode } });
     if (priced.couponId) {
-      await db().from("billing_coupon_redemptions").insert({ coupon_id: priced.couponId, user_id: user.sub, subscription_id: sid, discount_amount: priced.discount });
-      await bumpCoupon(priced.couponId);
+      await redeemCouponOnPayment(priced.couponId, user.sub, sid, priced.discount);
     }
     blog("checkout_completed", { mode: "trial", plan: p.slug });
     queueBillingEmail(priced.email, `Your ${p.name} trial started`, billingEmailHtml("Trial started", [`Your ${p.name} trial ends on ${trialEnd.toLocaleDateString()}. Enjoy Noska!`]));
@@ -291,16 +290,7 @@ async function createPendingSubscription(user: { sub: string }, priced: PricedPl
     subscription_id: sid, event_type: "created", old_status: null, new_status: "pending",
     metadata: { base_amount: priced.baseAmount, discount: priced.discount, tax: priced.tax, coupon: priced.couponCode, seats: priced.perSeat ? priced.seats : 1 },
   });
-  if (priced.couponId) {
-    await db().from("billing_coupon_redemptions").insert({ coupon_id: priced.couponId, user_id: user.sub, subscription_id: sid, discount_amount: priced.discount });
-    await bumpCoupon(priced.couponId);
-  }
   return sid;
-}
-
-async function bumpCoupon(couponId: string): Promise<void> {
-  const { data: cc } = await db().from("billing_coupons").select("redemption_count").eq("id", couponId).maybeSingle();
-  await db().from("billing_coupons").update({ redemption_count: Number((cc as { redemption_count: number } | null)?.redemption_count ?? 0) + 1 }).eq("id", couponId);
 }
 
 // ── Stripe Customer reuse (one per account; needed for portal + invoices) ─

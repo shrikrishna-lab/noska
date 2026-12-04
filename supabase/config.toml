@@ -36,6 +36,27 @@ verify_jwt = false
 [functions.billing-webhooks]
 verify_jwt = false
 
+# Billing & teams endpoints verify Clerk RS256 / GoTrue JWTs in-function via
+# requireBillingUser / verifyClerkJwtDetailed; gateway verify_jwt must be false
+# so Clerk RS256 tokens are not rejected before reaching the function.
+[functions.billing-checkout]
+verify_jwt = false
+
+[functions.billing-verify]
+verify_jwt = false
+
+[functions.billing-manage]
+verify_jwt = false
+
+[functions.billing-entitlements]
+verify_jwt = false
+
+[functions.billing-usage]
+verify_jwt = false
+
+[functions.teams-api]
+verify_jwt = false
+
 [functions.api-v1]
 verify_jwt = false
 

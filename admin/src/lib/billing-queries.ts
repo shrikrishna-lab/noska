@@ -235,7 +235,7 @@ export const useAdminCancelSubscription = () => useBillingMutation(
     await adminUpdate("billing_subscriptions", input.id, {
       cancel_at_period_end: atPeriodEnd,
       cancelled_at: new Date().toISOString(),
-      ...(atPeriodEnd ? {} : { status: "canceled" }),
+      ...(atPeriodEnd ? {} : { status: "cancelled" }),
     });
     await audit("subscription_cancelled", "billing_subscription", input.id, null, null, input, input.reason);
   },
@@ -244,19 +244,31 @@ export const useAdminCancelSubscription = () => useBillingMutation(
 
 export const useAdminGrantSubscription = () => useBillingMutation(
   async (input: { user_id: string; plan_id: string | null; status?: string | null; amount?: number | null; currency?: string | null; reason: string }) => {
+    if (!input.user_id || !input.user_id.startsWith("user_")) {
+      throw new Error("Grants must target a canonical Clerk user_id (user_...), not an alias UUID.");
+    }
+    const status = input.status ?? "active";
+    if (!["active", "trialing", "past_due"].includes(status)) {
+      throw new Error(`Invalid grant status: ${status}`);
+    }
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const end30dIso = new Date(nowMs + 30 * 24 * 60 * 60 * 1000).toISOString();
     const id = await adminInsert("billing_subscriptions", {
       user_id: input.user_id,
       plan_id: input.plan_id,
       provider: "admin",
-      status: input.status ?? "active",
+      status,
       billing_cycle: "monthly",
       currency: input.currency ?? "usd",
       amount: input.amount ?? null,
-      current_period_start: new Date().toISOString(),
-      current_period_end: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      created_at: new Date().toISOString(),
+      current_period_start: nowIso,
+      current_period_end: end30dIso,
+      ...(status === "trialing" ? { trial_start: nowIso, trial_end: end30dIso } : {}),
+      ...(status === "past_due" ? { grace_period_until: end30dIso } : {}),
+      created_at: nowIso,
     });
-    await audit("subscription_granted", "billing_subscription", id, input.user_id, null, input, input.reason);
+    await audit("subscription_granted", "billing_subscription", id, input.user_id, null, { ...input, ends_at: end30dIso }, input.reason);
     return id;
   },
   [["billing", "subscriptions"], ["admin", "users"]],

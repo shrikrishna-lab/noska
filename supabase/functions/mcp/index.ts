@@ -170,7 +170,12 @@ async function workspaceGuard(tool: (typeof ALL_TOOLS)[number], args: Record<str
     .select("role").eq("workspace_id", wsId).eq("user_id", args.__userId).maybeSingle();
   const role = (isOwner ? "owner" : (member?.role as WorkspaceContext["role"]) ?? "none") as WorkspaceContext["role"];
   const action = tool.risk === "GREEN" ? "read" : "write";
-  authorizeWorkspaceAction({ workspaceId: wsId, role }, action);
+  let locked = false;
+  if (action !== "read") {
+    const { data: isLocked } = await svc.rpc("is_workspace_locked", { p_workspace_id: wsId });
+    locked = Boolean(isLocked);
+  }
+  authorizeWorkspaceAction({ workspaceId: wsId, role, locked }, action);
 }
 
 /** Append-only audit — metadata only, never secrets or full args. */
