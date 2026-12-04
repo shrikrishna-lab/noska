@@ -295,7 +295,7 @@ export async function handleCallback(input: { code?: string; state?: string }): 
   try {
     payload = JSON.parse(await decryptSecret(fromB64Url(input.state), TOKEN_KEY_ENV));
   } catch {
-    throw errors.validation("Invalid OAuth state.");
+    throw errors.validation("The connect attempt could not be verified — please start the connect again.");
   }
   if (!payload?.u || !payload?.c || !payload?.v || Date.now() - Number(payload.iat) > OAUTH_STATE_TTL_MS) {
     throw new PlatformError(400, "STATE_EXPIRED", "The connect attempt expired — start again.");
