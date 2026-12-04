@@ -830,6 +830,9 @@ function AppContent() {
           return null;
         }
       });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("noska:billing-changed"));
+      }
       // Realtime authorizes its connection once, at join time. Channels created
       // before this effect ran joined anonymously, and because RLS applies to
       // `postgres_changes`, every event for a private row was filtered out —

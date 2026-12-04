@@ -1,7 +1,7 @@
 // Centralized entitlement hooks (§31). UI presentation only — backend is authoritative.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fetchEntitlements } from "@/lib/billing/api";
-import { currentAccessToken } from "@/lib/supabase";
+import { currentEdgeAccessToken } from "@/lib/supabase";
 import type { EntitlementSnapshot } from "@/lib/billing/types";
 
 interface EntitlementsCtx {
@@ -59,7 +59,7 @@ export function EntitlementsProvider({ children }: { children: React.ReactNode }
     // signed-out visitors), so `currentAccessToken()` can legitimately be null.
     // Calling the edge function then is a guaranteed 401 on every mount, focus
     // and 5-minute poll. Skip the request and use the offline snapshot instead.
-    const token = await currentAccessToken().catch(() => null);
+    const token = await currentEdgeAccessToken().catch(() => null);
     if (!token) {
       setError(null);
       applyLocalFallback();

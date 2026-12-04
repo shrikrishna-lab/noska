@@ -257,6 +257,7 @@ jobs:
           if gh release view "$TAG" --repo shrikrishna-lab/noska-desktop-releases > /dev/null 2>&1; then
             gh release upload "$TAG" --repo shrikrishna-lab/noska-desktop-releases --clobber dist/*
             gh release edit "$TAG" --repo shrikrishna-lab/noska-desktop-releases \
+              ${{ inputs.prerelease != true && '--latest' || '' }} \
               --notes-file /tmp/RELEASE-NOTES.md
           else
             gh release create "$TAG" dist/* \
