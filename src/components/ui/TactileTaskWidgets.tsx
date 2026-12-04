@@ -163,7 +163,7 @@ export function HeroProjectGridBanner({
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={onStartFocus}
-                className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition backdrop-blur-md cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition backdrop-blur-md cursor-pointer"
               >
                 <Play size={12} className="fill-white" />
                 <span>Focus Block</span>
@@ -236,7 +236,7 @@ export function PeachReminderBanner({
               {title}
             </h3>
             {reminders.length > 0 && (
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#5c240c]/10 dark:bg-[#ffedd5]/15 text-[#5c240c] dark:text-[#fed7aa]">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#5c240c]/10 dark:bg-[#ffedd5]/15 text-[#5c240c] dark:text-[#fed7aa]">
                 {reminders.length} active
               </span>
             )}
@@ -288,7 +288,7 @@ export function PeachReminderBanner({
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={() => (onCreateReminder ? setIsComposing(true) : onAction?.())}
-            className="px-5 py-2 rounded-full bg-[#5c240c] hover:bg-[#431806] text-white text-xs sm:text-[13px] font-bold shadow-[0_6px_16px_rgba(92,36,12,0.28)] transition cursor-pointer flex items-center gap-1.5"
+            className="px-5 py-2 rounded-lg bg-[#5c240c] hover:bg-[#431806] text-white text-xs sm:text-[13px] font-bold shadow-[0_6px_16px_rgba(92,36,12,0.28)] transition cursor-pointer flex items-center gap-1.5"
           >
             <Plus size={14} strokeWidth={2.5} />
             <span>{buttonLabel}</span>
@@ -299,7 +299,7 @@ export function PeachReminderBanner({
               {reminders.slice(0, 2).map((r) => (
                 <span
                   key={r.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/75 dark:bg-black/25 text-[11px] font-semibold text-[#5c240c] dark:text-[#ffedd5] border border-[#fbd3bf]/80 dark:border-[#5c3a28]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/75 dark:bg-black/25 text-[11px] font-semibold text-[#5c240c] dark:text-[#ffedd5] border border-[#fbd3bf]/80 dark:border-[#5c3a28]"
                 >
                   <Clock size={11} />
                   <span className="max-w-[140px] truncate">{r.text}</span>
@@ -440,7 +440,7 @@ export function WeekDateScrubber({
               type="button"
               onClick={() => setViewMode("strip")}
               className={cn(
-                "px-2.5 py-0.5 rounded-full transition cursor-pointer",
+                "px-2.5 py-0.5 rounded-lg transition cursor-pointer",
                 viewMode === "strip" ? "bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs" : "text-neutral-500"
               )}
             >
@@ -450,7 +450,7 @@ export function WeekDateScrubber({
               type="button"
               onClick={() => setViewMode("matrix")}
               className={cn(
-                "px-2.5 py-0.5 rounded-full transition cursor-pointer",
+                "px-2.5 py-0.5 rounded-lg transition cursor-pointer",
                 viewMode === "matrix" ? "bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs" : "text-neutral-500"
               )}
             >
@@ -681,12 +681,12 @@ export function PastelProjectCard({
 
       {/* Badges: Status & Priority */}
       <div className="flex items-center gap-2">
-        <span className={cn("px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-2xs", themeStyles.tagBg, themeStyles.textPrimary)}>
+        <span className={cn("px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-2xs", themeStyles.tagBg, themeStyles.textPrimary)}>
           <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
           <span>{project.status || "Ongoing"}</span>
         </span>
 
-        <span className={cn("px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-2xs", themeStyles.tagBg, themeStyles.accentText)}>
+        <span className={cn("px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-2xs", themeStyles.tagBg, themeStyles.accentText)}>
           <span>⚑</span>
           <span>{project.priority || "High"}</span>
         </span>
@@ -724,12 +724,12 @@ export function PastelProjectCard({
 
         <div className="flex items-center gap-2">
           {project.dueDate && (
-            <span className="px-2.5 py-1 rounded-full bg-white/90 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 text-xs font-medium flex items-center gap-1 shadow-2xs">
+            <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 text-xs font-medium flex items-center gap-1 shadow-2xs">
               <Calendar size={11} />
               <span>{project.dueDate}</span>
             </span>
           )}
-          <span className="px-2.5 py-1 rounded-full bg-white/90 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 text-xs font-medium flex items-center gap-1 shadow-2xs">
+          <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 text-xs font-medium flex items-center gap-1 shadow-2xs">
             <MessageSquare size={11} />
             <span>{String(project.commentsCount || 3).padStart(2, '0')}</span>
           </span>
@@ -861,7 +861,7 @@ export function ProjectGoalsInspectorModal({
                       {t.text}
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-300 flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-300 flex items-center gap-1">
                     <TactileGlyph name="zap" className="size-2.5" />
                     <span>High</span>
                   </span>
@@ -957,7 +957,7 @@ export function QuickJournalSection({
                 <TactileGlyph name={c.glyph} className="size-3.5" />
                 <span className="text-xs font-extrabold">{c.title}</span>
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-black/30 text-[10px] font-bold">
+              <span className="px-2 py-0.5 rounded-lg bg-white/80 dark:bg-black/30 text-[10px] font-bold">
                 {c.tag}
               </span>
             </div>
@@ -1067,7 +1067,7 @@ export function DailyRoutineTimeline({
             Daily routine
           </h3>
           {totalCount > 0 && (
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
               {completedCount} / {totalCount} Done
             </span>
           )}
@@ -1078,7 +1078,7 @@ export function DailyRoutineTimeline({
             <button
               type="button"
               onClick={onResetDay}
-              className="px-2.5 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 text-xs font-bold transition cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 text-xs font-bold transition cursor-pointer flex items-center gap-1"
               title="Reset today's routine checkmarks (keeps streaks)"
             >
               <RotateCcw size={11} />
@@ -1090,7 +1090,7 @@ export function DailyRoutineTimeline({
             whileTap={{ scale: 0.95 }}
             type="button"
             onClick={handleOpenAdd}
-            className="px-3 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
+            className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
           >
             <Plus size={13} strokeWidth={2.6} />
             <span>Add routine</span>
@@ -1298,7 +1298,7 @@ export function DailyRoutineTimeline({
 
                 <div className="flex items-center gap-2 shrink-0">
                   {/* Duration Pill */}
-                  <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-neutral-700 border border-black/[0.05] dark:border-white/[0.08] text-xs font-semibold text-neutral-500 dark:text-neutral-300">
+                  <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-neutral-700 border border-black/[0.05] dark:border-white/[0.08] text-xs font-semibold text-neutral-500 dark:text-neutral-300">
                     <Clock size={11} />
                     <span>{item.duration}</span>
                   </div>
@@ -1476,7 +1476,7 @@ export function TodayMeetingWidget({
           <h3 className="text-sm sm:text-base font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2">
             <span>Today's Schedule & Sync</span>
             {meetings.length > 0 && (
-              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
+              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300">
                 {meetings.length}
               </span>
             )}
@@ -1491,7 +1491,7 @@ export function TodayMeetingWidget({
           whileTap={{ scale: 0.95 }}
           type="button"
           onClick={() => setIsModalOpen(true)}
-          className="px-3 py-1 rounded-full bg-[#18181b] hover:bg-[#27272a] text-white dark:bg-[#f4f4f5] dark:hover:bg-white dark:text-[#18181b] text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
+          className="px-3 py-1 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white dark:bg-[#f4f4f5] dark:hover:bg-white dark:text-[#18181b] text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
         >
           <Plus size={12} strokeWidth={2.6} />
           <span>Schedule</span>
@@ -1688,7 +1688,7 @@ export function TodayMeetingWidget({
                     handleApplyPreset(p);
                     setIsModalOpen(true);
                   }}
-                  className="px-2.5 py-1 rounded-full bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:border-neutral-400 text-[10.5px] font-bold text-neutral-700 dark:text-neutral-300 transition cursor-pointer shadow-2xs flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:border-neutral-400 text-[10.5px] font-bold text-neutral-700 dark:text-neutral-300 transition cursor-pointer shadow-2xs flex items-center gap-1.5"
                 >
                   <TactileGlyph name={p.glyph} className="size-3 text-neutral-600 dark:text-neutral-400" />
                   <span>+ {p.label.split(" ")[0]}</span>
@@ -2130,7 +2130,7 @@ export function MyTurnBentoGrid({
 
         {/* Counter, Layout Toggle, Sync & Add Button */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-black text-neutral-800 dark:text-neutral-200">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-xs font-black text-neutral-800 dark:text-neutral-200">
             <CheckSquare size={13} className="text-emerald-500" />
             <span>{completedCount} / {totalCount}</span>
           </div>
@@ -2148,7 +2148,7 @@ export function MyTurnBentoGrid({
             <button
               type="button"
               onClick={handleSyncWorkspaceTasks}
-              className="px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
               title="Sync pending workspace tasks into this day"
             >
               <RefreshCw size={12} />
@@ -2169,7 +2169,7 @@ export function MyTurnBentoGrid({
               setEditLinkedTaskId(undefined);
               setIsPickerOpen(true);
             }}
-            className="px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1"
             title="Add block"
           >
             <Plus size={13} strokeWidth={2.6} />
@@ -2418,7 +2418,7 @@ export function MyTurnBentoGrid({
               <button
                 type="button"
                 onClick={handleSyncWorkspaceTasks}
-                className="px-3.5 py-1.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
               >
                 <RefreshCw size={12} />
                 <span>Sync Workspace Tasks</span>
@@ -2435,7 +2435,7 @@ export function MyTurnBentoGrid({
                 setEditLinkedTaskId(undefined);
                 setIsPickerOpen(true);
               }}
-              className="px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs font-bold text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer flex items-center gap-1"
+              className="px-3.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-bold text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer flex items-center gap-1"
             >
               <Plus size={12} />
               <span>Add Custom Block</span>
@@ -2480,7 +2480,7 @@ export function MyTurnBentoGrid({
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {item.timeSlot && (
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-300">
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-300">
                       {item.timeSlot}
                     </span>
                   )}
@@ -2530,7 +2530,7 @@ export function MyTurnBentoGrid({
                   <div>
                     {item.timeSlot && (
                       <span className={cn(
-                        "text-[10.5px] font-bold px-2 py-0.5 rounded-full tracking-tight transition-colors",
+                        "text-[10.5px] font-bold px-2 py-0.5 rounded-lg tracking-tight transition-colors",
                         isDone
                           ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                           : "bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400"
@@ -2773,7 +2773,7 @@ export function NoskaIntelligenceHub({
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="px-3 py-0.5 rounded-full bg-[#f4f3f0] dark:bg-[#27272a] border border-[#e7e5e4] dark:border-[#3f3f46] text-[#57534e] dark:text-[#d6d3d1] text-[10.5px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
+            <span className="px-3 py-0.5 rounded-lg bg-[#f4f3f0] dark:bg-[#27272a] border border-[#e7e5e4] dark:border-[#3f3f46] text-[#57534e] dark:text-[#d6d3d1] text-[10.5px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
               <Sparkles size={11} className="text-[#78716c] dark:text-[#a8a29e]" />
               <span>Noska Task Intelligence</span>
             </span>
@@ -2868,7 +2868,7 @@ export function NoskaIntelligenceHub({
                           {card.title}
                         </h4>
                       </div>
-                      <span className={cn("px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border shrink-0", badgeStyle)}>
+                      <span className={cn("px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider border shrink-0", badgeStyle)}>
                         {card.category}
                       </span>
                     </div>

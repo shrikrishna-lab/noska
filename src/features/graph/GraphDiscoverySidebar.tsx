@@ -81,7 +81,7 @@ export default function GraphDiscoverySidebar({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="absolute top-16 right-4 z-30 flex items-center gap-1.5 h-8 px-3 rounded-full bg-background/90 backdrop-blur-xl border border-border/70 shadow-md text-xs font-medium text-foreground hover:bg-muted transition cursor-pointer"
+        className="absolute top-16 right-4 z-30 flex items-center gap-1.5 h-8 px-3 rounded-lg bg-background/90 backdrop-blur-xl border border-border/70 shadow-md text-xs font-medium text-foreground hover:bg-muted transition cursor-pointer"
         title="Open graph controls"
       >
         <Sliders size={12} />
@@ -256,7 +256,7 @@ export default function GraphDiscoverySidebar({
                         onClick={() =>
                           update({ filters: { ...settings.filters, tag: active ? null : tag } })
                         }
-                        className={`rounded-full px-2 py-0.5 text-[10.5px] border transition cursor-pointer ${
+                        className={`rounded-lg px-2 py-0.5 text-[10.5px] border transition cursor-pointer ${
                           active
                             ? "bg-foreground text-background border-foreground"
                             : "border-border text-muted-foreground hover:text-foreground"

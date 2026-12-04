@@ -336,10 +336,10 @@ export default function SpacedRepetition({
                   {sessionStats.reviewed === 0 ? "No cards due" : "Session complete"}
                 </h3>
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                  <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs text-[var(--text-secondary)]">
+                  <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs text-[var(--text-secondary)]">
                     {sessionStats.reviewed === 0 ? `${totalCards} cards total` : `${sessionStats.reviewed} reviewed`}
                   </span>
-                  <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs text-[var(--text-secondary)]">
+                  <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs text-[var(--text-secondary)]">
                     {sessionStats.reviewed === 0 ? "All caught up" : `${retention}% retention`}
                   </span>
                 </div>

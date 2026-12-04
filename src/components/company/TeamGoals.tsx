@@ -117,7 +117,7 @@ export function TeamGoals({ teamId }: TeamGoalsProps) {
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <h5 className="text-[12px] font-semibold text-[var(--text)]">{goal.title}</h5>
-                  <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${statusColor(goal.status)}`}>
+                  <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-lg ${statusColor(goal.status)}`}>
                     {goal.status.replace("_", " ")}
                   </span>
                 </div>

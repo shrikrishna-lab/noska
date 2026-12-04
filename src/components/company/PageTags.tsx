@@ -56,7 +56,7 @@ export function PageTags({ pageId, tags, onTagsChange }: PageTagsProps) {
       {tags.map(tag => (
         <span
           key={tag.id}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-white group"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold text-white group"
           style={{ backgroundColor: tag.color }}
         >
           {tag.name}
@@ -75,7 +75,7 @@ export function PageTags({ pageId, tags, onTagsChange }: PageTagsProps) {
             value={newName}
             onChange={e => setNewName(e.target.value)}
             placeholder="Tag name..."
-            className="w-20 px-2 py-0.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-full text-[10px] text-[var(--text)] focus:outline-none"
+            className="w-20 px-2 py-0.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-lg text-[10px] text-[var(--text)] focus:outline-none"
             autoFocus
             onKeyDown={e => { if (e.key === "Enter") handleAdd(); if (e.key === "Escape") setAdding(false) }}
           />
@@ -92,7 +92,7 @@ export function PageTags({ pageId, tags, onTagsChange }: PageTagsProps) {
       ) : (
         <button
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-medium border border-dashed border-[var(--border)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition cursor-pointer"
+          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg text-[10px] font-medium border border-dashed border-[var(--border)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition cursor-pointer"
         >
           <Plus size={9} /> Add tag
         </button>

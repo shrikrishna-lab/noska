@@ -278,7 +278,7 @@ export default function NoskaAISettings({
                   {aiManager.getActiveModelName()}
                 </span>
                 <span
-                  className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border ${isReady
+                  className={`flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-semibold border ${isReady
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30"
                       : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30"
                     }`}
@@ -344,7 +344,7 @@ export default function NoskaAISettings({
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-[var(--text)] flex items-center gap-2 flex-wrap">
               <span>Cloud & Local Providers</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold tracking-wide uppercase">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold tracking-wide uppercase">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync
               </span>
@@ -411,21 +411,21 @@ export default function NoskaAISettings({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-[var(--text)]">{provider.name}</span>
-                      <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] text-[var(--text-secondary)] font-semibold uppercase">
+                      <span className="rounded-lg bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] text-[var(--text-secondary)] font-semibold uppercase">
                         {provider.type}
                       </span>
                       {isActive && (
-                        <span className="rounded-full bg-[var(--text)] text-[var(--bg)] dark:bg-[var(--surface-1)] dark:text-[var(--text)] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider">
+                        <span className="rounded-lg bg-[var(--text)] text-[var(--bg)] dark:bg-[var(--surface-1)] dark:text-[var(--text)] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider">
                           Active
                         </span>
                       )}
                       {newModelsCount > 0 && (
-                        <span className="rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                        <span className="rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
                           ✨ {newModelsCount} New Model{newModelsCount > 1 ? "s" : ""}
                         </span>
                       )}
                       {isStale && (
-                        <span className="rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 text-[9.5px] font-semibold text-amber-700 dark:text-amber-300">
+                        <span className="rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 text-[9.5px] font-semibold text-amber-700 dark:text-amber-300">
                           Catalog may be outdated
                         </span>
                       )}
@@ -571,7 +571,7 @@ export default function NoskaAISettings({
                           {isExpanded ? "Hide Models" : `View All ${availableModels.length} Models`}
                         </span>
                         {newModelsCount > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 text-[9.5px] font-bold">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 px-2 py-0.5 text-[9.5px] font-bold">
                             <Sparkles size={9} />
                             {newModelsCount} NEW
                           </span>
@@ -787,7 +787,7 @@ export default function NoskaAISettings({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[var(--text)]">AI Ghost Writer</span>
-            <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--text-secondary)]">
+            <span className="rounded-lg bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--text-secondary)]">
               Inline Assist
             </span>
           </div>
@@ -808,11 +808,11 @@ export default function NoskaAISettings({
         <div className="flex items-center gap-2">
           <Globe size={13} className="text-[var(--text-secondary)]" />
           <span className="text-xs font-bold text-[var(--text)]">Web Search</span>
-          <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--text-secondary)]">
+          <span className="rounded-lg bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--text-secondary)]">
             Agent Tool
           </span>
           {tavilyKey.trim() && (
-            <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[9.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[9.5px] font-semibold text-emerald-600 dark:text-emerald-400">
               Connected
             </span>
           )}

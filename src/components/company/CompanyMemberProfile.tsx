@@ -102,11 +102,11 @@ export function CompanyMemberProfile({ member, open, onClose }: CompanyMemberPro
                     {profile?.user_name || "Unknown"}
                   </h3>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${badge.color} bg-[var(--surface-2)] border border-[var(--border)]`}>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-lg ${badge.color} bg-[var(--surface-2)] border border-[var(--border)]`}>
                       {badge.label}
                     </span>
                     {isOwner && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-amber-600 bg-amber-500/10 border border-amber-500/20">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-lg text-amber-600 bg-amber-500/10 border border-amber-500/20">
                         Owner
                       </span>
                     )}

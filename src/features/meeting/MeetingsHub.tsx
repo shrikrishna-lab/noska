@@ -8,27 +8,40 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Folder,
   Mail,
   Mic,
   MoreHorizontal,
+  NotebookPen,
+  NotebookText,
   Plus,
   RefreshCw,
   Search,
   Trash2,
   Users,
   Video,
+  X,
 } from "lucide-react";
 import type { Page } from "../../lib/supabaseService";
 import {
   createMeeting,
+  createMeetingFolder,
   deleteMeeting,
+  deleteMeetingFolder,
   fetchMeetingsFromDb,
+  loadMeetingFolders,
   loadMeetings,
+  renameMeetingFolder,
+  subscribeMeetingFolders,
   subscribeMeetings,
   updateMeeting,
+  updateMeetingFolderColor,
+  type MeetingFolder,
+  type MeetingFolderColor,
   type MeetingPlatform,
   type MeetingRecord,
 } from "../../lib/meetingStore";
+import { FOLDER_COLORS, FolderGlyph, getFolderColorTheme } from "./FolderGlyph";
 import { MeetingScheduler } from "../../components/ui/meeting-scheduler";
 import MeetingWorkspace from "./MeetingWorkspace";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
@@ -73,6 +86,16 @@ export default function MeetingsHub({
 }: MeetingsHubProps) {
   const [tab, setTab] = useState<"upcoming" | "schedule" | "notetaker" | "sync">("upcoming");
   const [meetings, setMeetings] = useState<MeetingRecord[]>(() => loadMeetings(activeWorkspaceId));
+  const [folders, setFolders] = useState<MeetingFolder[]>(() => loadMeetingFolders(activeWorkspaceId));
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [newFolderColor, setNewFolderColor] = useState<MeetingFolderColor>("charcoal");
+  const [openFolderMenuId, setOpenFolderMenuId] = useState<string | null>(null);
+  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
+  const [renameFolderDraft, setRenameFolderDraft] = useState("");
+  const [showInspectorFolderPicker, setShowInspectorFolderPicker] = useState(false);
+  const [inspectorFolderDraft, setInspectorFolderDraft] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "scheduled" | "completed">("all");
   const [googleConn, setGoogleConn] = useState<EcosystemConnection | undefined>(() =>
@@ -105,6 +128,7 @@ export default function MeetingsHub({
   const [qAttendees, setQAttendees] = useState("");
   const [qAgenda, setQAgenda] = useState("");
   const [activeMeetingForNotes, setActiveMeetingForNotes] = useState<MeetingRecord | null>(null);
+  const [notetakerMode, setNotetakerMode] = useState<"live" | "wispr_library" | "scratchpad">("live");
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [hideImportBanner, setHideImportBanner] = useState<boolean>(() => {
@@ -272,6 +296,7 @@ export default function MeetingsHub({
     const q = search.trim().toLowerCase();
     return meetings
       .filter((m) => {
+        if (selectedFolderId && m.folderId !== selectedFolderId) return false;
         if (statusFilter === "scheduled" && m.status !== "scheduled" && m.status !== "in_progress") return false;
         if (statusFilter === "completed" && m.status !== "completed") return false;
         if (!q) return true;
@@ -282,7 +307,12 @@ export default function MeetingsHub({
         );
       })
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
-  }, [meetings, search, statusFilter]);
+  }, [meetings, search, statusFilter, selectedFolderId]);
+
+  useEffect(() => {
+    setFolders(loadMeetingFolders(activeWorkspaceId));
+    return subscribeMeetingFolders(() => setFolders(loadMeetingFolders(activeWorkspaceId)));
+  }, [activeWorkspaceId]);
 
   const upcomingCount = meetings.filter((m) => m.status === "scheduled" || m.status === "in_progress").length;
   const completedCount = meetings.filter((m) => m.status === "completed").length;
@@ -386,76 +416,155 @@ export default function MeetingsHub({
 
   return (
     <div className="space-y-6">
-      {/* Editorial Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-6 overflow-x-auto">
-          {([
-            { id: "upcoming" as const, label: `Meetings (${meetings.length})` },
-            { id: "notetaker" as const, label: "AI Note Taker" },
-            { id: "schedule" as const, label: "Scheduler" },
-            { id: "sync" as const, label: "Calendar Sync" },
-          ]).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`relative pb-3 text-sm transition cursor-pointer shrink-0 border-b-2 -mb-px ${
-                tab === t.id
-                  ? "border-[var(--text)] text-[var(--text)] font-semibold"
-                  : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      {/* Wispr-inspired Clean Header + Aligned Tabs & Contextual Actions */}
+      <div className="space-y-3">
+        <h1 className="text-[22px] font-semibold tracking-tight text-[var(--text)] leading-tight">
+          {tab === "notetaker"
+            ? "Notetaker"
+            : tab === "schedule"
+              ? "Scheduler"
+              : tab === "sync"
+                ? "Calendar Sync"
+                : "Meetings"}
+        </h1>
 
-        <div className="flex items-center gap-2 pb-2">
-          <button
-            type="button"
-            onClick={() => setTab("notetaker")}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--panel)] transition cursor-pointer"
-            title="Import meeting notes from Wispr Flow"
-          >
-            <Download size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (isGoogleConnected) {
-                void handleSyncGoogleEvents();
-              } else {
-                setTab("sync");
-              }
-            }}
-            disabled={isSyncingGoogle}
-            className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--panel)] transition cursor-pointer disabled:opacity-60"
-            title={isGoogleConnected ? "Google Calendar connected — click to sync now" : "Calendar sync settings"}
-          >
-            {isSyncingGoogle ? <RefreshCw size={14} className="animate-spin" /> : <CalendarDays size={14} />}
-            {isGoogleConnected && !isSyncingGoogle && (
-              <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[var(--bg)]" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("notetaker")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] transition cursor-pointer"
-          >
-            <Mic size={13} />
-            <span>Start Note Taker</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("upcoming");
-              setIsQuickAdding((v) => !v);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-          >
-            <Plus size={13} />
-            <span>New Meeting</span>
-          </button>
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)]">
+          <div className="flex items-center gap-6 flex-wrap">
+            {([
+              { id: "upcoming" as const, label: `Meetings (${meetings.length})` },
+              { id: "notetaker" as const, label: "AI Note Taker" },
+              { id: "schedule" as const, label: "Scheduler" },
+              { id: "sync" as const, label: "Calendar Sync" },
+            ]).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`relative pb-2.5 text-[13px] transition-colors cursor-pointer shrink-0 ${
+                  tab === t.id
+                    ? "text-[var(--text)] font-semibold"
+                    : "text-[var(--muted)] hover:text-[var(--text)] font-medium"
+                }`}
+              >
+                {t.label}
+                {tab === t.id && (
+                  <motion.span
+                    layoutId="meetings-active-tab"
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-[var(--text)]"
+                  />
+                )}
+              </button>
+            ))}
+          </div>
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`header-actions-${tab}`}
+              initial={{ opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -3 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-center gap-2 pb-2"
+            >
+              {tab === "upcoming" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setTab("notetaker")}
+                    className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                    title="Open AI Note Taker"
+                  >
+                    <Download size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isGoogleConnected) {
+                        void handleSyncGoogleEvents();
+                      } else {
+                        setTab("sync");
+                      }
+                    }}
+                    disabled={isSyncingGoogle}
+                    className="relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer disabled:opacity-60"
+                    title={isGoogleConnected ? "Google Calendar connected — click to sync now" : "Calendar sync settings"}
+                  >
+                    {isSyncingGoogle ? <RefreshCw size={14} className="animate-spin" /> : <CalendarDays size={14} />}
+                    {isGoogleConnected && !isSyncingGoogle && (
+                      <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickAdding((v) => !v)}
+                    className="inline-flex h-[34px] items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <Plus size={13} />
+                    <span>New Meeting</span>
+                  </button>
+                </>
+              )}
+
+              {tab === "notetaker" && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="inline-flex h-[34px] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1">
+                    {([
+                      { id: "live" as const, label: "Live Note Taker" },
+                      { id: "wispr_library" as const, label: "Wispr Library" },
+                      { id: "scratchpad" as const, label: "Scratchpad" },
+                    ]).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setNotetakerMode(m.id)}
+                        className={`rounded-lg px-2.5 py-1 text-xs transition-colors cursor-pointer shrink-0 ${
+                          notetakerMode === m.id
+                            ? "bg-[var(--surface)] text-[var(--text)] font-semibold shadow-2xs"
+                            : "text-[var(--muted)] hover:text-[var(--text)] font-medium"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("sync")}
+                    className="relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                    title="Calendar sync settings"
+                  >
+                    <CalendarDays size={14} />
+                    {isGoogleConnected && (
+                      <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {tab === "schedule" && (
+                <button
+                  type="button"
+                  onClick={() => setTab("upcoming")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
+                >
+                  <span>Back to Meetings</span>
+                </button>
+              )}
+
+              {tab === "sync" && isGoogleConnected && (
+                <button
+                  type="button"
+                  onClick={() => void handleSyncGoogleEvents()}
+                  disabled={isSyncingGoogle}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw size={12} className={isSyncingGoogle ? "animate-spin" : ""} />
+                  <span>{isSyncingGoogle ? "Syncing..." : "Sync now"}</span>
+                </button>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
 
@@ -486,16 +595,218 @@ export default function MeetingsHub({
                     type="button"
                     onClick={handleConnectGoogleCalendar}
                     disabled={isGoogleConnecting}
-                    className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3.5 py-1 text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer shrink-0"
+                    className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-3.5 py-1 text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer shrink-0"
                   >
                     {isGoogleConnecting ? "Connecting..." : "Connect"}
                   </button>
                 </div>
               )}
 
-              {/* Filter Tabs + Inline Search */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-2">
-                <div className="flex items-center gap-5">
+              {/* Folders Strip */}
+              <div className="flex flex-wrap items-stretch gap-3">
+                  {selectedFolderId && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFolderId(null)}
+                      className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/60 hover:bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)] transition cursor-pointer"
+                    >
+                      <span>All meetings</span>
+                    </button>
+                  )}
+                  {folders.map((folder) => {
+                    const count = meetings.filter((m) => m.folderId === folder.id).length;
+                    const isActive = selectedFolderId === folder.id;
+                    const isRenaming = renamingFolderId === folder.id;
+                    const isMenuOpen = openFolderMenuId === folder.id;
+                    return (
+                      <div
+                        key={folder.id}
+                        className={`group relative flex items-center justify-between gap-3 min-w-[205px] rounded-2xl border px-3.5 py-2.5 transition ${
+                          isActive
+                            ? "border-[var(--text)]/40 bg-[var(--surface)] shadow-xs"
+                            : "border-[var(--border)] bg-[var(--surface)]/75 hover:bg-[var(--surface)] hover:border-[var(--text)]/20"
+                        }`}
+                      >
+                        {isRenaming ? (
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <FolderGlyph color={folder.color} size={40} />
+                            <input
+                              type="text"
+                              autoFocus
+                              value={renameFolderDraft}
+                              onChange={(e) => setRenameFolderDraft(e.target.value)}
+                              onBlur={() => {
+                                renameMeetingFolder(folder.id, renameFolderDraft, activeWorkspaceId);
+                                setRenamingFolderId(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  renameMeetingFolder(folder.id, renameFolderDraft, activeWorkspaceId);
+                                  setRenamingFolderId(null);
+                                } else if (e.key === "Escape") {
+                                  setRenamingFolderId(null);
+                                }
+                              }}
+                              className="w-28 bg-transparent text-xs font-semibold text-[var(--text)] outline-none border-b border-[var(--text)]"
+                            />
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedFolderId(isActive ? null : folder.id)}
+                            className="flex items-center gap-3 text-left min-w-0 flex-1 cursor-pointer"
+                          >
+                            <FolderGlyph color={folder.color} size={42} />
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="text-xs font-semibold text-[var(--text)] truncate max-w-[120px]">
+                                {folder.name}
+                              </div>
+                              <div className="text-[11px] text-[var(--muted)] tabular-nums">
+                                {count === 0 ? "Empty" : `${count} ${count === 1 ? "meeting" : "meetings"}`}
+                              </div>
+                            </div>
+                          </button>
+                        )}
+
+                        <div className="relative shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setOpenFolderMenuId(isMenuOpen ? null : folder.id)}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--text)] cursor-pointer"
+                            title="Folder actions"
+                          >
+                            <MoreHorizontal size={14} />
+                          </button>
+                          {isMenuOpen && (
+                            <div className="absolute right-0 top-8 z-30 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg space-y-1">
+                              <div className="px-2 pt-1 pb-1.5 border-b border-[var(--border)] space-y-1.5">
+                                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                                  Color
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  {FOLDER_COLORS.map((c) => {
+                                    const active = (folder.color || "charcoal") === c.id;
+                                    return (
+                                      <button
+                                        key={c.id}
+                                        type="button"
+                                        title={c.label}
+                                        onClick={() => {
+                                          updateMeetingFolderColor(folder.id, c.id, activeWorkspaceId);
+                                        }}
+                                        className={`size-4 rounded-full transition cursor-pointer ${
+                                          active ? "ring-2 ring-[var(--text)] ring-offset-1 ring-offset-[var(--surface)] scale-110" : "hover:scale-110"
+                                        }`}
+                                        style={{ backgroundColor: c.swatch }}
+                                      />
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenFolderMenuId(null);
+                                  setRenamingFolderId(folder.id);
+                                  setRenameFolderDraft(folder.name);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                              >
+                                <span>Rename</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenFolderMenuId(null);
+                                  if (selectedFolderId === folder.id) setSelectedFolderId(null);
+                                  deleteMeetingFolder(folder.id, activeWorkspaceId);
+                                  onToast?.("Folder deleted");
+                                }}
+                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-[var(--danger)] hover:bg-[var(--panel)] cursor-pointer"
+                              >
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {isCreatingFolder ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!newFolderName.trim()) {
+                          setIsCreatingFolder(false);
+                          return;
+                        }
+                        const created = createMeetingFolder(newFolderName, activeWorkspaceId, newFolderColor);
+                        setNewFolderName("");
+                        setNewFolderColor("charcoal");
+                        setIsCreatingFolder(false);
+                        setSelectedFolderId(created.id);
+                        onToast?.(`Created folder "${created.name}"`);
+                      }}
+                      className="flex flex-col justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-2xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <FolderGlyph color={newFolderColor} size={32} />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={newFolderName}
+                          onChange={(e) => setNewFolderName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                              setIsCreatingFolder(false);
+                              setNewFolderName("");
+                            }
+                          }}
+                          placeholder="Folder name..."
+                          className="w-28 bg-transparent text-xs font-medium text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                        >
+                          Add
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5 pl-0.5">
+                        {FOLDER_COLORS.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            title={c.label}
+                            onClick={() => setNewFolderColor(c.id)}
+                            className={`size-3.5 rounded-full transition cursor-pointer ${
+                              newFolderColor === c.id
+                                ? "ring-2 ring-[var(--text)] ring-offset-1 ring-offset-[var(--surface)] scale-110"
+                                : "opacity-75 hover:opacity-100"
+                            }`}
+                            style={{ backgroundColor: c.swatch }}
+                          />
+                        ))}
+                      </div>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsCreatingFolder(true)}
+                      className="inline-flex items-center gap-2.5 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/40 hover:bg-[var(--surface)] hover:border-[var(--text)]/30 px-3.5 py-2.5 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)] transition cursor-pointer"
+                    >
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]">
+                        <Plus size={13} />
+                      </span>
+                      <span>Create folder</span>
+                    </button>
+                  )}
+              </div>
+
+              {/* Segmented Filter Pills + Inline Search */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1">
                   {([
                     { id: "all" as const, label: `All (${meetings.length})` },
                     { id: "scheduled" as const, label: `Upcoming (${upcomingCount})` },
@@ -505,10 +816,10 @@ export default function MeetingsHub({
                       key={f.id}
                       type="button"
                       onClick={() => setStatusFilter(f.id)}
-                      className={`relative pb-2 -mb-2.5 text-xs transition cursor-pointer border-b-2 ${
+                      className={`rounded-lg px-3 py-1 text-xs transition-colors cursor-pointer ${
                         statusFilter === f.id
-                          ? "border-[var(--text)] text-[var(--text)] font-semibold"
-                          : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
+                          ? "bg-[var(--surface)] text-[var(--text)] font-semibold shadow-2xs"
+                          : "text-[var(--muted)] hover:text-[var(--text)] font-medium"
                       }`}
                     >
                       {f.label}
@@ -516,14 +827,14 @@ export default function MeetingsHub({
                   ))}
                 </div>
 
-                <div className="relative min-w-[200px]">
+                <div className="relative min-w-[210px]">
                   <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
                   <input
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search meetings..."
-                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 py-1.5 text-xs text-[var(--text)] outline-none"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 pl-8 pr-3 py-1.5 text-xs text-[var(--text)] outline-none focus:border-[var(--text)] transition-colors"
                   />
                 </div>
               </div>
@@ -629,14 +940,14 @@ export default function MeetingsHub({
                   <button
                     type="button"
                     onClick={() => setIsQuickAdding(false)}
-                    className="rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                    className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--text)] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={!qTitle.trim()}
-                    className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                    className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
                   >
                     {isGoogleConnected ? "Save & Sync to Google" : "Save Meeting"}
                   </button>
@@ -646,29 +957,19 @@ export default function MeetingsHub({
 
             {/* Meetings List */}
             {filteredMeetings.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center space-y-3">
-                <Video size={22} className="mx-auto text-[var(--muted)]" />
-                <div className="text-sm font-medium text-[var(--text)]">No meetings scheduled yet</div>
-                <p className="text-xs text-[var(--muted)] max-w-md mx-auto">
-                  Create a meeting to sync it with your calendar, or launch the AI Note Taker to capture live transcripts and action items.
-                </p>
-                <div className="flex items-center justify-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setIsQuickAdding(true)}
-                    className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    + New Meeting
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab("notetaker")}
-                    className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-4 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer"
-                  >
-                    Open AI Note Taker
-                  </button>
+              !isQuickAdding ? (
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--panel)]/40 py-14 px-6 text-center space-y-3">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]">
+                  <Video size={20} />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-sm font-semibold text-[var(--text)]">No meetings scheduled</div>
+                  <p className="text-xs text-[var(--muted)] max-w-sm mx-auto leading-relaxed">
+                    Schedule a meeting to sync with your calendar and invite guests.
+                  </p>
                 </div>
               </div>
+              ) : null
             ) : (
               <div className="space-y-6">
                 {groupedMeetings.map((group) => (
@@ -698,7 +999,7 @@ export default function MeetingsHub({
                           >
                             <div className="flex items-center gap-3.5 min-w-0">
                               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)]">
-                                <Video size={14} />
+                                <NotebookText size={14} />
                               </div>
                               <div className="min-w-0 space-y-0.5">
                                 <div className="flex items-center gap-2">
@@ -706,8 +1007,12 @@ export default function MeetingsHub({
                                     {m.title}
                                   </span>
                                   {isDone && (
-                                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                                      Completed
+                                    <span
+                                      title="Completed"
+                                      aria-label="Completed"
+                                      className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--text)] text-[var(--bg)]"
+                                    >
+                                      <Check size={10} strokeWidth={3} />
                                     </span>
                                   )}
                                 </div>
@@ -731,7 +1036,7 @@ export default function MeetingsHub({
                                 }}
                                 className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-[11px] font-medium text-[var(--secondary)] hover:text-[var(--text)] transition cursor-pointer"
                               >
-                                <Mic size={11} />
+                                <NotebookPen size={11} />
                                 <span>Notes</span>
                               </button>
 
@@ -865,101 +1170,145 @@ export default function MeetingsHub({
                       {" · "}
                       {selectedMeeting.durationMinutes}m
                     </div>
+
+                    {/* Add to folder pill */}
+                    <div className="relative pt-2">
+                      {(() => {
+                        const assignedFolder = folders.find((f) => f.id === selectedMeeting.folderId);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setShowInspectorFolderPicker((v) => !v)}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs transition cursor-pointer ${
+                              assignedFolder
+                                ? "border border-[var(--border)] bg-[var(--panel)] text-[var(--text)] font-medium"
+                                : "border border-dashed border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--text)]/40 hover:text-[var(--text)]"
+                            }`}
+                          >
+                            {assignedFolder ? (
+                              <FolderGlyph color={assignedFolder.color} size={18} />
+                            ) : (
+                              <Folder size={12} />
+                            )}
+                            <span>{assignedFolder ? assignedFolder.name : "Add to folder"}</span>
+                          </button>
+                        );
+                      })()}
+
+                      {showInspectorFolderPicker && (
+                        <div className="absolute left-0 top-10 z-30 w-56 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-lg space-y-1.5">
+                          {folders.length === 0 ? (
+                            <div className="px-2 py-1 text-[11px] text-[var(--muted)]">
+                              No folders yet. Create one below.
+                            </div>
+                          ) : (
+                            <div className="max-h-40 overflow-y-auto space-y-0.5">
+                              {folders.map((folder) => {
+                                const isSelected = selectedMeeting.folderId === folder.id;
+                                return (
+                                  <button
+                                    key={folder.id}
+                                    type="button"
+                                    onClick={() => {
+                                      updateMeeting(
+                                        selectedMeeting.id,
+                                        { folderId: isSelected ? undefined : folder.id },
+                                        activeWorkspaceId
+                                      );
+                                      setShowInspectorFolderPicker(false);
+                                      onToast?.(isSelected ? "Removed from folder" : `Added to "${folder.name}"`);
+                                    }}
+                                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                                  >
+                                    <span className="flex items-center gap-2 truncate">
+                                      <Folder size={12} className="text-[var(--muted)] shrink-0" />
+                                      <span className="truncate">{folder.name}</span>
+                                    </span>
+                                    {isSelected && <Check size={12} className="text-emerald-600 shrink-0" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!inspectorFolderDraft.trim()) return;
+                              const created = createMeetingFolder(inspectorFolderDraft, activeWorkspaceId);
+                              updateMeeting(selectedMeeting.id, { folderId: created.id }, activeWorkspaceId);
+                              setInspectorFolderDraft("");
+                              setShowInspectorFolderPicker(false);
+                              onToast?.(`Added to "${created.name}"`);
+                            }}
+                            className="flex items-center gap-1 border-t border-[var(--border)] pt-1.5"
+                          >
+                            <input
+                              type="text"
+                              value={inspectorFolderDraft}
+                              onChange={(e) => setInspectorFolderDraft(e.target.value)}
+                              placeholder="New folder..."
+                              className="flex-1 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-xs text-[var(--text)] outline-none"
+                            />
+                            <button
+                              type="submit"
+                              disabled={!inspectorFolderDraft.trim()}
+                              className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2 py-1 text-[11px] font-medium disabled:opacity-40 cursor-pointer"
+                            >
+                              Add
+                            </button>
+                          </form>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveMeetingForNotes(selectedMeeting);
-                        setTab("notetaker");
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-3 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-                    >
-                      <Mic size={12} />
-                      <span>Open Note Taker</span>
-                    </button>
-                    {selectedMeeting.meetingUrl && (
-                      <a
-                        href={selectedMeeting.meetingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition"
-                      >
-                        <span>Join</span>
-                        <ExternalLink size={11} />
-                      </a>
-                    )}
-                    {isGoogleConnected && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const gEv = await createGoogleCalendarEvent({
-                              summary: selectedMeeting.title,
-                              startTime: new Date(selectedMeeting.startTime),
-                              endTime: new Date(selectedMeeting.endTime),
-                              description: selectedMeeting.description || undefined,
-                              location: selectedMeeting.meetingUrl || PLATFORM_LABELS[selectedMeeting.platform] || undefined,
-                              attendeeEmails: selectedMeeting.attendees.filter((a) => a.includes("@")),
-                              addGoogleMeetUrl: selectedMeeting.platform === "google_meet" && !selectedMeeting.meetingUrl,
-                              workspaceId: activeWorkspaceId,
-                            });
-                            if ((gEv as any).meetingUrl && !selectedMeeting.meetingUrl) {
-                              updateMeeting(selectedMeeting.id, { meetingUrl: (gEv as any).meetingUrl }, activeWorkspaceId);
+                  {(selectedMeeting.meetingUrl || selectedMeeting.attendees.length > 0) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedMeeting.meetingUrl && (
+                        <a
+                          href={selectedMeeting.meetingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition"
+                        >
+                          <span>Join</span>
+                          <ExternalLink size={11} />
+                        </a>
+                      )}
+                      {selectedMeeting.attendees.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            let sent = 0;
+                            for (const email of selectedMeeting.attendees) {
+                              const { error } = await supabase.functions.invoke("reminder-email", {
+                                body: {
+                                  title: `Meeting Invite: ${selectedMeeting.title}`,
+                                  dueDate: selectedMeeting.startTime,
+                                  priority: "high",
+                                  recipientEmail: email,
+                                  pageTitle:
+                                    selectedMeeting.meetingUrl ||
+                                    PLATFORM_LABELS[selectedMeeting.platform] ||
+                                    "Meeting",
+                                },
+                              });
+                              if (!error) sent++;
                             }
-                            onToast?.(`Shared "${selectedMeeting.title}" to Google Calendar`);
-                          } catch (err: any) {
-                            onToast?.(err?.message || "Failed to share to Google Calendar");
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
-                      >
-                        <CalendarDays size={12} />
-                        <span>Share to Google</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onNew("standup")}
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
-                    >
-                      <FileText size={12} />
-                      <span>New Page Note</span>
-                    </button>
-                    {selectedMeeting.attendees.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          let sent = 0;
-                          for (const email of selectedMeeting.attendees) {
-                            const { error } = await supabase.functions.invoke("reminder-email", {
-                              body: {
-                                title: `Meeting Invite: ${selectedMeeting.title}`,
-                                dueDate: selectedMeeting.startTime,
-                                priority: "high",
-                                recipientEmail: email,
-                                pageTitle:
-                                  selectedMeeting.meetingUrl ||
-                                  PLATFORM_LABELS[selectedMeeting.platform] ||
-                                  "Meeting",
-                              },
-                            });
-                            if (!error) sent++;
-                          }
-                          onToast?.(
-                            sent > 0
-                              ? `Sent ${sent}/${selectedMeeting.attendees.length} guest invite${sent > 1 ? "s" : ""}`
-                              : "Could not deliver invites (check Resend/auth config)"
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
-                      >
-                        <Mail size={12} />
-                        <span>Invite ({selectedMeeting.attendees.length})</span>
-                      </button>
-                    )}
-                  </div>
+                            onToast?.(
+                              sent > 0
+                                ? `Sent ${sent}/${selectedMeeting.attendees.length} guest invite${sent > 1 ? "s" : ""}`
+                                : "Could not deliver invites (check Resend/auth config)"
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
+                        >
+                          <Mail size={12} />
+                          <span>Invite ({selectedMeeting.attendees.length})</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   <div className="space-y-1.5 border-t border-[var(--border)] pt-4">
                     <div className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
@@ -968,6 +1317,7 @@ export default function MeetingsHub({
                     <p className="text-xs leading-relaxed text-[var(--secondary)]">
                       {selectedMeeting.summary ||
                         selectedMeeting.description ||
+                        selectedMeeting.notes ||
                         "No overview or notes captured yet. Open the AI Note Taker to record live transcripts and summaries."}
                     </p>
                   </div>
@@ -981,7 +1331,7 @@ export default function MeetingsHub({
                         {selectedMeeting.attendees.map((attendee) => (
                           <span
                             key={attendee}
-                            className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-0.5 text-[11px] text-[var(--secondary)]"
+                            className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-0.5 text-[11px] text-[var(--secondary)]"
                           >
                             {attendee}
                           </span>
@@ -1041,6 +1391,8 @@ export default function MeetingsHub({
               aiProvider={aiProvider}
               nvidiaKey={nvidiaKey}
               pages={pages}
+              mode={notetakerMode}
+              onModeChange={setNotetakerMode}
             />
           </motion.div>
         )}
@@ -1160,7 +1512,7 @@ export default function MeetingsHub({
                   <CalendarDays size={16} />
                   <span>Google Calendar</span>
                 </div>
-                <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                <span className={`rounded-lg px-2.5 py-0.5 text-[10.5px] font-semibold ${
                   isGoogleConnected
                     ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                     : isGoogleConnecting
@@ -1240,7 +1592,7 @@ export default function MeetingsHub({
                   <Mic size={16} />
                   <span>Wispr Flow Notetaker & Calendar (Read-only)</span>
                 </div>
-                <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                <span className={`rounded-lg px-2.5 py-0.5 text-[10.5px] font-semibold ${
                   isWisprConnected
                     ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                     : isWisprConnecting

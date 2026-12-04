@@ -46,7 +46,7 @@ export function AiLoader({ variant = 'shimmer-text', text = 'Processing...', cla
 
   if (variant === 'dots') {
     return (
-      <div className={`flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 backdrop-blur-md shadow-xs w-fit ${className}`}>
+      <div className={`flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 backdrop-blur-md shadow-xs w-fit ${className}`}>
         <style dangerouslySetInnerHTML={{ __html: aiLoaderStyles }} />
         <div className="w-2 h-2 rounded-full bg-primary animate-[ai-dots-think_1.4s_ease-in-out_infinite]" style={{ animationDelay: '0ms' }} />
         <div className="w-2 h-2 rounded-full bg-primary animate-[ai-dots-think_1.4s_ease-in-out_infinite]" style={{ animationDelay: '160ms' }} />

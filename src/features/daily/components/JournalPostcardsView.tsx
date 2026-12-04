@@ -43,7 +43,7 @@ export default function JournalPostcardsView({ entries, onOpenEntry }: JournalPo
               setSlideshowIndex(0);
               setIsPlaying(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
           >
             <Play size={13} />
             <span>Play Memories</span>

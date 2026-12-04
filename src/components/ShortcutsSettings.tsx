@@ -282,7 +282,7 @@ export default function ShortcutsSettings() {
                   <span className={cn("text-xs font-bold tracking-tight flex items-center gap-1.5", config.labelColor)}>
                     {cat}
                   </span>
-                  <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#ede8df] dark:bg-black/40 text-[#706c64] dark:text-white/60 border border-[#e0dad0] dark:border-white/5">
+                  <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#ede8df] dark:bg-black/40 text-[#706c64] dark:text-white/60 border border-[#e0dad0] dark:border-white/5">
                     {items.length}
                   </span>
                 </div>

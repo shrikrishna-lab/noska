@@ -408,7 +408,7 @@ export default function JournalBookView({
                     />
                   </AnimatePresence>
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <span className="px-3 py-1 rounded-full bg-black/60 text-white text-[10.5px] font-medium backdrop-blur-xs flex items-center gap-1.5">
+                    <span className="px-3 py-1 rounded-lg bg-black/60 text-white text-[10.5px] font-medium backdrop-blur-xs flex items-center gap-1.5">
                       <ImageIcon size={12} /> View Full
                     </span>
                   </div>
@@ -463,7 +463,7 @@ export default function JournalBookView({
                     <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                       <span>{streak.currentCount} Day Streak</span>
                       {streak.currentCount >= 3 && (
-                        <span className="text-[9.5px] px-1.5 py-0.2 rounded-full bg-orange-500/20 text-orange-600 dark:text-orange-300 font-semibold">
+                        <span className="text-[9.5px] px-1.5 py-0.2 rounded-lg bg-orange-500/20 text-orange-600 dark:text-orange-300 font-semibold">
                           On Fire 🔥
                         </span>
                       )}
@@ -636,7 +636,7 @@ export default function JournalBookView({
                     <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 uppercase tracking-wider">
                       Today's Action Plan
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
                       {completedTasksCount}/{tasks.length} Done ({completionPercentage}%)
                     </span>
                   </div>
@@ -758,7 +758,7 @@ export default function JournalBookView({
               {/* Search Image / Swap Art Pill */}
               <button
                 onClick={() => setArtPickerOpen(true)}
-                className="px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 text-xs font-medium hover:shadow-md transition flex items-center gap-2 cursor-pointer shadow-xs shrink-0"
+                className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 text-xs font-medium hover:shadow-md transition flex items-center gap-2 cursor-pointer shadow-xs shrink-0"
               >
                 <span>Search Image</span>
                 <RotateCw size={13} className="text-zinc-500" />

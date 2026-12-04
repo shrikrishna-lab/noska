@@ -111,7 +111,7 @@ export default function UsernameStep() {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
-            className="text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0"
+            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg shrink-0"
             style={{
               background:
                 state === "available" || state === "owned"
@@ -180,7 +180,7 @@ export default function UsernameStep() {
                     whileHover={{ scale: 1.04 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setFormField("username", suggestion)}
-                    className="rounded-full border px-3 py-1 font-mono text-xs font-semibold cursor-pointer"
+                    className="rounded-lg border px-3 py-1 font-mono text-xs font-semibold cursor-pointer"
                     style={{ borderColor: C.beigeDark, background: C.purpleLight, color: C.text }}
                   >
                     @{suggestion}
@@ -208,7 +208,7 @@ export default function UsernameStep() {
                     whileHover={{ scale: 1.04 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setFormField("username", handle)}
-                    className="rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold cursor-pointer"
+                    className="rounded-lg border px-2.5 py-0.5 font-mono text-[11px] font-semibold cursor-pointer"
                     style={{ borderColor: C.beigeDark, background: C.purpleLight, color: C.text }}
                   >
                     @{handle}

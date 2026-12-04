@@ -46,7 +46,7 @@ export function UpgradeModal({ open, onClose, feature }: { open: boolean; onClos
                   ₹{p.monthly_price}/mo · ₹{p.yearly_price}/yr
                 </div>
               </div>
-              <span className="rounded-full bg-black px-4 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-black">
+              <span className="rounded-lg bg-black px-4 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-black">
                 {p.cta_text || `Upgrade to ${p.name}`}
               </span>
             </a>

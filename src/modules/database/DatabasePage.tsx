@@ -652,7 +652,7 @@ export default function DatabasePage({ database, onPatch, onOpenRow, onToast, ti
             <button
               key={i}
               onClick={() => setShowFilter(true)}
-              className="flex items-center gap-1 rounded-full bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] text-[var(--accent)] hover:bg-[var(--accent)]/20 transition cursor-pointer"
+              className="flex items-center gap-1 rounded-lg bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] text-[var(--accent)] hover:bg-[var(--accent)]/20 transition cursor-pointer"
             >
               {pill.label}
               <X size={9} onClick={(e) => { e.stopPropagation(); removeFilterCondition(pill.idx); }} />

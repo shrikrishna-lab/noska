@@ -39,7 +39,7 @@ export function PagePriority({ pageId, priority, onPriorityChange }: PagePriorit
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border border-[var(--border)] hover:border-[var(--accent)]/50 transition cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold border border-[var(--border)] hover:border-[var(--accent)]/50 transition cursor-pointer"
         style={{ borderColor: current.color + "40" }}
       >
         <span>{current.emoji}</span>

@@ -51,7 +51,7 @@ function CollapsibleSection({
         <Icon size={12} className="text-muted-foreground shrink-0" />
         <span className="flex-1 text-left tracking-tight">{label}</span>
         {badge !== undefined && (
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-muted-foreground">
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] text-muted-foreground">
             {badge}
           </span>
         )}
@@ -187,7 +187,7 @@ export default function ContextPanel({
                         {page.tags.map((t: string) => (
                           <span
                             key={t}
-                            className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[10px] font-medium"
+                            className="px-2 py-0.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] text-[10px] font-medium"
                           >
                             {t}
                           </span>
@@ -227,7 +227,7 @@ export default function ContextPanel({
                     {cachedRoute.routing.skills.map((s) => (
                       <span
                         key={s.skill}
-                        className="px-2 py-0.5 rounded-full text-[10px] font-mono border border-[#e3dfd5] dark:border-white/10 bg-white/80 dark:bg-white/[0.04]"
+                        className="px-2 py-0.5 rounded-lg text-[10px] font-mono border border-[#e3dfd5] dark:border-white/10 bg-white/80 dark:bg-white/[0.04]"
                       >
                         {s.skill}
                       </span>
@@ -269,7 +269,7 @@ export default function ContextPanel({
                     {styleProfile.corrections.slice(0, 6).map((c, i) => (
                       <span
                         key={`${c}-${i}`}
-                        className="px-2 py-0.5 rounded-full text-[10px] border border-[#e3dfd5] dark:border-white/10 bg-white/80 dark:bg-white/[0.04]"
+                        className="px-2 py-0.5 rounded-lg text-[10px] border border-[#e3dfd5] dark:border-white/10 bg-white/80 dark:bg-white/[0.04]"
                       >
                         {c}
                       </span>

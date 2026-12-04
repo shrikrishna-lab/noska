@@ -261,13 +261,13 @@ export default function JournalSpreadView({
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-2.5">
           <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold text-white shadow-xs"
             style={{ backgroundColor: book.spineColor || "#18181b" }}
           >
             <BookOpen size={12} />
             <span>{book.title}</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--text)] tabular-nums">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--text)] tabular-nums">
             <Flame size={12} className="text-amber-500" />
             <span>{streak.currentCount}d streak</span>
           </span>
@@ -348,7 +348,7 @@ export default function JournalSpreadView({
                       key={m.id}
                       type="button"
                       onClick={() => setMood(m.id)}
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium border transition cursor-pointer ${
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium border transition cursor-pointer ${
                         active
                           ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 border-transparent shadow-2xs"
                           : "bg-white/70 dark:bg-white/5 text-[var(--secondary)] border-[var(--border)] hover:text-[var(--text)]"
@@ -619,11 +619,11 @@ export default function JournalSpreadView({
 
       {/* Floating Bottom Action Pill (Image 8 Style) */}
       <div className="flex justify-center">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xl px-3 py-1.5 shadow-lg">
+        <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xl px-3 py-1.5 shadow-lg">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
           >
             <Upload size={13} />
             <span>Add Photo</span>
@@ -631,7 +631,7 @@ export default function JournalSpreadView({
           <button
             type="button"
             onClick={() => setShowQuoteEditor((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
           >
             <Quote size={13} />
             <span>{showQuoteEditor ? "Done Quote" : "Edit Quote"}</span>
@@ -639,7 +639,7 @@ export default function JournalSpreadView({
           <button
             type="button"
             onClick={handleExportMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
           >
             <Download size={13} />
             <span>Export</span>
@@ -647,7 +647,7 @@ export default function JournalSpreadView({
           <button
             type="button"
             onClick={onOpenMemories}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
           >
             <ImageIcon size={13} />
             <span>Memories</span>

@@ -585,7 +585,7 @@ const Sidebar = memo(function Sidebar({
         return "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 border-black/20 dark:border-white/20 shadow-[0_2px_8px_rgba(0,0,0,0.2)]";
       case "amber-gold":
       default:
-        return "bg-gradient-to-r from-[#E6CA9E] via-[#DFC293] to-[#D5B584] dark:from-[#A8824D] dark:to-[#8F6A35] text-neutral-900 dark:text-white border-[#D5B584]/50 dark:border-[#8F6A35]/50 shadow-[0_2px_8px_rgba(213,181,132,0.3)]";
+        return "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] shadow-2xs hover:bg-[var(--surface-1)]";
     }
   }, [customConfig.newCreationColor]);
 
@@ -1108,37 +1108,23 @@ const Sidebar = memo(function Sidebar({
         opacity: 1
       }}
       transition={isResizing ? { duration: 0 } : SPRING_PRESETS.soft}
-      className={`relative flex h-full shrink-0 flex-col overflow-visible select-none z-30 pointer-events-auto font-sans ${
-        isNotionMinimal ? "p-0" : "p-2"
-      }`}
+      className="relative flex h-full shrink-0 flex-col overflow-visible select-none z-30 pointer-events-auto font-sans p-0"
     >
-      {/* Outer Specular Precision Shell */}
+      {/* Docked Sidebar Shell */}
       <div
-        className={`relative flex h-full w-full flex-col ${
-          isNotionMinimal
-            ? "rounded-none border-r border-black/[0.08] dark:border-white/[0.07]"
-            : `${radiusOuterClass} ${
-                customConfig.specularBezel !== false
-                  ? "p-[2px] bg-gradient-to-br from-white/95 via-[#E6EAF5]/80 via-30% to-white/95 dark:from-white/20 dark:via-white/5 dark:to-white/15 shadow-[0_2px_6px_-1px_rgba(18,18,26,0.04),0_10px_24px_-4px_rgba(18,18,26,0.06),0_24px_48px_-8px_rgba(18,18,26,0.08)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4),0_12px_36px_-6px_rgba(0,0,0,0.5)]"
-                  : "p-[1px] border shadow-lg"
-              }`
-        } transition-all duration-200`}
+        className="relative flex h-full w-full flex-col rounded-none transition-all duration-200"
         style={{
           boxShadow: !isNotionMinimal && customConfig.glowEffect ? `0 0 30px ${customConfig.accentColor}28` : undefined
         }}
       >
 
-        {/* Inner Body with Dynamic Theme Background & Texture Overlay */}
+        {/* Inner Body with Warm Rail Background & Texture Overlay */}
         <div
-          className={`relative flex h-full w-full flex-col justify-between ${
-            isNotionMinimal
-              ? "rounded-none shadow-none"
-              : `${radiusInnerClass} ${blurClass} shadow-[inset_0px_1.5px_2px_0px_rgba(255,255,255,0.95),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.05)] dark:shadow-[inset_0px_1px_1.5px_0px_rgba(255,255,255,0.12),inset_0px_-1px_1.5px_0px_rgba(0,0,0,0.4)]`
-          } text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "p-3" : "p-2 items-center"}`}
+          className={`relative flex h-full w-full flex-col justify-between rounded-none shadow-none text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "px-3 py-3" : "p-2 items-center"}`}
           style={{
             background: (theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches))
-              ? (customConfig.customBgDark || "linear-gradient(135deg, rgba(24, 25, 30, 0.94), rgba(19, 20, 24, 0.98))")
-              : (customConfig.customBgLight || "linear-gradient(135deg, rgba(246, 246, 250, 0.94), rgba(255, 255, 255, 0.98))"),
+              ? (customConfig.customBgDark || "var(--bg)")
+              : (customConfig.customBgLight || "var(--bg)"),
             ...densityStyles
           }}
         >
@@ -1390,7 +1376,7 @@ const Sidebar = memo(function Sidebar({
                           setLockedBannerHovered(false);
                           onSettings("Billing");
                         }}
-                        className="inline-flex items-center gap-0.5 text-[9px] font-bold text-white bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 px-2 py-0.5 rounded-full transition-all shadow-[0_1.5px_5px_rgba(217,119,6,0.3),inset_0_1px_0_rgba(255,255,255,0.3)] cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-0.5 text-[9px] font-bold text-white bg-gradient-to-b from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 px-2 py-0.5 rounded-lg transition-all shadow-[0_1.5px_5px_rgba(217,119,6,0.3),inset_0_1px_0_rgba(255,255,255,0.3)] cursor-pointer shrink-0"
                       >
                         <span>Upgrade</span>
                         <ArrowUpRight size={8} strokeWidth={2.8} className="opacity-90" />
@@ -1519,7 +1505,7 @@ const Sidebar = memo(function Sidebar({
                             onMouseLeave={() => setHoveredQuickTab(null)}
                             onClick={item.onClick}
                             transition={{ type: "spring", stiffness: 480, damping: 30, mass: 0.5 }}
-                            className={`group relative flex items-center justify-center h-7 rounded-full cursor-pointer outline-none select-none transition-colors duration-200 z-10 ${isExpanded ? "flex-[1.6] px-2.5" : "flex-1 min-w-[28px]"
+                            className={`group relative flex items-center justify-center h-7 rounded-lg cursor-pointer outline-none select-none transition-colors duration-200 z-10 ${isExpanded ? "flex-[1.6] px-2.5" : "flex-1 min-w-[28px]"
                               } ${item.active
                                 ? themeColors.activeText
                                 : isHovered
@@ -1732,7 +1718,7 @@ const Sidebar = memo(function Sidebar({
                   <span className="truncate text-[13px]">Manage workspaces</span>
                 </div>
                 {myWorkspaces.length > 0 && (
-                  <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-neutral-200 dark:bg-white/10 px-1.5 text-[10px] font-bold leading-none text-neutral-700 dark:text-neutral-300">
+                  <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-lg bg-neutral-200 dark:bg-white/10 px-1.5 text-[10px] font-bold leading-none text-neutral-700 dark:text-neutral-300">
                     {myWorkspaces.length}
                   </span>
                 )}

@@ -326,7 +326,7 @@ export function NoskaIslandWidget({ ctx, config }: WidgetProps) {
                 <span className="truncate text-xs font-semibold">
                   {openTasks.length > 0 ? openTasks[0].text : "All caught up"}
                 </span>
-                <span className="rounded-full bg-white/15 px-1.5 py-0.5 font-mono text-[10px]">
+                <span className="rounded-lg bg-white/15 px-1.5 py-0.5 font-mono text-[10px]">
                   {openTasks.length}
                 </span>
               </>
@@ -399,7 +399,7 @@ export function NoskaIslandWidget({ ctx, config }: WidgetProps) {
                     <button
                       type="button"
                       onClick={() => setFocusRunning((r) => !r)}
-                      className="inline-flex items-center gap-1 rounded-full bg-white text-neutral-950 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white text-neutral-950 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
                     >
                       {focusRunning ? <Pause size={11} /> : <Play size={11} />}
                       <span>{focusRunning ? "Pause" : "Start"}</span>
@@ -425,7 +425,7 @@ export function NoskaIslandWidget({ ctx, config }: WidgetProps) {
                     value={captureText}
                     onChange={(e) => setCaptureText(e.target.value)}
                     placeholder="Capture a quick thought…"
-                    className="flex-1 rounded-full bg-white/10 px-3 py-1 text-[11px] text-white placeholder:text-white/50 focus:outline-none"
+                    className="flex-1 rounded-lg bg-white/10 px-3 py-1 text-[11px] text-white placeholder:text-white/50 focus:outline-none"
                   />
                   <button
                     type="submit"

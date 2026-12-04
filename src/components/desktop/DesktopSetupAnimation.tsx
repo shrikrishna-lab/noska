@@ -225,7 +225,7 @@ export default function DesktopSetupAnimation({
           <button
             type="button"
             onClick={onComplete}
-            className="rounded-full border border-[#1C1B18]/15 bg-white/70 px-3 py-1 text-[11px] font-semibold text-[#1C1B18]/75 hover:bg-white hover:text-[#1C1B18] transition cursor-pointer"
+            className="rounded-lg border border-[#1C1B18]/15 bg-white/70 px-3 py-1 text-[11px] font-semibold text-[#1C1B18]/75 hover:bg-white hover:text-[#1C1B18] transition cursor-pointer"
           >
             Skip
           </button>

@@ -142,7 +142,7 @@ export default function CreateFirstWorkspaceGate({
       >
         <div className="mb-6">
           <span
-            className="inline-block text-[11px] font-mono font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full mb-3"
+            className="inline-block text-[11px] font-mono font-semibold uppercase tracking-wider px-2.5 py-1 rounded-lg mb-3"
             style={{ background: "#E3CFB3", color: "#181714" }}
           >
             0 of 1 workspaces

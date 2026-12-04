@@ -89,7 +89,7 @@ function renderText(text: string, pages?: any[], onNavigate?: any) {
                   onNavigate(page.id, { altKey: e.altKey });
                 }
               }}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-full bg-sky-50 dark:bg-sky-950/70 border border-sky-400/30 dark:border-sky-500/30 text-sky-600 dark:text-sky-300 font-semibold text-[11.5px] cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-all select-none align-baseline"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 border border-sky-400/30 dark:border-sky-500/30 text-sky-600 dark:text-sky-300 font-semibold text-[11.5px] cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-all select-none align-baseline"
             >
               {page ? (
                 <PageIcon icon={page.icon} size={11} fallback={<span className="text-[10px]">📄</span>} />
@@ -406,7 +406,7 @@ export default function CommentThread({
               {readOnly ? "Comments" : "Add comment"}
             </span>
             {active.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
+              <span className="px-1.5 py-0.2 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] text-[10px] font-bold text-neutral-500 dark:text-neutral-400">
                 {active.length}
               </span>
             )}
@@ -604,7 +604,7 @@ export default function CommentThread({
       {/* Floating Bottom Quick Action Toolbar */}
       <div className="flex items-center mt-2.5 px-1">
         {/* Left Floating Pill Toolbar */}
-        <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-white/95 dark:bg-[#202024]/95 shadow-[0_4px_16px_rgba(0,0,0,0.08)] border border-black/[0.06] dark:border-white/[0.08] backdrop-blur-xl">
+        <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-white/95 dark:bg-[#202024]/95 shadow-[0_4px_16px_rgba(0,0,0,0.08)] border border-black/[0.06] dark:border-white/[0.08] backdrop-blur-xl">
           {/* Quick Reaction Emoji Icon */}
           <button
             onClick={() => setShowEmojiRow((v) => !v)}

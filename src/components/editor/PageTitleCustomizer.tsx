@@ -335,7 +335,7 @@ export default function PageTitleCustomizer({
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.92 }}
                   onClick={handleReset}
-                  className="h-5.5 px-2 rounded-full text-[10px] font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1 transition-colors cursor-pointer"
+                  className="h-5.5 px-2 rounded-lg text-[10px] font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1 transition-colors cursor-pointer"
                   title="Reset all"
                 >
                   <motion.div animate={{ rotate: resetRotate }} transition={{ type: "spring", stiffness: 350, damping: 20 }}>
@@ -679,7 +679,7 @@ export default function PageTitleCustomizer({
                     titleAlign: "left"
                   })
                 }
-                className="h-5.5 px-2 rounded-full text-[9.5px] font-semibold text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                className="h-5.5 px-2 rounded-lg text-[9.5px] font-semibold text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                 title="Reset offset, tilt & alignment"
               >
                 <RotateCcw size={9} strokeWidth={2.4} />

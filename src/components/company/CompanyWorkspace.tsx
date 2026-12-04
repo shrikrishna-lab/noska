@@ -130,7 +130,7 @@ function SidebarNavItem({ icon: Icon, label, active, onClick, badge, compact, co
       <Icon size={14} className={active ? "text-[var(--text)] shrink-0" : "text-[var(--text-muted)] group-hover:text-[var(--text)] shrink-0"} />
       {!collapsed && <span className="flex-1 truncate">{label}</span>}
       {!collapsed && badge !== undefined && (
-        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full leading-none transition-colors ${
+        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-lg leading-none transition-colors ${
           active ? "bg-[var(--surface-2)] text-[var(--text)]" : "bg-[var(--surface-2)]/70 text-[var(--text-secondary)]"
         }`}>
           {badge}
@@ -556,7 +556,7 @@ export function CompanyWorkspace({ onBack }: CompanyWorkspaceProps) {
             <div className="mt-2.5 space-y-2">
               {currentMember && (
                 <div className="px-1 flex items-center gap-2">
-                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-lg border ${
                     isOwner ? "bg-[#E3CFB3]/55 text-[var(--text)] border-[#dcd0bc]" :
                     isAdmin ? "bg-[var(--surface-2)] text-[var(--text)] border-[var(--border)]" :
                     "bg-[var(--surface-1)] text-[var(--text-secondary)] border-[var(--border)]"
@@ -938,7 +938,7 @@ function DashboardView({ company, member, members, teams, pages, projects, activ
                 <h1 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)] leading-tight">
                   {company.name}
                 </h1>
-                <span className="rounded-full bg-[#E3CFB3]/55 text-[var(--text)] border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium">
+                <span className="rounded-lg bg-[#E3CFB3]/55 text-[var(--text)] border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium">
                   /{company.slug}
                 </span>
               </div>
@@ -1186,7 +1186,7 @@ function MyWorkView({ company, pages, projects }: {
           <h3 className="font-serif text-lg font-normal text-[var(--text)] mb-4 flex items-center gap-2">
             <FileText size={16} className="text-[var(--text-secondary)]" />
             <span>My Authored Documents</span>
-            <span className="rounded-full bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">{myPages.length}</span>
+            <span className="rounded-lg bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">{myPages.length}</span>
           </h3>
           {myPages.length === 0 ? (
             <EmptyState icon={FileText} title="No pages authored yet" description="Pages you create within this company will appear here." />
@@ -1211,7 +1211,7 @@ function MyWorkView({ company, pages, projects }: {
           <h3 className="font-serif text-lg font-normal text-[var(--text)] mb-4 flex items-center gap-2">
             <FolderKanban size={16} className="text-[var(--text-secondary)]" />
             <span>My Projects</span>
-            <span className="rounded-full bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">{myProjects.length}</span>
+            <span className="rounded-lg bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]">{myProjects.length}</span>
           </h3>
           {myProjects.length === 0 ? (
             <EmptyState icon={FolderKanban} title="No projects owned yet" description="Projects where you are assigned as lead will appear here." />
@@ -1972,7 +1972,7 @@ function MembersView({ company, member, members, onRefresh, teams, onProfileClic
                   ))}
                 </div>
               )}
-              <span className={`text-[11px] px-2 py-0.5 rounded-full ${badge.color} bg-[var(--surface-2)] border border-[var(--border)]`}>
+              <span className={`text-[11px] px-2 py-0.5 rounded-lg ${badge.color} bg-[var(--surface-2)] border border-[var(--border)]`}>
                 {badge.label}
               </span>
               <span className="text-[10px] text-[var(--muted)]">
@@ -2469,7 +2469,7 @@ function TasksView({ company, member }: {
                   {t.due_date && <span className="text-[10px] text-[var(--text-secondary)]">Due {new Date(t.due_date).toLocaleDateString()}</span>}
                 </div>
               </div>
-              <div className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${t.status === "done" ? "text-[var(--text)] bg-[#E3CFB3]/50 border-[#dcd0bc]" : t.status === "in_progress" ? "text-[var(--text)] bg-[var(--surface-2)] border-[var(--border)]" : "text-[var(--text-secondary)] bg-[var(--surface-1)] border-[var(--border)]"}`}>
+              <div className={`px-2 py-0.5 rounded-lg text-[10px] font-medium border ${t.status === "done" ? "text-[var(--text)] bg-[#E3CFB3]/50 border-[#dcd0bc]" : t.status === "in_progress" ? "text-[var(--text)] bg-[var(--surface-2)] border-[var(--border)]" : "text-[var(--text-secondary)] bg-[var(--surface-1)] border-[var(--border)]"}`}>
                 {t.status?.replace("_", " ") || "To Do"}
               </div>
             </div>
@@ -2571,7 +2571,7 @@ function StatusBadge({ status }: { status: string }) {
   }
   const c = config[status] || config.active
   return (
-    <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${c.color}`}>
+    <span className={`text-[10px] px-1.5 py-0.5 rounded-lg border ${c.color}`}>
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   )
@@ -2586,7 +2586,7 @@ function PriorityBadge({ priority }: { priority: string }) {
   }
   const c = config[priority] || config.medium
   return (
-    <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${c.color}`}>
+    <span className={`text-[10px] px-1.5 py-0.5 rounded-lg border ${c.color}`}>
       {priority.charAt(0).toUpperCase() + priority.slice(1)}
     </span>
   )

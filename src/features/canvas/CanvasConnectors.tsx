@@ -301,7 +301,7 @@ export default function CanvasConnectors({
                     setTempLabel(p.conn.label || "");
                     setEditingId(p.id);
                   }}
-                  className={`group flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border backdrop-blur-md shadow-xs transition-all duration-150 cursor-pointer ${
+                  className={`group flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border backdrop-blur-md shadow-xs transition-all duration-150 cursor-pointer ${
                     isSel
                       ? "bg-amber-500 text-white border-amber-600 scale-105 shadow-md"
                       : "bg-white/90 dark:bg-[#1a1d26]/90 border-black/10 dark:border-white/10 hover:bg-white dark:hover:bg-[#202430] hover:scale-105"

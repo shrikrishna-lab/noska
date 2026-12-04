@@ -61,7 +61,7 @@ function NotchyPreview({ prefs }: { prefs: NotchyPrefs }) {
                 {["Bob", "Cara"].map((n) => (
                   <span
                     key={n}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-2 py-1 text-[10.5px] text-white/55 ring-1 ring-inset ring-white/10"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.07] px-2 py-1 text-[10.5px] text-white/55 ring-1 ring-inset ring-white/10"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-current" />
                     {n}
@@ -266,7 +266,7 @@ export default function NotchySettings() {
                 onChange={() => update({ visibility: opt.value as NotchyVisibility })}
               />
               {opt.value === "always" && (
-                <span className="pointer-events-none absolute right-[74px] top-3 rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[#78716c] dark:bg-white/10 dark:text-white/70">
+                <span className="pointer-events-none absolute right-[74px] top-3 rounded-lg bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[#78716c] dark:bg-white/10 dark:text-white/70">
                   Recommended
                 </span>
               )}

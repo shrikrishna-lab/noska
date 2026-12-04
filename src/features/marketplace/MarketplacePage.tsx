@@ -527,7 +527,7 @@ export default function MarketplacePage({ pages, onDuplicate, onToast }: Marketp
             <div className="space-y-3.5 flex-1">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-[var(--text-secondary)]">by {selectedAgent.creatorName}</span>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--noska-blue,#0066FF)]/15 text-[var(--noska-blue,#0066FF)] text-[10px] font-bold flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-lg bg-[var(--noska-blue,#0066FF)]/15 text-[var(--noska-blue,#0066FF)] text-[10px] font-bold flex items-center gap-1">
                   <ThumbsUp size={10} /> Verified
                 </span>
               </div>

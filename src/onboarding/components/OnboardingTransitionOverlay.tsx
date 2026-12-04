@@ -294,7 +294,7 @@ export default function OnboardingTransitionOverlay({
                 </motion.button>
 
                 <span
-                  className="px-4 py-1.5 rounded-full text-xs font-mono font-semibold"
+                  className="px-4 py-1.5 rounded-lg text-xs font-mono font-semibold"
                   style={{ background: "#1C1B18", color: "#FAF8F4" }}
                 >
                   Move your ASCII hand &amp; click to shake
@@ -360,7 +360,7 @@ export default function OnboardingTransitionOverlay({
             <button
               type="button"
               onClick={onDone}
-              className="absolute top-8 right-12 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
+              className="absolute top-8 right-12 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
               style={{ background: "rgba(28,27,24,0.08)", color: "#5C584F" }}
             >
               Skip

@@ -44,7 +44,7 @@ export default function LivePreviewSidebar({ step }: { step: number }) {
           </span>
         </div>
         <span
-          className="text-[11px] font-mono px-2.5 py-1 rounded-full"
+          className="text-[11px] font-mono px-2.5 py-1 rounded-lg"
           style={{ background: "rgba(255,255,255,0.08)", color: "#e5dfd4" }}
         >
           {handle}
@@ -149,7 +149,7 @@ export default function LivePreviewSidebar({ step }: { step: number }) {
               </span>
               {form.role && (
                 <span
-                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                  className="text-[10px] font-semibold px-2 py-0.5 rounded-lg"
                   style={{ background: C.beige, color: C.text }}
                 >
                   {form.role}

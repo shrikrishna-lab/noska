@@ -51,7 +51,7 @@ interface WorkspaceActions {
   setQuery: React.Dispatch<React.SetStateAction<string>>;
   setNeedsUsernameClaim: React.Dispatch<React.SetStateAction<boolean>>;
   setOnboardingOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  commitPages: (next: Page[]) => void;
+  commitPages: (next: Page[] | ((prev: Page[]) => Page[])) => void;
   togglePageCollapse: (id: string) => void;
   undo: () => void;
   redo: () => void;
@@ -184,11 +184,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const commitPagesRef = useRef<Page[]>(pages);
   commitPagesRef.current = pages;
 
-  const commitPages = useCallback((next: Page[]) => {
-    setHistory((h) => [...h.slice(-24), commitPagesRef.current]);
+  const commitPages = useCallback((nextOrUpdater: Page[] | ((prev: Page[]) => Page[])) => {
+    const prev = commitPagesRef.current;
+    const resolved = typeof nextOrUpdater === "function" ? nextOrUpdater(prev) : nextOrUpdater;
+    commitPagesRef.current = resolved;
+    setHistory((h) => [...h.slice(-24), prev]);
     setFuture([]);
-    setPages(next);
-    persistToLocalStorage(next);
+    setPages(resolved);
+    persistToLocalStorage(resolved);
   }, [persistToLocalStorage]);
 
   const togglePageCollapse = useCallback((id: string) => {

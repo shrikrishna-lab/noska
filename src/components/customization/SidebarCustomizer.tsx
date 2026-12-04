@@ -222,7 +222,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
             <div className="flex items-center gap-1.5 min-w-0">
               <span>Live Simulator</span>
               {activeTemplate && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-[8.5px] font-bold tracking-tight lowercase truncate">
+                <span className="px-1.5 py-0.5 rounded-lg bg-[var(--text)] text-[var(--bg)] text-[8.5px] font-bold tracking-tight lowercase truncate">
                   preview: {activeTemplate.name}
                 </span>
               )}
@@ -332,7 +332,7 @@ export default function SidebarCustomizer({ onToast }: SidebarCustomizerProps) {
 
                 {/* Quick Capsule Nav Simulator */}
                 {displayConfig.showQuickNav && (
-                  <div className="p-0.5 rounded-full bg-black/5 dark:bg-white/10 border border-black/5 dark:border-white/10 flex items-center justify-between px-1.5 py-0.5">
+                  <div className="p-0.5 rounded-lg bg-black/5 dark:bg-white/10 border border-black/5 dark:border-white/10 flex items-center justify-between px-1.5 py-0.5">
                     {displayConfig.quickTabs?.home && (
                       <div className="p-1 rounded-full bg-[var(--surface-1)] dark:bg-neutral-800 shadow-2xs">
                         <Folder size={10} style={{ color: displayConfig.accentColor }} />

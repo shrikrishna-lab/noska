@@ -319,7 +319,7 @@ export default function ExternalLinkPreview({
           {resource.status && (
             <span
               style={{ color: resource.status.color, backgroundColor: resource.status.bg }}
-              className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shrink-0"
+              className="px-2 py-0.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider shrink-0"
             >
               {resource.status.label}
             </span>

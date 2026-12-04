@@ -532,7 +532,7 @@ export default function ChatSidebar({
             </div>
             <span>AI Agents</span>
           </div>
-          <span className="min-w-[68px] text-center text-[10.5px] font-medium px-2.5 py-0.5 rounded-full bg-[#E3CFB3]/55 dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#dcd0bc] dark:border-white/15 max-w-[110px] truncate">
+          <span className="min-w-[68px] text-center text-[10.5px] font-medium px-2.5 py-0.5 rounded-lg bg-[#E3CFB3]/55 dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#dcd0bc] dark:border-white/15 max-w-[110px] truncate">
             {currentAgentName || "Noska AI"}
           </span>
         </button>
@@ -566,7 +566,7 @@ export default function ChatSidebar({
               <span>Noska Studio</span>
             </div>
             <span
-              className={`min-w-[68px] text-center text-[10.5px] font-medium px-2.5 py-0.5 rounded-full border ${
+              className={`min-w-[68px] text-center text-[10.5px] font-medium px-2.5 py-0.5 rounded-lg border ${
                 studioOpen
                   ? "bg-white/15 border-white/25 text-white dark:bg-black/10 dark:border-black/20 dark:text-[#141414]"
                   : "bg-[#E3CFB3]/55 dark:bg-white/10 text-[#1c1b18] dark:text-white border-[#dcd0bc] dark:border-white/15"

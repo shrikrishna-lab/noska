@@ -37,8 +37,25 @@ export interface MeetingRecord {
   transcript?: MeetingTranscriptEntry[];
   actionItems?: MeetingActionItem[];
   pageId?: string;
+  folderId?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export type MeetingFolderColor =
+  | "charcoal"
+  | "indigo"
+  | "emerald"
+  | "amber"
+  | "rose"
+  | "sky"
+  | "violet";
+
+export interface MeetingFolder {
+  id: string;
+  name: string;
+  color?: MeetingFolderColor;
+  createdAt: string;
 }
 
 const MEETINGS_STORAGE_PREFIX = "noska_meetings_v1";
@@ -432,4 +449,91 @@ export async function fetchMeetingsFromDb(workspaceId?: string | null, retryDept
   } catch {
     return loadMeetings(workspaceId);
   }
+}
+
+const MEETING_FOLDERS_PREFIX = "noska_meeting_folders_v1";
+export const MEETING_FOLDERS_CHANGED_EVENT = "noska:meeting-folders-changed";
+
+function meetingFoldersKeyFor(workspaceId?: string | null): string {
+  const owner = normalizeMeetingOwner();
+  return workspaceId
+    ? `${MEETING_FOLDERS_PREFIX}:owner:${owner}:${workspaceId}`
+    : `${MEETING_FOLDERS_PREFIX}:owner:${owner}`;
+}
+
+function notifyMeetingFoldersChanged(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(MEETING_FOLDERS_CHANGED_EVENT));
+  } catch { /* ignore */ }
+}
+
+export function loadMeetingFolders(workspaceId?: string | null): MeetingFolder[] {
+  try {
+    const raw = localStorage.getItem(meetingFoldersKeyFor(workspaceId));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeMeetingFolders(folders: MeetingFolder[], workspaceId?: string | null): void {
+  try {
+    localStorage.setItem(meetingFoldersKeyFor(workspaceId), JSON.stringify(folders));
+  } catch { /* ignore */ }
+  notifyMeetingFoldersChanged();
+}
+
+export function createMeetingFolder(
+  name: string,
+  workspaceId?: string | null,
+  color: MeetingFolderColor = "charcoal"
+): MeetingFolder {
+  const trimmed = name.trim() || "Untitled Folder";
+  const folder: MeetingFolder = {
+    id: `fld_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    name: trimmed,
+    color,
+    createdAt: new Date().toISOString(),
+  };
+  const existing = loadMeetingFolders(workspaceId);
+  writeMeetingFolders([...existing, folder], workspaceId);
+  return folder;
+}
+
+export function updateMeetingFolderColor(
+  id: string,
+  color: MeetingFolderColor,
+  workspaceId?: string | null
+): void {
+  const updated = loadMeetingFolders(workspaceId).map((f) =>
+    f.id === id ? { ...f, color } : f
+  );
+  writeMeetingFolders(updated, workspaceId);
+}
+
+export function renameMeetingFolder(id: string, name: string, workspaceId?: string | null): void {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  const updated = loadMeetingFolders(workspaceId).map((f) =>
+    f.id === id ? { ...f, name: trimmed } : f
+  );
+  writeMeetingFolders(updated, workspaceId);
+}
+
+export function deleteMeetingFolder(id: string, workspaceId?: string | null): void {
+  const remaining = loadMeetingFolders(workspaceId).filter((f) => f.id !== id);
+  writeMeetingFolders(remaining, workspaceId);
+  const meetings = loadMeetings(workspaceId);
+  for (const m of meetings) {
+    if (m.folderId === id) {
+      updateMeeting(m.id, { folderId: undefined }, workspaceId);
+    }
+  }
+}
+
+export function subscribeMeetingFolders(cb: () => void): () => void {
+  const handler = () => cb();
+  window.addEventListener(MEETING_FOLDERS_CHANGED_EVENT, handler);
+  return () => window.removeEventListener(MEETING_FOLDERS_CHANGED_EVENT, handler);
 }

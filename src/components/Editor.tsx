@@ -439,34 +439,51 @@ interface EditorCallbackContext {
 }
 
 function createBlockRefs(blockCtx: React.MutableRefObject<EditorCallbackContext>) {
+  const getLatestBlocks = (): EditorBlock[] => blockCtx.current.page?.blocks || [];
+  const commitBlocks = (next: EditorBlock[]) => {
+    if (blockCtx.current.page) {
+      blockCtx.current.page = { ...blockCtx.current.page, blocks: next };
+    }
+    blockCtx.current.onBlocks(next);
+  };
   return {
-    onBlockPatch: (id: string, patch: Partial<BlockType>) => blockCtx.current.onBlockPatch(id, patch),
-    onBlocks: (blocks: EditorBlock[]) => blockCtx.current.onBlocks(blocks),
+    onBlockPatch: (id: string, patch: Partial<BlockType>) => {
+      if (blockCtx.current.page?.blocks) {
+        blockCtx.current.page = {
+          ...blockCtx.current.page,
+          blocks: blockCtx.current.page.blocks.map((b) =>
+            b.id === id ? ({ ...b, ...patch } as EditorBlock) : b
+          ),
+        };
+      }
+      blockCtx.current.onBlockPatch(id, patch);
+    },
+    onBlocks: (blocks: EditorBlock[]) => commitBlocks(blocks),
     onAddBlock: (type: string, text: string, afterId: string, customId?: string) => {
       const nextBlock = blockFor(type, text);
       if (customId) nextBlock.id = customId;
-      blockCtx.current.onBlocks(insertBlockAfterTree(blockCtx.current.page?.blocks || [], afterId, nextBlock));
+      commitBlocks(insertBlockAfterTree(getLatestBlocks(), afterId, nextBlock));
     },
     onAddAbove: (type: string, text: string, beforeId: string, customId?: string) => {
       const nextBlock = blockFor(type, text);
       if (customId) nextBlock.id = customId;
-      blockCtx.current.onBlocks(insertBlockBeforeTree(blockCtx.current.page?.blocks || [], beforeId, nextBlock));
+      commitBlocks(insertBlockBeforeTree(getLatestBlocks(), beforeId, nextBlock));
     },
     onDelete: (blockId: string) => {
-      blockCtx.current.onBlocks(softDelete((blockCtx.current.page?.blocks || []) as unknown as TreeBlock[], blockId) as unknown as EditorBlock[]);
+      commitBlocks(softDelete(getLatestBlocks() as unknown as TreeBlock[], blockId) as unknown as EditorBlock[]);
     },
     onDuplicate: (blockId: string) => {
-      blockCtx.current.onBlocks(duplicateBlockTree(blockCtx.current.page?.blocks || [], blockId));
+      commitBlocks(duplicateBlockTree(getLatestBlocks(), blockId));
     },
     onMove: (blockId: string, dir: number) => blockCtx.current.onMoveBlock(blockId, dir),
     onSwapBlocks: (fromId: string, toId: string) => {
-      const blocks = [...(blockCtx.current.page?.blocks || [])];
+      const blocks = [...getLatestBlocks()];
       const fromIdx = blocks.findIndex(b => b.id === fromId);
       const toIdx = blocks.findIndex(b => b.id === toId);
       if (fromIdx < 0 || toIdx < 0) return;
       const [moved] = blocks.splice(fromIdx, 1);
       blocks.splice(toIdx, 0, moved);
-      blockCtx.current.onBlocks(blocks);
+      commitBlocks(blocks);
     },
   };
 }

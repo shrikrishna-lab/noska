@@ -88,7 +88,7 @@ export const PreferenceCompareCard = React.memo(function PreferenceCompareCard({
                 type="button"
                 disabled={winner !== null}
                 onClick={() => pick(opt.key)}
-                className={`w-full py-1.5 px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`w-full py-1.5 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   isWinner
                     ? "bg-sky-600 text-white"
                     : "bg-black/[0.05] dark:bg-white/[0.08] text-[var(--text)] hover:bg-[var(--text)] hover:text-[var(--bg)] disabled:opacity-50"

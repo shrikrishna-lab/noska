@@ -45,7 +45,7 @@ export default function CanvasChecklistBar({
               <span className="text-[11.5px] font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                 <span>Board Checklist</span>
                 {isAllDone && (
-                  <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                  <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                     DONE
                   </span>
                 )}

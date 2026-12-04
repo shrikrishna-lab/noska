@@ -1150,7 +1150,7 @@ export default function AIRightPanel({
                           onClick={() => setModelCategory(id)}
                           aria-pressed={active}
                           className={cn(
-                            "px-2.5 py-0.5 rounded-full whitespace-nowrap transition-all cursor-pointer font-medium",
+                            "px-2.5 py-0.5 rounded-lg whitespace-nowrap transition-all cursor-pointer font-medium",
                             active
                               ? "bg-[#1c1b18] text-white dark:bg-white dark:text-[#18181a] shadow-2xs"
                               : "bg-[#f3f1ec] dark:bg-white/8 text-[#5c5852] dark:text-white/70 hover:text-[#1c1b18] dark:hover:text-white hover:bg-[#eae6de] dark:hover:bg-white/14",
@@ -1167,7 +1167,7 @@ export default function AIRightPanel({
                   </div>
 
                   {/* Clean Pill Search Bar */}
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#f3f1ec] dark:bg-white/8 border border-black/5 dark:border-white/10 text-xs">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#f3f1ec] dark:bg-white/8 border border-black/5 dark:border-white/10 text-xs">
                     <Search size={12} className="text-[#8c877e] dark:text-white/45 shrink-0" />
                     <input
                       type="text"
@@ -1220,7 +1220,7 @@ export default function AIRightPanel({
                                   <div className="flex items-center gap-1.5">
                                     <span className="truncate text-[12px] font-medium">{m.label}</span>
                                     {isFree && (
-                                      <span className="shrink-0 text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 font-medium">
+                                      <span className="shrink-0 text-[9px] px-1.5 py-0.2 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 font-medium">
                                         Free
                                       </span>
                                     )}
@@ -1451,7 +1451,7 @@ export default function AIRightPanel({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
                     transition={{ type: "spring", stiffness: 420, damping: 28 }}
-                    className="inline-flex items-center gap-2 py-1.5 px-3 rounded-full bg-white/90 dark:bg-[#1c1c20]/90 backdrop-blur-md border border-[#e8e4db] dark:border-white/12 shadow-2xs mr-auto"
+                    className="inline-flex items-center gap-2 py-1.5 px-3 rounded-lg bg-white/90 dark:bg-[#1c1c20]/90 backdrop-blur-md border border-[#e8e4db] dark:border-white/12 shadow-2xs mr-auto"
                   >
                     <span className="relative flex h-2 w-2">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-75" />
@@ -1680,7 +1680,7 @@ export default function AIRightPanel({
                         type="button"
                         onClick={() => setAttachments([])}
                         title="Click to clear attachments"
-                        className="shrink-0 mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f3f1ec] dark:bg-white/10 hover:bg-[#e8e4db] dark:hover:bg-white/20 text-[10.5px] font-medium text-[#5c5852] dark:text-white/80 cursor-pointer transition"
+                        className="shrink-0 mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#f3f1ec] dark:bg-white/10 hover:bg-[#e8e4db] dark:hover:bg-white/20 text-[10.5px] font-medium text-[#5c5852] dark:text-white/80 cursor-pointer transition"
                       >
                         <span>{attachments.length} {attachments.length === 1 ? "file" : "files"}</span>
                         <X size={10} />
@@ -2078,7 +2078,7 @@ function ChatMessageBubble({ message, index, total, isStreaming, page, onInsert,
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1600);
               }}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
               title="Copy markdown"
             >
               {copied ? <Check size={10} className="text-emerald-500" /> : <Copy size={10} />}
@@ -2088,7 +2088,7 @@ function ChatMessageBubble({ message, index, total, isStreaming, page, onInsert,
             <button
               type="button"
               onClick={() => handleInsertBelow(message.text || message.content || "")}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
               title="Insert below active block"
             >
               <ArrowDownToLine size={10} />
@@ -2098,7 +2098,7 @@ function ChatMessageBubble({ message, index, total, isStreaming, page, onInsert,
             <button
               type="button"
               onClick={() => handleReplacePage(message.text || message.content || "")}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] text-[#706c64] dark:text-white/60 hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer font-medium"
               title="Replace page text"
             >
               <RefreshCw size={10} />

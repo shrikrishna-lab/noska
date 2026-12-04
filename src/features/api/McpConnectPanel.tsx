@@ -177,7 +177,7 @@ export default function McpConnectPanel({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[#1c1b18] dark:text-white">Connect AI Clients (MCP)</span>
-              <span className="flex items-center gap-1 rounded-full bg-violet-500/10 border border-violet-500/25 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+              <span className="flex items-center gap-1 rounded-lg bg-violet-500/10 border border-violet-500/25 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-violet-500 animate-pulse" />
                 Claude · ChatGPT · Agents
               </span>
@@ -268,11 +268,11 @@ export default function McpConnectPanel({
           <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1c1b18] dark:bg-white text-white dark:text-[#1c1b18] text-[10px] font-bold">2</span>
           <span className="text-xs font-bold text-[#1c1b18] dark:text-white">Copy the endpoint</span>
           {hasKey && withKeyInUrl && (
-            <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-px text-[9.5px] font-bold text-amber-700 dark:text-amber-300">one-link mode</span>
+            <span className="rounded-lg bg-amber-500/15 border border-amber-500/30 px-2 py-px text-[9.5px] font-bold text-amber-700 dark:text-amber-300">one-link mode</span>
           )}
           <span
             className={cn(
-              "flex items-center gap-1 rounded-full border px-2 py-px text-[9.5px] font-bold",
+              "flex items-center gap-1 rounded-lg border px-2 py-px text-[9.5px] font-bold",
               IS_LOCAL_ENDPOINT
                 ? "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300"
                 : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",

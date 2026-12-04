@@ -623,7 +623,7 @@ export default function LiveVoiceAssistant({
                         setModelMenuOpen(!modelMenuOpen);
                         setVoiceMenuOpen(false);
                       }}
-                      className="h-7 flex items-center gap-1.5 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.10] text-[11px] font-medium text-white/90 transition cursor-pointer"
+                      className="h-7 flex items-center gap-1.5 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.10] text-[11px] font-medium text-white/90 transition cursor-pointer"
                     >
                       <span
                         className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -694,7 +694,7 @@ export default function LiveVoiceAssistant({
                         setVoiceMenuOpen(!voiceMenuOpen);
                         setModelMenuOpen(false);
                       }}
-                      className="h-7 flex items-center gap-1.5 px-2.5 rounded-full bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-[11px] font-medium text-white/80 transition cursor-pointer"
+                      className="h-7 flex items-center gap-1.5 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] text-[11px] font-medium text-white/80 transition cursor-pointer"
                     >
                       <Volume2 size={11} className="text-white/55" />
                       <span className="truncate max-w-[85px]">{activeVoiceObj.name}</span>
@@ -1005,7 +1005,7 @@ export default function LiveVoiceAssistant({
                         startListening();
                       }
                     }}
-                    className={`h-9 px-3 rounded-full border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                    className={`h-9 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
                       muted
                         ? "bg-amber-500/15 border-amber-400/30 text-amber-200"
                         : "bg-white/[0.07] hover:bg-white/[0.12] border-white/10 text-white/85"
@@ -1019,7 +1019,7 @@ export default function LiveVoiceAssistant({
                   <button
                     type="button"
                     onClick={handleStop}
-                    className="h-9 px-3.5 rounded-full bg-[#faf8f4] hover:bg-white text-[#141416] text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+                    className="h-9 px-3.5 rounded-lg bg-[#faf8f4] hover:bg-white text-[#141416] text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
                     title="End voice session"
                   >
                     <Square className="size-3 fill-current" />

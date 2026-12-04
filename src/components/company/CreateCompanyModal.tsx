@@ -148,11 +148,11 @@ export function CreateCompanyModal({ onClose }: CreateCompanyModalProps) {
                   checkingSlug ? (
                     <Loader2 size={13} className="animate-spin text-[var(--text-muted)] shrink-0" />
                   ) : slugAvailable ? (
-                    <span className="flex items-center gap-1 text-[10px] font-medium text-[var(--text)] bg-[var(--surface-2)] px-2 py-0.5 rounded-full shrink-0">
+                    <span className="flex items-center gap-1 text-[10px] font-medium text-[var(--text)] bg-[var(--surface-2)] px-2 py-0.5 rounded-lg shrink-0">
                       <Check size={11} strokeWidth={2.5} /> Available
                     </span>
                   ) : (
-                    <span className="text-[10px] font-medium text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="text-[10px] font-medium text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg shrink-0">
                       Taken
                     </span>
                   )

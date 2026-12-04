@@ -118,7 +118,7 @@ export function Toast({ message, onDone }: ToastProps) {
         border: "1px solid rgba(255, 255, 255, 0.75)",
         color: textColor,
       }}
-      className="fixed bottom-7 left-1/2 z-[120] rounded-full px-5 py-2.5 text-[12.5px] font-bold shadow-2xl backdrop-blur-2xl select-none flex items-center gap-2.5 tracking-tight pointer-events-auto"
+      className="fixed bottom-7 left-1/2 z-[120] rounded-lg px-5 py-2.5 text-[12.5px] font-bold shadow-2xl backdrop-blur-2xl select-none flex items-center gap-2.5 tracking-tight pointer-events-auto"
       role="alert"
     >
       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }} />

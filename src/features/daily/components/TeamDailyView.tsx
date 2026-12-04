@@ -268,11 +268,11 @@ export default function TeamDailyView({
               <h2 className="text-base font-semibold tracking-tight text-[var(--text)]">
                 Team Daily Check-in Board
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-[var(--panel)] border border-[var(--border)] text-xs font-semibold text-[var(--text)] tabular-nums">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[var(--panel)] border border-[var(--border)] text-xs font-semibold text-[var(--text)] tabular-nums">
                 {streak.currentCount} Day Flow
               </span>
               {activeBlockersCount > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold tabular-nums">
+                <span className="px-2.5 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold tabular-nums">
                   {activeBlockersCount} Blocker{activeBlockersCount > 1 ? 's' : ''}
                 </span>
               )}
@@ -399,7 +399,7 @@ export default function TeamDailyView({
                       <div key={name} className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--border)] text-xs space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-[var(--text)]">{name}</span>
-                          <span className={`text-[10.5px] px-2 py-0.5 rounded-full font-medium ${
+                          <span className={`text-[10.5px] px-2 py-0.5 rounded-lg font-medium ${
                             isQuiet
                               ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                               : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
@@ -513,7 +513,7 @@ export default function TeamDailyView({
                       </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--panel)] border border-[var(--border)] text-[11px] font-medium text-[var(--secondary)] shrink-0">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--panel)] border border-[var(--border)] text-[11px] font-medium text-[var(--secondary)] shrink-0">
                       <MoodIcon size={11} />
                       <span>{moodMeta.label}</span>
                     </span>

@@ -685,7 +685,7 @@ export default function FloatingFormatToolbar({
       {/* ─── Compact Floating Pill Toolbar (Apple Glass Style + Draggable) ─── */}
       <div
         onMouseDown={(e) => e.stopPropagation()}
-        className="flex items-center gap-1 rounded-full border border-white/60 dark:border-white/15 bg-white/85 dark:bg-[#18181b]/88 backdrop-blur-2xl px-2 py-1 shadow-[0_20px_50px_rgba(0,0,0,0.18),inset_0_1px_1px_rgba(255,255,255,0.6)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,255,255,0.15)]"
+        className="flex items-center gap-1 rounded-lg border border-white/60 dark:border-white/15 bg-white/85 dark:bg-[#18181b]/88 backdrop-blur-2xl px-2 py-1 shadow-[0_20px_50px_rgba(0,0,0,0.18),inset_0_1px_1px_rgba(255,255,255,0.6)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,255,255,0.15)]"
       >
         {/* Draggable Grip Handle */}
         <div
@@ -763,7 +763,7 @@ export default function FloatingFormatToolbar({
             e.stopPropagation();
             setExpanded((v) => !v);
           }}
-          className={`flex items-center justify-center h-6 px-2.5 gap-1.5 rounded-full transition cursor-pointer ${
+          className={`flex items-center justify-center h-6 px-2.5 gap-1.5 rounded-lg transition cursor-pointer ${
             expanded
               ? "bg-amber-500 text-white shadow-sm"
               : "bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400"

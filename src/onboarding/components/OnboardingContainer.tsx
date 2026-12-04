@@ -70,7 +70,7 @@ function OnboardingInner({ overlay = false }: OnboardingInnerProps) {
                       type="button"
                       disabled={sIdx > step}
                       onClick={() => goTo(sIdx)}
-                      className="px-2 py-1 rounded-full text-[11px] font-mono font-semibold transition-colors border-0 disabled:opacity-45"
+                      className="px-2 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors border-0 disabled:opacity-45"
                       style={{
                         background: active ? "#181714" : done ? C.beige : "transparent",
                         color: active ? "#FAF8F4" : C.text,

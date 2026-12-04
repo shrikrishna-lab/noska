@@ -747,7 +747,7 @@ Rules:
           </p>
           <button
             onClick={onClose}
-            className="rounded-full bg-white/15 hover:bg-white/25 px-6 py-2.5 text-xs font-semibold text-white transition cursor-pointer"
+            className="rounded-lg bg-white/15 hover:bg-white/25 px-6 py-2.5 text-xs font-semibold text-white transition cursor-pointer"
           >
             Close
           </button>
@@ -793,7 +793,7 @@ Rules:
 
           <div className="flex items-center gap-2">
             {isRecording && (
-              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/20 border border-red-500/30 text-xs font-semibold text-red-300">
+              <span className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-500/20 border border-red-500/30 text-xs font-semibold text-red-300">
                 <span className="h-2 w-2 rounded-full bg-red-400 animate-ping" />
                 Live
               </span>
@@ -878,7 +878,7 @@ Rules:
             <div className="flex items-center gap-2">
               <button
                 onClick={handleToggle}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${isRecording
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${isRecording
                     ? "bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30"
                     : "bg-white/15 hover:bg-white/25 text-white border border-white/20"
                   }`}
@@ -894,7 +894,7 @@ Rules:
                     setInterimText("");
                     setElapsed(0);
                   }}
-                  className="px-3 py-2 rounded-full text-xs text-white/50 hover:text-white/80 hover:bg-white/10 transition cursor-pointer"
+                  className="px-3 py-2 rounded-lg text-xs text-white/50 hover:text-white/80 hover:bg-white/10 transition cursor-pointer"
                 >
                   Clear
                 </button>
@@ -904,7 +904,7 @@ Rules:
               {isRecording && !agentMode && (
                 <button
                   onClick={() => applyAgentMode(true)}
-                  className="px-3 py-2 rounded-full text-xs font-semibold bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white shadow-lg shadow-green-500/25 transition cursor-pointer"
+                  className="px-3 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white shadow-lg shadow-green-500/25 transition cursor-pointer"
                   title="Enable Agent Mode: Voice can perform tasks & activities"
                 >
                   Agent
@@ -915,7 +915,7 @@ Rules:
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleCopyTranscript}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium bg-white/10 hover:bg-white/15 text-white/80 transition cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/15 text-white/80 transition cursor-pointer"
                     title="Copy transcript to clipboard"
                   >
                     {copied ? <Check size={13} className="text-green-400" /> : <Copy size={13} />}
@@ -924,7 +924,7 @@ Rules:
 
                   <button
                     onClick={handleRawInsert}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 text-white/90 border border-white/15 transition cursor-pointer"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 text-white/90 border border-white/15 transition cursor-pointer"
                     title="Insert raw text directly"
                   >
                     <FileText size={13} />
@@ -934,7 +934,7 @@ Rules:
                   <button
                     onClick={handleAIPolish}
                     disabled={polishing || structuring}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white shadow-lg shadow-violet-500/25 transition cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white shadow-lg shadow-violet-500/25 transition cursor-pointer disabled:opacity-50"
                     title="AI-polish transcript: remove fillers, fix grammar, clean punctuation"
                   >
                     <Sparkles size={13} className={polishing ? "animate-spin" : ""} />
@@ -944,7 +944,7 @@ Rules:
                   <button
                     onClick={handleStructure}
                     disabled={structuring || polishing}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white shadow-lg shadow-blue-500/25 transition cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white shadow-lg shadow-blue-500/25 transition cursor-pointer disabled:opacity-50"
                     title="Use AI to turn transcript into structured note blocks"
                   >
                     <Sparkles size={13} className={structuring ? "animate-spin" : ""} />

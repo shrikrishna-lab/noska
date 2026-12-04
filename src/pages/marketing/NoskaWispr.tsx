@@ -929,13 +929,13 @@ export default function NoskaWispr() {
               <div className="inline-flex items-center p-1 bg-black/[0.04] rounded-full border border-black/[0.05]">
                 <button
                   onClick={() => navigate('/')}
-                  className="px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-all duration-200 cursor-pointer text-neutral-600 hover:text-neutral-950 hover:bg-white/60"
+                  className="px-3.5 py-1.5 rounded-lg text-[12.5px] font-medium transition-all duration-200 cursor-pointer text-neutral-600 hover:text-neutral-950 hover:bg-white/60"
                 >
                   Home
                 </button>
                 <button
                   onClick={() => scrollToSection('hero')}
-                  className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold transition-all duration-200 cursor-pointer bg-white text-neutral-900 shadow-xs"
+                  className="px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all duration-200 cursor-pointer bg-white text-neutral-900 shadow-xs"
                 >
                   Dictation
                 </button>
@@ -1515,7 +1515,7 @@ export default function NoskaWispr() {
 
             {/* Section Header */}
             <div className="max-w-3xl mx-auto text-center relative z-10 mb-12 sm:mb-16">
-              <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 uppercase tracking-wider mb-4 shadow-[2px_2px_0px_#000000]">
+              <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 uppercase tracking-wider mb-4 shadow-[2px_2px_0px_#000000]">
                 <Zap size={12} className="text-[#3d6148]" />
                 <span>Velocity Benchmark</span>
               </div>
@@ -1565,7 +1565,7 @@ export default function NoskaWispr() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[20px] font-mono font-black text-neutral-900">220 wpm</span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border-2 border-black text-neutral-900 shadow-[1.5px_1.5px_0px_#000000]">4.9x speed</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white border-2 border-black text-neutral-900 shadow-[1.5px_1.5px_0px_#000000]">4.9x speed</span>
                   </div>
                 </div>
 
@@ -1601,7 +1601,7 @@ export default function NoskaWispr() {
               <div className="flex items-center justify-center gap-2.5 sm:gap-3 mb-8">
                 <button
                   onClick={() => setActiveApp('slack')}
-                  className={`px-5 py-2.5 rounded-full text-[13px] flex items-center gap-2 transition-all cursor-pointer ${activeApp === 'slack'
+                  className={`px-5 py-2.5 rounded-lg text-[13px] flex items-center gap-2 transition-all cursor-pointer ${activeApp === 'slack'
                     ? 'bg-[#f3e8ff] text-neutral-900 border-2 border-black shadow-[2.5px_3px_0px_#000000] font-bold scale-105'
                     : 'bg-white text-neutral-700 hover:text-neutral-950 border border-black/15 hover:border-black/30 hover:bg-neutral-50 font-medium shadow-xs'
                     }`}
@@ -1611,7 +1611,7 @@ export default function NoskaWispr() {
                 </button>
                 <button
                   onClick={() => setActiveApp('claude')}
-                  className={`px-5 py-2.5 rounded-full text-[13px] flex items-center gap-2 transition-all cursor-pointer ${activeApp === 'claude'
+                  className={`px-5 py-2.5 rounded-lg text-[13px] flex items-center gap-2 transition-all cursor-pointer ${activeApp === 'claude'
                     ? 'bg-[#f3e8ff] text-neutral-900 border-2 border-black shadow-[2.5px_3px_0px_#000000] font-bold scale-105'
                     : 'bg-white text-neutral-700 hover:text-neutral-950 border border-black/15 hover:border-black/30 hover:bg-neutral-50 font-medium shadow-xs'
                     }`}
@@ -1621,7 +1621,7 @@ export default function NoskaWispr() {
                 </button>
                 <button
                   onClick={() => setActiveApp('gmail')}
-                  className={`px-5 py-2.5 rounded-full text-[13px] flex items-center gap-2 transition-all cursor-pointer ${activeApp === 'gmail'
+                  className={`px-5 py-2.5 rounded-lg text-[13px] flex items-center gap-2 transition-all cursor-pointer ${activeApp === 'gmail'
                     ? 'bg-[#f3e8ff] text-neutral-900 border-2 border-black shadow-[2.5px_3px_0px_#000000] font-bold scale-105'
                     : 'bg-white text-neutral-700 hover:text-neutral-950 border border-black/15 hover:border-black/30 hover:bg-neutral-50 font-medium shadow-xs'
                     }`}
@@ -1650,7 +1650,7 @@ export default function NoskaWispr() {
                           What You Said (Raw Audio)
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono font-bold text-neutral-700 bg-white border border-black/15 px-2.5 py-0.5 rounded-full shadow-xs">
+                      <span className="text-[11px] font-mono font-bold text-neutral-700 bg-white border border-black/15 px-2.5 py-0.5 rounded-lg shadow-xs">
                         {appTransformations[activeApp].fillersRemoved} vocal fillers removed
                       </span>
                     </div>
@@ -1686,7 +1686,7 @@ export default function NoskaWispr() {
                           {appTransformations[activeApp].target}
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono text-[#3d6148] bg-[#edf5ef] px-2.5 py-0.5 rounded-full font-bold border-2 border-black shadow-[1.5px_1.5px_0px_#000000]">
+                      <span className="text-[11px] font-mono text-[#3d6148] bg-[#edf5ef] px-2.5 py-0.5 rounded-lg font-bold border-2 border-black shadow-[1.5px_1.5px_0px_#000000]">
                         Polished in {appTransformations[activeApp].latency}
                       </span>
                     </div>
@@ -1724,7 +1724,7 @@ export default function NoskaWispr() {
                     </div>
                     <button
                       onClick={() => handleCopyText(appTransformations[activeApp].polished)}
-                      className="px-4 py-1.5 rounded-full bg-[#f3e8ff] hover:bg-[#e9d5ff] text-neutral-900 border-2 border-black text-[12px] font-bold flex items-center gap-1.5 transition cursor-pointer active:scale-95 shadow-[2px_2px_0px_#000000]"
+                      className="px-4 py-1.5 rounded-lg bg-[#f3e8ff] hover:bg-[#e9d5ff] text-neutral-900 border-2 border-black text-[12px] font-bold flex items-center gap-1.5 transition cursor-pointer active:scale-95 shadow-[2px_2px_0px_#000000]"
                     >
                       {copied ? <Check size={12} className="text-[#5b8266]" /> : <Copy size={12} />}
                       <span>{copied ? "Copied" : "Copy"}</span>
@@ -1744,7 +1744,7 @@ export default function NoskaWispr() {
                ========================================================================== */}
         <section id="live-studio" className="relative px-6 sm:px-12 py-20 bg-[#fbfbf9] border-t border-black/[0.04]">
           <div className="max-w-4xl mx-auto text-center mb-10">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 tracking-wide mb-3 shadow-[2px_2px_0px_#000000]">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 tracking-wide mb-3 shadow-[2px_2px_0px_#000000]">
               <Sparkles size={13} className="text-[#3d6148]" />
               <span>Noska Speech-to-Text Interactive Studio</span>
             </div>
@@ -1761,7 +1761,7 @@ export default function NoskaWispr() {
                 <button
                   key={preset.title}
                   onClick={() => setActivePromptIndex(idx)}
-                  className={`px-4 py-1.5 rounded-full text-[12.5px] transition-all cursor-pointer ${activePromptIndex === idx
+                  className={`px-4 py-1.5 rounded-lg text-[12.5px] transition-all cursor-pointer ${activePromptIndex === idx
                     ? 'bg-[#f3e8ff] text-neutral-950 border-2 border-black shadow-[2px_2px_0px_#000000] font-bold scale-105'
                     : 'bg-white hover:bg-neutral-50 text-neutral-700 border border-black/10 font-medium'
                     }`}
@@ -1775,14 +1775,14 @@ export default function NoskaWispr() {
             <div className="inline-flex items-center gap-1.5 bg-white p-1 rounded-full border-2 border-black/15 shadow-xs mt-4">
               <button
                 onClick={() => setStudioMode('raw')}
-                className={`px-4 py-1.5 rounded-full text-[12.5px] transition cursor-pointer ${studioMode === 'raw' ? 'bg-[#f3e8ff] text-neutral-950 border-2 border-black shadow-[1.5px_1.5px_0px_#000000] font-bold' : 'text-neutral-600 hover:text-neutral-900 font-medium'
+                className={`px-4 py-1.5 rounded-lg text-[12.5px] transition cursor-pointer ${studioMode === 'raw' ? 'bg-[#f3e8ff] text-neutral-950 border-2 border-black shadow-[1.5px_1.5px_0px_#000000] font-bold' : 'text-neutral-600 hover:text-neutral-900 font-medium'
                   }`}
               >
                 Raw Spoken Audio
               </button>
               <button
                 onClick={() => setStudioMode('polished')}
-                className={`px-4 py-1.5 rounded-full text-[12.5px] transition cursor-pointer flex items-center gap-1.5 ${studioMode === 'polished' ? 'bg-[#f3e8ff] text-neutral-950 border-2 border-black shadow-[1.5px_1.5px_0px_#000000] font-bold' : 'text-neutral-600 hover:text-neutral-900 font-medium'
+                className={`px-4 py-1.5 rounded-lg text-[12.5px] transition cursor-pointer flex items-center gap-1.5 ${studioMode === 'polished' ? 'bg-[#f3e8ff] text-neutral-950 border-2 border-black shadow-[1.5px_1.5px_0px_#000000] font-bold' : 'text-neutral-600 hover:text-neutral-900 font-medium'
                   }`}
               >
                 <Sparkles size={11} className="text-[#9333ea]" />
@@ -1790,7 +1790,7 @@ export default function NoskaWispr() {
               </button>
               <button
                 onClick={() => setStudioMode('code')}
-                className={`px-4 py-1.5 rounded-full text-[12.5px] transition cursor-pointer ${studioMode === 'code' ? 'bg-[#f3e8ff] text-neutral-950 border-2 border-black shadow-[1.5px_1.5px_0px_#000000] font-bold' : 'text-neutral-600 hover:text-neutral-900 font-medium'
+                className={`px-4 py-1.5 rounded-lg text-[12.5px] transition cursor-pointer ${studioMode === 'code' ? 'bg-[#f3e8ff] text-neutral-950 border-2 border-black shadow-[1.5px_1.5px_0px_#000000] font-bold' : 'text-neutral-600 hover:text-neutral-900 font-medium'
                   }`}
               >
                 Code / Markdown
@@ -1824,7 +1824,7 @@ export default function NoskaWispr() {
                       />
                     ))}
                   </div>
-                  <span className="text-[12px] font-mono text-[#1e3325] font-bold bg-[#f3e8ff] px-2.5 py-0.5 rounded-full border-2 border-black shadow-[1.5px_1.5px_0px_#000000]">
+                  <span className="text-[12px] font-mono text-[#1e3325] font-bold bg-[#f3e8ff] px-2.5 py-0.5 rounded-lg border-2 border-black shadow-[1.5px_1.5px_0px_#000000]">
                     {liveWpm} WPM
                   </span>
                 </div>
@@ -1855,14 +1855,14 @@ export default function NoskaWispr() {
                         setTranscriptionText(`### Noska Speech-to-Text Result\n• ${cleaned.charAt(0).toUpperCase() + cleaned.slice(1)}.`);
                       }
                     }}
-                    className="px-4 py-1.5 rounded-full bg-[#f3e8ff] hover:bg-[#e9d5ff] text-neutral-950 border-2 border-black text-[12px] font-bold transition cursor-pointer flex items-center gap-1.5 shadow-[2px_2px_0px_#000000]"
+                    className="px-4 py-1.5 rounded-lg bg-[#f3e8ff] hover:bg-[#e9d5ff] text-neutral-950 border-2 border-black text-[12px] font-bold transition cursor-pointer flex items-center gap-1.5 shadow-[2px_2px_0px_#000000]"
                   >
                     <Sparkles size={12} className="text-[#9333ea]" />
                     <span>Polish with AI</span>
                   </button>
                   <button
                     onClick={() => setIsRecording(false)}
-                    className="px-4 py-1.5 rounded-full bg-white hover:bg-neutral-100 text-neutral-800 border-2 border-black/20 text-[12px] font-semibold transition cursor-pointer"
+                    className="px-4 py-1.5 rounded-lg bg-white hover:bg-neutral-100 text-neutral-800 border-2 border-black/20 text-[12px] font-semibold transition cursor-pointer"
                   >
                     Stop Recording
                   </button>
@@ -1942,7 +1942,7 @@ export default function NoskaWispr() {
             {/* Section Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 shadow-[2px_2px_0px_#000000] mb-3.5 hover:shadow-[3px_3px_0px_#000000] transition-shadow cursor-default">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 shadow-[2px_2px_0px_#000000] mb-3.5 hover:shadow-[3px_3px_0px_#000000] transition-shadow cursor-default">
                   <Sparkles size={13} className="text-[#3d6148]" />
                   <span>Next-Gen Voice Intelligence</span>
                 </div>
@@ -2042,11 +2042,11 @@ export default function NoskaWispr() {
                           <div>
                             <div className="text-[16px] font-bold text-neutral-900 flex items-center gap-2">
                               Noska In-App Voice Agent
-                              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-[#f3e8ff] text-neutral-900 border border-black font-bold">Step 01</span>
+                              <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-lg bg-[#f3e8ff] text-neutral-900 border border-black font-bold">Step 01</span>
                             </div>
                           </div>
                         </div>
-                        <span className="text-[11px] font-mono text-neutral-900 bg-[#f3e8ff] px-2.5 py-1 rounded-full border border-black flex items-center gap-1.5 font-bold shadow-xs">
+                        <span className="text-[11px] font-mono text-neutral-900 bg-[#f3e8ff] px-2.5 py-1 rounded-lg border border-black flex items-center gap-1.5 font-bold shadow-xs">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#5b8266] animate-pulse" />
                           Voice Armed
                         </span>
@@ -2105,7 +2105,7 @@ export default function NoskaWispr() {
                           </div>
                           <button
                             onClick={() => handleRunAgentCommand(activeAgentCommand)}
-                            className="px-4 py-1.5 rounded-full bg-[#f3e8ff] hover:bg-[#e9d5ff] text-neutral-900 border-2 border-black shadow-[2px_2px_0px_#000000] text-[11px] font-bold transition cursor-pointer active:scale-95"
+                            className="px-4 py-1.5 rounded-lg bg-[#f3e8ff] hover:bg-[#e9d5ff] text-neutral-900 border-2 border-black shadow-[2px_2px_0px_#000000] text-[11px] font-bold transition cursor-pointer active:scale-95"
                           >
                             {agentRunning ? "Executing..." : "Simulate Voice"}
                           </button>
@@ -2131,7 +2131,7 @@ export default function NoskaWispr() {
                           </div>
                           <span className="text-[16px] font-bold text-neutral-900">In-App Voice Architecture</span>
                         </div>
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f3e8ff] text-neutral-900 border border-black font-mono">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#f3e8ff] text-neutral-900 border border-black font-mono">
                           Native
                         </span>
                       </div>
@@ -2276,7 +2276,7 @@ export default function NoskaWispr() {
                           </div>
                           <span className="text-[16px] font-bold text-neutral-900">Real-Time Dialect Translation</span>
                         </div>
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f3e8ff] text-neutral-900 font-mono border border-black">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#f3e8ff] text-neutral-900 font-mono border border-black">
                           Step 02 • 100+ Dialects
                         </span>
                       </div>
@@ -2387,7 +2387,7 @@ export default function NoskaWispr() {
                           </div>
                           <span className="text-[16px] font-bold text-neutral-900">Adaptive Tone Calibration</span>
                         </div>
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f3e8ff] text-neutral-900 font-mono border border-black">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#f3e8ff] text-neutral-900 font-mono border border-black">
                           Step 03 • App-Specific
                         </span>
                       </div>
@@ -2489,7 +2489,7 @@ export default function NoskaWispr() {
                           </div>
                           <span className="text-[16px] font-bold text-neutral-900">Voice Rewind</span>
                         </div>
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f3e8ff] text-neutral-900 font-mono border border-black">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#f3e8ff] text-neutral-900 font-mono border border-black">
                           Step 04 • "Scratch That"
                         </span>
                       </div>
@@ -2513,7 +2513,7 @@ export default function NoskaWispr() {
                         <div className="mt-3 flex items-center justify-between">
                           <button
                             onClick={() => setIsRewindActive(prev => !prev)}
-                            className="px-4 py-1.5 rounded-full text-[11.5px] font-bold bg-[#f3e8ff] text-neutral-900 border-2 border-black shadow-[2px_2px_0px_#000] hover:shadow-[3px_3px_0px_#000] transition cursor-pointer active:scale-95"
+                            className="px-4 py-1.5 rounded-lg text-[11.5px] font-bold bg-[#f3e8ff] text-neutral-900 border-2 border-black shadow-[2px_2px_0px_#000] hover:shadow-[3px_3px_0px_#000] transition cursor-pointer active:scale-95"
                           >
                             {isRewindActive ? "Reset Simulation" : "Simulate 'Scratch That'"}
                           </button>
@@ -2588,7 +2588,7 @@ export default function NoskaWispr() {
           <div className="max-w-7xl mx-auto px-4 sm:px-8 relative z-10">
             {/* Section Header with Pastel Lilac Pill Badge */}
             <div className="text-center max-w-3xl mx-auto mb-6 sm:mb-10">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 shadow-[2px_2px_0px_#000000] mb-3.5 hover:shadow-[3px_3px_0px_#000000] transition-shadow cursor-default">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#f3e8ff] border-2 border-black text-[12px] font-bold text-neutral-900 shadow-[2px_2px_0px_#000000] mb-3.5 hover:shadow-[3px_3px_0px_#000000] transition-shadow cursor-default">
                 <Workflow size={13} className="text-neutral-900" />
                 <span>Real-World Desktop Workflow</span>
               </div>
@@ -2704,7 +2704,7 @@ export default function NoskaWispr() {
                 <div>
                   <div className="text-[13px] font-[500] text-neutral-400 mb-3 font-sans flex items-center justify-between">
                     <span>Speech to Text</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
                       0.2s Latency
                     </span>
                   </div>
@@ -2783,7 +2783,7 @@ export default function NoskaWispr() {
                 <div>
                   <div className="text-[13px] font-[500] text-neutral-400 mb-3 font-sans flex items-center justify-between">
                     <span>Translate</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-purple-50 text-purple-700 border border-purple-200">
                       100+ Languages
                     </span>
                   </div>
@@ -2867,7 +2867,7 @@ export default function NoskaWispr() {
                 <div>
                   <div className="text-[13px] font-[500] text-neutral-400 mb-3 font-sans flex items-center justify-between">
                     <span>Agent Mode</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
                       In-App Control
                     </span>
                   </div>
@@ -2958,7 +2958,7 @@ export default function NoskaWispr() {
             {/* Top Pinned Stage Header & Horiscroll Progress HUD */}
             <div className="max-w-7xl mx-auto w-full flex flex-col sm:flex-row sm:items-end justify-between gap-4 relative z-10">
               <div>
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#f3e8ff] border-2 border-black text-[11px] font-bold text-neutral-900 uppercase tracking-wider mb-2.5 shadow-[2px_2px_0px_#000000]">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#f3e8ff] border-2 border-black text-[11px] font-bold text-neutral-900 uppercase tracking-wider mb-2.5 shadow-[2px_2px_0px_#000000]">
                   <Sparkles size={12} className="text-[#3d6148] animate-pulse" />
                   <span>Proprietary Noska Voice Suite</span>
                 </div>
@@ -3000,7 +3000,7 @@ export default function NoskaWispr() {
                   <div>
                     {/* Top Pinned Service Badge */}
                     <div className="flex items-center justify-between mb-5">
-                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#edf5ef] text-[#2d4d36] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#edf5ef] text-[#2d4d36] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
                         <SlidersHorizontal size={13} className="text-[#3d6148]" />
                         <span className="text-[12px] font-bold text-neutral-900">Adaptive Tone</span>
                       </div>
@@ -3086,7 +3086,7 @@ export default function NoskaWispr() {
                           {tonePresets[activeTone]}
                         </div>
                         <div className="flex items-center justify-between pt-2 mt-2 border-t border-black/5 text-[10.5px] font-mono">
-                          <span className="flex items-center gap-1 font-bold text-[#2d4d36] bg-[#edf5ef] px-2 py-0.5 rounded-full border border-[#5b8266]/20">
+                          <span className="flex items-center gap-1 font-bold text-[#2d4d36] bg-[#edf5ef] px-2 py-0.5 rounded-lg border border-[#5b8266]/20">
                             <CheckCircle2 size={11} className="text-[#5b8266]" /> 99.8% Context Fit
                           </span>
                           <span className="text-neutral-500 font-medium">Latency: 0.12s</span>
@@ -3108,7 +3108,7 @@ export default function NoskaWispr() {
                   <div>
                     {/* Top Pinned Service Badge */}
                     <div className="flex items-center justify-between mb-5">
-                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#fdeee9] text-[#9c382b] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#fdeee9] text-[#9c382b] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
                         <RotateCcw size={13} className="text-[#9c382b]" />
                         <span className="text-[12px] font-bold text-neutral-900">Voice Rewind</span>
                       </div>
@@ -3135,7 +3135,7 @@ export default function NoskaWispr() {
                             Audio Buffer Tape
                           </span>
                         </div>
-                        <span className="text-[10.5px] font-mono text-[#2d4d36] font-bold px-2 py-0.5 rounded-full bg-[#edf5ef] border border-[#5b8266]/20">
+                        <span className="text-[10.5px] font-mono text-[#2d4d36] font-bold px-2 py-0.5 rounded-lg bg-[#edf5ef] border border-[#5b8266]/20">
                           {isRewindActive ? "REWOUND 00:02.1" : "LIVE BUFFER 00:04.8"}
                         </span>
                       </div>
@@ -3198,7 +3198,7 @@ export default function NoskaWispr() {
                   <div>
                     {/* Top Pinned Service Badge */}
                     <div className="flex items-center justify-between mb-5">
-                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#edf5ef] text-[#2d4d36] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#edf5ef] text-[#2d4d36] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
                         <Globe size={13} className="text-[#3d6148]" />
                         <span className="text-[12px] font-bold text-neutral-900">Voice Translate</span>
                       </div>
@@ -3258,7 +3258,7 @@ export default function NoskaWispr() {
                         <div className="pt-2 border-t border-black/5">
                           <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#2d4d36] font-bold mb-1">
                             <span>Output ({translatePresets[activeTranslateLang].targetLang})</span>
-                            <span className="text-[#2d4d36] font-bold px-2 py-0.5 rounded-full bg-[#edf5ef] border border-[#5b8266]/30">
+                            <span className="text-[#2d4d36] font-bold px-2 py-0.5 rounded-lg bg-[#edf5ef] border border-[#5b8266]/30">
                               {translatePresets[activeTranslateLang].latency}
                             </span>
                           </div>
@@ -3281,7 +3281,7 @@ export default function NoskaWispr() {
                   <div>
                     {/* Top Pinned Service Badge */}
                     <div className="flex items-center justify-between mb-5">
-                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#f3e8ff] text-neutral-900 border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#f3e8ff] text-neutral-900 border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
                         <Bot size={13} className="text-[#3d6148]" />
                         <span className="text-[12px] font-bold text-neutral-900">In-App Agent</span>
                       </div>
@@ -3362,7 +3362,7 @@ export default function NoskaWispr() {
                   <div>
                     {/* Top Pinned Service Badge */}
                     <div className="flex items-center justify-between mb-5">
-                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#fef3c7] text-[#78350f] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#fef3c7] text-[#78350f] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
                         <BookOpen size={13} className="text-[#78350f]" />
                         <span className="text-[12px] font-bold text-neutral-900">Custom Jargon</span>
                       </div>
@@ -3390,7 +3390,7 @@ export default function NoskaWispr() {
                             initial={{ scale: 0.8, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.8, opacity: 0 }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border-2 border-black text-[11.5px] font-bold text-neutral-900 shadow-[1.5px_1.5px_0px_#000000]"
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border-2 border-black text-[11.5px] font-bold text-neutral-900 shadow-[1.5px_1.5px_0px_#000000]"
                           >
                             <span>{word}</span>
                             <button
@@ -3447,7 +3447,7 @@ export default function NoskaWispr() {
                   <div>
                     {/* Top Pinned Service Badge */}
                     <div className="flex items-center justify-between mb-5">
-                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#fdeee9] text-[#9c382b] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#fdeee9] text-[#9c382b] border-2 border-black font-bold shadow-[2px_2px_0px_#000000]">
                         <Zap size={13} className="text-[#9c382b]" />
                         <span className="text-[12px] font-bold text-neutral-900">Voice Snippets</span>
                       </div>
@@ -3493,7 +3493,7 @@ export default function NoskaWispr() {
                       >
                         <div className="flex items-center justify-between text-[10.5px] font-mono text-neutral-500">
                           <span>Trigger: <strong className="text-neutral-900 font-bold">{snippetPresets[activeSnippetIndex].trigger}</strong></span>
-                          <span className="text-[#9c382b] font-bold bg-[#fdeee9] px-2 py-0.5 rounded-full border border-[#f48574]/20">{snippetPresets[activeSnippetIndex].tag}</span>
+                          <span className="text-[#9c382b] font-bold bg-[#fdeee9] px-2 py-0.5 rounded-lg border border-[#f48574]/20">{snippetPresets[activeSnippetIndex].tag}</span>
                         </div>
                         <div className="p-2.5 rounded-lg bg-[#faf8fd] border border-black/10 font-mono text-[11.5px] text-neutral-800 whitespace-pre-line leading-relaxed shadow-inner font-medium">
                           {snippetPresets[activeSnippetIndex].expansion}
@@ -3564,7 +3564,7 @@ export default function NoskaWispr() {
 
             {/* Header */}
             <div className="text-center mb-14">
-              <div className="inline-flex items-center px-3 py-1 rounded-full bg-white border border-black/[0.06] text-[11.5px] font-semibold text-neutral-600 uppercase tracking-wider mb-3 shadow-xs">
+              <div className="inline-flex items-center px-3 py-1 rounded-lg bg-white border border-black/[0.06] text-[11.5px] font-semibold text-neutral-600 uppercase tracking-wider mb-3 shadow-xs">
                 FAQs
               </div>
               <h2 className="text-[38px] sm:text-[54px] font-normal tracking-tight text-neutral-900 leading-tight">
@@ -3668,7 +3668,7 @@ export default function NoskaWispr() {
             <div className="flex items-center justify-center gap-4 mt-8 flex-wrap">
               <button
                 onClick={() => navigate('/dashboard')}
-                className="wispr-btn-windows px-7 py-3.5 rounded-full text-[14px] font-semibold text-neutral-900 flex items-center gap-2 cursor-pointer transition active:scale-95 shadow-sm"
+                className="wispr-btn-windows px-7 py-3.5 rounded-lg text-[14px] font-semibold text-neutral-900 flex items-center gap-2 cursor-pointer transition active:scale-95 shadow-sm"
               >
                 <span>Download</span>
                 <ArrowRight size={14} />
@@ -3676,7 +3676,7 @@ export default function NoskaWispr() {
 
               <button
                 onClick={() => scrollToSection('live-studio')}
-                className="wispr-btn-secondary px-6 py-3.5 rounded-full text-[14px] font-medium transition cursor-pointer flex items-center gap-2"
+                className="wispr-btn-secondary px-6 py-3.5 rounded-lg text-[14px] font-medium transition cursor-pointer flex items-center gap-2"
               >
                 <Mic size={15} className="text-[#e28a7a]" />
                 <span>Try Flow</span>

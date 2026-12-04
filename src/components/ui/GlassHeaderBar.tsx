@@ -42,7 +42,7 @@ export function GlassHeaderBar({
             className="w-full h-11 pl-11 pr-24 rounded-full border border-white/60 dark:border-white/10 bg-white/70 dark:bg-[#15171e]/70 backdrop-blur-xl text-xs sm:text-sm text-[var(--text)] placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:border-blue-400 focus:ring-3 focus:ring-blue-400/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6)] transition-all"
           />
           {/* Keyboard shortcut badge */}
-          <div className="absolute right-3 px-2.5 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10 text-[10.5px] font-semibold text-[var(--muted)] pointer-events-none shadow-2xs">
+          <div className="absolute right-3 px-2.5 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10 text-[10.5px] font-semibold text-[var(--muted)] pointer-events-none shadow-2xs">
             {shortcutText}
           </div>
         </div>
@@ -78,7 +78,7 @@ export function GlassHeaderBar({
           <button
             onClick={onNewAction}
             title="Create new item"
-            className="flex items-center gap-1.5 h-10 px-4 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 h-10 px-4 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             <Plus size={15} strokeWidth={2.5} />
             <span className="hidden sm:inline">New</span>

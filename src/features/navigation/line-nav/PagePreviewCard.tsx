@@ -307,7 +307,7 @@ export const PagePreviewCard = React.memo(function PagePreviewCard({
                     </Text>
                   )}
                 </HStack>
-                <span className="shrink-0 rounded-full bg-background/80 border border-border/50 px-2 py-0.5">
+                <span className="shrink-0 rounded-lg bg-background/80 border border-border/50 px-2 py-0.5">
                   <Text type="supporting" size="2xs" color="secondary" textWrap="nowrap">
                     {scopeSummary}
                   </Text>

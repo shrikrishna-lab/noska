@@ -22,7 +22,7 @@ export function AppleAnalogClockWidget({ config }: { ctx: WidgetRuntimeContext; 
   return (
     <div className="relative flex flex-col items-center justify-between p-2 h-full min-h-[152px] select-none">
       <div className="w-full flex items-center justify-between">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-mono font-semibold text-neutral-900 dark:text-white shadow-2xs">
+        <div className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.07] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-mono font-semibold text-neutral-900 dark:text-white shadow-2xs">
           <span>{h12}</span>
           <span className="opacity-60">{mm}</span>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
@@ -109,7 +109,7 @@ export function TimeZoneScrubberWidget() {
         <select
           value={offset}
           onChange={(e) => setOffset(Number(e.target.value))}
-          className="rounded-full border border-black/[0.08] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium outline-none cursor-pointer"
+          className="rounded-lg border border-black/[0.08] dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium outline-none cursor-pointer"
         >
           {[-8, -5, 0, 1, 2, 5.5, 8, 9].map((o) => (
             <option key={o} value={o}>
@@ -121,7 +121,7 @@ export function TimeZoneScrubberWidget() {
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="rounded-full bg-indigo-600 text-white px-2.5 py-0.5 text-[11px] font-mono font-semibold">
+          <span className="rounded-lg bg-indigo-600 text-white px-2.5 py-0.5 text-[11px] font-mono font-semibold">
             {targetTime}
           </span>
           <span className="text-[10px] text-neutral-400">Scrub hour</span>

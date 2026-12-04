@@ -431,7 +431,7 @@ export default function InteractiveModal({
                     <button
                       key={ex}
                       onClick={() => setAiPrompt(ex)}
-                      className="px-2.5 py-1 rounded-full bg-white hover:bg-[var(--surface-2)] text-[var(--text)] shrink-0 transition cursor-pointer border border-[var(--border)]"
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-[var(--surface-2)] text-[var(--text)] shrink-0 transition cursor-pointer border border-[var(--border)]"
                     >
                       {ex}
                     </button>

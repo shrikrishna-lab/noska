@@ -1627,7 +1627,7 @@ const MatchaTimeTrackerCard = React.memo(function MatchaTimeTrackerCard({
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setTimeRange(r => r === "today" ? "week" : "today")}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#31532a]/85 hover:bg-[#3b6233] backdrop-blur-md border border-white/20 text-white text-[11px] font-bold cursor-pointer transition shadow-xs"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#31532a]/85 hover:bg-[#3b6233] backdrop-blur-md border border-white/20 text-white text-[11px] font-bold cursor-pointer transition shadow-xs"
           >
             <CalendarDays size={12} />
             <span>{timeRange === "today" ? "Today" : "This Week"}</span>
@@ -2498,7 +2498,7 @@ export function NoskaIntelligencePanel({
                       <span className="truncate">{tab.label}</span>
                       {tab.badge ? (
                         <span className={cn(
-                          "px-1.5 py-0.2 rounded-full text-[9.5px] font-black min-w-[17px] text-center transition-colors shadow-xs",
+                          "px-1.5 py-0.2 rounded-lg text-[9.5px] font-black min-w-[17px] text-center transition-colors shadow-xs",
                           isActive
                             ? "bg-white/20 text-white dark:bg-black/20 dark:text-neutral-900"
                             : tab.badgeColor || "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
@@ -2570,7 +2570,7 @@ export function NoskaIntelligencePanel({
                     <div className="p-3.5 rounded-[30px] bg-white dark:bg-[#161722] border border-slate-200/80 dark:border-slate-800 shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-3 select-none relative">
                       {/* Top Slider Track with Right Bead Socket */}
                       <div className="flex items-center gap-2.5">
-                        <div className="relative flex-1 h-8 px-4 rounded-full bg-[#f1f5f9] dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 flex items-center overflow-hidden">
+                        <div className="relative flex-1 h-8 px-4 rounded-lg bg-[#f1f5f9] dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 flex items-center overflow-hidden">
                           <div className="h-1.5 w-full rounded-full bg-[#cbd5e1] dark:bg-slate-700 relative overflow-hidden">
                             <motion.div
                               className="absolute top-0 bottom-0 left-0 bg-[#8da2b5] dark:bg-slate-400 rounded-full"
@@ -2633,7 +2633,7 @@ export function NoskaIntelligencePanel({
                           <button
                             type="button"
                             onClick={() => setIsProjectDropdownOpen(v => !v)}
-                            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800/80 dark:hover:bg-neutral-700/80 border border-black/[0.05] dark:border-white/[0.06] text-[11px] font-bold text-neutral-700 dark:text-neutral-200 cursor-pointer transition shadow-xs"
+                            className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800/80 dark:hover:bg-neutral-700/80 border border-black/[0.05] dark:border-white/[0.06] text-[11px] font-bold text-neutral-700 dark:text-neutral-200 cursor-pointer transition shadow-xs"
                           >
                             <Layers size={12} className="text-neutral-400" />
                             <span className="max-w-[120px] truncate">
@@ -2751,7 +2751,7 @@ export function NoskaIntelligencePanel({
                               type="button"
                               onClick={() => setSelectedProjectFilter(curr => curr === proj.name ? "all" : proj.name)}
                               className={cn(
-                                "flex items-center gap-1.5 px-2 py-0.5 rounded-full transition-all cursor-pointer",
+                                "flex items-center gap-1.5 px-2 py-0.5 rounded-lg transition-all cursor-pointer",
                                 isActive ? "bg-black/5 dark:bg-white/10 text-neutral-900 dark:text-white font-extrabold" : "hover:text-neutral-800 dark:hover:text-neutral-200"
                               )}
                             >
@@ -2790,7 +2790,7 @@ export function NoskaIntelligencePanel({
                                   <span className="text-[11px] font-semibold text-slate-400 block">
                                     {taskStack[0].type || "New Task"} • Assigned to You {taskStack[0].assignedAgo || "3m ago"}
                                   </span>
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                                     {taskStack.length} in queue
                                   </span>
                                 </div>
@@ -2893,7 +2893,7 @@ export function NoskaIntelligencePanel({
                                 setTaskStack(curr => [...curr.slice(1), curr[0]]);
                                 onShowToast?.(`🔔 Snoozed "${taskStack[0].title}" for later`);
                               }}
-                              className="flex-1 py-2.5 px-4 rounded-full bg-white dark:bg-slate-800/90 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 transition shadow-2xs cursor-pointer"
+                              className="flex-1 py-2.5 px-4 rounded-lg bg-white dark:bg-slate-800/90 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700/80 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 transition shadow-2xs cursor-pointer"
                             >
                               <Bell size={13} className="text-slate-400" />
                               <span>Remind Me Later</span>
@@ -2908,7 +2908,7 @@ export function NoskaIntelligencePanel({
                                 setTaskStack(curr => curr.slice(1));
                                 onShowToast?.(`✅ "${finished.title}" marked as done!`);
                               }}
-                              className="flex-1 py-2.5 px-4 rounded-full bg-[#1db954] hover:bg-[#1aa34a] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_4px_16px_rgba(29,185,84,0.32)] transition cursor-pointer"
+                              className="flex-1 py-2.5 px-4 rounded-lg bg-[#1db954] hover:bg-[#1aa34a] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_4px_16px_rgba(29,185,84,0.32)] transition cursor-pointer"
                             >
                               <CheckCircle2 size={14} className="fill-white text-[#1db954]" />
                               <span>Mark as Done</span>
@@ -3082,7 +3082,7 @@ export function NoskaIntelligencePanel({
                             logHabitPoints(5);
                             onShowToast?.("🎯 +5 pts logged for habit streak!");
                           }}
-                          className="px-3.5 py-1.5 rounded-full bg-amber-900/15 hover:bg-amber-900/25 dark:bg-white/15 dark:hover:bg-white/25 text-amber-950 dark:text-white text-xs font-bold transition cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-amber-900/15 hover:bg-amber-900/25 dark:bg-white/15 dark:hover:bg-white/25 text-amber-950 dark:text-white text-xs font-bold transition cursor-pointer"
                         >
                           + Log Habit
                         </button>
@@ -3406,7 +3406,7 @@ export function NoskaIntelligencePanel({
                                     <h4 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 leading-tight">
                                       {insight.title}
                                     </h4>
-                                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${colors.badge}`}>
+                                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-lg uppercase tracking-wider ${colors.badge}`}>
                                       {insight.category}
                                     </span>
                                   </div>
@@ -3586,7 +3586,7 @@ export function NoskaIntelligencePanel({
                           animate={{ opacity: 1, y: 0 }}
                           className="flex justify-center my-2"
                         >
-                          <div className="px-4 py-2 rounded-full bg-gradient-to-r from-purple-500/10 via-indigo-500/15 to-emerald-500/10 border border-purple-500/20 shadow-lg flex items-center gap-2.5 backdrop-blur-md">
+                          <div className="px-4 py-2 rounded-lg bg-gradient-to-r from-purple-500/10 via-indigo-500/15 to-emerald-500/10 border border-purple-500/20 shadow-lg flex items-center gap-2.5 backdrop-blur-md">
                             <Sparkles size={13} className="text-purple-500 animate-spin" style={{ animationDuration: "3s" }} />
                             <span className="text-xs font-bold text-neutral-700 dark:text-neutral-200">Thinking...</span>
                             <div className="flex gap-1 ml-1">
@@ -3772,11 +3772,11 @@ export function NoskaIntelligencePanel({
                           whileHover={{ scale: 1.03 }}
                           whileTap={{ scale: 0.96 }}
                           onClick={() => setIsActionsDrawerOpen(v => !v)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#151724] hover:bg-neutral-100 dark:hover:bg-[#1c1e30] text-neutral-700 dark:text-neutral-200 text-xs font-bold border border-black/[0.06] dark:border-white/[0.08] shadow-xs cursor-pointer transition-all select-none shrink-0 self-center"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#151724] hover:bg-neutral-100 dark:hover:bg-[#1c1e30] text-neutral-700 dark:text-neutral-200 text-xs font-bold border border-black/[0.06] dark:border-white/[0.08] shadow-xs cursor-pointer transition-all select-none shrink-0 self-center"
                         >
                           <Sparkles size={12} className="text-purple-500 animate-pulse" />
                           <span>Suggested Actions</span>
-                          <span className="px-1.5 py-0.2 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[9.5px] font-black">6</span>
+                          <span className="px-1.5 py-0.2 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[9.5px] font-black">6</span>
                           <ChevronDown size={13} className={cn("transition-transform duration-300 text-neutral-400", isActionsDrawerOpen ? "rotate-180" : "")} />
                         </motion.button>
                       </div>
@@ -3829,7 +3829,7 @@ export function NoskaIntelligencePanel({
                               whileHover={{ scale: 1.05 }}
                               whileTap={{ scale: 0.95 }}
                               onClick={() => handleQuickAction("Give me 3 smart productivity ideas to optimize my schedule")}
-                              className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#edd6ff] via-[#dfbdfd] to-[#c79bf7] dark:from-purple-950/80 dark:via-purple-900/80 dark:to-purple-800/80 text-purple-950 dark:text-purple-200 text-[11px] font-bold flex items-center gap-1.5 shadow-[0_0_16px_rgba(199,155,247,0.45)] border border-purple-300/80 dark:border-purple-600/50 cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#edd6ff] via-[#dfbdfd] to-[#c79bf7] dark:from-purple-950/80 dark:via-purple-900/80 dark:to-purple-800/80 text-purple-950 dark:text-purple-200 text-[11px] font-bold flex items-center gap-1.5 shadow-[0_0_16px_rgba(199,155,247,0.45)] border border-purple-300/80 dark:border-purple-600/50 cursor-pointer"
                               title="Generate smart optimization ideas"
                             >
                               <Lightbulb size={12} className="fill-purple-600 text-purple-600 dark:fill-purple-300 dark:text-purple-300" />
@@ -3845,7 +3845,7 @@ export function NoskaIntelligencePanel({
                               whileTap={{ scale: 0.95 }}
                               onClick={handleVoiceToggle}
                               className={cn(
-                                "px-3.5 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition cursor-pointer border shadow-xs",
+                                "px-3.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition cursor-pointer border shadow-xs",
                                 isListening
                                   ? "bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400 animate-pulse"
                                   : "bg-neutral-100 dark:bg-neutral-800/90 border-black/[0.04] dark:border-white/[0.06] hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300"

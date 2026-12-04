@@ -427,7 +427,7 @@ export default function AIAnalyticsDashboard({
             {/* Time Filter + Live indicator + Close */}
             <div className="flex items-center gap-2">
               {isLive && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] text-[10.5px] font-medium">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] text-[10.5px] font-medium">
                   <LiveDot />
                   Live
                 </div>
@@ -565,7 +565,7 @@ export default function AIAnalyticsDashboard({
                             {idx + 1}
                           </span>
                           <span className="text-xs font-semibold text-[var(--text)] truncate">{m.name}</span>
-                          <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text-secondary)] font-medium shrink-0">
+                          <span className="text-[10.5px] px-2 py-0.5 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text-secondary)] font-medium shrink-0">
                             {m.provider}
                           </span>
                         </div>
@@ -599,7 +599,7 @@ export default function AIAnalyticsDashboard({
                   <span>Top AI Users</span>
                 </div>
                 {userRank && (
-                  <div className="text-xs font-medium text-[var(--text)] bg-[#E3CFB3]/55 border border-[#dcd0bc] px-2.5 py-1 rounded-full">
+                  <div className="text-xs font-medium text-[var(--text)] bg-[#E3CFB3]/55 border border-[#dcd0bc] px-2.5 py-1 rounded-lg">
                     Your rank #{userRank}
                   </div>
                 )}
@@ -636,7 +636,7 @@ export default function AIAnalyticsDashboard({
                                 {isCurrentUser ? "You" : `User ${entry.userId.slice(0, 8)}`}
                               </p>
                               {isCurrentUser && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] font-medium">
+                                <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] font-medium">
                                   You
                                 </span>
                               )}

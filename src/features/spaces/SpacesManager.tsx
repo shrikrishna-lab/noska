@@ -367,7 +367,7 @@ export default function SpacesManager({
                         <div className="flex items-center gap-2">
                           <span className="truncate text-xs font-semibold text-[var(--text)]">{w.title}</span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            className={`rounded-lg px-2 py-0.5 text-[10px] font-medium ${
                               w.enabled ? "bg-emerald-500/10 text-emerald-700" : "bg-[var(--surface-2)] text-[var(--text-secondary)]"
                             }`}
                           >

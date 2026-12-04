@@ -52,7 +52,7 @@ export default function NoskaMeadowFooter() {
           className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-14 border-b border-white/10"
         >
           <div className="space-y-4 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E3CFB3]/30 bg-[#E3CFB3]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#E3CFB3]">
+            <div className="inline-flex items-center gap-2 rounded-lg border border-[#E3CFB3]/30 bg-[#E3CFB3]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#E3CFB3]">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E3CFB3] opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E3CFB3]" />

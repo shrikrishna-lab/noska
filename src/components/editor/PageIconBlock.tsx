@@ -472,7 +472,7 @@ export default function PageIconBlock({
                     >
                       <span>Imported</span>
                       {importedIcons.length > 0 && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[var(--noska-blue)]/20 text-[var(--noska-blue)] font-bold">
+                        <span className="text-[9px] px-1.5 py-0.2 rounded-lg bg-[var(--noska-blue)]/20 text-[var(--noska-blue)] font-bold">
                           {importedIcons.length}
                         </span>
                       )}
@@ -554,7 +554,7 @@ export default function PageIconBlock({
                         <button
                           key={c.id}
                           onClick={() => setSelectedCategory(c.id)}
-                          className={`px-2.5 py-1 rounded-full shrink-0 font-medium transition cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-lg shrink-0 font-medium transition cursor-pointer ${
                             selectedCategory === c.id
                               ? "bg-[var(--noska-blue)] text-white font-bold shadow-xs"
                               : "bg-black/[0.035] dark:bg-white/[0.05] text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
@@ -572,7 +572,7 @@ export default function PageIconBlock({
                         <button
                           key={c.id}
                           onClick={() => setSelectedCategory(c.id)}
-                          className={`px-2.5 py-1 rounded-full shrink-0 font-medium transition cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-lg shrink-0 font-medium transition cursor-pointer ${
                             selectedCategory === c.id
                               ? "bg-[var(--noska-blue)] text-white font-bold shadow-xs"
                               : "bg-black/[0.035] dark:bg-white/[0.05] text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
@@ -588,7 +588,7 @@ export default function PageIconBlock({
                     <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none text-[10.5px]">
                       <button
                         onClick={() => setSelectedCategory("all")}
-                        className={`px-2.5 py-1 rounded-full shrink-0 font-medium transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg shrink-0 font-medium transition cursor-pointer ${
                           selectedCategory === "all"
                             ? "bg-[var(--noska-blue)] text-white font-bold shadow-xs"
                             : "bg-black/[0.035] dark:bg-white/[0.05] text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
@@ -600,7 +600,7 @@ export default function PageIconBlock({
                         <button
                           key={cat}
                           onClick={() => setSelectedCategory(cat)}
-                          className={`px-2.5 py-1 rounded-full shrink-0 font-medium transition cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-lg shrink-0 font-medium transition cursor-pointer ${
                             selectedCategory === cat
                               ? "bg-[var(--noska-blue)] text-white font-bold shadow-xs"
                               : "bg-black/[0.035] dark:bg-white/[0.05] text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
@@ -849,7 +849,7 @@ export default function PageIconBlock({
                           iconBg: "transparent"
                         })
                       }
-                      className="apple-glass-btn flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-semibold text-[var(--text)] cursor-pointer"
+                      className="apple-glass-btn flex items-center gap-1 px-3 py-1 rounded-lg text-[10.5px] font-semibold text-[var(--text)] cursor-pointer"
                     >
                       <RotateCcw size={11} />
                       Reset

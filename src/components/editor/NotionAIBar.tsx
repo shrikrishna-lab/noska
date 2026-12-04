@@ -363,7 +363,7 @@ export default function NotionAIBar({
         {/* ── Notion Pill Capsule AI Input Bar ── */}
         <div
           onClick={() => inputRef.current?.focus()}
-          className="flex items-center gap-2.5 px-3.5 py-2 h-[46px] rounded-full bg-white dark:bg-[#1b1b1e] text-[#1c1b18] dark:text-[#f4f4f5] border border-black/10 dark:border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_18px_45px_rgba(0,0,0,0.6)] cursor-text transition-all"
+          className="flex items-center gap-2.5 px-3.5 py-2 h-[46px] rounded-lg bg-white dark:bg-[#1b1b1e] text-[#1c1b18] dark:text-[#f4f4f5] border border-black/10 dark:border-white/10 shadow-[0_12px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_18px_45px_rgba(0,0,0,0.6)] cursor-text transition-all"
         >
           {/* Avatar Icon */}
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 text-sm overflow-hidden border border-black/5 dark:border-white/10 select-none">

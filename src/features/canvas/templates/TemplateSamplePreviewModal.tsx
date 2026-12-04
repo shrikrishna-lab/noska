@@ -57,11 +57,11 @@ export default function TemplateSamplePreviewModal({
                   {template.name}
                 </h3>
                 {template.isOfficial ? (
-                  <span className="px-2 py-0.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[9px] font-bold uppercase tracking-wider">
+                  <span className="px-2 py-0.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[9px] font-bold uppercase tracking-wider">
                     Official
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9px] font-bold">
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9px] font-bold">
                     Community
                   </span>
                 )}
@@ -220,7 +220,7 @@ export default function TemplateSamplePreviewModal({
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600">
                     Active
                   </span>
                 </div>

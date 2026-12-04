@@ -28,7 +28,7 @@ export function PremiumGate({
       {description && <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--text-secondary,#6b675f)] dark:text-neutral-400">{description}</p>}
       <button
         onClick={() => setOpen(true)}
-        className="mt-4 rounded-full bg-[var(--text-primary,#1a1a1a)] px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 dark:bg-white dark:text-black"
+        className="mt-4 rounded-lg bg-[var(--text-primary,#1a1a1a)] px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 dark:bg-white dark:text-black"
       >
         View plans
       </button>

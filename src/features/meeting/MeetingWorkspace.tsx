@@ -1,20 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Activity,
   BookOpen,
   CalendarDays,
   Check,
   CheckSquare,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   Edit3,
   FileText,
+  Flag,
+  Folder,
+  Globe,
   Link2,
   Loader2,
+  Lock,
   MessageSquare,
   Mic,
   MicOff,
+  MoreHorizontal,
   Pause,
   Play,
   Plus,
@@ -31,9 +38,20 @@ import {
   X,
 } from "lucide-react";
 import { aiManager } from "../../ai/AIManager";
+import { BrandIcon } from "../../components/BrandIcon";
 import { uid } from "../../utils/helpers";
 import { globalVoiceController, useVoiceController } from "../../lib/voice/voice-controller";
-import { createMeeting, updateMeeting, type MeetingRecord } from "../../lib/meetingStore";
+import {
+  createMeeting,
+  createMeetingFolder,
+  deleteMeeting,
+  loadMeetingFolders,
+  subscribeMeetingFolders,
+  updateMeeting,
+  type MeetingFolder,
+  type MeetingRecord,
+} from "../../lib/meetingStore";
+import { FolderGlyph } from "./FolderGlyph";
 import { calendarKeyFor, saveCalendarEvent } from "../../lib/calendarStore";
 import type { Page } from "../../lib/supabaseService";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
@@ -73,6 +91,8 @@ interface MeetingWorkspaceProps {
   aiProvider?: string;
   nvidiaKey?: string;
   pages?: Page[];
+  mode?: "live" | "wispr_library" | "scratchpad";
+  onModeChange?: (mode: "live" | "wispr_library" | "scratchpad") => void;
 }
 
 interface TranscriptLine {
@@ -91,6 +111,7 @@ interface ExtractedTask {
   deadline: string;
   status: "Pending" | "In Progress" | "Done";
   wisprSynced?: boolean;
+  syncError?: string;
 }
 
 const TABS = [
@@ -98,11 +119,77 @@ const TABS = [
   { id: "summary", label: "Summary", icon: BookOpen },
   { id: "transcript", label: "Transcript", icon: MessageSquare },
   { id: "tasks", label: "Tasks", icon: CheckSquare },
-  { id: "highlights", label: "Highlights", icon: Star },
-  { id: "timeline", label: "Timeline", icon: Activity },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
+
+export const NOTE_TEMPLATES: Record<"standup" | "one_on_one" | "interview", { label: string; content: string }> = {
+  standup: {
+    label: "Standup",
+    content: "## Yesterday\n- \n\n## Today\n- \n\n## Blockers\n- ",
+  },
+  one_on_one: {
+    label: "1:1",
+    content: "## Check-in\n- \n\n## Priorities & Feedback\n- \n\n## Next Steps\n- ",
+  },
+  interview: {
+    label: "Interview",
+    content: "## Role & Background\n- \n\n## Key Signals\n- \n\n## Questions & Concerns\n- \n\n## Recommendation\n- ",
+  },
+};
+
+export function parseAiActionItems(summaryText: string): string[] {
+  if (!summaryText.trim()) return [];
+  const lines = summaryText.split(/\r?\n/);
+  let inActionSection = false;
+  const items: string[] = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const isHeading =
+      /^(?:#{1,4}\s*|\*\*\s*)?(?:\d+\.\s*)?action\s*items?\b[:*\s]*$/i.test(line) ||
+      /^action\s*items?\s*:/i.test(line);
+    if (isHeading) {
+      inActionSection = true;
+      const inlineRest = line.replace(/^(?:#{1,4}\s*|\*\*\s*)?(?:\d+\.\s*)?action\s*items?\s*[:*\s]*/i, "").trim();
+      if (inlineRest && !/^(none|n\/a|no action items)$/i.test(inlineRest)) {
+        items.push(inlineRest.slice(0, 140));
+      }
+      continue;
+    }
+
+    if (inActionSection) {
+      const isNextSection =
+        /^#{1,4}\s+\S/.test(line) ||
+        /^\*\*[A-Za-z][^*]{1,40}\*\*[:\s]*$/.test(line) ||
+        /^\d+\.\s+(?:Executive Overview|Key Decisions|Follow-?ups?|Summary|Next Steps|Notes)\b/i.test(line);
+      if (isNextSection) break;
+
+      const bulletMatch = line.match(/^(?:[-*•]|\d+[.)])\s+(?:\[[ xX]\]\s*)?(.+)$/);
+      if (bulletMatch) {
+        const cleaned = bulletMatch[1].trim();
+        if (cleaned && !/^(none|n\/a|no action items\.?)$/i.test(cleaned)) {
+          items.push(cleaned.slice(0, 140));
+        }
+      }
+    }
+  }
+
+  return items.slice(0, 8);
+}
+
+export function findNewWisprMeetingIds(remoteIds: string[], knownIds: Set<string>): string[] {
+  const seen = new Set<string>();
+  const fresh: string[] = [];
+  for (const id of remoteIds) {
+    if (!id || knownIds.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    fresh.push(id);
+  }
+  return fresh;
+}
 
 type CaptureMode = "wispr" | "noska";
 const CAPTURE_MODE_STORAGE_KEY = "noska_notetaker_capture_mode_v1";
@@ -131,10 +218,13 @@ export default function MeetingWorkspace({
   activeWorkspaceId = null,
   onNew,
   onToast,
+  apiKey,
+  nvidiaKey,
   pages = [],
+  mode,
+  onModeChange,
 }: MeetingWorkspaceProps) {
-  const [meetingName, setMeetingName] = useState(activeMeeting?.title || "Untitled Meeting");
-  const [editingName, setEditingName] = useState(false);
+  const [meetingName, setMeetingName] = useState(activeMeeting?.title || "New note");
   const [speakerLabel, setSpeakerLabel] = useState("Speaker 1");
   const [participants, setParticipants] = useState<string[]>(activeMeeting?.attendees || []);
   const [newParticipant, setNewParticipant] = useState("");
@@ -163,12 +253,12 @@ export default function MeetingWorkspace({
 
   const [activeTab, setActiveTab] = useState<TabId>("notes");
   const [transcriptSearch, setTranscriptSearch] = useState("");
+  const [starredOnly, setStarredOnly] = useState(false);
   const [manualLine, setManualLine] = useState("");
   const [linkedPages, setLinkedPages] = useState<Page[]>(() =>
     activeMeeting?.pageId ? pages.filter((p) => p.id === activeMeeting.pageId) : []
   );
   const [showPagePicker, setShowPagePicker] = useState(false);
-  const [timelineEvents, setTimelineEvents] = useState<Array<{ id: string; label: string; time: string }>>([]);
 
   // Wispr Flow Connector state
   const [flowCleanupEnabled, setFlowCleanupEnabled] = useState(true);
@@ -176,6 +266,18 @@ export default function MeetingWorkspace({
   const [isFlowPaused, setIsFlowPaused] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unsaved">("saved");
+  const [folderId, setFolderId] = useState<string | undefined>(activeMeeting?.folderId);
+  const [folders, setFolders] = useState<MeetingFolder[]>(() => loadMeetingFolders(activeWorkspaceId));
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
+  const [folderDraft, setFolderDraft] = useState("");
+  const [showSharePopover, setShowSharePopover] = useState(false);
+  const [shareSearch, setShareSearch] = useState("");
+  const [shareAccess, setShareAccess] = useState<"anyone" | "invited">("anyone");
+  const currentMeetingIdRef = useRef<string | null>(activeMeeting?.id ?? null);
+  const hasMountedRef = useRef(false);
+  const suppressUnsavedRef = useRef(false);
+  const hasAiProviderKey = Boolean(apiKey?.trim() || nvidiaKey?.trim() || aiManager.isConfigured());
 
   // Capture option picker: Wispr Flow (Recommended) vs Noska (built-in)
   const [captureMode, setCaptureModeState] = useState<CaptureMode>(loadSavedCaptureMode);
@@ -194,7 +296,15 @@ export default function MeetingWorkspace({
   const [wisprUpcomingLoading, setWisprUpcomingLoading] = useState(false);
 
   // Wispr Notetaker MCP Library & Scratchpad state
-  const [workspaceMode, setWorkspaceMode] = useState<"live" | "wispr_library" | "scratchpad">("live");
+  const [internalWorkspaceMode, setInternalWorkspaceMode] = useState<"live" | "wispr_library" | "scratchpad">("live");
+  const workspaceMode = mode ?? internalWorkspaceMode;
+  const setWorkspaceMode = useCallback(
+    (next: "live" | "wispr_library" | "scratchpad") => {
+      setInternalWorkspaceMode(next);
+      onModeChange?.(next);
+    },
+    [onModeChange]
+  );
   const [wisprConnected, setWisprConnected] = useState(false);
   const [wisprChecking, setWisprChecking] = useState(false);
   const [wisprError, setWisprError] = useState<string | null>(null);
@@ -221,6 +331,49 @@ export default function MeetingWorkspace({
   const [savedScratchpadIds, setSavedScratchpadIds] = useState<Record<string, boolean>>({});
   const [scratchpadLoading, setScratchpadLoading] = useState(false);
   const [savedPageId, setSavedPageId] = useState<string | null>(activeMeeting?.pageId ?? null);
+  const [selectedWisprId, setSelectedWisprId] = useState<string | null>(null);
+  const [wisprRowMenuId, setWisprRowMenuId] = useState<string | null>(null);
+  const [showDetailsDrawer, setShowDetailsDrawer] = useState(false);
+  const [openCaptureInfo, setOpenCaptureInfo] = useState<"wispr" | "noska" | null>(null);
+  const [showLiveOverflow, setShowLiveOverflow] = useState(false);
+
+  const selectedWisprSummary = useMemo(() => {
+    if (wisprMeetings.length === 0) return null;
+    return wisprMeetings.find((m) => m.id === selectedWisprId) ?? wisprMeetings[0];
+  }, [wisprMeetings, selectedWisprId]);
+
+  const groupedWisprMeetings = useMemo(() => {
+    const groups: Array<{ key: string; label: string; items: WisprMeetingSummaryItem[] }> = [];
+    const byKey = new Map<string, { label: string; items: WisprMeetingSummaryItem[] }>();
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const sameDay = (a: Date, b: Date) =>
+      a.getFullYear() === b.getFullYear() &&
+      a.getMonth() === b.getMonth() &&
+      a.getDate() === b.getDate();
+
+    for (const m of wisprMeetings) {
+      const d = new Date(m.startTime);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      let label = d
+        .toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })
+        .toUpperCase();
+      if (sameDay(d, today)) {
+        label = `TODAY, ${d.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase()}`;
+      } else if (sameDay(d, yesterday)) {
+        label = `YESTERDAY, ${d.toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase()}`;
+      }
+      let entry = byKey.get(key);
+      if (!entry) {
+        entry = { label, items: [] };
+        byKey.set(key, entry);
+        groups.push({ key, ...entry });
+      }
+      entry.items.push(m);
+    }
+    return groups;
+  }, [wisprMeetings]);
 
   const voice = useVoiceController();
   const elapsedRef = useRef(0);
@@ -243,11 +396,14 @@ export default function MeetingWorkspace({
 
   // Sync when a different meeting is selected from MeetingsHub
   useEffect(() => {
+    currentMeetingIdRef.current = activeMeeting?.id ?? null;
     if (!activeMeeting) return;
+    suppressUnsavedRef.current = true;
     setMeetingName(activeMeeting.title);
     setParticipants(activeMeeting.attendees || []);
     setLiveNotes(activeMeeting.notes || "");
     setSummaryContent(activeMeeting.summary || "");
+    setFolderId(activeMeeting.folderId);
     setTranscriptLines(
       (activeMeeting.transcript || []).map((t) => ({
         id: t.id,
@@ -266,6 +422,7 @@ export default function MeetingWorkspace({
         status: a.done ? "Done" : "Pending",
       }))
     );
+    setSaveStatus("saved");
   }, [activeMeeting?.id]);
 
   // Subscribe to Wispr Flow transcripts while Note Taker is listening
@@ -297,11 +454,11 @@ export default function MeetingWorkspace({
     return () => window.clearInterval(t);
   }, [voice.isListening, isFlowPaused]);
 
-  const pushTimeline = useCallback((label: string) => {
-    setTimelineEvents((prev) => [
-      { id: uid(), label, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) },
-      ...prev,
-    ]);
+  const insertTimestamp = useCallback(() => {
+    const mins = Math.floor(elapsedRef.current / 60);
+    const secs = elapsedRef.current % 60;
+    const stamp = `${mins}:${String(secs).padStart(2, "0")}`;
+    setLiveNotes((prev) => `${prev ? prev + "\n" : ""}• [${stamp}] `);
   }, []);
 
   const recheckWisprCaptureReadiness = useCallback(async (force = false) => {
@@ -361,14 +518,12 @@ export default function MeetingWorkspace({
     await globalVoiceController.start({
       onError: (err) => onToast?.(err.message || "Microphone permission needed for Noska built-in capture"),
     });
-    pushTimeline("Noska built-in speech capture started");
     onToast?.("Noska built-in mic active");
   };
 
   const handleStopNoskaCapture = () => {
     globalVoiceController.stop();
     setIsFlowPaused(false);
-    pushTimeline("Noska built-in speech capture stopped");
     onToast?.("Recording stopped");
   };
 
@@ -378,11 +533,15 @@ export default function MeetingWorkspace({
     if (ev.preRead) {
       setLiveNotes((prev) => (prev.trim() ? prev : `Pre-read:\n${ev.preRead}`));
     }
-    pushTimeline(`Prepared note for "${ev.title}" (record in Wispr Flow app)`);
     onToast?.(`Prepared "${ev.title}" — record in Wispr Flow, then import when it ends.`);
   };
 
   const handleGenerateSummary = async () => {
+    if (!hasAiProviderKey) {
+      onToast?.("Add an AI key in Settings to enable summaries");
+      return;
+    }
+
     const combinedSource = [
       liveNotes.trim() ? `NOTES:\n${liveNotes.trim()}` : "",
       transcriptLines.length > 0
@@ -404,15 +563,12 @@ export default function MeetingWorkspace({
       const result = await aiManager.send({ prompt });
       setSummaryContent(result);
 
-      const actionLines = (transcriptLines.length > 0 ? transcriptLines.map((l) => l.text) : liveNotes.split("\n"))
-        .filter((line) => /\b(todo|task|action|will|need to|follow up|should|send|schedule|review)\b/i.test(line))
-        .slice(0, 6);
-
-      if (actionLines.length > 0) {
+      const parsedItems = parseAiActionItems(result);
+      if (parsedItems.length > 0) {
         setTasks(
-          actionLines.map((line, i) => ({
+          parsedItems.map((itemText, i) => ({
             id: uid(),
-            task: line.replace(/^•\s*\[\d+:\d+\]\s*/, "").slice(0, 120),
+            task: itemText,
             owner: participants[0] || speakerLabel,
             priority: i < 2 ? "High" : "Medium",
             deadline: "This week",
@@ -420,20 +576,20 @@ export default function MeetingWorkspace({
           }))
         );
       }
-      pushTimeline("Generated AI summary & action items");
       onToast?.("AI summary generated");
     } catch (err: any) {
-      onToast?.(err?.message || "Configure an AI provider key in Settings to generate summaries");
+      onToast?.(err?.message || "Add an AI key in Settings to enable summaries");
     } finally {
       setSummaryLoading(false);
     }
   };
 
-  const handleSaveToMeetingDb = async () => {
+  const handleSaveToMeetingDb = useCallback(async (opts?: { silent?: boolean }) => {
     setIsSaving(true);
+    setSaveStatus("saving");
     try {
       const payload = {
-        title: meetingName.trim() || "Untitled Meeting",
+        title: meetingName.trim() || "New note",
         attendees: participants,
         notes: liveNotes,
         summary: summaryContent,
@@ -451,13 +607,16 @@ export default function MeetingWorkspace({
           priority: t.priority,
         })),
         pageId: linkedPages[0]?.id,
+        folderId,
       };
 
-      if (activeMeeting) {
-        updateMeeting(activeMeeting.id, payload, activeWorkspaceId);
+      const existingId = currentMeetingIdRef.current || activeMeeting?.id;
+      if (existingId) {
+        updateMeeting(existingId, payload, activeWorkspaceId);
+        currentMeetingIdRef.current = existingId;
       } else {
         const nowIso = new Date().toISOString();
-        createMeeting(
+        const created = createMeeting(
           {
             ...payload,
             description: summaryContent.slice(0, 140),
@@ -470,10 +629,11 @@ export default function MeetingWorkspace({
           },
           activeWorkspaceId
         );
+        currentMeetingIdRef.current = created.id;
       }
 
       const { pageId } = await saveMeetingAsNoskaPage({
-        meetingId: activeMeeting?.id || `live-${Date.now()}`,
+        meetingId: currentMeetingIdRef.current || `live-${Date.now()}`,
         wisprMeetingId: activeWisprMeeting?.id,
         title: payload.title,
         startTime: activeWisprMeeting?.startTime || activeMeeting?.startTime || new Date().toISOString(),
@@ -495,7 +655,7 @@ export default function MeetingWorkspace({
       setSavedPageId(pageId);
       if (tasks.length > 0) {
         syncActionItemsToNoskaTasks(
-          activeWisprMeeting?.id || activeMeeting?.id || pageId,
+          activeWisprMeeting?.id || currentMeetingIdRef.current || pageId,
           payload.title,
           tasks.map((t) => ({
             id: t.id,
@@ -507,12 +667,34 @@ export default function MeetingWorkspace({
         );
       }
 
-      pushTimeline("Saved notes & created Noska page");
-      onToast?.("Saved to DB & Noska page");
+      setSaveStatus("saved");
+      if (!opts?.silent) {
+        onToast?.("Saved to DB & Noska page");
+      }
+    } catch {
+      setSaveStatus("unsaved");
     } finally {
       setIsSaving(false);
     }
-  };
+  }, [
+    meetingName,
+    participants,
+    liveNotes,
+    summaryContent,
+    transcriptLines,
+    tasks,
+    linkedPages,
+    activeMeeting?.id,
+    activeMeeting?.startTime,
+    activeMeeting?.durationMinutes,
+    activeWorkspaceId,
+    elapsedSeconds,
+    activeWisprMeeting?.id,
+    activeWisprMeeting?.startTime,
+    activeWisprMeeting?.durationMinutes,
+    activeWisprMeeting?.recordingUrl,
+    onToast,
+  ]);
 
   const refreshWisprConnectionAndMeetings = useCallback(async () => {
     setWisprChecking(true);
@@ -651,7 +833,6 @@ export default function MeetingWorkspace({
 
       setWorkspaceMode("live");
       setActiveTab(detail.summary ? "summary" : "notes");
-      pushTimeline(`Imported Wispr meeting "${detail.title}"`);
       onToast?.(`Imported "${detail.title}" into Note Taker & Calendar`);
     } catch (err) {
       setWisprError(classifyWisprError(err).message);
@@ -700,8 +881,8 @@ export default function MeetingWorkspace({
     }
   };
 
-  const handleExportMarkdown = () => {
-    const md = [
+  const buildMarkdownText = () =>
+    [
       `# ${meetingName}`,
       participants.length > 0 ? `Attendees: ${participants.join(", ")}` : "",
       "",
@@ -716,6 +897,14 @@ export default function MeetingWorkspace({
     ]
       .filter(Boolean)
       .join("\n");
+
+  const handleCopyMarkdown = () => {
+    void navigator.clipboard?.writeText(buildMarkdownText());
+    onToast?.("Copied as Markdown");
+  };
+
+  const handleExportMarkdown = () => {
+    const md = buildMarkdownText();
     const blob = new Blob([md], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -726,56 +915,174 @@ export default function MeetingWorkspace({
     onToast?.("Exported meeting notes");
   };
 
+  const handleCopyShareLink = () => {
+    const targetId = savedPageId || currentMeetingIdRef.current;
+    const url = targetId
+      ? `${window.location.origin}/?${savedPageId ? "page" : "meeting"}=${targetId}`
+      : window.location.href;
+    void navigator.clipboard?.writeText(url);
+    onToast?.("Link copied");
+  };
+
   const filteredTranscript = useMemo(() => {
     const q = transcriptSearch.trim().toLowerCase();
-    if (!q) return transcriptLines;
-    return transcriptLines.filter(
-      (l) => l.text.toLowerCase().includes(q) || l.speaker.toLowerCase().includes(q)
-    );
-  }, [transcriptLines, transcriptSearch]);
+    return transcriptLines.filter((l) => {
+      if (starredOnly && !l.starred) return false;
+      if (!q) return true;
+      return l.text.toLowerCase().includes(q) || l.speaker.toLowerCase().includes(q);
+    });
+  }, [transcriptLines, transcriptSearch, starredOnly]);
 
   const highlightedLines = useMemo(() => transcriptLines.filter((l) => l.starred), [transcriptLines]);
   const formatDuration = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
+  const handleCopyPageLink = useCallback(() => {
+    if (!savedPageId) return;
+    const url = `${window.location.origin}/?page=${savedPageId}`;
+    void navigator.clipboard?.writeText(url);
+    onToast?.("Page link copied");
+  }, [savedPageId, onToast]);
+
+  // Mark unsaved on user edits & debounce autosave (1.5s)
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    if (suppressUnsavedRef.current) {
+      suppressUnsavedRef.current = false;
+      return;
+    }
+    const hasContent = Boolean(
+      liveNotes.trim() || summaryContent.trim() || transcriptLines.length > 0 || tasks.length > 0
+    );
+    if (!hasContent) return;
+    setSaveStatus("unsaved");
+    const timer = window.setTimeout(() => {
+      void handleSaveToMeetingDb({ silent: true });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [meetingName, liveNotes, summaryContent, transcriptLines, tasks, participants, handleSaveToMeetingDb]);
+
+  // Keyboard shortcuts: Cmd/Ctrl+S (save), Cmd/Ctrl+Shift+T (insert timestamp)
+  useEffect(() => {
+    if (workspaceMode !== "live") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      if (e.key.toLowerCase() === "s" && !e.shiftKey) {
+        e.preventDefault();
+        void handleSaveToMeetingDb();
+      } else if (e.key.toLowerCase() === "t" && e.shiftKey) {
+        e.preventDefault();
+        insertTimestamp();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [workspaceMode, handleSaveToMeetingDb, insertTimestamp]);
+
+  // Auto-import polling for new Wispr meetings (every 60s when connected)
+  const knownWisprIdsRef = useRef<Set<string>>(new Set(wisprMeetings.map((m) => m.id)));
+  useEffect(() => {
+    for (const m of wisprMeetings) knownWisprIdsRef.current.add(m.id);
+  }, [wisprMeetings]);
+
+  useEffect(() => {
+    if (!wisprConnected) return;
+    let cancelled = false;
+    const pollNewWisprMeetings = async () => {
+      try {
+        const res = await searchAllWisprMeetings({});
+        if (cancelled) return;
+        const freshIds = findNewWisprMeetingIds(
+          res.meetings.map((m) => m.id),
+          knownWisprIdsRef.current
+        );
+        if (freshIds.length === 0) return;
+
+        let importedCount = 0;
+        for (const id of freshIds.slice(0, 5)) {
+          knownWisprIdsRef.current.add(id);
+          try {
+            const detail = await fetchWisprMeeting(id);
+            const startDate = detail.startTime ? new Date(detail.startTime) : new Date();
+            const validStart = Number.isNaN(startDate.getTime()) ? new Date() : startDate;
+            const endDate = new Date(validStart.getTime() + (detail.durationMinutes || 30) * 60_000);
+            saveCalendarEvent(
+              {
+                id: `wispr_mtg_${detail.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+                title: detail.title,
+                description: detail.summary || detail.notes || "Imported from Wispr Flow",
+                startTime: validStart,
+                endTime: endDate,
+                color: "purple",
+                category: "Meeting",
+                status: "confirmed",
+                attendees: detail.attendees.map((a) => a.name).filter(Boolean),
+                source: "wispr",
+                sourceEventId: detail.id,
+              } as any,
+              calendarKeyFor(activeWorkspaceId),
+              activeWorkspaceId
+            );
+            importedCount++;
+          } catch {
+            // Skip individual fetch failure without breaking the batch
+          }
+        }
+        setWisprMeetings(res.meetings);
+        if (importedCount > 0) {
+          onToast?.(`Imported ${importedCount} new meeting${importedCount > 1 ? "s" : ""} from Wispr`);
+        }
+      } catch {
+        // Silent background poll failure
+      }
+    };
+    const interval = window.setInterval(() => void pollNewWisprMeetings(), 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [wisprConnected, activeWorkspaceId, onToast]);
+
   return (
     <div className="space-y-6">
-      {/* Mode Switcher: Live Note Taker | Wispr Library | Scratchpad */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-6 overflow-x-auto">
-          {([
-            { id: "live" as const, label: "Live Note Taker" },
-            { id: "wispr_library" as const, label: "Wispr Library" },
-            { id: "scratchpad" as const, label: "Scratchpad" },
-          ]).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setWorkspaceMode(m.id)}
-              className={`relative pb-3 text-sm transition cursor-pointer shrink-0 border-b-2 -mb-px ${
-                workspaceMode === m.id
-                  ? "border-[var(--text)] text-[var(--text)] font-semibold"
-                  : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 pb-2 text-[11px]">
-          {savedPageId && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300 font-medium">
-              <Check size={11} />
-              <span>Saved as Noska Page</span>
-            </span>
-          )}
+      {/* Mode Switcher (only shown when standalone; shifted to upper segment inside MeetingsHub) */}
+      {(!onModeChange || activeWisprMeeting) && (
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2 text-[11px]">
           {activeWisprMeeting && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--secondary)]">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--panel)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--secondary)]">
               <span>Pre-read: {activeWisprMeeting.preRead ? "Available" : "No pre-read"}</span>
             </span>
           )}
         </div>
+
+        {!onModeChange && (
+          <div className="ml-auto inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1">
+            {([
+              { id: "live" as const, label: "Live Note Taker" },
+              { id: "wispr_library" as const, label: "Wispr Library" },
+              { id: "scratchpad" as const, label: "Scratchpad" },
+            ]).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setWorkspaceMode(m.id)}
+                className={`relative rounded-lg px-3 py-1 text-xs transition-colors cursor-pointer shrink-0 ${
+                  workspaceMode === m.id
+                    ? "bg-[var(--surface)] text-[var(--text)] font-semibold shadow-2xs"
+                    : "text-[var(--muted)] hover:text-[var(--text)] font-medium"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+      )}
 
       {workspaceMode === "wispr_library" && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
@@ -802,7 +1109,7 @@ export default function MeetingWorkspace({
                   <button
                     type="button"
                     onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer"
                   >
                     <span>Connect Wispr Flow</span>
                   </button>
@@ -811,7 +1118,7 @@ export default function MeetingWorkspace({
                     type="button"
                     onClick={() => void refreshWisprConnectionAndMeetings()}
                     disabled={wisprLoading || wisprChecking}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw size={12} className={wisprLoading ? "animate-spin" : ""} />
                     <span>Refresh</span>
@@ -866,7 +1173,7 @@ export default function MeetingWorkspace({
               <button
                 type="submit"
                 disabled={!wisprConnected || wisprLoading}
-                className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
               >
                 Search
               </button>
@@ -883,7 +1190,7 @@ export default function MeetingWorkspace({
                       setWisprQuery(s.title);
                       void refreshWisprConnectionAndMeetings();
                     }}
-                    className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer"
                   >
                     {s.title}{s.meetingCount ? ` (${s.meetingCount})` : ""}
                   </button>
@@ -897,62 +1204,103 @@ export default function MeetingWorkspace({
                 <span>Loading Wispr Notetaker meetings...</span>
               </div>
             ) : wisprMeetings.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center space-y-2">
+              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center space-y-2.5">
                 <p className="text-sm font-medium text-[var(--text)]">
                   {wisprConnected ? "No Wispr Notetaker meetings found" : "Wispr Flow is not connected"}
                 </p>
                 <p className="text-xs text-[var(--muted)] max-w-md mx-auto">
                   {wisprConnected
-                    ? "Record a meeting in Wispr Notetaker on Mac/Windows, or try clearing your search filters."
-                    : "Connect with SSO (Google, Apple, Microsoft, or enterprise SSO) to read your real Wispr Notetaker meetings."}
+                    ? "Record a meeting in Wispr Notetaker on Mac/Windows with Cloud Sync on, or clear your search filters."
+                    : "Connect with SSO (Google, Apple, Microsoft, or enterprise SSO) to read your Wispr Notetaker meetings."}
                 </p>
               </div>
             ) : (
-              <div className="space-y-1.5">
-                {wisprMeetings.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-transparent hover:border-[var(--border)] hover:bg-[var(--surface)] px-3.5 py-3 transition"
-                  >
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] mt-0.5">
-                        <FileText size={14} />
-                      </div>
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-medium text-[var(--text)] truncate">{m.title}</h4>
-                          <span className="text-[11px] text-[var(--muted)] tabular-nums shrink-0">
-                            {new Date(m.startTime).toLocaleDateString([], { month: "short", day: "numeric" })}
-                          </span>
-                        </div>
-                        {m.summary && (
-                          <p className="text-xs text-[var(--secondary)] line-clamp-1">{m.summary}</p>
-                        )}
-                        <p className="text-[11px] text-[var(--muted)] truncate">
-                          {m.attendees.length > 0 ? m.attendees.map((a) => a.name).join(", ") : "No attendees listed"} ·{" "}
-                          {m.preRead ? "Pre-read available" : "No pre-read"}
-                        </p>
-                      </div>
+              <div className="space-y-6">
+                {groupedWisprMeetings.map((group) => (
+                  <div key={group.key} className="space-y-2">
+                    <div className="px-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--muted)]">
+                      {group.label}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {m.recordingUrl && (
-                        <a
-                          href={m.recordingUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)]"
-                        >
-                          Recording
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        disabled={wisprDetailLoading}
-                        onClick={() => void handleOpenWisprMeeting(m)}
-                        className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3.5 py-1 text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
-                      >
-                        Import Notes
-                      </button>
+                    <div className="space-y-1">
+                      {group.items.map((m) => {
+                        const isSelected = selectedWisprSummary?.id === m.id;
+                        const isMenuOpen = wisprRowMenuId === m.id;
+                        return (
+                          <div
+                            key={m.id}
+                            onClick={() => {
+                              setSelectedWisprId(m.id);
+                              if (wisprRowMenuId && wisprRowMenuId !== m.id) setWisprRowMenuId(null);
+                            }}
+                            className={`group relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 transition cursor-pointer ${
+                              isSelected
+                                ? "bg-[var(--surface)] ring-1 ring-[var(--border)] shadow-xs"
+                                : "hover:bg-[var(--surface)]/70"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)]">
+                                <FileText size={14} />
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className="text-sm font-medium text-[var(--text)] truncate">{m.title}</h4>
+                                <p className="text-xs text-[var(--muted)] tabular-nums truncate">
+                                  {new Date(m.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                                  {m.attendees.length > 0 ? ` · ${m.attendees.length} speaker${m.attendees.length > 1 ? "s" : ""}` : ""}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                disabled={wisprDetailLoading}
+                                onClick={() => void handleOpenWisprMeeting(m)}
+                                className="hidden sm:inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer disabled:opacity-50"
+                              >
+                                Import
+                              </button>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={() => setWisprRowMenuId(isMenuOpen ? null : m.id)}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--text)] transition cursor-pointer"
+                                  title="Meeting actions"
+                                >
+                                  <MoreHorizontal size={14} />
+                                </button>
+                                {isMenuOpen && (
+                                  <div className="absolute right-0 top-8 z-30 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg space-y-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setWisprRowMenuId(null);
+                                        void handleOpenWisprMeeting(m);
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                                    >
+                                      <Download size={12} />
+                                      <span>Open Notes &amp; Transcript</span>
+                                    </button>
+                                    {m.recordingUrl && (
+                                      <a
+                                        href={m.recordingUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => setWisprRowMenuId(null)}
+                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-[var(--text)] hover:bg-[var(--panel)]"
+                                      >
+                                        <Play size={12} />
+                                        <span>Open Recording</span>
+                                      </a>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
@@ -960,18 +1308,89 @@ export default function MeetingWorkspace({
             )}
           </div>
 
-          <aside className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-5 space-y-5">
-            <div className="space-y-1.5">
-              <div className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
-                Wispr MCP Scope
+          {/* Right Detail Panel (Wispr Flow-inspired) */}
+          <aside className="lg:border-l border-[var(--border)] lg:pl-6 space-y-5 lg:sticky lg:top-4">
+            {selectedWisprSummary ? (
+              <>
+                <div className="space-y-1">
+                  <h4 className="text-base font-semibold text-[var(--text)] leading-snug">
+                    {selectedWisprSummary.title}
+                  </h4>
+                  <div className="text-xs text-[var(--muted)] tabular-nums">
+                    {new Date(selectedWisprSummary.startTime).toLocaleDateString([], {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                    {" · "}
+                    {new Date(selectedWisprSummary.startTime).toLocaleTimeString([], {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={wisprDetailLoading}
+                    onClick={() => void handleOpenWisprMeeting(selectedWisprSummary)}
+                    className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
+                  >
+                    {wisprDetailLoading ? "Importing..." : "Import into Editor"}
+                  </button>
+                  {selectedWisprSummary.recordingUrl && (
+                    <a
+                      href={selectedWisprSummary.recordingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)]"
+                    >
+                      Recording
+                    </a>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 border-t border-[var(--border)] pt-4">
+                  <div className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
+                    Overview
+                  </div>
+                  <p className="text-xs text-[var(--secondary)] leading-relaxed">
+                    {selectedWisprSummary.summary || "No summary available yet. Import into the editor to inspect full notes and transcript."}
+                  </p>
+                </div>
+
+                {selectedWisprSummary.attendees.length > 0 && (
+                  <div className="space-y-2 border-t border-[var(--border)] pt-4">
+                    <div className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
+                      Attendees
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedWisprSummary.attendees.map((a, idx) => (
+                        <span
+                          key={`${a.name}-${idx}`}
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] text-[var(--secondary)]"
+                        >
+                          {a.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
+                  Wispr MCP Scope
+                </div>
+                <p className="text-xs text-[var(--secondary)] leading-relaxed">
+                  Exposes Notetaker meetings recorded with <strong>Cloud Sync on</strong>, transcripts, summaries, tasks, Scratchpad notes, and upcoming calendar events.
+                </p>
+                <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+                  Unavailable via MCP: dictation history, Notetaker chat history, and meetings with Cloud Sync off.
+                </p>
               </div>
-              <p className="text-xs text-[var(--secondary)] leading-relaxed">
-                Exposes Notetaker meetings recorded with <strong>Cloud Sync on</strong>, transcripts, summaries, tasks, Scratchpad notes, and upcoming calendar events.
-              </p>
-              <p className="text-[11px] text-[var(--muted)] leading-relaxed">
-                Unavailable via MCP: dictation history, Notetaker chat history, and meetings with Cloud Sync off.
-              </p>
-            </div>
+            )}
 
             {wisprTasks.length > 0 && (
               <div className="space-y-2.5 border-t border-[var(--border)] pt-4">
@@ -981,9 +1400,9 @@ export default function MeetingWorkspace({
                   </span>
                   <span className="text-[10px] text-[var(--muted)]">Two-way sync</span>
                 </div>
-                <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
                   {wisprTasks.map((wt) => (
-                    <div key={wt.id} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 px-2.5 py-2 text-xs">
+                    <div key={wt.id} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-xs">
                       <button
                         type="button"
                         onClick={async () => {
@@ -1028,7 +1447,7 @@ export default function MeetingWorkspace({
                   type="button"
                   disabled={scratchpadLoading}
                   onClick={() => void refreshScratchpad()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw size={12} className={scratchpadLoading ? "animate-spin" : ""} />
                   <span>Refresh</span>
@@ -1037,7 +1456,7 @@ export default function MeetingWorkspace({
                 <button
                   type="button"
                   onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
-                  className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   Connect Wispr Flow
                 </button>
@@ -1065,7 +1484,7 @@ export default function MeetingWorkspace({
             <button
               type="submit"
               disabled={!wisprConnected || scratchpadLoading}
-              className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
               Search
             </button>
@@ -1077,13 +1496,34 @@ export default function MeetingWorkspace({
               <span>Loading Scratchpad notes...</span>
             </div>
           ) : scratchpadNotes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center text-xs text-[var(--muted)] space-y-1.5">
-              <p className="text-sm font-medium text-[var(--text)]">
-                {wisprConnected ? "No Scratchpad notes found." : "Connect Wispr Flow to view your Scratchpad notes."}
-              </p>
-              <p className="max-w-md mx-auto">
-                Wispr MCP only exposes Scratchpad notes with Cloud Sync enabled — dictation history and Notetaker chats are not exposed by Wispr&apos;s MCP server.
-              </p>
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center text-xs text-[var(--muted)] space-y-3">
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-[var(--text)]">
+                  {wisprConnected ? "No Scratchpad notes found" : "Connect Wispr Flow to view your Scratchpad notes"}
+                </p>
+                <p className="max-w-md mx-auto leading-relaxed">
+                  Wispr MCP only exposes Scratchpad notes with Cloud Sync enabled — dictation history and Notetaker chats are not exposed by Wispr&apos;s server.
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                {wisprConnected && (
+                  <button
+                    type="button"
+                    disabled={scratchpadLoading}
+                    onClick={() => void refreshScratchpad()}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer disabled:opacity-50"
+                  >
+                    Refresh Scratchpad
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceMode("live")}
+                  className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                >
+                  Start Live Note
+                </button>
+              </div>
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
@@ -1107,7 +1547,7 @@ export default function MeetingWorkspace({
                             onToast?.(`Saved "${note.title}" as Noska page`);
                           })
                         }
-                        className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
+                        className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
                       >
                         {isSaved ? "Saved ✓" : "Save as Page"}
                       </button>
@@ -1122,137 +1562,189 @@ export default function MeetingWorkspace({
       )}
 
       {workspaceMode === "live" && (
-        <div className="space-y-6">
-          {/* Top Bar: Meeting Title + Capture & Save Actions */}
+        <div className="space-y-5">
+          {/* Top Bar: Meeting Title + Single Primary Action + Secondary Overflow */}
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className={`size-9 rounded-xl flex items-center justify-center border shrink-0 ${
-                voice.isListening
-                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                  : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
-              }`}>
-                <Waves size={16} />
-              </div>
-
-              <div className="min-w-0">
-                {editingName ? (
-                  <input
-                    type="text"
-                    value={meetingName}
-                    onChange={(e) => setMeetingName(e.target.value)}
-                    onBlur={() => setEditingName(false)}
-                    onKeyDown={(e) => e.key === "Enter" && setEditingName(false)}
-                    autoFocus
-                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-sm font-semibold text-[var(--text)] outline-none"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setEditingName(true)}
-                    className="text-left text-base font-semibold text-[var(--text)] hover:underline truncate cursor-pointer"
-                    title="Click to rename meeting"
-                  >
-                    {meetingName}
-                  </button>
+            <div className="min-w-0 space-y-1">
+              <input
+                type="text"
+                value={meetingName === "New note" || meetingName === "Untitled Meeting" ? "" : meetingName}
+                onChange={(e) => setMeetingName(e.target.value)}
+                onBlur={() => {
+                  if (!meetingName.trim()) setMeetingName("New note");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                placeholder="New note"
+                className="w-full bg-transparent font-serif text-2xl sm:text-[26px] font-normal tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] outline-none cursor-text"
+              />
+              <div className="relative flex flex-wrap items-center gap-2 pt-1">
+                <span className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--secondary)]">
+                  {(() => {
+                    const raw = activeWisprMeeting?.startTime || activeMeeting?.startTime;
+                    if (!raw) return "Today";
+                    const d = new Date(raw);
+                    const now = new Date();
+                    const sameDay =
+                      d.getFullYear() === now.getFullYear() &&
+                      d.getMonth() === now.getMonth() &&
+                      d.getDate() === now.getDate();
+                    return sameDay
+                      ? "Today"
+                      : d.toLocaleDateString([], { month: "short", day: "numeric" });
+                  })()}
+                </span>
+                {(() => {
+                  const assignedFolder = folders.find((f) => f.id === folderId);
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFolders(loadMeetingFolders(activeWorkspaceId));
+                        setShowFolderPicker((v) => !v);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs transition cursor-pointer ${
+                        assignedFolder
+                          ? "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-medium"
+                          : "border border-dashed border-[var(--border)] bg-transparent text-[var(--secondary)] hover:border-[var(--text)]/40 hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {assignedFolder ? (
+                        <FolderGlyph color={assignedFolder.color} size={18} />
+                      ) : (
+                        <Folder size={12} />
+                      )}
+                      <span>{assignedFolder ? assignedFolder.name : "Add folder"}</span>
+                    </button>
+                  );
+                })()}
+                {showFolderPicker && (
+                  <div className="absolute left-0 top-9 z-30 w-56 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-lg space-y-1.5">
+                    {folders.length === 0 ? (
+                      <div className="px-2 py-1 text-[11px] text-[var(--muted)]">
+                        No folders yet. Create one below.
+                      </div>
+                    ) : (
+                      <div className="max-h-40 overflow-y-auto space-y-0.5">
+                        {folders.map((folder) => {
+                          const isSelected = folderId === folder.id;
+                          return (
+                            <button
+                              key={folder.id}
+                              type="button"
+                              onClick={() => {
+                                const nextId = isSelected ? undefined : folder.id;
+                                setFolderId(nextId);
+                                if (currentMeetingIdRef.current) {
+                                  updateMeeting(currentMeetingIdRef.current, { folderId: nextId }, activeWorkspaceId);
+                                }
+                                setShowFolderPicker(false);
+                                onToast?.(isSelected ? "Removed from folder" : `Added to "${folder.name}"`);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2 truncate">
+                                <Folder size={12} className="text-[var(--muted)] shrink-0" />
+                                <span className="truncate">{folder.name}</span>
+                              </span>
+                              {isSelected && <Check size={12} className="text-emerald-600 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!folderDraft.trim()) return;
+                        const created = createMeetingFolder(folderDraft, activeWorkspaceId);
+                        setFolders(loadMeetingFolders(activeWorkspaceId));
+                        setFolderId(created.id);
+                        if (currentMeetingIdRef.current) {
+                          updateMeeting(currentMeetingIdRef.current, { folderId: created.id }, activeWorkspaceId);
+                        }
+                        setFolderDraft("");
+                        setShowFolderPicker(false);
+                        onToast?.(`Added to "${created.name}"`);
+                      }}
+                      className="flex items-center gap-1 border-t border-[var(--border)] pt-1.5"
+                    >
+                      <input
+                        type="text"
+                        value={folderDraft}
+                        onChange={(e) => setFolderDraft(e.target.value)}
+                        placeholder="New folder..."
+                        className="flex-1 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-xs text-[var(--text)] outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!folderDraft.trim()}
+                        className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2 py-1 text-[11px] font-medium disabled:opacity-40 cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </form>
+                  </div>
                 )}
-                <div className="flex items-center gap-2 text-[11px] text-[var(--muted)] mt-0.5 flex-wrap">
-                  <span className={`inline-flex items-center gap-1 font-medium ${
-                    voice.connectionState === "needs_attention"
-                      ? "text-rose-500"
-                      : voice.isListening
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-[var(--secondary)]"
-                  }`}>
-                    <span className={`size-1.5 rounded-full ${
-                      voice.connectionState === "needs_attention"
-                        ? "bg-rose-500"
-                        : voice.isListening
-                          ? "bg-emerald-500 animate-pulse"
-                          : "bg-[var(--muted)]"
-                    }`} />
-                    Live Capture · {voice.isListening ? (isFlowPaused ? "Paused" : `Listening ${formatDuration(elapsedSeconds)}`) : voice.connectionState === "needs_attention" ? "Mic Blocked" : "Ready"}
-                  </span>
-                  <span>·</span>
-                  <span className={wisprConnected ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-[var(--muted)]"}>
-                    Wispr Flow · {wisprConnected ? "Connected" : "Not connected"}
-                  </span>
-                  <span>·</span>
-                  <span className="tabular-nums">{transcriptLines.length} lines</span>
-                  <span>·</span>
-                  <span className="tabular-nums">{tasks.length} tasks</span>
-                </div>
               </div>
+              {(voice.isListening || voice.connectionState === "needs_attention" || saveStatus !== "saved") && (
+                <div className="flex items-center gap-2.5 text-xs text-[var(--muted)]">
+                  {(voice.isListening || voice.connectionState === "needs_attention") && (
+                    <span className={`inline-flex items-center gap-1.5 font-medium ${
+                      voice.connectionState === "needs_attention"
+                        ? "text-rose-500"
+                        : "text-emerald-600 dark:text-emerald-400"
+                    }`}>
+                      <span className={`size-1.5 rounded-full ${
+                        voice.connectionState === "needs_attention"
+                          ? "bg-rose-500"
+                          : "bg-emerald-500 animate-pulse"
+                      }`} />
+                      {voice.isListening
+                        ? isFlowPaused
+                          ? "Paused"
+                          : `Listening ${formatDuration(elapsedSeconds)}`
+                        : "Mic blocked"}
+                    </span>
+                  )}
+                  {saveStatus !== "saved" && (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+                      {saveStatus === "saving" ? (
+                        <>
+                          <Loader2 size={10} className="animate-spin" />
+                          <span>Saving…</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="size-1.5 rounded-full bg-amber-500" />
+                          <span>Unsaved</span>
+                        </>
+                      )}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Wispr Flow & AI Actions */}
+            {/* Primary CTA + Quiet Secondary Actions */}
             <div className="flex items-center gap-2 flex-wrap">
               {voice.connectionState === "needs_attention" && (
                 <button
                   type="button"
                   onClick={() => void globalVoiceController.requestMicPermissionAgain()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300 cursor-pointer"
                 >
                   <MicOff size={13} />
                   <span>Enable Mic</span>
                 </button>
               )}
 
-              {!voice.isListening ? (
-                captureMode === "noska" ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleStartNoskaCapture()}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-                  >
-                    <Mic size={13} />
-                    <span>Start Built-in Capture</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setWorkspaceMode("wispr_library")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-                  >
-                    <Download size={13} />
-                    <span>Import from Wispr</span>
-                  </button>
-                )
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setIsFlowPaused((p) => !p)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer"
-                  >
-                    {isFlowPaused ? <Play size={13} /> : <Pause size={13} />}
-                    <span>{isFlowPaused ? "Resume" : "Pause"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleStopNoskaCapture}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    <Square size={12} />
-                    <span>Stop</span>
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                disabled={summaryLoading}
-                onClick={() => void handleGenerateSummary()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] disabled:opacity-50 cursor-pointer"
-              >
-                {summaryLoading ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
-                <span>AI Summary</span>
-              </button>
-
               <button
                 type="button"
                 disabled={isSaving}
                 onClick={() => void handleSaveToMeetingDb()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--panel)]/80 hover:bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition cursor-pointer disabled:opacity-50"
               >
                 <Save size={13} />
                 <span>{isSaving ? "Saving..." : "Save"}</span>
@@ -1260,263 +1752,606 @@ export default function MeetingWorkspace({
 
               <button
                 type="button"
-                onClick={handleExportMarkdown}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer"
-                title="Export Markdown"
+                disabled={summaryLoading || !hasAiProviderKey}
+                onClick={() => void handleGenerateSummary()}
+                title={
+                  !hasAiProviderKey
+                    ? "Add an AI key in Settings to enable summaries"
+                    : "Generate AI summary"
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--panel)]/80 hover:bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition disabled:opacity-50 cursor-pointer"
               >
-                <Download size={14} />
+                {summaryLoading ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
+                <span>Summarize</span>
               </button>
-            </div>
-          </div>
 
-          {/* Two Capture Options Picker (Wispr Flow Recommended vs Noska Built-in) */}
-          {!voice.isListening && (
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                  Capture Method
-                </span>
-                <span className="text-[11px] text-[var(--muted)]">
-                  Wispr records in its desktop app and imports here when ended
-                </span>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSharePopover(false);
+                    setShowLiveOverflow((v) => !v);
+                  }}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--secondary)] hover:bg-[var(--panel)] hover:text-[var(--text)] transition cursor-pointer"
+                  title="More actions"
+                >
+                  <MoreHorizontal size={15} />
+                </button>
+                {showLiveOverflow && (
+                  <div className="absolute right-0 top-10 z-30 w-52 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-xl space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowLiveOverflow(false);
+                        handleCopyMarkdown();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                    >
+                      <Copy size={13} className="text-[var(--secondary)]" />
+                      <span>Copy as Markdown</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowLiveOverflow(false);
+                        handleExportMarkdown();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                    >
+                      <Download size={13} className="text-[var(--secondary)]" />
+                      <span>Export Markdown</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowLiveOverflow(false);
+                        onNew("standup");
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                    >
+                      <Sparkles size={13} className="text-[var(--secondary)]" />
+                      <span>Create Workspace Page</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowLiveOverflow(false);
+                        setShowDetailsDrawer((v) => !v);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                    >
+                      <Users size={13} className="text-[var(--secondary)]" />
+                      <span>{showDetailsDrawer ? "Hide Participants & Links" : "Participants & Links"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowLiveOverflow(false);
+                        onToast?.("Report submitted for this note");
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer"
+                    >
+                      <Flag size={13} className="text-[var(--secondary)]" />
+                      <span>Report</span>
+                    </button>
+                    <div className="my-1 border-t border-[var(--border)]" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowLiveOverflow(false);
+                        if (currentMeetingIdRef.current) {
+                          deleteMeeting(currentMeetingIdRef.current, activeWorkspaceId);
+                          currentMeetingIdRef.current = null;
+                        }
+                        setMeetingName("New note");
+                        setLiveNotes("");
+                        setSummaryContent("");
+                        setTranscriptLines([]);
+                        setTasks([]);
+                        setFolderId(undefined);
+                        setSaveStatus("saved");
+                        onToast?.("Note deleted");
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="grid gap-3 md:grid-cols-2">
-                {/* Option 1: Use Wispr Flow (Recommended) */}
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setCaptureMode("wispr")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setCaptureMode("wispr");
-                    }
-                  }}
-                  className={`rounded-2xl border p-4 text-left transition cursor-pointer space-y-2.5 ${
-                    captureMode === "wispr"
-                      ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
-                      : "border-[var(--border)] bg-[var(--surface)]/50 hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-[var(--text)]">Use Wispr Flow</span>
-                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        Recommended
-                      </span>
-                    </div>
-                    <span className={`size-2 rounded-full mt-1 shrink-0 ${wisprReadiness.ready ? "bg-emerald-500" : "bg-amber-500"}`} />
-                  </div>
-                  <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
-                    Better transcription, speaker detection, and full meeting record. Record in Wispr (Mac/Windows, Cloud Sync on), then import transcript, summary, tasks &amp; attendees here.
-                  </p>
+              {/* Split Share | Copy link control + Share notes popover */}
+              <div className="relative">
+                <div className="inline-flex items-center rounded-xl bg-[var(--panel)] border border-[var(--border)] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowLiveOverflow(false);
+                      setShowSharePopover((v) => !v);
+                    }}
+                    className="px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
+                  >
+                    Share
+                  </button>
+                  <span className="h-4 w-px bg-[var(--border)]" />
+                  <button
+                    type="button"
+                    onClick={handleCopyShareLink}
+                    title="Copy link"
+                    aria-label="Copy share link"
+                    className="px-2.5 py-1.5 text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition cursor-pointer"
+                  >
+                    <Link2 size={13} />
+                  </button>
+                </div>
 
-                  {captureMode === "wispr" && (
-                    <div className="pt-2.5 border-t border-[var(--border)]/60 space-y-2" onClick={(e) => e.stopPropagation()}>
-                      {!wisprReadiness.ready ? (
-                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-1.5 text-[11px]">
-                          {wisprReadiness.issues.map((issue) => (
-                            <div key={issue.id} className="space-y-0.5">
-                              <div className="font-semibold text-amber-800 dark:text-amber-200">{issue.title}</div>
-                              <div className="text-amber-700 dark:text-amber-300">{issue.fix}</div>
-                            </div>
-                          ))}
-                          <div className="flex flex-wrap items-center gap-2 pt-1">
-                            {wisprReadiness.issues.some((i) => i.action === "connect" || i.action === "reconnect") && (
-                              <button
-                                type="button"
-                                onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
-                                className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-[11px] font-semibold cursor-pointer"
-                              >
-                                {wisprReadiness.issues.some((i) => i.action === "reconnect")
-                                  ? "Reconnect Wispr Flow (SSO)"
-                                  : "Connect Wispr Flow (SSO)"}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={wisprCheckLoading}
-                              onClick={() => void recheckWisprCaptureReadiness(true)}
-                              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
-                            >
-                              {wisprCheckLoading ? "Checking..." : "Recheck"}
-                            </button>
+                {showSharePopover && (
+                  <div className="absolute right-0 top-11 z-30 w-80 sm:w-96 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl space-y-4">
+                    <div className="text-sm font-semibold text-[var(--text)]">Share notes</div>
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const target = shareSearch.trim();
+                        if (!target) return;
+                        if (!participants.includes(target)) {
+                          setParticipants((prev) => [...prev, target]);
+                        }
+                        setShareSearch("");
+                        onToast?.(`Shared with ${target}`);
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={shareSearch}
+                        onChange={(e) => setShareSearch(e.target.value)}
+                        placeholder="Search people or emails"
+                        className="h-9 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)]/50 px-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)] outline-none focus:border-[var(--text)]/40 focus:bg-[var(--surface)]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!shareSearch.trim()}
+                        className="h-9 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 text-xs font-semibold hover:opacity-90 disabled:opacity-40 transition cursor-pointer"
+                      >
+                        Share
+                      </button>
+                    </form>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--text)] text-[var(--bg)] text-xs font-semibold">
+                          N
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[var(--text)] truncate">
+                            Workspace Owner (you)
+                          </div>
+                          <div className="text-[11px] text-[var(--muted)] truncate">
+                            {participants.length > 0
+                              ? `Shared with ${participants.length} ${participants.length === 1 ? "person" : "people"}`
+                              : "Private to your workspace"}
                           </div>
                         </div>
-                      ) : (
-                        <div className="space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                            <span className="text-emerald-700 dark:text-emerald-300 font-medium">
-                              Wispr MCP ready · Record in Wispr app, then import
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={wisprCheckLoading}
-                                onClick={() => void recheckWisprCaptureReadiness(true)}
-                                className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-[11px] text-[var(--text)] cursor-pointer"
-                              >
-                                {wisprCheckLoading ? "Refreshing..." : "Refresh"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setWorkspaceMode("wispr_library")}
-                                className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-[11px] font-semibold cursor-pointer"
-                              >
-                                Import Completed Meeting
-                              </button>
-                            </div>
-                          </div>
+                      </div>
+                      <span className="text-xs text-[var(--muted)] shrink-0">Owner</span>
+                    </div>
 
-                          {wisprUpcomingLoading ? (
-                            <div className="text-[11px] text-[var(--muted)] flex items-center gap-1.5">
-                              <Loader2 size={11} className="animate-spin" />
-                              <span>Loading upcoming Wispr calendar meetings...</span>
-                            </div>
-                          ) : wisprUpcoming.length > 0 ? (
-                            <div className="space-y-1.5">
-                              <div className="text-[10.5px] font-semibold text-[var(--muted)] uppercase tracking-wider flex items-center gap-1">
-                                <CalendarDays size={11} />
-                                <span>Upcoming from Wispr Calendar</span>
-                              </div>
-                              {wisprUpcoming.slice(0, 3).map((ev) => (
-                                <div
-                                  key={ev.id}
-                                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-[11px]"
-                                >
-                                  <div className="min-w-0">
-                                    <div className="font-medium text-[var(--text)] truncate">{ev.title}</div>
-                                    <div className="text-[10px] text-[var(--muted)] truncate">
-                                      {new Date(ev.startTime).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                                      {ev.attendees.length > 0 ? ` · ${ev.attendees.slice(0, 2).join(", ")}` : ""}
-                                    </div>
-                                  </div>
+                    <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+                      <div className="space-y-0.5 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => setShareAccess((a) => (a === "anyone" ? "invited" : "anyone"))}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text)] hover:opacity-80 cursor-pointer"
+                        >
+                          {shareAccess === "anyone" ? <Globe size={13} /> : <Lock size={13} />}
+                          <span>{shareAccess === "anyone" ? "Anyone with the link" : "Only invited people"}</span>
+                          <ChevronDown size={12} className="text-[var(--muted)]" />
+                        </button>
+                        <p className="text-[11px] text-[var(--muted)]">
+                          {shareAccess === "anyone"
+                            ? "Can view summary. Invite for transcript access."
+                            : "Only people added above can view."}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyShareLink}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] shrink-0 cursor-pointer"
+                      >
+                        <Copy size={12} />
+                        <span>Copy link</span>
+                      </button>
+                    </div>
+
+                    <div className="border-t border-[var(--border)] pt-3 space-y-2">
+                      <div className="text-xs font-medium text-[var(--secondary)]">Shared folders</div>
+                      {(() => {
+                        const assignedFolder = folders.find((f) => f.id === folderId);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowSharePopover(false);
+                              setFolders(loadMeetingFolders(activeWorkspaceId));
+                              setShowFolderPicker(true);
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs transition cursor-pointer ${
+                              assignedFolder
+                                ? "border border-[var(--border)] bg-[var(--panel)] text-[var(--text)] font-medium"
+                                : "border border-dashed border-[var(--border)] text-[var(--muted)] hover:border-[var(--text)]/40 hover:text-[var(--text)]"
+                            }`}
+                          >
+                            {assignedFolder ? (
+                              <FolderGlyph color={assignedFolder.color} size={16} />
+                            ) : (
+                              <Folder size={13} />
+                            )}
+                            <span>{assignedFolder ? assignedFolder.name : "Add folder"}</span>
+                          </button>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Prev / Next note navigation arrows */}
+              <div className="hidden sm:inline-flex items-center gap-0.5 text-[var(--muted)]">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab((prev) => (prev === "summary" ? "notes" : prev === "transcript" ? "summary" : prev === "tasks" ? "transcript" : "notes"))}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[var(--panel)] hover:text-[var(--text)] transition cursor-pointer"
+                  title="Previous section"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab((prev) => (prev === "notes" ? "summary" : prev === "summary" ? "transcript" : prev === "transcript" ? "tasks" : "tasks"))}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[var(--panel)] hover:text-[var(--text)] transition cursor-pointer"
+                  title="Next section"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+
+              {!voice.isListening && (
+                <div
+                  className="relative inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] p-0.5"
+                  onMouseLeave={() => setOpenCaptureInfo(null)}
+                >
+                  <button
+                    type="button"
+                    onMouseEnter={() => setOpenCaptureInfo("wispr")}
+                    onClick={() => {
+                      setCaptureMode("wispr");
+                      setOpenCaptureInfo((prev) => (prev === "wispr" ? null : "wispr"));
+                    }}
+                    className={`relative inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                      captureMode === "wispr"
+                        ? "bg-[var(--text)] text-[var(--bg)]"
+                        : "text-[var(--secondary)] hover:text-[var(--text)]"
+                    }`}
+                    aria-label="Use Wispr Flow (Recommended)"
+                  >
+                    <BrandIcon id="wispr-flow" name="Wispr Flow" className="size-3.5" />
+                    <span
+                      className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[var(--surface)] ${
+                        wisprReadiness.ready ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setOpenCaptureInfo("noska")}
+                    onClick={() => {
+                      setCaptureMode("noska");
+                      setOpenCaptureInfo((prev) => (prev === "noska" ? null : "noska"));
+                    }}
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                      captureMode === "noska"
+                        ? "bg-[var(--text)] text-[var(--bg)]"
+                        : "text-[var(--secondary)] hover:text-[var(--text)]"
+                    }`}
+                    aria-label="Noska (built-in)"
+                  >
+                    <img src="/logo-256.webp" alt="Noska" className="size-3.5 rounded-sm object-contain" />
+                  </button>
+
+                  {/* Floating Tooltip Bubble (hover/click on Wispr or Noska icon) */}
+                  <AnimatePresence>
+                    {openCaptureInfo && (
+                      <motion.div
+                        key={`capture-tooltip-${openCaptureInfo}`}
+                        initial={{ opacity: 0, y: 4, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                        transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                        className="absolute right-0 top-10 z-40 w-80 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl space-y-2.5 text-left"
+                      >
+                      <span
+                        className={`absolute -top-1.5 h-3 w-3 rotate-45 border-l border-t border-[var(--border)] bg-[var(--surface)] ${
+                          openCaptureInfo === "wispr" ? "right-10" : "right-2.5"
+                        }`}
+                      />
+                      {openCaptureInfo === "wispr" ? (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--text)]">Use Wispr Flow</span>
+                            <span className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              Recommended
+                            </span>
+                          </div>
+                          <p className="text-[11px] leading-relaxed text-[var(--secondary)]">
+                            Better transcription, speaker detection, and full meeting record. Record in Wispr (Cloud Sync on), then import here.
+                          </p>
+                          {!wisprReadiness.ready ? (
+                            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-1.5 text-[11px]">
+                              {wisprReadiness.issues[0] && (
+                                <>
+                                  <div className="font-semibold text-amber-800 dark:text-amber-200">{wisprReadiness.issues[0].title}</div>
+                                  <div className="text-amber-700 dark:text-amber-300">{wisprReadiness.issues[0].fix}</div>
+                                </>
+                              )}
+                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                {wisprReadiness.issues.some((i) => i.action === "connect" || i.action === "reconnect") && (
                                   <button
                                     type="button"
-                                    onClick={() => handlePrepareUpcomingWisprMeeting(ev)}
-                                    className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--text)] hover:bg-[var(--hover)] shrink-0 cursor-pointer"
+                                    onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
+                                    className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[10.5px] font-semibold cursor-pointer"
                                   >
-                                    Prepare Note
+                                    {wisprReadiness.issues.some((i) => i.action === "reconnect") ? "Reconnect SSO" : "Connect SSO"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={wisprCheckLoading}
+                                  onClick={() => void recheckWisprCaptureReadiness(true)}
+                                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
+                                >
+                                  {wisprCheckLoading ? "Checking..." : "Recheck"}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="pt-2 border-t border-[var(--border)]/60 flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-emerald-700 dark:text-emerald-300 font-medium">Wispr MCP ready</span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={wisprCheckLoading}
+                                  onClick={() => void recheckWisprCaptureReadiness(true)}
+                                  className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-0.5 text-[10.5px] text-[var(--text)] cursor-pointer"
+                                >
+                                  {wisprCheckLoading ? "..." : "Refresh"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenCaptureInfo(null);
+                                    setWorkspaceMode("wispr_library");
+                                  }}
+                                  className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-0.5 text-[10.5px] font-semibold cursor-pointer"
+                                >
+                                  Import
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                          {wisprUpcoming.length > 0 && (
+                            <div className="pt-2 border-t border-[var(--border)]/60 space-y-1">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                                Upcoming in Wispr
+                              </div>
+                              {wisprUpcoming.slice(0, 2).map((ev) => (
+                                <div key={ev.id} className="flex items-center justify-between gap-2 text-[11px]">
+                                  <span className="truncate text-[var(--text)]">{ev.title}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenCaptureInfo(null);
+                                      handlePrepareUpcomingWisprMeeting(ev);
+                                    }}
+                                    className="rounded-lg border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--panel)] shrink-0 cursor-pointer"
+                                  >
+                                    Prepare
                                   </button>
                                 </div>
                               ))}
                             </div>
-                          ) : null}
-                        </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--text)]">Noska (built-in)</span>
+                            <span className="rounded-lg bg-[var(--panel)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--secondary)]">
+                              In-browser
+                            </span>
+                          </div>
+                          <p className="text-[11px] leading-relaxed text-[var(--secondary)]">
+                            Direct browser speech capture (Web Speech API). Works anywhere including phone &amp; browser — no Wispr app required.
+                          </p>
+                          <div className="pt-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenCaptureInfo(null);
+                                void handleStartNoskaCapture();
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Mic size={11} />
+                              <span>Start Notetaker</span>
+                            </button>
+                          </div>
+                        </>
                       )}
-                    </div>
-                  )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
+              )}
 
-                {/* Option 2: Noska (built-in) */}
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setCaptureMode("noska")}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setCaptureMode("noska");
-                    }
-                  }}
-                  className={`rounded-2xl border p-4 text-left transition cursor-pointer space-y-2.5 ${
-                    captureMode === "noska"
-                      ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
-                      : "border-[var(--border)] bg-[var(--surface)]/50 hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--text)]">Noska (built-in)</span>
-                    <span className="rounded-full bg-[var(--panel)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--secondary)]">
-                      In-browser
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
-                    Direct browser speech capture (Web Speech API). Works anywhere including phone &amp; browser — no Wispr app required.
-                  </p>
-                  {captureMode === "noska" && (
-                    <div className="pt-2.5 border-t border-[var(--border)]/60 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
-                      <span className="text-[11px] text-[var(--muted)]">Streams speech directly into this note.</span>
+              <AnimatePresence mode="wait" initial={false}>
+                {!voice.isListening ? (
+                  <motion.div
+                    key="capture-idle"
+                    initial={{ opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.94 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {captureMode === "noska" ? (
                       <button
                         type="button"
                         onClick={() => void handleStartNoskaCapture()}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
                       >
-                        <Mic size={11} />
-                        <span>Start Built-in Capture</span>
+                        <Mic size={13} />
+                        <span>Start Notetaker</span>
                       </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setWorkspaceMode("wispr_library")}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                      >
+                        <Download size={13} />
+                        <span>Import from Wispr</span>
+                      </button>
+                    )}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="capture-recording"
+                    initial={{ opacity: 0, scale: 0.9, y: 2 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: -2 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    className="inline-flex items-center gap-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={handleStopNoskaCapture}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--panel)] transition-colors cursor-pointer shadow-2xs"
+                      title="Cancel capture"
+                    >
+                      <X size={14} />
+                    </button>
 
-      {/* Live Speech Waveform & Interim Caption Ribbon (Noska Built-in Capture) */}
-      {voice.isListening && (
-        <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border)] bg-emerald-500/[0.06] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="flex items-end gap-0.5 h-5 shrink-0">
-              {(voice.frequencyLevels?.slice(0, 12) || Array(12).fill(0.2)).map((lvl, idx) => (
-                <span
-                  key={idx}
-                  className="w-1 rounded-full bg-emerald-500 transition-all duration-75"
-                  style={{ height: `${Math.max(4, Math.min(20, Math.round(lvl * 22)))}px` }}
-                />
-              ))}
+                    <button
+                      type="button"
+                      onClick={() => setIsFlowPaused((p) => !p)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/10 px-4 shadow-2xs cursor-pointer"
+                      title={isFlowPaused ? "Resume capture" : "Pause capture"}
+                    >
+                      {[0, 1, 2, 3, 4].map((idx) => {
+                        const raw = voice.frequencyLevels?.[idx] ?? (isFlowPaused ? 0.15 : 0.35 + ((idx % 3) * 0.2));
+                        const height = isFlowPaused ? 5 : Math.max(6, Math.min(18, Math.round(raw * 20)));
+                        return (
+                          <motion.span
+                            key={idx}
+                            animate={{ height }}
+                            transition={{ duration: 0.12 }}
+                            className="w-1 rounded-full bg-rose-500"
+                          />
+                        );
+                      })}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleStopNoskaCapture}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--panel)] transition-colors cursor-pointer shadow-2xs"
+                      title="Finish & keep notes"
+                    >
+                      <Check size={14} />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-            <span className="text-xs text-[var(--text)] truncate">
-              {voice.interimText ? voice.interimText : isFlowPaused ? "Built-in capture paused..." : "Listening via browser speech recognition (auto-cleanup active)..."}
-            </span>
           </div>
 
-          <div className="flex items-center gap-3 text-[11px] shrink-0">
-            <label className="inline-flex items-center gap-1.5 text-[var(--secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={flowCleanupEnabled}
-                onChange={(e) => setFlowCleanupEnabled(e.target.checked)}
-              />
-              <span>Auto-clean fillers</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 text-[var(--secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={appendFlowToNotes}
-                onChange={(e) => setAppendFlowToNotes(e.target.checked)}
-              />
-              <span>Stream into Notes</span>
-            </label>
-          </div>
-        </div>
-      )}
+      {/* Subtle Live Interim Caption (only while speaking) */}
+      <AnimatePresence>
+        {voice.isListening && voice.interimText && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.14 }}
+            className="px-1 text-xs italic text-[var(--muted)] truncate"
+          >
+            {voice.interimText}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Split Body */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
+      <div
+        className={
+          showDetailsDrawer || participants.length > 0 || linkedPages.length > 0
+            ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start"
+            : "space-y-4"
+        }
+      >
         {/* Left: Tabs + Content */}
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4 min-w-0">
           {/* Tab Strip */}
-          <div className="flex items-center gap-5 overflow-x-auto border-b border-[var(--border)]">
-            {TABS.map((t) => {
-              const Icon = t.icon;
-              const isActive = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs transition cursor-pointer shrink-0 border-b-2 -mb-px ${
-                    isActive
-                      ? "border-[var(--text)] text-[var(--text)] font-semibold"
-                      : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
-                  }`}
-                >
-                  <Icon size={13} />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border)]">
+            <div className="flex items-center gap-5">
+              {TABS.map((t) => {
+                const Icon = t.icon;
+                const isActive = activeTab === t.id;
+                const count =
+                  t.id === "transcript"
+                    ? transcriptLines.length
+                    : t.id === "tasks"
+                      ? tasks.length
+                      : 0;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      if (saveStatus === "unsaved") {
+                        void handleSaveToMeetingDb({ silent: true });
+                      }
+                      setActiveTab(t.id);
+                    }}
+                    className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs transition cursor-pointer shrink-0 border-b-2 -mb-px ${
+                      isActive
+                        ? "border-[var(--text)] text-[var(--text)] font-semibold"
+                        : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
+                    }`}
+                  >
+                    <Icon size={13} />
+                    <span>{t.label}</span>
+                    {count > 0 && (
+                      <span className="text-[10px] tabular-nums text-[var(--muted)]">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowDetailsDrawer((v) => !v)}
+              className="inline-flex items-center gap-1.5 pb-2 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--text)] transition cursor-pointer shrink-0"
+              title="Toggle participants and linked pages"
+            >
+              <Users size={12} />
+              <span>
+                Participants & Links{participants.length + linkedPages.length > 0 ? ` (${participants.length + linkedPages.length})` : ""}
+              </span>
+            </button>
           </div>
 
           <AnimatePresence mode="wait" initial={false}>
@@ -1528,28 +2363,59 @@ export default function MeetingWorkspace({
                 exit={{ opacity: 0, y: -4 }}
                 className="space-y-3"
               >
-                <div className="flex items-center justify-between text-xs text-[var(--muted)]">
-                  <span>Live Meeting Notes (editable in Noska; Wispr imports are read-only on Wispr)</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setLiveNotes((prev) =>
-                        `${prev ? prev + "\n" : ""}• [${formatDuration(elapsedSeconds)}] `
-                      )
-                    }
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text)] hover:underline cursor-pointer"
-                  >
-                    <Plus size={11} />
-                    <span>Insert timestamp</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--muted)]">
+                      <span className="size-1.5 rounded-full bg-[var(--muted)]/60" />
+                      <span>{activeWisprMeeting ? "Wispr read-only" : "Editable in Noska"}</span>
+                    </span>
+                    {!liveNotes.trim() && (
+                      <div className="flex items-center gap-1.5 pl-1">
+                        {(Object.keys(NOTE_TEMPLATES) as Array<keyof typeof NOTE_TEMPLATES>).map((tplKey) => (
+                          <button
+                            key={tplKey}
+                            type="button"
+                            onClick={() => setLiveNotes(NOTE_TEMPLATES[tplKey].content)}
+                            className="rounded-lg border border-[var(--border)] bg-[var(--panel)]/70 hover:bg-[var(--panel)] hover:border-[var(--text)]/25 px-2.5 py-1 text-[11px] font-medium text-[var(--secondary)] hover:text-[var(--text)] transition cursor-pointer"
+                          >
+                            + {NOTE_TEMPLATES[tplKey].label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <textarea
-                  rows={12}
+                  rows={13}
                   value={liveNotes}
                   onChange={(e) => setLiveNotes(e.target.value)}
+                  onBlur={() => {
+                    if (saveStatus === "unsaved") {
+                      void handleSaveToMeetingDb({ silent: true });
+                    }
+                  }}
                   placeholder="Start built-in capture above, import a Wispr meeting, or type your notes, decisions, and action items here..."
-                  className="w-full rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 text-xs sm:text-sm leading-relaxed text-[var(--text)] outline-none focus:border-[var(--text)] resize-y"
+                  className="w-full resize-none bg-transparent py-1 text-sm leading-relaxed text-[var(--text)] placeholder:text-[var(--muted)] outline-none"
                 />
+                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)]">
+                  <button
+                    type="button"
+                    onClick={insertTimestamp}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 font-medium text-[var(--secondary)] hover:bg-[var(--panel)] hover:text-[var(--text)] transition cursor-pointer"
+                  >
+                    <Plus size={12} />
+                    <span>Insert timestamp</span>
+                    <kbd className="rounded border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+                      Ctrl+Shift+T
+                    </kbd>
+                  </button>
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="rounded border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+                      Ctrl+S
+                    </kbd>
+                    <span>to save</span>
+                  </span>
+                </div>
               </motion.div>
             )}
 
@@ -1579,15 +2445,25 @@ export default function MeetingWorkspace({
                     )}
                     <button
                       type="button"
-                      disabled={summaryLoading}
+                      disabled={summaryLoading || !hasAiProviderKey}
                       onClick={() => void handleGenerateSummary()}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-xs font-semibold cursor-pointer"
+                      title={
+                        !hasAiProviderKey
+                          ? "Add an AI key in Settings to enable summaries"
+                          : undefined
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-45"
                     >
                       <RefreshCw size={11} />
                       <span>{summaryContent ? "Regenerate" : "Generate Summary"}</span>
                     </button>
                   </div>
                 </div>
+                {!hasAiProviderKey && (
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--muted)]">
+                    Add an AI key in Settings to enable summaries.
+                  </div>
+                )}
                 {summaryContent ? (
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 text-xs sm:text-sm leading-relaxed text-[var(--text)] whitespace-pre-wrap">
                     {summaryContent}
@@ -1616,7 +2492,7 @@ export default function MeetingWorkspace({
                       value={transcriptSearch}
                       onChange={(e) => setTranscriptSearch(e.target.value)}
                       placeholder="Search transcript..."
-                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] pl-8 pr-3 py-1.5 text-xs text-[var(--text)] outline-none"
+                      className="h-8 w-full rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 pl-8 pr-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)] outline-none focus:border-[var(--text)]/40 focus:bg-[var(--surface)] transition"
                     />
                   </div>
                   <input
@@ -1624,8 +2500,20 @@ export default function MeetingWorkspace({
                     value={speakerLabel}
                     onChange={(e) => setSpeakerLabel(e.target.value)}
                     placeholder="Active speaker"
-                    className="w-36 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
+                    className="h-8 w-32 rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 px-3 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]/40 focus:bg-[var(--surface)] transition"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setStarredOnly((v) => !v)}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
+                      starredOnly
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : "border-[var(--border)] bg-[var(--panel)]/60 text-[var(--secondary)] hover:bg-[var(--panel)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    <Star size={12} className={starredOnly ? "fill-current" : ""} />
+                    <span>Starred only{highlightedLines.length > 0 ? ` (${highlightedLines.length})` : ""}</span>
+                  </button>
                 </div>
 
                 <form
@@ -1650,12 +2538,12 @@ export default function MeetingWorkspace({
                     value={manualLine}
                     onChange={(e) => setManualLine(e.target.value)}
                     placeholder="Add manual transcript line..."
-                    className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
+                    className="h-8 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 px-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)] outline-none focus:border-[var(--text)]/40 focus:bg-[var(--surface)] transition"
                   />
                   <button
                     type="submit"
                     disabled={!manualLine.trim()}
-                    className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                    className="h-8 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 text-xs font-semibold hover:opacity-90 disabled:opacity-35 transition cursor-pointer"
                   >
                     Add
                   </button>
@@ -1737,6 +2625,7 @@ export default function MeetingWorkspace({
                       const title = "New action item";
                       let wisprSynced = false;
                       let finalId = localId;
+                      let syncError: string | undefined;
                       if (activeWisprMeeting && wisprConnected) {
                         try {
                           const created = await addWisprTask({
@@ -1748,6 +2637,8 @@ export default function MeetingWorkspace({
                           wisprSynced = true;
                         } catch {
                           wisprSynced = false;
+                          syncError = "Couldn't sync to Wispr — retry";
+                          onToast?.("Saved in Noska, but couldn't sync task to Wispr");
                         }
                       }
                       setTasks((prev) => [
@@ -1760,6 +2651,7 @@ export default function MeetingWorkspace({
                           deadline: "This week",
                           status: "Pending",
                           wisprSynced,
+                          syncError,
                         },
                       ]);
                     }}
@@ -1772,7 +2664,7 @@ export default function MeetingWorkspace({
 
                 {tasks.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/50 p-8 text-center text-xs text-[var(--muted)]">
-                    No action items yet. Add one manually or run AI Summary to extract tasks automatically.
+                    No action items found. Add one manually or run AI Summary when action items are discussed.
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1784,17 +2676,28 @@ export default function MeetingWorkspace({
                         <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
                               const nextDone = t.status !== "Done";
                               setTasks((prev) =>
                                 prev.map((x) =>
                                   x.id === t.id
-                                    ? { ...x, status: nextDone ? "Done" : "Pending" }
+                                    ? { ...x, status: nextDone ? "Done" : "Pending", syncError: undefined }
                                     : x
                                 )
                               );
                               if (t.wisprSynced && wisprConnected) {
-                                void updateWisprTask({ taskId: t.id, completed: nextDone }).catch(() => {});
+                                try {
+                                  await updateWisprTask({ taskId: t.id, completed: nextDone });
+                                } catch {
+                                  setTasks((prev) =>
+                                    prev.map((x) =>
+                                      x.id === t.id
+                                        ? { ...x, syncError: "Couldn't sync to Wispr — retry" }
+                                        : x
+                                    )
+                                  );
+                                  onToast?.("Couldn't sync task status to Wispr");
+                                }
                               }
                             }}
                             className={`size-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
@@ -1805,9 +2708,43 @@ export default function MeetingWorkspace({
                           >
                             {t.status === "Done" && <Check size={10} strokeWidth={3} />}
                           </button>
-                          <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium shrink-0 ${t.wisprSynced ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-[var(--surface)] text-[var(--muted)]"}`}>
+                          <span className={`rounded-lg px-1.5 py-0.5 text-[9px] font-medium shrink-0 ${t.wisprSynced ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-[var(--surface)] text-[var(--muted)]"}`}>
                             {t.wisprSynced ? "Wispr" : "Noska-only"}
                           </span>
+                          {t.syncError && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  if (t.wisprSynced) {
+                                    await updateWisprTask({ taskId: t.id, completed: t.status === "Done" });
+                                    setTasks((prev) =>
+                                      prev.map((x) => (x.id === t.id ? { ...x, syncError: undefined } : x))
+                                    );
+                                  } else if (activeWisprMeeting) {
+                                    const created = await addWisprTask({
+                                      title: t.task,
+                                      meetingId: activeWisprMeeting.id,
+                                      assignee: t.owner !== "Unassigned" ? t.owner : undefined,
+                                    });
+                                    setTasks((prev) =>
+                                      prev.map((x) =>
+                                        x.id === t.id
+                                          ? { ...x, id: created.id || t.id, wisprSynced: true, syncError: undefined }
+                                          : x
+                                      )
+                                    );
+                                  }
+                                  onToast?.("Synced task to Wispr");
+                                } catch {
+                                  onToast?.("Retry failed — check Wispr connection");
+                                }
+                              }}
+                              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 cursor-pointer shrink-0"
+                            >
+                              {t.syncError}
+                            </button>
+                          )}
                           <input
                             type="text"
                             value={t.task}
@@ -1865,57 +2802,12 @@ export default function MeetingWorkspace({
                 )}
               </motion.div>
             )}
-
-            {activeTab === "highlights" && (
-              <motion.div
-                key="tab-highlights"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                className="space-y-2"
-              >
-                {highlightedLines.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/50 p-8 text-center text-xs text-[var(--muted)]">
-                    Star lines in the Transcript tab to pin key decisions and highlights here.
-                  </div>
-                ) : (
-                  highlightedLines.map((h) => (
-                    <div key={h.id} className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs space-y-1">
-                      <div className="font-semibold text-[var(--text)]">{h.speaker} · {h.time}</div>
-                      <div className="text-[var(--secondary)]">{h.text}</div>
-                    </div>
-                  ))
-                )}
-              </motion.div>
-            )}
-
-            {activeTab === "timeline" && (
-              <motion.div
-                key="tab-timeline"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                className="space-y-2"
-              >
-                {timelineEvents.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/50 p-8 text-center text-xs text-[var(--muted)]">
-                    Session activity (Wispr Flow captures, AI summaries, DB saves) will appear here.
-                  </div>
-                ) : (
-                  timelineEvents.map((ev) => (
-                    <div key={ev.id} className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs">
-                      <span className="text-[var(--text)]">{ev.label}</span>
-                      <span className="text-[var(--muted)] tabular-nums">{ev.time}</span>
-                    </div>
-                  ))
-                )}
-              </motion.div>
-            )}
           </AnimatePresence>
         </div>
 
-        {/* Right Sidebar: Participants, Wispr Flow Settings & Linked Pages */}
-        <aside className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-5 space-y-5 text-xs lg:sticky lg:top-4">
+        {/* Right Sidebar: Participants, Wispr Flow Settings & Linked Pages (Collapsible) */}
+        {(showDetailsDrawer || participants.length > 0 || linkedPages.length > 0) && (
+        <aside className="lg:border-l border-[var(--border)] lg:pl-6 space-y-5 text-xs lg:sticky lg:top-4">
           <div className="space-y-2">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
               <Users size={12} />
@@ -1935,12 +2827,12 @@ export default function MeetingWorkspace({
                 value={newParticipant}
                 onChange={(e) => setNewParticipant(e.target.value)}
                 placeholder="Add participant..."
-                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
+                className="h-8 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 px-2.5 text-xs text-[var(--text)] placeholder:text-[var(--muted)] outline-none focus:border-[var(--text)]/40 focus:bg-[var(--surface)] transition"
               />
               <button
                 type="submit"
                 disabled={!newParticipant.trim()}
-                className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] disabled:opacity-40 cursor-pointer"
+                className="h-8 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] px-3 text-xs font-medium text-[var(--text)] disabled:opacity-40 transition cursor-pointer"
               >
                 Add
               </button>
@@ -1950,7 +2842,7 @@ export default function MeetingWorkspace({
                 {participants.map((p) => (
                   <span
                     key={p}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-0.5 text-[11px] text-[var(--text)]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-0.5 text-[11px] text-[var(--text)]"
                   >
                     <span>{p}</span>
                     <button
@@ -2029,13 +2921,14 @@ export default function MeetingWorkspace({
             <button
               type="button"
               onClick={() => onNew("standup")}
-              className="w-full rounded-full border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] px-3.5 py-2 text-xs font-medium text-[var(--text)] cursor-pointer flex items-center justify-center gap-1.5"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] px-3.5 py-2 text-xs font-medium text-[var(--text)] shadow-2xs transition cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Sparkles size={12} />
               <span>Create Full Workspace Page</span>
             </button>
           </div>
         </aside>
+        )}
       </div>
         </div>
       )}

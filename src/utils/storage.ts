@@ -4,6 +4,7 @@ import {
   enqueueSyncOp,
   generateOpId,
   mergePageThreeWay,
+  rememberRecentOpId,
   removeSyncOp,
   removeSyncOpsForEntities,
   setSyncStatus,
@@ -13,7 +14,28 @@ import {
 const syncedPagesMap = new Map<string, string>();
 const syncedPageObjectsMap = new Map<string, Page>();
 const dirtyPagesMap = new Map<string, any>();
+const inFlightPageIds = new Set<string>();
+const savedPageMetaListeners = new Set<(row: Page) => void>();
 const recentlyDeletedPageIds = new Map<string, number>();
+
+export function hasPendingPageSync(pageId: string): boolean {
+  return dirtyPagesMap.has(pageId) || inFlightPageIds.has(pageId);
+}
+
+export function subscribeSavedPageMeta(listener: (row: Page) => void): () => void {
+  savedPageMetaListeners.add(listener);
+  return () => {
+    savedPageMetaListeners.delete(listener);
+  };
+}
+
+function emitSavedPageMeta(row: Page): void {
+  for (const listener of savedPageMetaListeners) {
+    try {
+      listener(row);
+    } catch {}
+  }
+}
 const DELETE_TOMBSTONE_TTL_MS = 60_000;
 
 export function isRecentlyDeletedPage(id: string): boolean {
@@ -106,6 +128,8 @@ async function performPagesSync(userId: string) {
         continue;
       }
       const opId = generateOpId();
+      rememberRecentOpId(opId);
+      inFlightPageIds.add(p.id);
       const basePage = syncedPageObjectsMap.get(p.id);
       const expectedVersion = basePage?.version ?? p.version ?? null;
 
@@ -126,12 +150,18 @@ async function performPagesSync(userId: string) {
         hadConflict = true;
         const { merged } = mergePageThreeWay(basePage, p, result.row);
         const retryOpId = generateOpId();
+        rememberRecentOpId(retryOpId);
         const retryRes = await savePageOptimistic(merged, userId, result.row.version ?? null, retryOpId);
         const finalRow = retryRes.row ?? merged;
         const finalSig = JSON.stringify(finalRow);
-        dirtyPagesMap.delete(p.id);
-        syncedPagesMap.set(p.id, finalSig);
-        syncedPageObjectsMap.set(p.id, finalRow);
+        const currentDirty = dirtyPagesMap.get(p.id);
+        if (!currentDirty || JSON.stringify(currentDirty) === batchSignatures.get(p.id)) {
+          dirtyPagesMap.delete(p.id);
+          syncedPagesMap.set(p.id, finalSig);
+          syncedPageObjectsMap.set(p.id, finalRow);
+          emitSavedPageMeta(finalRow);
+        }
+        inFlightPageIds.delete(p.id);
         removeSyncOp(userId, opId);
         continue;
       }
@@ -142,7 +172,9 @@ async function performPagesSync(userId: string) {
         dirtyPagesMap.delete(p.id);
         syncedPagesMap.set(p.id, JSON.stringify(savedRow));
         syncedPageObjectsMap.set(p.id, savedRow);
+        emitSavedPageMeta(savedRow);
       }
+      inFlightPageIds.delete(p.id);
       removeSyncOp(userId, opId);
     }
     pageRetryCount = 0;
@@ -166,6 +198,7 @@ async function performPagesSync(userId: string) {
       void performPagesSync(userId);
     }, backoff);
   } finally {
+    inFlightPageIds.clear();
     isSavingPages = false;
     // If more edits occurred during save, trigger next batch
     if (dirtyPagesMap.size > 0 && !pageSyncTimer) {

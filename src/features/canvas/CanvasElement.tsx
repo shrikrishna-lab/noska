@@ -266,7 +266,7 @@ export default function CanvasElement({
                         color: cfg.text,
                         borderColor: cfg.border
                       }}
-                      className="px-2 py-0.5 rounded-full text-[10px] font-bold border tracking-tight cursor-pointer hover:scale-105 transition-transform shrink-0"
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-bold border tracking-tight cursor-pointer hover:scale-105 transition-transform shrink-0"
                     >
                       {cfg.label}
                     </button>
@@ -356,11 +356,11 @@ export default function CanvasElement({
         >
           {/* Header with Flag & Status */}
           <div className="flex items-center justify-between pb-1.5">
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/8 border border-black/5 dark:border-white/5 text-[10.5px] font-semibold text-slate-700 dark:text-slate-300">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/5 dark:bg-white/8 border border-black/5 dark:border-white/5 text-[10.5px] font-semibold text-slate-700 dark:text-slate-300">
               <span>{el.regionFlag || "🇺🇸"}</span>
               <span className="font-mono">{el.region || "us-east-1"}</span>
             </div>
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/8 text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/5 dark:bg-white/8 text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
               <span
                 className="w-2 h-2 rounded-full animate-pulse"
                 style={{ backgroundColor: statusColor }}
@@ -439,7 +439,7 @@ export default function CanvasElement({
         >
           {/* Header */}
           <div className="flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-[10.5px] font-bold uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-[10.5px] font-bold uppercase tracking-wider">
               {el.roleTitle || "Role / Owner"}
             </span>
             <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 text-white flex items-center justify-center text-[10.5px] font-bold shadow-xs">
@@ -492,7 +492,7 @@ export default function CanvasElement({
         className="group/element select-none"
       >
         <div
-          className={`w-full h-full rounded-full border bg-white/95 dark:bg-[#141d1a]/95 backdrop-blur-xl px-4 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.08)] border-emerald-500/30 flex items-center justify-between transition-all duration-150 ${
+          className={`w-full h-full rounded-lg border bg-white/95 dark:bg-[#141d1a]/95 backdrop-blur-xl px-4 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.08)] border-emerald-500/30 flex items-center justify-between transition-all duration-150 ${
             selected
               ? "ring-2 ring-emerald-500 ring-offset-2 ring-offset-transparent shadow-xl scale-[1.01]"
               : "hover:scale-[1.01]"
@@ -506,7 +506,7 @@ export default function CanvasElement({
               {el.badgeText || `Client: ${el.clientName || "SaaSflow"} | Onboarded: ${el.onboardDate || "25 Jun"}`}
             </span>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
+          <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
             Active
           </span>
         </div>
@@ -576,7 +576,7 @@ export default function CanvasElement({
         {/* Sticky Note Category Pill */}
         {isSticky && (
           <div className="w-full flex items-center justify-between pb-1.5 border-b border-black/5 dark:border-white/5 pointer-events-none select-none">
-            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 opacity-80">
+            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-lg bg-black/5 dark:bg-white/10 opacity-80">
               <span>{palette.emoji}</span>
               <span>{palette.label}</span>
             </span>

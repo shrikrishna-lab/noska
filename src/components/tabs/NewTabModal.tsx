@@ -333,7 +333,7 @@ export function NewTabModal({
           <div className="flex items-center gap-2 mt-3 text-[11.5px] select-none overflow-x-auto scrollbar-none py-0.5">
             <button
               onClick={() => setTitleOnly(!titleOnly)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1 transition-all duration-150 cursor-pointer ${titleOnly
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1 transition-all duration-150 cursor-pointer ${titleOnly
                 ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs font-medium"
                 : "bg-black/[0.035] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white border border-transparent font-normal"
                 }`}
@@ -344,7 +344,7 @@ export function NewTabModal({
 
             <button
               onClick={() => setFilterFavorite(!filterFavorite)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1 transition-all duration-150 cursor-pointer ${filterFavorite
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1 transition-all duration-150 cursor-pointer ${filterFavorite
                 ? "bg-amber-500 text-white shadow-xs font-medium"
                 : "bg-black/[0.035] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white border border-transparent font-normal"
                 }`}
@@ -357,7 +357,7 @@ export function NewTabModal({
               onClick={() => {
                 setQuery((q) => (q.includes("section:") ? "" : "section:"));
               }}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-black/[0.035] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white border border-transparent transition-all duration-150 cursor-pointer font-normal"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1 bg-black/[0.035] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white border border-transparent transition-all duration-150 cursor-pointer font-normal"
             >
               <Layers size={11} strokeWidth={2.4} />
               <span>Sections</span>
@@ -367,7 +367,7 @@ export function NewTabModal({
               onClick={() => {
                 setQuery((q) => (q.includes("created:today") ? "" : "created:today"));
               }}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-black/[0.035] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white border border-transparent transition-all duration-150 cursor-pointer font-normal"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1 bg-black/[0.035] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white border border-transparent transition-all duration-150 cursor-pointer font-normal"
             >
               <Clock size={11} strokeWidth={2.4} />
               <span>Recent</span>
@@ -492,7 +492,7 @@ export function NewTabModal({
                       {onCopyLink && (
                         <button
                           onClick={() => handleCopyLink(previewPage.id)}
-                          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${copiedId === previewPage.id
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition cursor-pointer ${copiedId === previewPage.id
                             ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                             : "bg-black/[0.04] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                             }`}
@@ -508,7 +508,7 @@ export function NewTabModal({
                           onOpenPageInNewTab(previewPage.id);
                           onClose();
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.12)] cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-medium bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.12)] cursor-pointer"
                         title="Open in new tab"
                       >
                         <span>Open in tab</span>
@@ -593,7 +593,7 @@ export function NewTabModal({
                           onOpenViewInNewTab?.(selectedItem.id);
                           onClose();
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.12)] cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-medium bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.12)] cursor-pointer"
                         title="Open in new tab"
                       >
                         <span>Open in tab</span>
@@ -670,7 +670,7 @@ export function NewTabModal({
                       onStartChatInNewTab(aiPrompt.trim() || undefined);
                       onClose();
                     }}
-                    className="relative z-10 w-[88%] max-w-[340px] flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/45 dark:bg-black/45 backdrop-blur-2xl border border-white/60 dark:border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.2),inset_0_1px_1px_rgba(255,255,255,0.7)] transition-all duration-200 focus-within:bg-white/60 dark:focus-within:bg-black/60 focus-within:scale-[1.02] focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.28)]"
+                    className="relative z-10 w-[88%] max-w-[340px] flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/45 dark:bg-black/45 backdrop-blur-2xl border border-white/60 dark:border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.2),inset_0_1px_1px_rgba(255,255,255,0.7)] transition-all duration-200 focus-within:bg-white/60 dark:focus-within:bg-black/60 focus-within:scale-[1.02] focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.28)]"
                   >
                     {/* Plus Icon Button */}
                     <button
@@ -758,7 +758,7 @@ export function NewTabModal({
                         <div className="w-8 h-8 rounded-[10px] bg-amber-500/10 dark:bg-amber-400/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
                           <FileText size={16} strokeWidth={2.2} />
                         </div>
-                        <span className="text-[10px] font-medium text-amber-600/80 dark:text-amber-400/80 bg-amber-500/10 px-1.5 py-0.5 rounded-full">
+                        <span className="text-[10px] font-medium text-amber-600/80 dark:text-amber-400/80 bg-amber-500/10 px-1.5 py-0.5 rounded-lg">
                           Blank
                         </span>
                       </div>
@@ -786,7 +786,7 @@ export function NewTabModal({
                         <div className="w-8 h-8 rounded-[10px] bg-emerald-500/10 dark:bg-emerald-400/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
                           <CheckSquare size={16} strokeWidth={2.2} />
                         </div>
-                        <span className="text-[10px] font-medium text-emerald-600/80 dark:text-emerald-400/80 bg-emerald-500/10 px-1.5 py-0.5 rounded-full">
+                        <span className="text-[10px] font-medium text-emerald-600/80 dark:text-emerald-400/80 bg-emerald-500/10 px-1.5 py-0.5 rounded-lg">
                           Tasks
                         </span>
                       </div>
@@ -814,7 +814,7 @@ export function NewTabModal({
                         <div className="w-8 h-8 rounded-[10px] bg-sky-500/10 dark:bg-sky-400/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 border border-sky-500/20">
                           <Calendar size={16} strokeWidth={2.2} />
                         </div>
-                        <span className="text-[10px] font-medium text-sky-600/80 dark:text-sky-400/80 bg-sky-500/10 px-1.5 py-0.5 rounded-full">
+                        <span className="text-[10px] font-medium text-sky-600/80 dark:text-sky-400/80 bg-sky-500/10 px-1.5 py-0.5 rounded-lg">
                           Agenda
                         </span>
                       </div>
@@ -842,7 +842,7 @@ export function NewTabModal({
                         <div className="w-8 h-8 rounded-[10px] bg-purple-500/10 dark:bg-purple-400/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/20">
                           <Lightbulb size={16} strokeWidth={2.2} />
                         </div>
-                        <span className="text-[10px] font-medium text-purple-600/80 dark:text-purple-400/80 bg-purple-500/10 px-1.5 py-0.5 rounded-full">
+                        <span className="text-[10px] font-medium text-purple-600/80 dark:text-purple-400/80 bg-purple-500/10 px-1.5 py-0.5 rounded-lg">
                           Ideas
                         </span>
                       </div>
@@ -865,7 +865,7 @@ export function NewTabModal({
                       onNewPageInNewTab("blank");
                       onClose();
                     }}
-                    className="mt-3 flex items-center justify-center gap-2 px-7 py-2.5 rounded-full bg-gradient-to-b from-sky-400 via-blue-500 to-indigo-600 text-white font-medium text-[13px] tracking-tight shadow-[0_8px_24px_rgba(14,165,233,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] hover:shadow-[0_12px_32px_rgba(14,165,233,0.48)] transition-all cursor-pointer"
+                    className="mt-3 flex items-center justify-center gap-2 px-7 py-2.5 rounded-lg bg-gradient-to-b from-sky-400 via-blue-500 to-indigo-600 text-white font-medium text-[13px] tracking-tight shadow-[0_8px_24px_rgba(14,165,233,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] hover:shadow-[0_12px_32px_rgba(14,165,233,0.48)] transition-all cursor-pointer"
                   >
                     <Plus size={15} strokeWidth={2.4} />
                     <span>Create Blank Page</span>

@@ -360,7 +360,7 @@ export default function NoskaOrbitalUpdater({
               <h1 className="text-sm font-semibold tracking-tight text-white">
                 Noska {mode === "installer" ? "Desktop Setup" : "Desktop Updater"}
               </h1>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-white/10 text-white/90 border border-white/15">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-mono font-medium bg-white/10 text-white/90 border border-white/15">
                 {mode === "installer" ? `v${targetVersion}` : `v${currentVersion} → v${targetVersion}`}
               </span>
             </div>
@@ -496,7 +496,7 @@ export default function NoskaOrbitalUpdater({
                   return (
                     <div
                       key={mod.id}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.07] border border-white/15 backdrop-blur-md text-xs text-white/90"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.07] border border-white/15 backdrop-blur-md text-xs text-white/90"
                     >
                       <Icon size={13} className="text-[#FFA07A]" />
                       <span className="font-medium">{mod.shortName}</span>
@@ -843,7 +843,7 @@ export default function NoskaOrbitalUpdater({
                         </div>
 
                         {/* Live Ingestion Counter Pill */}
-                        <div className="px-2.5 py-0.5 rounded-full bg-black/25 border border-white/25 text-[10px] font-mono font-bold text-white shadow-sm flex items-center gap-1">
+                        <div className="px-2.5 py-0.5 rounded-lg bg-black/25 border border-white/25 text-[10px] font-mono font-bold text-white shadow-sm flex items-center gap-1">
                           <span className="text-[#FFE0D6]">{ingestedIndices.length}</span>
                           <span className="text-white/40">/</span>
                           <span>{totalModules} Packed</span>
@@ -985,7 +985,7 @@ export default function NoskaOrbitalUpdater({
                           <div>
                             <div className="flex items-center gap-1.5">
                               <h4 className="text-xs font-bold text-white">{mod.title}</h4>
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-white/10 font-mono text-white/70">
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-lg bg-white/10 font-mono text-white/70">
                                 {mod.badge}
                               </span>
                             </div>

@@ -470,7 +470,7 @@ export default function McpLanding() {
         {/* Safety & Confirmation Gate Demo */}
         <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface-1)] p-6 sm:p-10 grid gap-6 md:grid-cols-2 md:items-center">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 px-3 py-1 text-[11px] font-semibold text-amber-800">
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 px-3 py-1 text-[11px] font-semibold text-amber-800">
               <ShieldAlert className="h-3.5 w-3.5" /> Confirmation Gate
             </div>
             <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text)]">

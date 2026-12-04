@@ -154,7 +154,7 @@ export default function CanvasPresentationMode({
           <div>
             <h3 className="text-sm font-bold tracking-tight text-slate-100 flex items-center gap-2">
               <span>Noska Presentation Spotlight</span>
-              <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-mono text-slate-300">
+              <span className="px-2 py-0.5 rounded-lg bg-white/10 text-[10px] font-mono text-slate-300">
                 PRO
               </span>
             </h3>
@@ -193,7 +193,7 @@ export default function CanvasPresentationMode({
             >
               {/* Card Header */}
               <div className="flex items-center justify-between pb-4 border-b border-black/10">
-                <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-black/5">
+                <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-lg bg-black/5">
                   <span className="text-sm">{palette.emoji}</span>
                   <span>{palette.label}</span>
                 </span>
@@ -273,7 +273,7 @@ export default function CanvasPresentationMode({
 
           <button
             onClick={() => setIsPlaying((p) => !p)}
-            className="px-5 h-10 rounded-full bg-white text-slate-900 font-semibold text-xs flex items-center gap-2 hover:bg-slate-100 transition active:scale-95 cursor-pointer shadow-lg"
+            className="px-5 h-10 rounded-lg bg-white text-slate-900 font-semibold text-xs flex items-center gap-2 hover:bg-slate-100 transition active:scale-95 cursor-pointer shadow-lg"
           >
             {isPlaying ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
             <span>{isPlaying ? "Pause" : "Play"}</span>

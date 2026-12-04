@@ -325,19 +325,19 @@ export default function FocusZoom({ block, onClose, onPatch }) {
           <div className="flex items-center gap-1 rounded-full bg-[var(--hover)] border border-[var(--border)] p-1">
             <button
               onClick={() => setFontFamily("sans")}
-              className={`rounded-full px-3 py-1 text-xs transition ${fontFamily === "sans" ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
+              className={`rounded-lg px-3 py-1 text-xs transition ${fontFamily === "sans" ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
             >
               Sans
             </button>
             <button
               onClick={() => setFontFamily("serif")}
-              className={`rounded-full px-3 py-1 text-xs transition ${fontFamily === "serif" ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
+              className={`rounded-lg px-3 py-1 text-xs transition ${fontFamily === "serif" ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
             >
               Serif
             </button>
             <button
               onClick={() => setFontFamily("mono")}
-              className={`rounded-full px-3 py-1 text-xs transition ${fontFamily === "mono" ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
+              className={`rounded-lg px-3 py-1 text-xs transition ${fontFamily === "mono" ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
             >
               Mono
             </button>
@@ -349,7 +349,7 @@ export default function FocusZoom({ block, onClose, onPatch }) {
               <button
                 key={size}
                 onClick={() => setFontSize(size)}
-                className={`rounded-full px-2 py-0.5 uppercase transition ${fontSize === size ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
+                className={`rounded-lg px-2 py-0.5 uppercase transition ${fontSize === size ? "bg-[var(--surface)] font-bold" : "opacity-50"}`}
               >
                 {size}
               </button>
@@ -381,7 +381,7 @@ export default function FocusZoom({ block, onClose, onPatch }) {
           {/* Typewriter Toggle */}
           <button
             onClick={() => setTypewriterMode(!typewriterMode)}
-            className={`flex items-center gap-1 rounded-full border px-3 py-1 text-xs transition ${
+            className={`flex items-center gap-1 rounded-lg border px-3 py-1 text-xs transition ${
               typewriterMode ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] opacity-60"
             }`}
           >

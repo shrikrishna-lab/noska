@@ -209,7 +209,7 @@ export function PromoTicketCard({
                 whileTap={{ scale: 0.94 }}
                 transition={{ type: "spring", stiffness: 500, damping: 25 }}
                 onClick={handleClaim}
-                className={`group relative overflow-hidden h-[18px] px-2 rounded-full text-[7px] font-semibold uppercase tracking-[0.14em] transition-all flex items-center gap-1 cursor-pointer select-none whitespace-nowrap shadow-[0_2px_6px_rgba(0,0,0,0.25),inset_0_1px_0.5px_rgba(255,255,255,0.25)] ${
+                className={`group relative overflow-hidden h-[18px] px-2 rounded-lg text-[7px] font-semibold uppercase tracking-[0.14em] transition-all flex items-center gap-1 cursor-pointer select-none whitespace-nowrap shadow-[0_2px_6px_rgba(0,0,0,0.25),inset_0_1px_0.5px_rgba(255,255,255,0.25)] ${
                   claimed
                     ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white border border-emerald-300/80 shadow-[0_0_10px_rgba(16,185,129,0.45)]"
                     : themeColor === "dark"

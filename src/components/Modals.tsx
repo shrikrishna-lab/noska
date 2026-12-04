@@ -670,7 +670,7 @@ export function SettingsModal({
                       window.dispatchEvent(new CustomEvent("noska:open-widget-picker"));
                       window.dispatchEvent(new CustomEvent("noska:toast", { detail: "Widgets moved here — manage them from your Space." }));
                     }}
-                    className="rounded-full bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 px-4 py-1.5 text-xs font-medium cursor-pointer"
+                    className="rounded-lg bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 px-4 py-1.5 text-xs font-medium cursor-pointer"
                   >
                     Open Space Widget Picker
                   </button>
@@ -762,7 +762,7 @@ export function SettingsModal({
                   <h1 className="text-[28px] font-normal tracking-tight font-serif text-[#1c1b18] dark:text-white">
                     Integrations & Ecosystems
                   </h1>
-                  <span className="rounded-full bg-[#ede8df] dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#78716c] dark:text-white/70 border border-[#e3ded4] dark:border-white/10">
+                  <span className="rounded-lg bg-[#ede8df] dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#78716c] dark:text-white/70 border border-[#e3ded4] dark:border-white/10">
                     Ecosystem-First
                   </span>
                 </div>
@@ -1121,7 +1121,7 @@ export function SettingsModal({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-[#1c1b18] dark:text-white">Local Storage Footprint</span>
-                        <span className="flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        <span className="flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                           Synced & Ready
                         </span>
@@ -1168,7 +1168,7 @@ export function SettingsModal({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-[#1c1b18] dark:text-white">Offline-First Engine</span>
-                      <span className="rounded-full bg-white dark:bg-white/5 border border-[#e8e4db] dark:border-white/10 px-2 py-0.5 text-[10px] font-medium text-[#706c64] dark:text-white/60">
+                      <span className="rounded-lg bg-white dark:bg-white/5 border border-[#e8e4db] dark:border-white/10 px-2 py-0.5 text-[10px] font-medium text-[#706c64] dark:text-white/60">
                         Zero-Latency
                       </span>
                     </div>
@@ -1178,7 +1178,7 @@ export function SettingsModal({
                   </div>
                 </div>
 
-                <span className="flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                <span className="flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                   <CheckCircle2 size={12} /> Active
                 </span>
               </div>
@@ -1438,7 +1438,7 @@ export function SettingsModal({
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-semibold text-[#1c1b18]">App Updates</span>
                           {APP_CURRENT_VERSION && (
-                            <span className="rounded-full bg-[#ede8df] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4a4742]">
+                            <span className="rounded-lg bg-[#ede8df] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4a4742]">
                               {APP_CURRENT_VERSION}
                             </span>
                           )}
@@ -2941,7 +2941,7 @@ export function ShareModal({ page, onClose, onToast, onVisibilityChange, current
                         setAccessBusy(false);
                       }
                     }}
-                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
                       linkAccess === "fork"
                         ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
                         : "bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300"
@@ -3504,7 +3504,7 @@ function ThemesSettingsSection({ onToast }: { onToast: (msg: string) => void }) 
                 <div className="relative z-10 h-full p-3 flex flex-col justify-between pointer-events-none">
                   <div className="flex items-center justify-between">
                     <span
-                      className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                      className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-lg"
                       style={{
                         backgroundColor: item.palette.surface,
                         color: item.palette.text,
@@ -3513,7 +3513,7 @@ function ThemesSettingsSection({ onToast }: { onToast: (msg: string) => void }) 
                       {item.mode} · {source}
                     </span>
                     {isActive && (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-600 text-white">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-purple-600 text-white">
                         Active
                       </span>
                     )}

@@ -307,7 +307,7 @@ export default function FeatureRequestsView({
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-[var(--text)]">{item.title}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${st.cls}`}>
+                      <span className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold ${st.cls}`}>
                         {st.label}
                       </span>
                       <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-[10px] text-[var(--muted)]">

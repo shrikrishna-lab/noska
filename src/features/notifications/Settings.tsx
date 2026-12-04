@@ -221,7 +221,7 @@ export default function NotificationSettings() {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
               role="status"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)]"
             >
               <RotateCw size={11} className="animate-spin" />
               Saving…
@@ -233,7 +233,7 @@ export default function NotificationSettings() {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
               role="status"
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
             >
               <Check size={11} />
               Saved
@@ -415,7 +415,7 @@ export default function NotificationSettings() {
                 <Smartphone size={14} className="text-[var(--muted)]" />
                 <span className="text-[12.5px]">Native mobile push</span>
               </div>
-              <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+              <span className="rounded-lg border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
                 Coming soon
               </span>
             </div>

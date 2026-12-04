@@ -101,16 +101,16 @@ const TIER_CONFIGS: Record<string, TierConfig> = {
 
 const SIZE_MAP = {
   xs: {
-    badge: "px-2 py-[2px] text-[10px] leading-none rounded-full",
+    badge: "px-2 py-[2px] text-[10px] leading-none rounded-lg",
   },
   sm: {
-    badge: "px-2.5 py-[3px] text-[11px] leading-none rounded-full",
+    badge: "px-2.5 py-[3px] text-[11px] leading-none rounded-lg",
   },
   md: {
-    badge: "px-3 py-1 text-xs leading-none rounded-full",
+    badge: "px-3 py-1 text-xs leading-none rounded-lg",
   },
   lg: {
-    badge: "px-3.5 py-1.5 text-sm leading-none rounded-full",
+    badge: "px-3.5 py-1.5 text-sm leading-none rounded-lg",
   },
 };
 

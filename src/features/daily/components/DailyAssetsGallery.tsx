@@ -191,7 +191,7 @@ export default function DailyAssetsGallery({
                   alt={asset.caption || 'Asset'}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
-                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-mono backdrop-blur-xs">
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-black/60 text-white text-[10px] font-mono backdrop-blur-xs">
                   {asset.date}
                 </span>
               </div>
@@ -230,7 +230,7 @@ export default function DailyAssetsGallery({
                         alt={asset.caption || 'Asset'}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-mono backdrop-blur-xs">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-black/60 text-white text-[10px] font-mono backdrop-blur-xs">
                         {asset.date}
                       </span>
                     </div>
@@ -272,7 +272,7 @@ export default function DailyAssetsGallery({
                     setActiveLightboxAsset(null);
                     onJumpToDate(targetDate);
                   }}
-                  className="px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-lg"
+                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-lg"
                 >
                   <ExternalLink size={13} />
                   Jump to {activeLightboxAsset.date} Page

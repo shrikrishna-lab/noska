@@ -33,7 +33,7 @@ export default function CanvasKanbanView({
                 <div className="flex items-center gap-2">
                   <span className="text-base">{col.emoji}</span>
                   <span className="text-xs font-bold text-[var(--text)]">{col.label}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-black/[0.05] dark:bg-white/10 text-slate-500">
+                  <span className="px-1.5 py-0.2 rounded-lg text-[10px] font-semibold bg-black/[0.05] dark:bg-white/10 text-slate-500">
                     {colCards.length}
                   </span>
                 </div>

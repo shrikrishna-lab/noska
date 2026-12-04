@@ -28,7 +28,7 @@ export default function GraphControls({
         <button
           type="button"
           onClick={() => onToggleScope("global")}
-          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
             scope === "global" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -38,7 +38,7 @@ export default function GraphControls({
         <button
           type="button"
           onClick={() => onToggleScope("local")}
-          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
             scope === "local" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -51,7 +51,7 @@ export default function GraphControls({
         type="button"
         onClick={onToggleTimeTravel}
         title="Time-travel version history"
-        className={`flex items-center gap-1 h-8 px-2.5 rounded-full border text-xs font-medium transition cursor-pointer ${
+        className={`flex items-center gap-1 h-8 px-2.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
           timeTravelActive
             ? "bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300"
             : "bg-background/90 border-border/70 text-muted-foreground hover:text-foreground"
@@ -65,7 +65,7 @@ export default function GraphControls({
         type="button"
         onClick={onSendToCanvas}
         title="Send selected (or visible) nodes to Infinite Canvas"
-        className="flex items-center gap-1 h-8 px-2.5 rounded-full bg-background/90 border border-border/70 text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer"
+        className="flex items-center gap-1 h-8 px-2.5 rounded-lg bg-background/90 border border-border/70 text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer"
       >
         <LayoutTemplate size={12} />
         <span className="hidden md:inline">

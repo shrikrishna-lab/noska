@@ -239,7 +239,7 @@ export function BonusWalletCard({
 
           {/* Balance Capsule & Big Amount */}
           <div className="flex flex-col items-center justify-center my-1 text-center">
-            <div className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[9px] font-bold tracking-wider uppercase text-white/95 mb-1 shadow-xs">
+            <div className="px-2.5 py-0.5 rounded-lg bg-white/15 backdrop-blur-md border border-white/25 text-[9px] font-bold tracking-wider uppercase text-white/95 mb-1 shadow-xs">
               {balanceTitle}
             </div>
             <div className="text-2xl sm:text-[26px] font-black tracking-tight text-white drop-shadow-sm font-sans leading-none">
@@ -318,7 +318,7 @@ export function BonusWalletCard({
             whileTap={{ scale: 0.94 }}
             transition={{ type: "spring", stiffness: 450, damping: 25 }}
             onClick={handleClaim}
-            className={`flex-1 h-7.5 px-2.5 rounded-full text-[10.5px] font-bold flex items-center justify-center gap-1 shadow-xs border transition-all cursor-pointer select-none ${
+            className={`flex-1 h-7.5 px-2.5 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 shadow-xs border transition-all cursor-pointer select-none ${
               claimed
                 ? "bg-emerald-500 text-white border-emerald-400 shadow-emerald-500/25"
                 : "bg-white dark:bg-white/95 text-neutral-900 hover:bg-neutral-50 border-black/[0.08] shadow-[0_1.5px_4px_rgba(0,0,0,0.06)]"
@@ -355,7 +355,7 @@ export function BonusWalletCard({
             whileTap={{ scale: 0.94 }}
             transition={{ type: "spring", stiffness: 450, damping: 25 }}
             onClick={() => handleAction("/pricing")}
-            className="h-7.5 px-3 rounded-full bg-neutral-900 hover:bg-black text-white text-[10.5px] font-bold shadow-xs border border-white/10 flex items-center justify-center gap-1 cursor-pointer shrink-0"
+            className="h-7.5 px-3 rounded-lg bg-neutral-900 hover:bg-black text-white text-[10.5px] font-bold shadow-xs border border-white/10 flex items-center justify-center gap-1 cursor-pointer shrink-0"
           >
             <span>Send</span>
             <ArrowUp className="w-2.5 h-2.5 stroke-[2.5]" />

@@ -72,7 +72,7 @@ export default function ExternalLinkMention({
       {resource?.status && (
         <span
           style={{ color: resource.status.color, backgroundColor: resource.status.bg }}
-          className="px-1.5 py-0.2 rounded-full text-[9px] font-semibold uppercase tracking-wider shrink-0"
+          className="px-1.5 py-0.2 rounded-lg text-[9px] font-semibold uppercase tracking-wider shrink-0"
         >
           {resource.status.label}
         </span>

@@ -694,7 +694,7 @@ export default function CustomizePanel({ open, onClose, page, onPagePatch, onToa
                             key={cat.id}
                             whileTap={{ scale: 0.95 }}
                             onClick={() => setCoverCategory(cat.id)}
-                            className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all shrink-0 cursor-pointer select-none ${isSelected
+                            className={`px-3 py-1 rounded-lg text-[11px] font-medium transition-all shrink-0 cursor-pointer select-none ${isSelected
                               ? "bg-[#0066FF] text-white font-semibold shadow-[0_2px_8px_rgba(0,102,255,0.3)]"
                               : "bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.08] dark:hover:bg-white/[0.1]"
                               }`}

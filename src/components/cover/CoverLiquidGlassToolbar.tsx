@@ -186,7 +186,7 @@ export default function CoverLiquidGlassToolbar({
                 e.stopPropagation();
                 onSaveReposition();
               }}
-              className="flex h-[22px] items-center gap-1 px-2 rounded-full bg-[#0A84FF] text-[10.5px] font-semibold tracking-[-0.01em] text-white shadow-[0_2px_12px_rgba(10,132,255,0.45),inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-[#2E96FF] active:bg-[#0874E0] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+              className="flex h-[22px] items-center gap-1 px-2 rounded-lg bg-[#0A84FF] text-[10.5px] font-semibold tracking-[-0.01em] text-white shadow-[0_2px_12px_rgba(10,132,255,0.45),inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-[#2E96FF] active:bg-[#0874E0] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
             >
               <Check size={10.5} strokeWidth={2.6} />
               <span>Save</span>
@@ -198,7 +198,7 @@ export default function CoverLiquidGlassToolbar({
                 e.stopPropagation();
                 onCancelReposition();
               }}
-              className="flex h-[22px] items-center gap-1 px-1.5 rounded-full text-[10.5px] font-medium tracking-[-0.01em] text-white/80 hover:text-white hover:bg-white/[0.16] active:bg-white/[0.22] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+              className="flex h-[22px] items-center gap-1 px-1.5 rounded-lg text-[10.5px] font-medium tracking-[-0.01em] text-white/80 hover:text-white hover:bg-white/[0.16] active:bg-white/[0.22] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
             >
               <X size={10.5} strokeWidth={2.4} />
               <span>Cancel</span>
@@ -240,7 +240,7 @@ export default function CoverLiquidGlassToolbar({
                 if (left < 16) left = 16;
                 onOpenPicker({ top: rect.bottom + 8, left });
               }}
-              className={`relative flex h-[22px] items-center px-2 rounded-full text-[10px] font-medium tracking-[-0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
+              className={`relative flex h-[22px] items-center px-2 rounded-lg text-[10px] font-medium tracking-[-0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
                 hoveredItem === "change" ? "text-white" : "text-white/70 hover:text-white"
               }`}
               title="Change cover image"
@@ -255,7 +255,7 @@ export default function CoverLiquidGlassToolbar({
                 e.stopPropagation();
                 onStartReposition();
               }}
-              className={`relative flex h-[22px] items-center px-2 rounded-full text-[10px] font-medium tracking-[-0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
+              className={`relative flex h-[22px] items-center px-2 rounded-lg text-[10px] font-medium tracking-[-0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
                 hoveredItem === "reposition" ? "text-white" : "text-white/70 hover:text-white"
               }`}
               title="Reposition cover image"

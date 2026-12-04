@@ -48,7 +48,7 @@ export function GlassTaskSection({
         {onViewMore && (
           <button
             onClick={onViewMore}
-            className="flex items-center gap-1 px-3 py-1 rounded-full border border-black/10 dark:border-white/15 bg-white/60 dark:bg-white/10 hover:bg-white/90 text-xs font-semibold text-[var(--text)] transition cursor-pointer shadow-2xs hover:scale-105"
+            className="flex items-center gap-1 px-3 py-1 rounded-lg border border-black/10 dark:border-white/15 bg-white/60 dark:bg-white/10 hover:bg-white/90 text-xs font-semibold text-[var(--text)] transition cursor-pointer shadow-2xs hover:scale-105"
           >
             <span>View more</span>
           </button>
@@ -148,7 +148,7 @@ export function GlassTaskSection({
                   <div className="flex items-center gap-2 shrink-0 select-none">
                     {/* Priority Badge */}
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold tracking-wide capitalize ${
+                      className={`px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold tracking-wide capitalize ${
                         isHigh
                           ? "bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40"
                           : isLow

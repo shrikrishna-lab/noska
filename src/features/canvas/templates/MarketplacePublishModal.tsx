@@ -181,7 +181,7 @@ export default function MarketplacePublishModal({
                     <h4 className="text-sm font-bold">{previewTemplate.name}</h4>
                     <p className="text-xs text-slate-500">{previewTemplate.description}</p>
                   </div>
-                  <span className="text-xs font-mono px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-600 font-bold">
+                  <span className="text-xs font-mono px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 font-bold">
                     FREE
                   </span>
                 </div>

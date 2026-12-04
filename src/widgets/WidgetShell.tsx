@@ -383,7 +383,7 @@ export default function WidgetShell() {
           {isStale && online && (
             <span
               title="Showing cached data while syncing"
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]"
             >
               <Clock size={9} /> Cached
             </span>

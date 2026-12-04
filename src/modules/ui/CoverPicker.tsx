@@ -125,7 +125,7 @@ export default function CoverPicker({ open, onClose, onSelect, onRemove, current
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => { onRemove?.(); onClose?.(); }}
-                  className="flex items-center gap-1 px-2 py-1 rounded-full text-[10.5px] font-medium text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-medium text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
                 >
                   <Trash2 size={11} strokeWidth={2.2} />
                   <span>Remove</span>

@@ -66,7 +66,7 @@ export default function WhereYourDataGoesModal({
                   <h2 className="text-lg font-bold tracking-tight text-[#1c1b18] dark:text-white">
                     Where Your Data Goes
                   </h2>
-                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/50">
+                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/50">
                     Zero Retention
                   </span>
                 </div>
@@ -94,7 +94,7 @@ export default function WhereYourDataGoesModal({
               <div className="space-y-1">
                 <div className="text-xs font-bold text-[#1c1b18] dark:text-white flex items-center gap-2">
                   <span>1. Microphone Audio Stream</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 font-bold">
                     100% On-Device
                   </span>
                 </div>
@@ -112,7 +112,7 @@ export default function WhereYourDataGoesModal({
               <div className="space-y-1">
                 <div className="text-xs font-bold text-[#1c1b18] dark:text-white flex items-center gap-2">
                   <span>2. Speech Cleanup &amp; Voice Self-Correction</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-500/20 text-purple-800 dark:text-purple-300 font-bold">
                     Zero Retention
                   </span>
                 </div>
@@ -130,7 +130,7 @@ export default function WhereYourDataGoesModal({
               <div className="space-y-1">
                 <div className="text-xs font-bold text-[#1c1b18] dark:text-white flex items-center gap-2">
                   <span>3. Voice Snippets &amp; Custom Vocabulary</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 font-bold">
                     AES-256 Encrypted
                   </span>
                 </div>
@@ -148,7 +148,7 @@ export default function WhereYourDataGoesModal({
               <div className="space-y-1">
                 <div className="text-xs font-bold text-[#1c1b18] dark:text-white flex items-center gap-2">
                   <span>4. Telemetry &amp; Model Optimization</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300 font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-300 font-bold">
                     Strictly Opt-In
                   </span>
                 </div>

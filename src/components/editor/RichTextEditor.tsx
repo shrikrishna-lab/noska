@@ -83,6 +83,8 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
 }: RichTextModeProps, forwardedRef) {
   const divRef = useRef<HTMLElement | null>(null);
   const isInternal = useRef(false);
+  const pendingInternalOpsRef = useRef(0);
+  const lastEmittedPlainRef = useRef<string | null>(null);
   const [isComposing, setIsComposing] = useState(false);
   const commands = useMemo(() => new EditorCommands(null), []);
 
@@ -138,6 +140,21 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
   useLayoutEffect(() => {
     if (!divRef.current || isComposing) return;
 
+    const isFocused = typeof document !== "undefined" && document.activeElement === divRef.current;
+    if (pendingInternalOpsRef.current > 0) {
+      pendingInternalOpsRef.current = Math.max(0, pendingInternalOpsRef.current - 1);
+      if (isFocused) {
+        isInternal.current = false;
+        return;
+      }
+    }
+
+    const incomingPlain = richTextToPlainText(richText || []);
+    if (isFocused && lastEmittedPlainRef.current !== null && lastEmittedPlainRef.current === incomingPlain) {
+      isInternal.current = false;
+      return;
+    }
+
     const targetHtml = syncFromRichText();
     const currentHtml = divRef.current.innerHTML;
 
@@ -145,13 +162,13 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
       isInternal.current = true;
       const saved = saveCursor(divRef.current);
       divRef.current.innerHTML = targetHtml || "";
-      if (saved) {
-        setTimeout(() => restoreCursor(divRef.current, saved), 0);
+      if (saved && isFocused) {
+        restoreCursor(divRef.current, saved);
       }
     }
 
     isInternal.current = false;
-  }, [syncFromRichText, isComposing]);
+  }, [syncFromRichText, isComposing, richText]);
 
   const handleCompositionStart = useCallback((_e: React.CompositionEvent) => {
     setIsComposing(true);
@@ -167,9 +184,10 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
     const rt = syncToRichText();
     if (rt) {
       const pt = richTextToPlainText(rt);
+      pendingInternalOpsRef.current += 1;
+      lastEmittedPlainRef.current = pt;
       onRichTextChange?.(rt, pt);
     }
-    isInternal.current = false;
   }, [readOnly, syncToRichText, onRichTextChange]);
 
   const handleInput = useCallback(() => {
@@ -177,8 +195,9 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
     isInternal.current = true;
     const rt = syncToRichText();
     const pt = richTextToPlainText(rt);
+    pendingInternalOpsRef.current += 1;
+    lastEmittedPlainRef.current = pt;
     onRichTextChange?.(rt || [], pt);
-    isInternal.current = false;
   }, [readOnly, isComposing, syncToRichText, onRichTextChange]);
 
   const handleKeyDown = useCallback(async (e: React.KeyboardEvent) => {
@@ -301,6 +320,8 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
   }, [onFocus]);
 
   const handleBlur = useCallback((e: React.FocusEvent) => {
+    pendingInternalOpsRef.current = 0;
+    lastEmittedPlainRef.current = null;
     handleInput();
     onBlur?.(e);
   }, [handleInput, onBlur]);
@@ -380,6 +401,8 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
 }: MarkdownModeProps, forwardedRef) {
   const divRef = useRef<HTMLDivElement | null>(null);
   const isInternal = useRef(false);
+  const pendingInternalOpsRef = useRef(0);
+  const lastEmittedValueRef = useRef<string | null>(null);
 
   const setRef = useCallback((el: HTMLDivElement | null) => {
     divRef.current = el;
@@ -422,15 +445,28 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
   }, []);
 
   useLayoutEffect(() => {
-    if (!divRef.current || isInternal.current) {
+    if (!divRef.current) return;
+    const isFocused = typeof document !== "undefined" && document.activeElement === divRef.current;
+    if (pendingInternalOpsRef.current > 0) {
+      pendingInternalOpsRef.current = Math.max(0, pendingInternalOpsRef.current - 1);
+      if (isFocused) {
+        isInternal.current = false;
+        return;
+      }
+    }
+    if (isFocused && lastEmittedValueRef.current !== null && lastEmittedValueRef.current === (value || "")) {
       isInternal.current = false;
       return;
+    }
+    if (isInternal.current) {
+      isInternal.current = false;
+      if (isFocused) return;
     }
     const saved = saveCursor(divRef.current);
     const html = renderHtml(value);
     if (divRef.current.innerHTML !== html) {
       divRef.current.innerHTML = html || "";
-      if (saved) setTimeout(() => restoreCursor(divRef.current, saved), 0);
+      if (saved && isFocused) restoreCursor(divRef.current, saved);
     }
   }, [value, renderHtml]);
 
@@ -438,8 +474,9 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
     if (readOnly) return;
     isInternal.current = true;
     const md = syncToMarkdown();
+    pendingInternalOpsRef.current += 1;
+    lastEmittedValueRef.current = md;
     onChange(md);
-    isInternal.current = false;
   }, [onChange, syncToMarkdown, readOnly]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -529,6 +566,8 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
   }, [onFocus]);
 
   const handleBlur = useCallback((e: React.FocusEvent) => {
+    pendingInternalOpsRef.current = 0;
+    lastEmittedValueRef.current = null;
     const md = syncToMarkdown();
     onChange(md);
     onBlur?.(e);

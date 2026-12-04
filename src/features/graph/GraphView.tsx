@@ -440,7 +440,7 @@ export default function GraphView({
           <button
             type="button"
             onClick={() => setTimeTravelActive(false)}
-            className="rounded-full bg-foreground text-background px-2.5 py-0.5 text-[11px] font-medium cursor-pointer shrink-0"
+            className="rounded-lg bg-foreground text-background px-2.5 py-0.5 text-[11px] font-medium cursor-pointer shrink-0"
           >
             Return to present
           </button>
@@ -613,7 +613,7 @@ export default function GraphView({
       )}
 
       {/* Bottom-left zoom pill */}
-      <div className="absolute bottom-4 left-4 z-30 flex items-center gap-0.5 h-9 px-1.5 rounded-full bg-background/90 backdrop-blur-xl border border-border/70 shadow-md">
+      <div className="absolute bottom-4 left-4 z-30 flex items-center gap-0.5 h-9 px-1.5 rounded-lg bg-background/90 backdrop-blur-xl border border-border/70 shadow-md">
         <button
           type="button"
           onClick={() => setScale((s) => Math.max(0.15, +(s - 0.15).toFixed(2)))}
@@ -628,7 +628,7 @@ export default function GraphView({
             setPan({ x: containerSize.width / 2, y: containerSize.height / 2 });
             setScale(1);
           }}
-          className="px-2 h-7 rounded-full text-[11px] font-medium tabular-nums text-foreground hover:bg-muted cursor-pointer"
+          className="px-2 h-7 rounded-lg text-[11px] font-medium tabular-nums text-foreground hover:bg-muted cursor-pointer"
           title="Reset zoom"
         >
           {Math.round(scale * 100)}%

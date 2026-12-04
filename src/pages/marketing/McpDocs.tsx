@@ -166,7 +166,7 @@ export default function McpDocs() {
           <Link to="/docs" className="mb-8 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)]">
             <ArrowLeft size={13} /> All documentation
           </Link>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-[var(--accent)]">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-[var(--accent)]">
             <Plug size={12} /> Model Context Protocol
           </div>
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Noska MCP</h1>
@@ -178,7 +178,7 @@ export default function McpDocs() {
           </p>
           <div className="mt-6 flex flex-wrap gap-3 text-xs">
             {[['v6.0.0', 'current'], ['streamable HTTP', 'transport'], ['2026-07-28 + legacy', 'protocol'], ['API key + OAuth', 'auth']].map(([a, b]) => (
-              <span key={a} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+              <span key={a} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
                 <strong>{a}</strong> <span className="text-[var(--muted)]">{b}</span>
               </span>
             ))}

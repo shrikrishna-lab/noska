@@ -584,7 +584,7 @@ function HomeDashboardRoute({
   }, [tasks, searchQuery, onBlockPatch, onSelect, pages]);
 
   return (
-    <section className="relative min-h-0 flex-1 overflow-y-auto bg-[#f8fafc] dark:bg-[#0c0e14] p-6 sm:p-8 scrollbar-thin">
+    <section className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--surface)] text-[var(--text)] p-6 sm:p-8 scrollbar-thin">
       {/* Luminous Soft Pastel Ambient Glow Drops */}
       <div className="pointer-events-none absolute -top-24 left-1/4 h-[420px] w-[420px] rounded-full bg-blue-400/15 blur-[90px]" />
       <div className="pointer-events-none absolute top-1/3 right-10 h-[380px] w-[380px] rounded-full bg-purple-400/15 blur-[90px]" />
@@ -620,7 +620,7 @@ function HomeDashboardRoute({
                 <h3 className="text-sm font-semibold text-[var(--text)]">
                   Today's Daily Journal & Flow
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--hover)] border border-[var(--border)] text-[var(--secondary)] text-[10.5px] font-medium flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-lg bg-[var(--hover)] border border-[var(--border)] text-[var(--secondary)] text-[10.5px] font-medium flex items-center gap-1">
                   {new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
                 </span>
               </div>
@@ -885,7 +885,7 @@ interface RouteShellProps {
 
 function RouteShell({ title, subtitle, children, actions }: RouteShellProps) {
   return (
-    <section className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--surface-1)] text-[#1c1b18] p-6 sm:p-8 scrollbar-thin">
+    <section className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--surface)] text-[var(--text)] p-6 sm:p-8 scrollbar-thin">
       <div className="mx-auto max-w-7xl relative z-10 space-y-6">
         <div className="flex items-start justify-between gap-6 pb-2 border-b border-[#e8e4db]">
           <div>
@@ -1108,7 +1108,7 @@ export function CategorizedWorkspaceLibrary({
                 <Icon size={13} className={active ? "text-[var(--accent)]" : "text-[var(--muted)]"} />
                 <span>{tab.label}</span>
                 <span
-                  className={`ml-0.5 rounded-full px-1.5 py-0.2 text-[10px] font-semibold transition-colors ${
+                  className={`ml-0.5 rounded-lg px-1.5 py-0.2 text-[10px] font-semibold transition-colors ${
                     active
                       ? "bg-[var(--accent)]/12 text-[var(--accent)]"
                       : "bg-black/5 dark:bg-white/10 text-[var(--muted)]"
@@ -1158,7 +1158,7 @@ export function CategorizedWorkspaceLibrary({
                 />
                 <span>{tab.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                  className={`rounded-lg px-1.5 py-0.2 text-[10px] font-semibold ${
                     active ? "bg-[var(--accent)]/12 text-[var(--accent)]" : "bg-black/5 dark:bg-white/10 text-[var(--muted)]"
                   }`}
                 >
@@ -1240,7 +1240,7 @@ export function CategorizedWorkspaceLibrary({
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-bold tracking-tight text-[var(--text)]">{currentCompany?.name || "Company"} Knowledge Base</h3>
-                        <span className="rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold">
+                        <span className="rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold">
                           {companyPages.length} {companyPages.length === 1 ? "doc" : "docs"}
                         </span>
                       </div>
@@ -1286,7 +1286,7 @@ export function CategorizedWorkspaceLibrary({
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-bold tracking-tight text-[var(--text)]">Teamspaces & Team Projects</h3>
-                        <span className="rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold">
+                        <span className="rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold">
                           {teamPages.length} {teamPages.length === 1 ? "page" : "pages"} across {teams.length || 1} {teams.length === 1 ? "team" : "teams"}
                         </span>
                       </div>
@@ -1375,7 +1375,7 @@ export function CategorizedWorkspaceLibrary({
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-bold tracking-tight text-[var(--text)]">{workspaceName} (Personal Workspace)</h3>
-                        <span className="rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 px-2 py-0.5 text-[10px] font-semibold">
+                        <span className="rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 px-2 py-0.5 text-[10px] font-semibold">
                           {workspacePages.length} {workspacePages.length === 1 ? "page" : "pages"}
                         </span>
                       </div>
@@ -1422,7 +1422,7 @@ export function CategorizedWorkspaceLibrary({
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="text-sm font-bold tracking-tight text-[var(--text)]">Shared with You</h3>
-                          <span className="rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2 py-0.5 text-[10px] font-semibold">
+                          <span className="rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2 py-0.5 text-[10px] font-semibold">
                             {sharedPages.length} {sharedPages.length === 1 ? "page" : "pages"}
                           </span>
                         </div>
@@ -2723,7 +2723,7 @@ function TasksRoute({
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setIsInlineAdding(true)}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#2956ff] via-[#434eff] to-[#6042ff] hover:from-[#1e48f0] hover:to-[#5233ef] text-[13px] font-semibold text-white shadow-[0_4px_16px_rgba(67,78,255,0.4)] hover:shadow-[0_6px_22px_rgba(67,78,255,0.55)] transition-all cursor-pointer select-none"
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-gradient-to-r from-[#2956ff] via-[#434eff] to-[#6042ff] hover:from-[#1e48f0] hover:to-[#5233ef] text-[13px] font-semibold text-white shadow-[0_4px_16px_rgba(67,78,255,0.4)] hover:shadow-[0_6px_22px_rgba(67,78,255,0.55)] transition-all cursor-pointer select-none"
           >
             <Plus size={15} strokeWidth={2.6} />
             <span>New Task</span>
@@ -3162,7 +3162,7 @@ function TasksRoute({
 
                               {/* Priority Badge */}
                               {(task as any).priority && (task as any).priority !== 'medium' && (
-                                <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase tracking-wider ${
+                                <span className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold uppercase tracking-wider ${
                                   (task as any).priority === 'urgent'
                                     ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25'
                                     : (task as any).priority === 'high'
@@ -3175,7 +3175,7 @@ function TasksRoute({
 
                               {/* Due Date / Timeline Badge */}
                               {(task as any).due && (
-                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium flex items-center gap-1 ${
+                                <span className={`px-2 py-0.5 rounded-lg text-[11px] font-medium flex items-center gap-1 ${
                                   (task as any).priority === 'urgent'
                                     ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20'
                                     : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 border border-black/[0.05] dark:border-white/[0.08]'
@@ -3188,7 +3188,7 @@ function TasksRoute({
                               {/* Edited timestamp badge */}
                               {(task as any).editedAt && (
                                 <span
-                                  className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 text-[10.5px] font-medium flex items-center gap-1"
+                                  className="px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 text-[10.5px] font-medium flex items-center gap-1"
                                   title={`Last edited: ${formatEditedTime((task as any).editedAt)}`}
                                 >
                                   <Clock size={10} />
@@ -3638,7 +3638,7 @@ function TasksRoute({
                 <motion.div
                   layoutId="notch-camera-pod"
                   transition={{ type: "spring", stiffness: 220, damping: 22 }}
-                  className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] shrink-0"
+                  className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/[0.06] border border-white/[0.08] shrink-0"
                 >
                   <div className="size-2 rounded-full bg-[#111] border border-white/20 flex items-center justify-center">
                     <div className="size-0.5 rounded-full bg-neutral-600" />
@@ -3671,7 +3671,7 @@ function TasksRoute({
                     <motion.div
                       layoutId="notch-timer-badge"
                       transition={{ type: "spring", stiffness: 220, damping: 22 }}
-                      className="font-mono text-[12px] font-medium text-white tabular-nums tracking-tight bg-white/[0.1] px-2.5 py-0.5 rounded-full border border-white/[0.08]"
+                      className="font-mono text-[12px] font-medium text-white tabular-nums tracking-tight bg-white/[0.1] px-2.5 py-0.5 rounded-lg border border-white/[0.08]"
                     >
                       {Math.floor(focusSession.remainingSeconds / 60).toString().padStart(2, '0')}:
                       {(focusSession.remainingSeconds % 60).toString().padStart(2, '0')}
@@ -3679,28 +3679,28 @@ function TasksRoute({
                   )}
 
                   {notchMode === "break" && (
-                    <div className="font-mono text-[12px] font-medium text-indigo-200 tabular-nums tracking-tight bg-indigo-500/20 px-2.5 py-0.5 rounded-full border border-indigo-400/30">
+                    <div className="font-mono text-[12px] font-medium text-indigo-200 tabular-nums tracking-tight bg-indigo-500/20 px-2.5 py-0.5 rounded-lg border border-indigo-400/30">
                       {Math.floor(breakRemainingSeconds / 60).toString().padStart(2, '0')}:
                       {(breakRemainingSeconds % 60).toString().padStart(2, '0')}
                     </div>
                   )}
 
                   {notchMode === "audio" && (
-                    <div className="text-[11px] font-medium text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30 flex items-center gap-1">
+                    <div className="text-[11px] font-medium text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-lg border border-emerald-400/30 flex items-center gap-1">
                       <Headphones size={10} />
                       <span>{isSoundPlaying ? "Active" : "Muted"}</span>
                     </div>
                   )}
 
                   {notchMode === "ai_copilot" && (
-                    <div className="text-[11px] font-medium text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-full border border-purple-400/30 flex items-center gap-1">
+                    <div className="text-[11px] font-medium text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-lg border border-purple-400/30 flex items-center gap-1">
                       <Bot size={10} />
                       <span>Synced</span>
                     </div>
                   )}
 
                   {notchMode === "queue" && (
-                    <div className="text-[11px] font-medium text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-400/30">
+                    <div className="text-[11px] font-medium text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-lg border border-amber-400/30">
                       {stackedDispatchedTasks.length} queued
                     </div>
                   )}
@@ -3746,7 +3746,7 @@ function TasksRoute({
                   transition={{ type: "spring", stiffness: 220, damping: 22 }}
                   className="flex items-center justify-center -mt-1 mb-2"
                 >
-                  <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] shadow-inner">
+                  <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-lg bg-white/[0.06] border border-white/[0.08] shadow-inner">
                     <div className="size-2 rounded-full bg-[#111] border border-white/20 flex items-center justify-center">
                       <div className="size-0.5 rounded-full bg-neutral-600" />
                     </div>
@@ -3903,7 +3903,7 @@ function TasksRoute({
                         </div>
                       </div>
                       <div className="shrink-0 pl-3">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-white/70 text-[11px] font-medium">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/[0.1] text-white/70 text-[11px] font-medium">
                           <Trophy size={11} className="text-white/60" />
                           <span>+100 XP</span>
                         </span>
@@ -4028,7 +4028,7 @@ function TasksRoute({
                           {focusSession.taskTitle}
                         </div>
                       </div>
-                      <span className="text-[11px] font-medium text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded-full border border-indigo-400/30">
+                      <span className="text-[11px] font-medium text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded-lg border border-indigo-400/30">
                         Queued
                       </span>
                     </div>
@@ -4103,7 +4103,7 @@ function TasksRoute({
                             if (isSoundPlaying) stopSoundscape();
                             else startSoundscape(soundPreset, soundVolume);
                           }}
-                          className={`px-3.5 py-1.5 rounded-full text-[12px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                          className={`px-3.5 py-1.5 rounded-lg text-[12px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
                             isSoundPlaying ? "bg-emerald-500 text-black shadow-[0_0_16px_rgba(52,211,153,0.4)]" : "bg-white/[0.1] text-white hover:bg-white/[0.2]"
                           }`}
                         >
@@ -4361,20 +4361,22 @@ function MeetingsRoute({
   nvidiaKey,
 }: MeetingsRouteProps) {
   return (
-    <RouteShell title="Meetings" subtitle="Schedule meetings, capture AI notes, and sync to your calendar">
-      <React.Suspense fallback={<ViewLoadingFallback />}>
-        <MeetingsHub
-          pages={pages}
-          activeWorkspaceId={activeWorkspaceId}
-          onNew={onNew}
-          onAI={onAI}
-          onToast={onToast}
-          apiKey={apiKey}
-          aiProvider={aiProvider}
-          nvidiaKey={nvidiaKey}
-        />
-      </React.Suspense>
-    </RouteShell>
+    <section className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--surface)] text-[var(--text)] p-6 sm:p-8 scrollbar-thin flex flex-col">
+      <div className="mx-auto w-full max-w-6xl flex-1 flex flex-col">
+          <React.Suspense fallback={<ViewLoadingFallback />}>
+            <MeetingsHub
+              pages={pages}
+              activeWorkspaceId={activeWorkspaceId}
+              onNew={onNew}
+              onAI={onAI}
+              onToast={onToast}
+              apiKey={apiKey}
+              aiProvider={aiProvider}
+              nvidiaKey={nvidiaKey}
+            />
+          </React.Suspense>
+      </div>
+    </section>
   );
 }
 
@@ -4460,9 +4462,9 @@ function InboxNotificationRow({ record, pending, selectable = false, selected = 
           </button>
           <div className="flex items-center gap-1.5 shrink-0">
             {record.priority === "urgent" && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40">Urgent</span>
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40">Urgent</span>
             )}
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize bg-black/[0.04] dark:bg-white/[0.06] text-[var(--muted)] border border-black/[0.05] dark:border-white/[0.08]">{record.category}</span>
+            <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold capitalize bg-black/[0.04] dark:bg-white/[0.06] text-[var(--muted)] border border-black/[0.05] dark:border-white/[0.08]">{record.category}</span>
           </div>
         </div>
         {(record.body || record.message) && (
@@ -4943,7 +4945,7 @@ function InboxRoute({
                 <span>{tab.label}</span>
                 {tab.count > 0 && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-semibold ${
+                    className={`px-1.5 py-0.2 rounded-lg text-[10px] font-semibold ${
                       activeTab === tab.id
                         ? "bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200"
                         : "bg-black/[0.04] dark:bg-white/10 text-slate-400"
@@ -5226,7 +5228,7 @@ function InboxRoute({
                           <p className="text-xs sm:text-sm font-semibold text-[var(--text)] leading-relaxed">{rem.text}</p>
                           {rem.priority && (
                             <span
-                              className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold tracking-wide capitalize shrink-0 ${
+                              className={`px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold tracking-wide capitalize shrink-0 ${
                                 isHigh
                                   ? "bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40"
                                   : isLow
@@ -5463,7 +5465,7 @@ function MarketplaceRoute({ onNew, onToast }: MarketplaceRouteProps) {
   });
 
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto bg-[var(--panel)] px-8 py-5 scrollbar-thin">
+    <section className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface)] px-8 py-6 scrollbar-thin">
       <div className="mx-auto max-w-7xl">
         {/* Compact Header */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -5491,7 +5493,7 @@ function MarketplaceRoute({ onNew, onToast }: MarketplaceRouteProps) {
         <div className="mb-6 flex flex-wrap gap-1.5">
           {MARKETPLACE_CATEGORIES.map(chip => (
             <button key={chip} onClick={() => setSelectedCategory(chip)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+              className={`shrink-0 rounded-lg border px-3 py-1 text-[11px] font-semibold transition ${
                 selectedCategory === chip
                   ? "border-[var(--warning)] bg-[var(--warning)]/20 text-[var(--warning)]"
                   : "border-[var(--border)] bg-[var(--panel)] text-[var(--text)] hover:bg-[var(--hover)]"
@@ -5686,7 +5688,7 @@ function PageCard({ page, onSelect, scopeInfo, showScopeBadge = true }: PageCard
           {page.favorite && <Star size={12} className="fill-amber-400 text-amber-500 shrink-0" />}
         </div>
         {showScopeBadge && effectiveScope && (
-          <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border backdrop-blur-md shadow-2xs ${effectiveScope.badgeClass}`}>
+          <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold border backdrop-blur-md shadow-2xs ${effectiveScope.badgeClass}`}>
             <effectiveScope.icon size={10} />
             <span className="truncate max-w-[85px]">{effectiveScope.badgeLabel}</span>
           </span>
@@ -5961,7 +5963,7 @@ export function NewPageOverlay({ page, onClose, onPagePatch, onShare, onFavorite
                     onAction(id);
                   }
                 }}
-                className="flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--text)] transition hover:border-[var(--border-strong)] hover:bg-[var(--hover)] cursor-pointer"
+                className="flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--text)] transition hover:border-[var(--border-strong)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <Icon size={15} className="text-[var(--secondary)]" />
                 {label}
@@ -6764,7 +6766,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                   key={cal.id}
                   type="button"
                   onClick={() => toggleCalendarVisibility(cal.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
                     visible
                       ? "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
                       : "border-dashed border-[var(--border)] bg-transparent text-[var(--muted)] opacity-60"
@@ -7181,7 +7183,7 @@ function SharedRoute({ sharedPages, onNew, onSelect }: SharedRouteProps) {
   }, [sharedPages, query]);
 
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-1)] text-[#1c1b18] p-8 scrollbar-thin">
+    <section className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface)] text-[var(--text)] p-8 scrollbar-thin">
       <div className="mx-auto max-w-5xl space-y-8">
         {/* Editorial Header */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e8e4db] pb-6">

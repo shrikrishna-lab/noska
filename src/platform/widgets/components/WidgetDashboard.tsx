@@ -274,12 +274,12 @@ function DashboardBody({ ctx }: { ctx: WidgetRuntimeContext }) {
               {getGreeting(ctx.currentUserName)}
             </h1>
             {streakDays > 0 && (
-              <span className="flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500/15 to-orange-500/15 border border-amber-500/30 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-300 shadow-2xs">
+              <span className="flex items-center gap-1 rounded-lg bg-gradient-to-r from-amber-500/15 to-orange-500/15 border border-amber-500/30 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-300 shadow-2xs">
                 <Flame size={12} className="text-amber-500" fill="currentColor" /> {streakDays}d Streak
               </span>
             )}
             {!online && (
-              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+              <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
                 Offline
               </span>
             )}

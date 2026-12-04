@@ -81,7 +81,7 @@ export function PageReactions({ pageId }: PageReactionsProps) {
           key={r.emoji}
           layout
           onClick={() => handleReact(r.emoji)}
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border transition cursor-pointer ${
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] border transition cursor-pointer ${
             r.reacted
               ? "bg-[var(--accent)]/10 border-[var(--accent)]/30 text-[var(--accent)]"
               : "bg-[var(--surface-2)] border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]/30"

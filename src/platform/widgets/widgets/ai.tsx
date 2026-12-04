@@ -133,7 +133,7 @@ export function AiNeuralHubWidget({ ctx }: WidgetProps) {
           <button
             key={s}
             onClick={() => handleAsk(s)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-medium bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.06] text-neutral-700 dark:text-neutral-300 transition-all active:scale-95 cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-medium bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.06] text-neutral-700 dark:text-neutral-300 transition-all active:scale-95 cursor-pointer"
           >
             <Wand2 size={10} className="text-indigo-500 shrink-0" />
             <span className="truncate">{s}</span>

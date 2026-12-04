@@ -45,7 +45,7 @@ export function PageStatus({ pageId, status, onStatusChange }: PageStatusProps) 
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition cursor-pointer ${current.color}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${current.color}`}
       >
         <current.icon size={10} />
         {current.label}

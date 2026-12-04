@@ -567,7 +567,7 @@ export default function PromptComposer({
                 );
               })}
               </div>
-              <span className="mb-4 shrink-0 rounded-full bg-[#ede8df]/95 dark:bg-white/10 border border-[#e2ddd2] dark:border-white/12 px-2 py-0.5 text-[10px] font-medium text-[#5f5b53] dark:text-[#c7c3ba]">
+              <span className="mb-4 shrink-0 rounded-lg bg-[#ede8df]/95 dark:bg-white/10 border border-[#e2ddd2] dark:border-white/12 px-2 py-0.5 text-[10px] font-medium text-[#5f5b53] dark:text-[#c7c3ba]">
                 {attachments.length} {attachments.length === 1 ? "file" : "files"}
               </span>
             </div>
@@ -827,7 +827,7 @@ export default function PromptComposer({
                 return (
                   <span
                     key={`cat-${studioId}`}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-amber-500/[0.09] border border-amber-500/25 px-2.5 text-xs font-medium text-amber-800 dark:text-amber-200"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-amber-500/[0.09] border border-amber-500/25 px-2.5 text-xs font-medium text-amber-800 dark:text-amber-200"
                   >
                     {getStudioIcon(studioId)}
                     <span>{formatStudioTitle(studioId)}</span>
@@ -846,7 +846,7 @@ export default function PromptComposer({
               {activeMentions.skills.map((skillName) => (
                 <span
                   key={`sk-${skillName}`}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-full bg-emerald-500/[0.09] border border-emerald-500/25 px-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-200"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-emerald-500/[0.09] border border-emerald-500/25 px-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-200"
                 >
                   <Sparkles size={11} />
                   <span>/{skillName}</span>

@@ -384,7 +384,7 @@ export default function SupportTicketsView({ onToast }: { onToast?: (m: string) 
             <button
               type="button"
               onClick={() => setComposerOpen(false)}
-              className="group flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-white/[0.06] hover:bg-neutral-100 dark:hover:bg-white/10 text-neutral-800 dark:text-neutral-200 border border-black/10 dark:border-white/10 text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
+              className="group flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white dark:bg-white/[0.06] hover:bg-neutral-100 dark:hover:bg-white/10 text-neutral-800 dark:text-neutral-200 border border-black/10 dark:border-white/10 text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
             >
               <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-1" />
               <span>Back to Support Hub</span>
@@ -396,7 +396,7 @@ export default function SupportTicketsView({ onToast }: { onToast?: (m: string) 
           </div>
 
           {/* Frosted SLA badge */}
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 dark:bg-amber-400/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+          <div className="flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-medium bg-amber-500/10 dark:bg-amber-400/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
             <Clock size={13} className="text-amber-500" />
             <span>Avg response: <strong>4–24h</strong></span>
           </div>
@@ -585,7 +585,7 @@ export default function SupportTicketsView({ onToast }: { onToast?: (m: string) 
                 </h1>
 
                 {/* Apple-Style Frosted Live Response Pill */}
-                <div className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/[0.08] hover:bg-white/[0.12] text-neutral-200 border border-white/15 backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] transition-colors">
+                <div className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white/[0.08] hover:bg-white/[0.12] text-neutral-200 border border-white/15 backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] transition-colors">
                   {/* Bouncing Audio Waveform Bars */}
                   <div className="flex items-end gap-[2px] h-3">
                     <motion.div
@@ -638,7 +638,7 @@ export default function SupportTicketsView({ onToast }: { onToast?: (m: string) 
             <button
               type="button"
               onClick={() => handleOpenComposer("bug")}
-              className="group relative flex items-center gap-2 px-5 py-2 rounded-full bg-white/[0.15] hover:bg-white/[0.25] text-white font-bold text-xs border border-white/25 hover:border-white/45 shadow-[0_2px_12px_rgba(0,0,0,0.2),inset_0_1px_1px_rgba(255,255,255,0.3)] transition-all active:scale-95 cursor-pointer backdrop-blur-md overflow-hidden"
+              className="group relative flex items-center gap-2 px-5 py-2 rounded-lg bg-white/[0.15] hover:bg-white/[0.25] text-white font-bold text-xs border border-white/25 hover:border-white/45 shadow-[0_2px_12px_rgba(0,0,0,0.2),inset_0_1px_1px_rgba(255,255,255,0.3)] transition-all active:scale-95 cursor-pointer backdrop-blur-md overflow-hidden"
             >
               {/* Subtle button border ray */}
               <div className="absolute inset-0 rounded-full border border-[#FFC107]/40 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -852,7 +852,7 @@ export default function SupportTicketsView({ onToast }: { onToast?: (m: string) 
             >
               <span>{f.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${filter === f.id
+                className={`px-1.5 py-0.2 rounded-lg text-[10px] font-mono ${filter === f.id
                     ? "bg-neutral-900/10 dark:bg-white/20 text-neutral-900 dark:text-white font-bold"
                     : "bg-black/[0.05] dark:bg-white/10 text-neutral-400 dark:text-neutral-500"
                   }`}
@@ -1047,11 +1047,11 @@ export default function SupportTicketsView({ onToast }: { onToast?: (m: string) 
 
                   <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-black/[0.04] dark:border-white/[0.05]">
                     <div className="flex items-center gap-1.5">
-                      <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${status.badge}`}>
+                      <span className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-[10px] font-semibold ${status.badge}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
                         {status.label}
                       </span>
-                      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${priority.badge}`}>
+                      <span className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${priority.badge}`}>
                         {priority.label}
                       </span>
                     </div>
@@ -1282,11 +1282,11 @@ function TicketThread({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${status.badge}`}>
+            <span className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold ${status.badge}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
               {status.label}
             </span>
-            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${priority.badge}`}>
+            <span className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[10px] font-semibold ${priority.badge}`}>
               {priority.label}
             </span>
           </div>

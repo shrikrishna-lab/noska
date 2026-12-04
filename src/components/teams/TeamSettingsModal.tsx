@@ -201,7 +201,7 @@ export default function TeamSettingsModal({ teamId, onClose }: Props) {
                       </div>
                       <div className="text-[11px] text-[var(--muted)] truncate">{member.user_email}</div>
                     </div>
-                    <div className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${
+                    <div className={`rounded-lg px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${
                       member.role === "owner" ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25" :
                       member.role === "admin" ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25" :
                       "bg-black/5 dark:bg-white/10 text-[var(--secondary)] border-[var(--border)]"
@@ -274,7 +274,7 @@ export default function TeamSettingsModal({ teamId, onClose }: Props) {
                     <div key={invite.id} className="flex items-center gap-3 rounded-xl p-2.5 bg-[var(--surface-2)]/30 border border-[var(--border)] text-xs">
                       <Mail size={13} className="text-[var(--muted)]" />
                       <span className="flex-1 font-medium text-[var(--text)] truncate">{invite.invitee_email}</span>
-                      <span className="rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 px-2 py-0.5 text-[10px] font-semibold">
+                      <span className="rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 px-2 py-0.5 text-[10px] font-semibold">
                         {invite.role}
                       </span>
                       <span className="text-[10px] text-[var(--muted)] font-medium">Pending</span>

@@ -1774,7 +1774,7 @@ export function EventManager({
                                 </span>
                               </div>
                               <span className={cn(
-                                "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase",
+                                "text-[10px] font-bold px-2 py-0.5 rounded-lg uppercase",
                                 ev.status === "done" ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300" : "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
                               )}>
                                 {ev.status || "todo"}
@@ -1844,7 +1844,7 @@ export function EventManager({
                             workspaceTracks.map(track => (
                               <div key={track.id} className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-black/5 dark:border-white/5 flex items-center justify-between text-xs">
                                 <div className="font-bold text-neutral-800 dark:text-neutral-200">{track.title}</div>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 font-mono">
+                                <span className="text-[10px] px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 font-mono">
                                   {track.category} • {track.progress}%
                                 </span>
                               </div>
@@ -1865,7 +1865,7 @@ export function EventManager({
                       <div className="p-4 rounded-2xl bg-cyan-50/70 dark:bg-cyan-950/40 border border-cyan-200/50 dark:border-cyan-800/40 space-y-2">
                         <div className="flex justify-between items-center">
                           <span className="text-xs font-bold text-cyan-800 dark:text-cyan-300">Cognitive Balance State</span>
-                          <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-cyan-200/60 dark:bg-cyan-900/60 text-cyan-900 dark:text-cyan-100">
+                          <span className="text-xs font-black px-2.5 py-0.5 rounded-lg bg-cyan-200/60 dark:bg-cyan-900/60 text-cyan-900 dark:text-cyan-100">
                             Optimal (Safe Load)
                           </span>
                         </div>
@@ -1941,7 +1941,7 @@ export function EventManager({
                         <div key={m.id || `ms-${mIdx}`} className="p-3 rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-black/5 dark:border-white/5 space-y-1 text-xs">
                           <div className="flex justify-between items-center">
                             <span className="font-bold text-neutral-900 dark:text-white">{m.title}</span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
                               {m.progress ?? 75}% Completed
                             </span>
                           </div>
@@ -2045,7 +2045,7 @@ export function EventManager({
                         <h3 className="text-lg font-semibold tracking-tight text-[var(--text)]">
                           Rebalance Schedule
                         </h3>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--panel)] border border-[var(--border)] text-[var(--secondary)] text-[11px] font-medium tabular-nums">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--panel)] border border-[var(--border)] text-[var(--secondary)] text-[11px] font-medium tabular-nums">
                           {events.length} event{events.length === 1 ? "" : "s"}
                         </span>
                       </div>
@@ -2352,7 +2352,7 @@ export function EventManager({
                   <div className="space-y-0.5">
                     <h2 className="text-lg sm:text-xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2">
                       <span>Schedule Studio</span>
-                      <span className="text-[11px] px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] font-medium tabular-nums">
+                      <span className="text-[11px] px-2 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] font-medium tabular-nums">
                         {events.length} event{events.length === 1 ? "" : "s"}
                       </span>
                     </h2>
@@ -2413,7 +2413,7 @@ export function EventManager({
                         setIsSlotsStudioOpen(false);
                         setIsDialogOpen(true);
                       }}
-                      className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
                       title="Add new event to schedule"
                     >
                       <Plus size={13} />
@@ -2644,7 +2644,7 @@ export function EventManager({
                               type="button"
                               onClick={() => setScheduleCategoryTagFilter(tag === "All" ? null : tag)}
                               className={cn(
-                                "px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+                                "px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
                                 isTagSelected
                                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
                                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -2747,7 +2747,7 @@ export function EventManager({
                                           {event.title}
                                         </h4>
                                         {/* Category Chip Badge (Image 2 & 4) */}
-                                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                        <span className="px-2 py-0.5 rounded-lg text-[9.5px] font-extrabold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                                           {event.category || "Task"}
                                         </span>
                                       </div>
@@ -2759,7 +2759,7 @@ export function EventManager({
                                     </div>
                                   </div>
 
-                                  <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0 border border-slate-200/60 dark:border-slate-700/60">
+                                  <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0 border border-slate-200/60 dark:border-slate-700/60">
                                     {timeString}
                                   </span>
                                 </div>
@@ -2845,7 +2845,7 @@ export function EventManager({
 
                                   <div className="flex items-center gap-1.5">
                                     {event.tags && event.tags.slice(0, 2).map(t => (
-                                      <span key={t} className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
+                                      <span key={t} className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
                                         #{t}
                                       </span>
                                     ))}
@@ -2857,7 +2857,7 @@ export function EventManager({
                                         setIsSlotsStudioOpen(false);
                                         setIsDialogOpen(true);
                                       }}
-                                      className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 cursor-pointer"
+                                      className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 cursor-pointer"
                                     >
                                       Edit
                                     </button>
@@ -3197,7 +3197,7 @@ export function EventManager({
                   </div>
 
                   <div>
-                    <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-wide ${theme.bg} ${theme.text}`}>
+                    <span className={`inline-block px-3 py-1 rounded-lg text-[10px] font-bold tracking-wide ${theme.bg} ${theme.text}`}>
                       {track.category}
                     </span>
                     <h4 className="text-base font-bold text-neutral-900 dark:text-neutral-100 mt-2 truncate">
@@ -3511,7 +3511,7 @@ export function EventManager({
                                 <Copy size={13} />
                               </button>
 
-                              <span className="px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-black/40 text-[10px] font-semibold capitalize">
+                              <span className="px-2.5 py-0.5 rounded-lg bg-white/80 dark:bg-black/40 text-[10px] font-semibold capitalize">
                                 {event.status || "Planned"}
                               </span>
                             </div>
@@ -3558,7 +3558,7 @@ export function EventManager({
 
                     <div className="text-[9.5px]">
                       {load ? (
-                        <span className={`inline-block px-2 py-0.5 rounded-full font-semibold ${load.status === "busy"
+                        <span className={`inline-block px-2 py-0.5 rounded-lg font-semibold ${load.status === "busy"
                           ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold"
                           : load.status === "moderate"
                             ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium"
@@ -3682,21 +3682,21 @@ export function EventManager({
 
                                   <div className="mt-2 flex items-center justify-between gap-1 flex-wrap">
                                     {event.status === "confirmed" && (
-                                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/80 dark:bg-black/40 text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300 shadow-2xs">
+                                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/80 dark:bg-black/40 text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300 shadow-2xs">
                                         <CheckCircle2 size={10} className="text-emerald-500" />
                                         <span>Confirmed</span>
                                       </div>
                                     )}
 
                                     {isConflict && (
-                                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold">
+                                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-rose-500 text-white text-[9px] font-bold">
                                         <AlertTriangle size={9} />
                                         <span>Overlap</span>
                                       </div>
                                     )}
 
                                     {event.reminder && (
-                                      <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-600 bg-amber-500/10 px-1.5 py-0.5 rounded-full">
+                                      <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-600 bg-amber-500/10 px-1.5 py-0.5 rounded-lg">
                                         <BellRing size={9} />
                                         <span>Alert</span>
                                       </span>
@@ -3773,7 +3773,7 @@ export function EventManager({
                     <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
                       ▸ {col.label}
                     </span>
-                    <span className="px-2 py-0.2 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[10.5px] font-semibold text-neutral-500">
+                    <span className="px-2 py-0.2 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] text-[10.5px] font-semibold text-neutral-500">
                       {colEvents.length}
                     </span>
                   </div>
@@ -4022,7 +4022,7 @@ export function EventManager({
                             {day.getDate()}
                           </span>
                           {dayEvents.length > 0 && (
-                            <span className="text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-1.5 py-0.2 rounded-full">
+                            <span className="text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-1.5 py-0.2 rounded-lg">
                               {dayEvents.length}
                             </span>
                           )}
@@ -4121,7 +4121,7 @@ export function EventManager({
                       >
                         <Copy size={13} />
                       </button>
-                      <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${theme.bg} ${theme.text} ${theme.border}`}>
+                      <span className={`px-3 py-1 rounded-lg text-xs font-semibold border ${theme.bg} ${theme.text} ${theme.border}`}>
                         {ev.category || "General"}
                       </span>
                     </div>
@@ -4207,7 +4207,7 @@ export function EventManager({
                                     {new Date(item.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} - {new Date(item.endTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                                   </p>
                                 </div>
-                                <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-black/40 text-[10px] font-semibold capitalize">
+                                <span className="px-2 py-0.5 rounded-lg bg-white/80 dark:bg-black/40 text-[10px] font-semibold capitalize">
                                   {item.category || "General"}
                                 </span>
                               </div>

@@ -159,7 +159,7 @@ export function JoinCompanyModal({ onClose, onJoined }: JoinCompanyModalProps) {
                               {company.name}
                             </span>
                             {isNoskaHub && (
-                              <span className="text-[10px] font-medium text-[var(--text)] bg-[#E3CFB3]/60 px-2 py-0.5 rounded-full border border-[var(--border)]">
+                              <span className="text-[10px] font-medium text-[var(--text)] bg-[#E3CFB3]/60 px-2 py-0.5 rounded-lg border border-[var(--border)]">
                                 Official
                               </span>
                             )}

@@ -34,7 +34,7 @@ export default function OfflineStatusPill() {
       <button
         type="button"
         onClick={() => setGuideOpen(true)}
-        className={`fixed bottom-4 right-4 z-[95] flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium shadow-lg backdrop-blur-md transition cursor-pointer ${
+        className={`fixed bottom-4 right-4 z-[95] flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-lg backdrop-blur-md transition cursor-pointer ${
           !online
             ? "border-amber-500/35 bg-amber-50/95 dark:bg-amber-950/85 text-amber-800 dark:text-amber-200"
             : pending > 0
@@ -47,7 +47,7 @@ export default function OfflineStatusPill() {
             <WifiOff size={13} />
             <span>You&apos;re Offline</span>
             {pending > 0 && (
-              <span className="rounded-full bg-amber-600 text-white px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
+              <span className="rounded-lg bg-amber-600 text-white px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
                 {pending}
               </span>
             )}

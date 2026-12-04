@@ -173,7 +173,7 @@ export default function ThemesModal({ open, onClose }: ThemesModalProps) {
                           {/* Top badges */}
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                              className="text-[10px] font-semibold px-2 py-0.5 rounded-lg"
                               style={{
                                 backgroundColor: item.chrome.bubble.bg,
                                 color: item.palette.text,
@@ -183,7 +183,7 @@ export default function ThemesModal({ open, onClose }: ThemesModalProps) {
                               {item.mode} · {source === "builtin" ? "AI Space" : source}
                             </span>
                             {isActive && (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#1c1b18] text-white dark:bg-white dark:text-black shadow-xs">
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-[#1c1b18] text-white dark:bg-white dark:text-black shadow-xs">
                                 Active
                               </span>
                             )}

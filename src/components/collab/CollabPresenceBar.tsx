@@ -96,7 +96,7 @@ export default function CollabPresenceBar({
           e.stopPropagation();
           setShowPicker((prev) => !prev);
         }}
-        className={`group flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium tracking-tight select-none cursor-pointer transition-all duration-200 backdrop-blur-xl border ${
+        className={`group flex items-center gap-1.5 h-6 px-2.5 rounded-lg text-[11px] font-medium tracking-tight select-none cursor-pointer transition-all duration-200 backdrop-blur-xl border ${
           showPicker
             ? 'bg-white/20 dark:bg-white/15 border-white/30 text-[var(--text)] shadow-sm'
             : 'bg-black/[0.04] dark:bg-white/[0.07] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] border-black/[0.06] dark:border-white/15 text-[var(--text-secondary)] hover:text-[var(--text)]'

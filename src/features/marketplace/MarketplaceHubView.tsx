@@ -137,7 +137,7 @@ export default function MarketplaceHubView({
 
         <div className="relative z-10 mx-auto max-w-2xl space-y-5">
           {/* Live Status Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1 text-[10px] font-mono font-medium tracking-wider text-[var(--text-secondary)] shadow-2xs">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-1 text-[10px] font-mono font-medium tracking-wider text-[var(--text-secondary)] shadow-2xs">
             <AsciiSpinner className="text-[var(--text)]" />
             <span>{MARKETPLACE_SKILLS.length} CURATED SKILLS</span>
             <span className="text-[#d5cfc3]">|</span>
@@ -194,7 +194,7 @@ export default function MarketplaceHubView({
             <button
               type="button"
               onClick={() => setSelectedCategory("all")}
-              className={`rounded-full border px-3 py-1 font-mono text-[10px] font-medium tracking-wide transition cursor-pointer ${
+              className={`rounded-lg border px-3 py-1 font-mono text-[10px] font-medium tracking-wide transition cursor-pointer ${
                 selectedCategory === "all"
                   ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
                   : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:border-[#d5cfc3] hover:text-[var(--text)]"
@@ -209,7 +209,7 @@ export default function MarketplaceHubView({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(active ? "all" : cat.id)}
-                  className={`rounded-full border px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-wide transition cursor-pointer ${
+                  className={`rounded-lg border px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-wide transition cursor-pointer ${
                     active
                       ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
                       : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:border-[#d5cfc3] hover:text-[var(--text)]"
@@ -273,7 +273,7 @@ export default function MarketplaceHubView({
           <button
             type="button"
             onClick={onBrowseAgents}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[#d5cfc3] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[#d5cfc3] transition cursor-pointer"
           >
             View All Agents <ArrowRight size={12} />
           </button>
@@ -326,7 +326,7 @@ export default function MarketplaceHubView({
                   </div>
 
                   <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-[#f0ece3]">
-                    <span className="rounded-full bg-[var(--text)] px-2.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-white">
+                    <span className="rounded-lg bg-[var(--text)] px-2.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-white">
                       {skill.badge ?? "SKILL"}
                     </span>
 
@@ -365,7 +365,7 @@ export default function MarketplaceHubView({
           <button
             type="button"
             onClick={() => setSelectedCategory("all")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
           >
             All Categories <ArrowRight size={12} />
           </button>
@@ -408,7 +408,7 @@ export default function MarketplaceHubView({
           <button
             type="button"
             onClick={onBrowseTemplates}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition cursor-pointer"
           >
             Browse Templates <ArrowRight size={12} />
           </button>
@@ -436,7 +436,7 @@ export default function MarketplaceHubView({
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="hidden sm:inline-block rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[9px] font-medium text-[var(--text-secondary)]">
+                  <span className="hidden sm:inline-block rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[9px] font-medium text-[var(--text-secondary)]">
                     {skill.categoryLabel}
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--text-secondary)]">
@@ -489,7 +489,7 @@ export default function MarketplaceHubView({
               </div>
 
               <div className="mt-4 flex items-center justify-between pt-3 border-t border-[#f0ece3]">
-                <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
+                <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
                   {skill.categoryLabel}
                 </span>
                 <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-secondary)]">

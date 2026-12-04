@@ -552,7 +552,7 @@ function renderBlockCore(
               <GripHorizontal size={12} className="absolute -bottom-0.5 -right-0.5 text-white drop-shadow" />
             </div>
             {isDraftVideo && (
-              <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white border border-white/15">
+              <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-lg bg-black/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white border border-white/15">
                 <span>DRAFT</span>
                 {block.videoJob?.resolution && <span className="text-white/60">· {block.videoJob.resolution}</span>}
                 <span className="text-white/60">· BYOK USD</span>
@@ -609,7 +609,7 @@ function renderBlockCore(
                         setFinalizing(false);
                       }
                     }}
-                    className="rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-black hover:bg-neutral-200 transition disabled:opacity-50"
+                    className="rounded-lg bg-white px-2.5 py-1 text-[10px] font-semibold text-black hover:bg-neutral-200 transition disabled:opacity-50"
                   >
                     {finalizing ? "Finalizing…" : "Approve & Finalize 1080p"}
                   </button>

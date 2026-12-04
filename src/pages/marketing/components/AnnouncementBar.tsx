@@ -149,7 +149,7 @@ export function AnnouncementBar({ placement = 'top' }: { placement?: 'top' | 'bo
           <span className="flex flex-wrap items-center gap-1.5 font-normal">
             <span>{bar.text}</span>
             {bar.countdown_enabled && timeLeft && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-black/10 dark:bg-white/15">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-semibold bg-black/10 dark:bg-white/15">
                 ⏱ {timeLeft}
               </span>
             )}

@@ -155,7 +155,7 @@ import {
   migrateLegacyIds,
   slugifyWorkspaceName
 } from "./utils/helpers";
-import { storageApi, initStorageSyncBaseline, flushStorageSyncVerified, discardPendingSyncWrites, purgePageFromSyncState, isRecentlyDeletedPage } from "./utils/storage";
+import { storageApi, initStorageSyncBaseline, flushStorageSyncVerified, discardPendingSyncWrites, purgePageFromSyncState, isRecentlyDeletedPage, hasPendingPageSync, subscribeSavedPageMeta } from "./utils/storage";
 import { subscribeToPages, subscribeToPagePermissions, subscribeToWorkspaces } from "./lib/pagesRealtime";
 import {
   fetchPagesDeltaOrFull,
@@ -1555,7 +1555,7 @@ function AppContent() {
         const byId = new Map(prev.map((p) => [p.id, p]));
         let changed = false;
         for (const page of incoming) {
-          if (isOwnEchoOp(page.lastOpId) || isRecentlyDeletedPage(page.id)) continue;
+          if (isOwnEchoOp(page.lastOpId) || isRecentlyDeletedPage(page.id) || hasPendingPageSync(page.id)) continue;
           const local = byId.get(page.id);
           if (!local) {
             if (hydrated.current && appFlowState !== "onboarding") {
@@ -1601,7 +1601,7 @@ function AppContent() {
 
     const unsubPages = subscribeToPages(currentUserId, {
       onPageUpsert: (page) => {
-        if (isOwnEchoOp(page.lastOpId) || isRecentlyDeletedPage(page.id)) return;
+        if (isOwnEchoOp(page.lastOpId) || isRecentlyDeletedPage(page.id) || hasPendingPageSync(page.id)) return;
         initStorageSyncBaseline([page]);
         if (page.updatedAt && (!deltaCursor || page.updatedAt > deltaCursor)) {
           deltaCursor = page.updatedAt;
@@ -1676,7 +1676,32 @@ function AppContent() {
       void runDeltaSync();
     }, 60_000);
 
+    const unsubSavedMeta = subscribeSavedPageMeta((savedRow) => {
+      if (hasPendingPageSync(savedRow.id)) return;
+      setPages((prev) => {
+        const idx = prev.findIndex((p) => p.id === savedRow.id);
+        if (idx < 0) return prev;
+        const local = prev[idx];
+        if (
+          local.version === savedRow.version &&
+          local.lastOpId === savedRow.lastOpId &&
+          local.updatedAt === savedRow.updatedAt
+        ) {
+          return prev;
+        }
+        const next = [...prev];
+        next[idx] = {
+          ...local,
+          version: savedRow.version ?? local.version,
+          lastOpId: savedRow.lastOpId ?? local.lastOpId,
+          updatedAt: savedRow.updatedAt ?? local.updatedAt,
+        };
+        return next;
+      });
+    });
+
     return () => {
+      unsubSavedMeta();
       unsubPages();
       unsubWorkspaces();
       window.removeEventListener("focus", onFocusOrOnline);
@@ -2696,7 +2721,8 @@ function AppContent() {
       void _stripped;
       patch = rest as Partial<Page>;
     }
-    const nextPages = pages.map((p) => {
+    commitPages((prevPages) => {
+      const nextPages = prevPages.map((p) => {
         if (p.id === id) {
           // Stamp real user attribution on any block that's new or was
           // actually touched by this patch — see stampBlockAttribution's
@@ -2705,44 +2731,44 @@ function AppContent() {
           // CanvasView, SpacedRepetition, CoThinking) converges on this
           // function, so stamping happens exactly once here rather than
           // needing to be duplicated at every call site.
-          if (patch.blocks) {
-            patch = { ...patch, blocks: stampBlockAttribution(p.blocks, patch.blocks) };
-          }
+          const effectivePatch = patch.blocks
+            ? { ...patch, blocks: stampBlockAttribution(p.blocks, patch.blocks) }
+            : patch;
           // Stamp page-level attribution alongside block-level — read by
           // PageOptionsMenu.tsx/BlockContextMenu.tsx's "Last edited by"
           // footer as the fallback when a specific block has no edits of
           // its own yet.
           const editorNameForPage = realtimeCollab.getUser()?.userName || p.lastEditedBy;
           const nextLineage: LineageEntry[] = [...(p.lineage || [])];
-          if (patch.trashed !== undefined) {
+          if (effectivePatch.trashed !== undefined) {
             nextLineage.push({
-              action: patch.trashed ? "trashed" : "restored",
+              action: effectivePatch.trashed ? "trashed" : "restored",
               timestamp: now(),
-              detail: patch.trashed ? "Moved page to trash" : "Restored page from trash"
+              detail: effectivePatch.trashed ? "Moved page to trash" : "Restored page from trash"
             });
-          } else if (patch.title && patch.title !== p.title) {
+          } else if (effectivePatch.title && effectivePatch.title !== p.title) {
             nextLineage.push({
               action: "edited",
               timestamp: now(),
-              detail: `Renamed page to "${patch.title}"`
+              detail: `Renamed page to "${effectivePatch.title}"`
             });
-            auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'rename', contentBefore: { title: p.title }, contentAfter: { title: patch.title }, detail: `Renamed to "${patch.title}"` });
-          } else if (patch.blocks && patch.blocks !== p.blocks) {
-            const added = patch.blocks.length - p.blocks.length;
+            auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'rename', contentBefore: { title: p.title }, contentAfter: { title: effectivePatch.title }, detail: `Renamed to "${effectivePatch.title}"` });
+          } else if (effectivePatch.blocks && effectivePatch.blocks !== p.blocks) {
+            const added = effectivePatch.blocks.length - p.blocks.length;
             if (added > 0) {
               nextLineage.push({
                 action: "ai_generated",
                 timestamp: now(),
                 detail: `AI added ${added} block${added !== 1 ? 's' : ''}`
               });
-              auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'ai_generated', aiProvider: aiManager.getActiveProviderName(), aiModel: aiManager.getActiveModelName(), contentBefore: { blockCount: p.blocks.length }, contentAfter: { blockCount: patch.blocks.length }, detail: `AI added ${added} blocks` });
+              auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'ai_generated', aiProvider: aiManager.getActiveProviderName(), aiModel: aiManager.getActiveModelName(), contentBefore: { blockCount: p.blocks.length }, contentAfter: { blockCount: effectivePatch.blocks.length }, detail: `AI added ${added} blocks` });
             } else if (added < 0) {
               nextLineage.push({
                 action: "edited",
                 timestamp: now(),
                 detail: `AI removed ${Math.abs(added)} block${added !== -1 ? 's' : ''}`
               });
-              auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'delete', contentBefore: { blockCount: p.blocks.length }, contentAfter: { blockCount: patch.blocks.length }, detail: `Removed ${Math.abs(added)} blocks` });
+              auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'delete', contentBefore: { blockCount: p.blocks.length }, contentAfter: { blockCount: effectivePatch.blocks.length }, detail: `Removed ${Math.abs(added)} blocks` });
             } else {
               nextLineage.push({
                 action: "edited",
@@ -2751,13 +2777,15 @@ function AppContent() {
               });
               auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'edit', detail: 'Modified page content' });
             }
-          } else if (patch.icon && patch.icon !== p.icon) {
-            auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'edit', detail: `Changed icon to ${patch.icon}` });
+          } else if (effectivePatch.icon && effectivePatch.icon !== p.icon) {
+            auditEngine.log({ pageId: id, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'edit', detail: `Changed icon to ${effectivePatch.icon}` });
           }
-          return { ...p, ...patch, lineage: nextLineage, updatedAt: now(), lastEditedBy: editorNameForPage };
+          return { ...p, ...effectivePatch, lineage: nextLineage, updatedAt: now(), lastEditedBy: editorNameForPage };
         }
         return p;
       });
+      return patch.parentId !== undefined || patch.content !== undefined ? normalizePageTree(nextPages) : nextPages;
+    });
     // ── Intelligence event bus: publish workspace mutations so agents and
     // automations can react. Provenance (when present) lets the trigger
     // service skip events caused by runtime executions — loop prevention.
@@ -2791,8 +2819,6 @@ function AppContent() {
         }
       }
     }
-
-    commitPages(patch.parentId !== undefined || patch.content !== undefined ? normalizePageTree(nextPages) : nextPages);
   }, [pages, sharedPages, updateSharedPage, trashPageSubtree, restorePageSubtree, closeStackedColumn, auditEngine, realtimeCollab, stampBlockAttribution, now, commitPages, normalizePageTree, guardLocked]);
 
   const updateBlocks = useCallback((blocks: Block[], opts?: { allowLocked?: boolean }) => {
@@ -3535,8 +3561,8 @@ function AppContent() {
     if (!pageId) pageId = patchedPage?.id ?? null;
     if (!pageId || !patchedBlock) return;
     const syncedGroupId = (patchedBlock as unknown as { syncedGroupId?: string })?.syncedGroupId;
-    commitPages(
-      pages.map((page) => {
+    commitPages((prevPages) =>
+      prevPages.map((page) => {
         if (page.id !== pageId && !syncedGroupId) return page;
         if (page.id === pageId) {
           const patchedBlocks = (page.blocks || []).map((block) =>
@@ -4209,39 +4235,43 @@ function AppContent() {
               onNewPage={handleTabNewPage}
               onCopyLink={copyPageLink}
             />
-            <Topbar
-              page={topPage}
-              sidebarOpen={sidebarOpen}
-              saveState={saveState}
-              onSidebar={() => setSidebarOpen(true)}
-              onShare={() => setShareOpen(true)}
-              onCopyLink={() => copyPageLink(activePage.id)}
-              onAI={openRightPanel}
-              onFavorite={() => updatePage(activePage.id, { favorite: !activePage.favorite })}
-              onMore={() => handleOpenSettings("General")}
-              onQuickActions={() => setPaletteOpen(true)}
-              onUndo={undo}
-              onRedo={redo}
-              canUndo={history.length > 0}
-              canRedo={future.length > 0}
-              dark={dark}
-              onThemeChange={setThemeWithTransition}
-              onReadingModeToggle={() => setReadingPage(activePage)}
-              pageMode={pageMode}
-              onPageModeChange={setPageMode}
-              appView={appView}
-              onExport={() => setExportOpen(true)}
-              onClipper={() => setClipperOpen(true)}
-              onLineage={() => setLineageOpen(true)}
-              onCollab={() => setCollabOpen(true)}
-              onLockPage={() => setEncryptOpen(true)}
-              onRemoveEncryption={handleRemoveEncryption}
-              onVisibilityChange={(visibility) => updatePage(activePage.id, { visibility })}
-              onToggleCalendar={() => updatePage(activePage.id, { inCalendar: !activePage.inCalendar })}
-              onFork={activeSharedMatch && activePage.linkAccess === "fork" ? handleForkFromTopbar : undefined}
-              forkBusy={forkBusy}
-              onToast={showToast}
-            />
+            <div className="flex-1 flex flex-col min-h-0 pr-2.5 pb-2.5">
+              <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                {appView === "page" && (
+                  <Topbar
+                page={topPage}
+                sidebarOpen={sidebarOpen}
+                saveState={saveState}
+                onSidebar={() => setSidebarOpen(true)}
+                onShare={() => setShareOpen(true)}
+                onCopyLink={() => copyPageLink(activePage.id)}
+                onAI={openRightPanel}
+                onFavorite={() => updatePage(activePage.id, { favorite: !activePage.favorite })}
+                onMore={() => handleOpenSettings("General")}
+                onQuickActions={() => setPaletteOpen(true)}
+                onUndo={undo}
+                onRedo={redo}
+                canUndo={history.length > 0}
+                canRedo={future.length > 0}
+                dark={dark}
+                onThemeChange={setThemeWithTransition}
+                onReadingModeToggle={() => setReadingPage(activePage)}
+                pageMode={pageMode}
+                onPageModeChange={setPageMode}
+                appView={appView}
+                onExport={() => setExportOpen(true)}
+                onClipper={() => setClipperOpen(true)}
+                onLineage={() => setLineageOpen(true)}
+                onCollab={() => setCollabOpen(true)}
+                onLockPage={() => setEncryptOpen(true)}
+                onRemoveEncryption={handleRemoveEncryption}
+                onVisibilityChange={(visibility) => updatePage(activePage.id, { visibility })}
+                onToggleCalendar={() => updatePage(activePage.id, { inCalendar: !activePage.inCalendar })}
+                onFork={activeSharedMatch && activePage.linkAccess === "fork" ? handleForkFromTopbar : undefined}
+                forkBusy={forkBusy}
+                onToast={showToast}
+              />
+            )}
 
             <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
               <AnimatePresence mode="wait">
@@ -4389,6 +4419,8 @@ function AppContent() {
                   )}
                 </motion.div>
               </AnimatePresence>
+            </div>
+              </div>
             </div>
           </main>
           {newPageOpen && newPageDraft && (

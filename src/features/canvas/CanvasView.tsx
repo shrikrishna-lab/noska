@@ -875,13 +875,13 @@ export default function CanvasView({ page, onBlockPatch, onAddBlock }: CanvasVie
           <button
             onClick={() => setBoardsSidebarOpen((prev) => !prev)}
             title="Open Boards Drawer"
-            className="group flex items-center gap-2 px-3 h-10 rounded-full bg-white/90 dark:bg-[#181920]/90 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_24px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.8)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.08)] hover:bg-white dark:hover:bg-[#202430] hover:border-amber-500/30 transition-all duration-150 cursor-pointer active:scale-95"
+            className="group flex items-center gap-2 px-3 h-10 rounded-lg bg-white/90 dark:bg-[#181920]/90 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_24px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.8)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.08)] hover:bg-white dark:hover:bg-[#202430] hover:border-amber-500/30 transition-all duration-150 cursor-pointer active:scale-95"
           >
             <div className="w-5.5 h-5.5 rounded-lg bg-gradient-to-br from-amber-400/25 to-orange-500/20 border border-amber-500/30 flex items-center justify-center text-amber-500 shadow-2xs group-hover:scale-105 transition-transform">
               <Layers size={13} strokeWidth={2.4} />
             </div>
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 tracking-tight">Boards</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/10 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+            <span className="px-1.5 py-0.2 rounded-lg text-[10px] font-bold bg-amber-500/10 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
               {boards.length}
             </span>
             <motion.div
@@ -974,8 +974,8 @@ export default function CanvasView({ page, onBlockPatch, onAddBlock }: CanvasVie
 
         {/* Right: Version & Branch Capsules */}
         <div className="pointer-events-auto hidden md:flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-1.5 h-10 px-3 rounded-full bg-white/85 dark:bg-[#181920]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
-            <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 text-[10px] font-mono font-bold">
+          <div className="flex items-center gap-1.5 h-10 px-3 rounded-lg bg-white/85 dark:bg-[#181920]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
+            <span className="px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 text-[10px] font-mono font-bold">
               v_alpha001
             </span>
             <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-[10.5px] font-mono font-medium">
@@ -1190,7 +1190,7 @@ export default function CanvasView({ page, onBlockPatch, onAddBlock }: CanvasVie
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-black/5 dark:border-white/5 select-none">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <GripVertical size={13} className="shrink-0 opacity-40 cursor-grab hover:opacity-100 transition-opacity" />
-                    <span className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 opacity-90">
+                    <span className="flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-lg bg-black/5 dark:bg-white/10 opacity-90">
                       <span>{palette.emoji}</span>
                       <span>{palette.label}</span>
                     </span>

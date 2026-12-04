@@ -293,10 +293,10 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
 
   return (
     <div
-      className={`group/tabbar relative flex w-full select-none items-end border-b px-3 overflow-hidden z-20 text-[12px] transition-colors ${
+      className={`group/tabbar relative flex w-full select-none items-end px-3 overflow-hidden z-20 text-[12px] transition-colors ${
         isNotionMinimal
-          ? "h-[38px] pt-1.5 border-black/[0.08] dark:border-white/[0.07] bg-[#F7F7F5] dark:bg-[#202020]"
-          : "h-[44px] pt-3.5 border-[var(--border)] bg-[var(--surface-2)]"
+          ? "h-[38px] pt-1.5 bg-[var(--bg)]"
+          : "h-[40px] pt-2 bg-[var(--bg)]"
       }`}
       onWheel={handleWheel}
     >
@@ -379,20 +379,52 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
                     cancelPreview();
                   }}
                   title={meta.breadcrumb || meta.title}
-                  className={`group/tab relative flex flex-row flex-nowrap shrink-0 h-[29px] items-center gap-2 rounded-t-md transition-all cursor-grab active:cursor-grabbing select-none outline-none overflow-hidden ${
+                  className={`group/tab relative flex flex-row flex-nowrap shrink-0 items-center gap-2 rounded-t-[10px] transition-all cursor-grab active:cursor-grabbing select-none outline-none ${
                     isActive
-                      ? "bg-[var(--bg)] text-[var(--text)] font-semibold border-t border-x border-[var(--border)] shadow-[0_-2px_6px_rgba(0,0,0,0.04)] z-10"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] border-t border-x border-transparent"
-                  } ${isPinned ? "justify-center" : "min-w-[100px]"}`}
+                      ? "h-[32px] bg-[var(--surface)] text-[var(--text)] font-semibold border-t border-x border-[var(--border)] shadow-[0_-2px_8px_rgba(0,0,0,0.03)] z-10 overflow-visible"
+                      : "h-[29px] text-[var(--text-secondary)] hover:bg-[var(--hover)]/80 hover:text-[var(--text)] border-t border-x border-transparent overflow-hidden"
+                  } ${isPinned ? "justify-center" : "min-w-[104px]"}`}
                   onClick={() => {
                     if (!isActive) {
                       setPaneActiveTab(activePaneId, tab.id);
                     }
                   }}
                 >
-                  {/* Active tab bottom cover to merge seamlessly with topbar */}
+                  {/* Active tab bottom cover + outward curved browser-style fillets */}
                   {isActive && (
-                    <div className="absolute -bottom-[1px] left-0 right-0 h-[2px] bg-[var(--bg)] z-20" />
+                    <>
+                      <div className="absolute -bottom-[1px] left-0 right-0 h-[2px] bg-[var(--surface)] z-20 pointer-events-none" />
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 10 10"
+                        className="absolute -left-[10px] bottom-0 z-20 pointer-events-none"
+                        aria-hidden="true"
+                      >
+                        <path d="M 10 0 L 10 10 L 0 10 A 10 10 0 0 0 10 0 Z" fill="var(--surface)" />
+                        <path
+                          d="M 0 9.5 A 9.5 9.5 0 0 0 9.5 0"
+                          fill="none"
+                          stroke="var(--border)"
+                          strokeWidth="1"
+                        />
+                      </svg>
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 10 10"
+                        className="absolute -right-[10px] bottom-0 z-20 pointer-events-none"
+                        aria-hidden="true"
+                      >
+                        <path d="M 0 0 L 0 10 L 10 10 A 10 10 0 0 1 0 0 Z" fill="var(--surface)" />
+                        <path
+                          d="M 10 9.5 A 9.5 9.5 0 0 1 0.5 0"
+                          fill="none"
+                          stroke="var(--border)"
+                          strokeWidth="1"
+                        />
+                      </svg>
+                    </>
                   )}
 
                   {/* Tab Icon */}

@@ -276,7 +276,7 @@ export default function EditorialCalendarAgenda({
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-4 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
           >
             <Share2 size={12} />
             <span>Share</span>

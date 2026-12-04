@@ -51,12 +51,12 @@ export default function BillingReturn() {
       <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-300">{msg}</p>
       {state === "pending" && (
         <button onClick={() => { setState("working"); setMsg("Confirming your payment…"); void confirm(); }}
-          className="mt-4 rounded-full border border-neutral-300 px-6 py-2 text-sm font-medium dark:border-white/20 dark:text-white">
+          className="mt-4 rounded-lg border border-neutral-300 px-6 py-2 text-sm font-medium dark:border-white/20 dark:text-white">
           Check again
         </button>
       )}
       {state !== "working" && (
-        <Link to="/settings/billing" className="mt-4 rounded-full bg-black px-6 py-2 text-sm font-medium text-white dark:bg-white dark:text-black">
+        <Link to="/settings/billing" className="mt-4 rounded-lg bg-black px-6 py-2 text-sm font-medium text-white dark:bg-white dark:text-black">
           Go to Billing
         </Link>
       )}

@@ -139,7 +139,7 @@ export function ProjectRisks({ projectId }: ProjectRisksProps) {
                   <div className="flex items-center gap-2">
                     <h5 className="text-[11px] font-semibold text-[var(--text)]">{risk.title}</h5>
                     <span className={`text-[9px] font-bold ${level.color}`}>{level.label}</span>
-                    <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${STATUS_COLORS[risk.status]}`}>
+                    <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-lg ${STATUS_COLORS[risk.status]}`}>
                       {risk.status}
                     </span>
                   </div>

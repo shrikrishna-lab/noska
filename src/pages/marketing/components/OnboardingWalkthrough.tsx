@@ -97,7 +97,7 @@ export function OnboardingWalkthrough() {
               key={s.id}
               type="button"
               onClick={() => go(idx)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
               style={{
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                 background: active ? '#1c1b18' : 'var(--mkt-bg-primary)',
@@ -155,7 +155,7 @@ export function OnboardingWalkthrough() {
                       key={lbl}
                       type="button"
                       onClick={() => go(sIdx)}
-                      className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold transition-colors border-0 cursor-pointer"
+                      className="px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold transition-colors border-0 cursor-pointer"
                       style={{
                         background: active ? '#181714' : done ? C.beige : 'transparent',
                         color: active ? '#FAF8F4' : C.text,
@@ -249,7 +249,7 @@ export function OnboardingWalkthrough() {
                           </p>
                         </div>
                         <span
-                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded-lg"
                           style={{ background: '#e3f5ec', color: '#168053' }}
                         >
                           Available
@@ -527,7 +527,7 @@ export function OnboardingWalkthrough() {
               </span>
             </div>
             <span
-              className="text-[11px] font-mono px-2.5 py-1 rounded-full"
+              className="text-[11px] font-mono px-2.5 py-1 rounded-lg"
               style={{ background: 'rgba(255,255,255,0.08)', color: '#e5dfd4' }}
             >
               {handle}
@@ -632,7 +632,7 @@ export function OnboardingWalkthrough() {
                     {template} kit
                   </span>
                   <span
-                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full truncate"
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-lg truncate"
                     style={{ background: C.beige, color: C.text }}
                   >
                     {role}

@@ -48,7 +48,7 @@ export default function GalleryView({ rows, properties, onAddRow, activeView, on
                       if (isSelectType) {
                         const c = colorForOption(display);
                         return (
-                          <span key={p.id} className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium max-w-[110px] truncate"
+                          <span key={p.id} className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[9px] font-medium max-w-[110px] truncate"
                             style={{ background: c.fill, color: c.text }} title={`${p.name}: ${display}`}>
                             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: c.dot }} />
                             <span className="truncate">{display}</span>

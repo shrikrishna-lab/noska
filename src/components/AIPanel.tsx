@@ -1574,7 +1574,7 @@ export default function AIPanel({
                 onClick={handleNewChat}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/[0.035] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-black/[0.07] dark:border-white/[0.08] text-xs font-medium text-foreground/80 hover:text-foreground transition-all shadow-2xs cursor-pointer select-none"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-black/[0.035] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] border border-black/[0.07] dark:border-white/[0.08] text-xs font-medium text-foreground/80 hover:text-foreground transition-all shadow-2xs cursor-pointer select-none"
               >
                 <MessageSquarePlus size={13} className="text-muted-foreground opacity-75" />
                 <span className="text-[11.5px] font-medium tracking-tight">New chat</span>
@@ -1588,7 +1588,7 @@ export default function AIPanel({
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               className={cn(
-                "text-xs px-3 py-1 rounded-full flex items-center gap-1.5 transition-all border shadow-2xs cursor-pointer select-none font-medium",
+                "text-xs px-3 py-1 rounded-lg flex items-center gap-1.5 transition-all border shadow-2xs cursor-pointer select-none font-medium",
                 isConfigured
                   ? "bg-black/[0.035] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-foreground/90 hover:text-foreground border-black/[0.07] dark:border-white/[0.08]"
                   : "bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border-purple-500/30 font-semibold"
@@ -1876,7 +1876,7 @@ export default function AIPanel({
                             setPrompt(chip.promptText);
                             handleSend(chip.promptText);
                           }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#faf8f4]/90 dark:bg-[#1b1b1e]/90 hover:bg-[#ecfccb]/70 dark:hover:bg-[#a3e635]/15 text-[#383631] dark:text-white/80 hover:text-[#1c1b18] dark:hover:text-[#ecfccb] border border-[#e3dfd5] dark:border-white/10 hover:border-[#84cc16]/60 backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#faf8f4]/90 dark:bg-[#1b1b1e]/90 hover:bg-[#ecfccb]/70 dark:hover:bg-[#a3e635]/15 text-[#383631] dark:text-white/80 hover:text-[#1c1b18] dark:hover:text-[#ecfccb] border border-[#e3dfd5] dark:border-white/10 hover:border-[#84cc16]/60 backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <Icon size={11} className="opacity-70 shrink-0" />
                         <span>{chip.label}</span>
@@ -1975,7 +1975,7 @@ export default function AIPanel({
                               );
                               onToast?.("Rejected changes; nothing modified.");
                             }}
-                            className="px-3 py-1 rounded-full border border-black/15 dark:border-white/15 hover:bg-black/5 cursor-pointer"
+                            className="px-3 py-1 rounded-lg border border-black/15 dark:border-white/15 hover:bg-black/5 cursor-pointer"
                           >
                             Reject
                           </button>
@@ -2028,7 +2028,7 @@ export default function AIPanel({
                               );
                               onToast?.("Applied accepted changes (1-click Undo available).");
                             }}
-                            className="px-3.5 py-1 rounded-full bg-foreground text-background font-semibold cursor-pointer"
+                            className="px-3.5 py-1 rounded-lg bg-foreground text-background font-semibold cursor-pointer"
                           >
                             Accept &amp; Apply
                           </button>
@@ -2817,7 +2817,7 @@ export default function AIPanel({
                                 <p className="text-[10px] text-[#706c64] dark:text-[#a09c94] truncate">{def.category}</p>
                               </div>
                             </div>
-                            <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                            <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-lg font-medium ${
                               isConnected
                                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                                 : "bg-[#ede8df]/60 dark:bg-white/5 text-[#706c64] dark:text-[#a09c94]"

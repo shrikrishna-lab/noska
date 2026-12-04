@@ -134,7 +134,7 @@ export function CompanyHome({ onViewSelect }: CompanyHomeProps) {
                 <h1 className="text-[32px] font-normal font-serif leading-tight tracking-tight text-[var(--text)]">
                   {currentCompany.name}
                 </h1>
-                <span className="rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                <span className="rounded-lg border border-emerald-600/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
                   Active
                 </span>
               </div>

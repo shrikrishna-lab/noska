@@ -149,7 +149,7 @@ export default function CanvasToolbar({
       initial={{ y: -16, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 360, damping: 30 }}
-      className="relative flex items-center gap-1.5 h-10 px-2 rounded-full bg-white/85 dark:bg-[#181920]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-[0_12px_36px_-6px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.06)] overflow-x-auto scrollbar-none select-none whitespace-nowrap"
+      className="relative flex items-center gap-1.5 h-10 px-2 rounded-lg bg-white/85 dark:bg-[#181920]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-[0_12px_36px_-6px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.06)] overflow-x-auto scrollbar-none select-none whitespace-nowrap"
     >
       {/* 1. Mode Switcher (Apple Segments) */}
       {onToggleViewMode && (
@@ -157,7 +157,7 @@ export default function CanvasToolbar({
           <button
             onClick={() => onToggleViewMode("flow")}
             title="Freeform Flow View"
-            className={`flex items-center gap-1 px-2.5 h-6.5 rounded-full text-[11.5px] font-medium transition cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 h-6.5 rounded-lg text-[11.5px] font-medium transition cursor-pointer ${
               viewMode === "flow"
                 ? "bg-white dark:bg-[#282a36] text-slate-900 dark:text-white shadow-xs font-semibold"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -169,7 +169,7 @@ export default function CanvasToolbar({
           <button
             onClick={() => onToggleViewMode("kanban")}
             title="Kanban Columns View"
-            className={`flex items-center gap-1 px-2.5 h-6.5 rounded-full text-[11.5px] font-medium transition cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 h-6.5 rounded-lg text-[11.5px] font-medium transition cursor-pointer ${
               viewMode === "kanban"
                 ? "bg-white dark:bg-[#282a36] text-slate-900 dark:text-white shadow-xs font-semibold"
                 : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -249,7 +249,7 @@ export default function CanvasToolbar({
       <button
         onClick={onAddCard}
         title="Add sticky note"
-        className="flex items-center gap-1.5 px-3 h-7.5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-[11.5px] font-semibold shadow-xs transition active:scale-95 cursor-pointer shrink-0"
+        className="flex items-center gap-1.5 px-3 h-7.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-[11.5px] font-semibold shadow-xs transition active:scale-95 cursor-pointer shrink-0"
       >
         <Plus size={13} strokeWidth={2.6} />
         <span>Note</span>
@@ -263,7 +263,7 @@ export default function CanvasToolbar({
             setShapesMenuOpen(false);
           }}
           title="Add Executive Canvas Nodes"
-          className="flex items-center gap-1 px-2.5 h-7.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 text-[11.5px] font-medium transition cursor-pointer"
+          className="flex items-center gap-1 px-2.5 h-7.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 text-[11.5px] font-medium transition cursor-pointer"
         >
           <Layers size={12.5} className="text-blue-500" />
           <span>Nodes</span>
@@ -359,7 +359,7 @@ export default function CanvasToolbar({
         <button
           onClick={onAutoTidy}
           title="Auto-Tidy: Topological layout flow"
-          className="flex items-center gap-1.5 px-2.5 h-7.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-[11.5px] font-medium transition cursor-pointer shrink-0"
+          className="flex items-center gap-1.5 px-2.5 h-7.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-[11.5px] font-medium transition cursor-pointer shrink-0"
         >
           <Sparkles size={12.5} className="text-amber-500" />
           <span>Tidy</span>
@@ -370,7 +370,7 @@ export default function CanvasToolbar({
         <button
           onClick={onAutoConnect}
           title="Auto-Link: Connect related notes"
-          className="flex items-center gap-1.5 px-2.5 h-7.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-[11.5px] font-medium transition cursor-pointer shrink-0"
+          className="flex items-center gap-1.5 px-2.5 h-7.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-[11.5px] font-medium transition cursor-pointer shrink-0"
         >
           <Wand2 size={12.5} className="text-emerald-500" />
           <span>Link</span>
@@ -381,7 +381,7 @@ export default function CanvasToolbar({
         <button
           onClick={onOpenAIModal}
           title="AI Synthesis & Document Bridge"
-          className="flex items-center gap-1.5 px-2.5 h-7.5 rounded-full bg-purple-500/10 dark:bg-purple-400/15 text-purple-700 dark:text-purple-300 hover:bg-purple-500/20 text-[11.5px] font-medium transition cursor-pointer shrink-0"
+          className="flex items-center gap-1.5 px-2.5 h-7.5 rounded-lg bg-purple-500/10 dark:bg-purple-400/15 text-purple-700 dark:text-purple-300 hover:bg-purple-500/20 text-[11.5px] font-medium transition cursor-pointer shrink-0"
         >
           <Sparkles size={12.5} className="text-purple-600 dark:text-purple-400" />
           <span>AI & Sync</span>

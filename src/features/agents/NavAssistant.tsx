@@ -122,7 +122,7 @@ export default function NavAssistant({ onToast, pages, apiKey, aiProvider, nvidi
         </AnimatePresence>
 
         {/* Input Bar */}
-        <div className="flex items-center gap-2 bg-[var(--bg)] border border-[var(--border)] rounded-full px-3 py-2">
+        <div className="flex items-center gap-2 bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2">
           {/* Menu button */}
           <button
             onClick={() => setShowMenu(!showMenu)}

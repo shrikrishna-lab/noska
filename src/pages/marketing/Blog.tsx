@@ -198,7 +198,7 @@ export default function Blog() {
                 key={tag}
                 type="button"
                 onClick={() => setActiveTag(tag)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                   activeTag === tag
                     ? 'bg-[var(--text)] text-[var(--bg)]'
                     : 'bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'
@@ -247,7 +247,7 @@ export default function Blog() {
               <div className="flex flex-col justify-between p-7 sm:p-10 space-y-5">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--text)]">
+                    <span className="rounded-lg bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--text)]">
                       Featured
                     </span>
                     {featuredPost.tags?.slice(0, 2).map((t) => (
@@ -323,7 +323,7 @@ export default function Blog() {
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-1.5">
                         {post.tags?.slice(0, 2).map((t) => (
-                          <span key={t} className="rounded-full bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                          <span key={t} className="rounded-lg bg-[var(--surface-1)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                             {t}
                           </span>
                         ))}

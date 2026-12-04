@@ -403,7 +403,7 @@ export default function ApiKeysManager({ userId, onToast }: { userId?: string | 
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-[#1c1b18] dark:text-white">Noska REST API v1</span>
-                <span className="flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <span className="flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Live Gateway
                 </span>
@@ -495,7 +495,7 @@ export default function ApiKeysManager({ userId, onToast }: { userId?: string | 
                   <label className="block text-[10px] font-semibold text-[#706c64] dark:text-white/60">
                     Permissions & Scopes
                   </label>
-                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#e8e4db] dark:border-white/10">
+                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-lg bg-white dark:bg-white/10 text-[#1c1b18] dark:text-white border border-[#e8e4db] dark:border-white/10">
                     {newScopes.length} of {SCOPES.length} selected
                   </span>
                 </div>

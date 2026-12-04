@@ -176,7 +176,7 @@ function InteractivePassCard({
               </span>
               <span className="font-serif text-base tracking-tight text-white">Noska Pass</span>
             </div>
-            <span className="rounded-full border border-[#E3CFB3]/40 bg-[#E3CFB3]/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#E3CFB3]">
+            <span className="rounded-lg border border-[#E3CFB3]/40 bg-[#E3CFB3]/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#E3CFB3]">
               {tierName}
             </span>
           </div>
@@ -410,7 +410,7 @@ export default function Referrals() {
                   <div className="flex items-center gap-2">
                     <h2 className="font-serif text-2xl font-normal text-[var(--text)]">{copy.yourLinkTitle}</h2>
                     {summary?.current_tier && (
-                      <span className="rounded-full bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text)]">
+                      <span className="rounded-lg bg-[#E3CFB3]/60 border border-[#dcd0bc] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text)]">
                         {summary.current_tier.name}
                       </span>
                     )}
@@ -616,7 +616,7 @@ export default function Referrals() {
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
                   <SlidersHorizontal className="h-3.5 w-3.5" /> Reward Simulator
                 </span>
-                <span className="rounded-full bg-[#E3CFB3]/60 px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--text)]">
+                <span className="rounded-lg bg-[#E3CFB3]/60 px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--text)]">
                   {simInvites} {simInvites === 1 ? "friend" : "friends"}
                 </span>
               </div>
@@ -654,7 +654,7 @@ export default function Referrals() {
                       key={r.id}
                       initial={{ scale: 0.9, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#dcd0bc] bg-[#E3CFB3]/40 px-2.5 py-1 text-xs font-medium text-[var(--text)]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#dcd0bc] bg-[#E3CFB3]/40 px-2.5 py-1 text-xs font-medium text-[var(--text)]"
                     >
                       <Check className="h-3 w-3 text-emerald-700" />
                       {r.name}
@@ -711,7 +711,7 @@ export default function Referrals() {
                         )}
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-0.5 text-[10.5px] font-semibold ${
                           unlocked
                             ? "bg-[var(--text)] text-[var(--bg)]"
                             : "bg-[#f4f2ec] text-[var(--text-secondary)]"

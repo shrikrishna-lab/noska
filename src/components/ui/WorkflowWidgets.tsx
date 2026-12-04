@@ -242,7 +242,7 @@ export function QuickScopeFilter({
       {/* Top Slider Track with Interactive Time Horizons & Right Smart Lens Bead */}
       <div className="flex items-center gap-2">
         {/* Interactive Scrubbable Time Horizon Track */}
-        <div className="relative flex-1 h-8 px-2 rounded-full bg-[#f1f5f9] dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between">
+        <div className="relative flex-1 h-8 px-2 rounded-lg bg-[#f1f5f9] dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between">
           {/* Animated Fill Bar */}
           <div className="absolute inset-x-2 h-1.5 rounded-full bg-[#cbd5e1] dark:bg-slate-700 overflow-hidden pointer-events-none">
             <motion.div
@@ -338,7 +338,7 @@ export function QuickScopeFilter({
                   <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     Workspace Assignees
                   </span>
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg">
                     {assigneeDetails?.completed ?? scopeCounts.assignees ?? 4} Done
                   </span>
                 </div>
@@ -432,7 +432,7 @@ export function QuickScopeFilter({
                         <FileText size={12} className="text-slate-400 shrink-0" />
                         <span className="truncate">{proj.name}</span>
                       </span>
-                      <span className="text-[10.5px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
+                      <span className="text-[10.5px] font-bold px-1.5 py-0.2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
                         {proj.count}
                       </span>
                     </button>
@@ -447,7 +447,7 @@ export function QuickScopeFilter({
                 type="button"
                 onClick={() => toggleFilter("hideCompleted")}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border flex items-center gap-1",
+                  "px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border flex items-center gap-1",
                   activeFilters.hideCompleted
                     ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-2xs"
                     : "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 border-slate-200/70 dark:border-slate-700/60 hover:bg-slate-100"
@@ -460,7 +460,7 @@ export function QuickScopeFilter({
                 type="button"
                 onClick={() => toggleFilter("urgentOnly")}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border flex items-center gap-1",
+                  "px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border flex items-center gap-1",
                   activeFilters.urgentOnly
                     ? "bg-rose-500 text-white border-transparent shadow-2xs"
                     : "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 border-slate-200/70 dark:border-slate-700/60 hover:bg-slate-100"
@@ -474,7 +474,7 @@ export function QuickScopeFilter({
                 type="button"
                 onClick={() => toggleFilter("dueSoon")}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer border flex items-center gap-1",
+                  "px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border flex items-center gap-1",
                   activeFilters.dueSoon
                     ? "bg-amber-500 text-white border-transparent shadow-2xs"
                     : "bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 border-slate-200/70 dark:border-slate-700/60 hover:bg-slate-100"
@@ -789,7 +789,7 @@ export function StackedTaskDispatcher({
           <button
             type="button"
             onClick={() => setIsAdding(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-xs hover:scale-102 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-xs hover:scale-102 transition cursor-pointer"
           >
             <Plus size={14} strokeWidth={2.6} />
             <span>+ Dispatch New Task</span>
@@ -852,7 +852,7 @@ export function StackedTaskDispatcher({
                 e.stopPropagation();
                 handleCycleNext();
               }}
-              className="h-7.5 px-3 rounded-full bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+              className="h-7.5 px-3 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
               title="Swap / Cycle through stacked cards"
             >
               <span>Swap</span>
@@ -880,19 +880,19 @@ export function StackedTaskDispatcher({
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 {current.sourceType === "intelligence" ? (
-                  <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
                     <TactileGlyph name="brain" className="size-3 text-purple-600 dark:text-purple-300" />
                     <span>Noska Intelligence</span>
                   </span>
                 ) : (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
                     <TactileGlyph name="user" className="size-3 text-emerald-600 dark:text-emerald-400" />
                     <span>{current.authorName || "Created by You"}</span>
                   </span>
                 )}
 
                 {totalCards > 1 && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[10.5px] font-black text-slate-700 dark:text-slate-200 shadow-2xs">
+                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-[10.5px] font-black text-slate-700 dark:text-slate-200 shadow-2xs">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -921,7 +921,7 @@ export function StackedTaskDispatcher({
 
                 {current.priority && current.priority !== "medium" && (
                   <span className={cn(
-                    "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1",
+                    "px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1",
                     current.priority === "urgent"
                       ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
                       : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
@@ -964,7 +964,7 @@ export function StackedTaskDispatcher({
                 e.stopPropagation();
                 handleCycleNext();
               }}
-              className="flex-1 py-3 px-4 rounded-full bg-white dark:bg-[#202232] hover:bg-slate-50 dark:hover:bg-[#25283a] border border-black/[0.06] dark:border-white/[0.08] text-xs sm:text-[13.5px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2 transition shadow-[0_4px_12px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,1)] cursor-pointer"
+              className="flex-1 py-3 px-4 rounded-lg bg-white dark:bg-[#202232] hover:bg-slate-50 dark:hover:bg-[#25283a] border border-black/[0.06] dark:border-white/[0.08] text-xs sm:text-[13.5px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2 transition shadow-[0_4px_12px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,1)] cursor-pointer"
             >
               <Bell size={15} className="text-slate-500 fill-slate-500" />
               <span>Remind Me Later</span>
@@ -979,7 +979,7 @@ export function StackedTaskDispatcher({
                 e.stopPropagation();
                 handleDone();
               }}
-              className="flex-1 py-3 px-4 rounded-full bg-gradient-to-b from-[#22c55e] to-[#16a34a] hover:from-[#16a34a] hover:to-[#15803d] text-white text-xs sm:text-[13.5px] font-bold flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_-2px_0_rgba(0,0,0,0.15)] transition cursor-pointer"
+              className="flex-1 py-3 px-4 rounded-lg bg-gradient-to-b from-[#22c55e] to-[#16a34a] hover:from-[#16a34a] hover:to-[#15803d] text-white text-xs sm:text-[13.5px] font-bold flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_-2px_0_rgba(0,0,0,0.15)] transition cursor-pointer"
             >
               <RosetteCheckBadge />
               <span>Mark as Done</span>
@@ -1069,7 +1069,7 @@ export function GoalStepperCard({
             {cardTitle}
           </h2>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
               <span>View Data</span>
               <ArrowUpRight size={11} />
             </span>
@@ -1424,7 +1424,7 @@ export function SocialHabitRaceCard({
         <button
           type="button"
           onClick={handleLog}
-          className="px-3.5 py-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] hover:opacity-90 text-xs font-semibold transition cursor-pointer shadow-xs active:scale-95"
+          className="px-3.5 py-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] hover:opacity-90 text-xs font-semibold transition cursor-pointer shadow-xs active:scale-95"
         >
           + Log Habit (+5)
         </button>
@@ -1607,12 +1607,12 @@ export function ProgressGoalsCard({
 
         {/* Top Header Row with Badge & Customize Button */}
         <div className="flex items-center justify-between relative z-10">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs font-bold shadow-2xs">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs font-bold shadow-2xs">
             <TrendingUp size={12} className="text-emerald-600 dark:text-emerald-400" />
             <span>{badgeLabel}</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
               <span>Inspect Info</span>
               <ArrowUpRight size={11} />
             </span>
@@ -1713,7 +1713,7 @@ export function ProgressGoalsCard({
               key={boosts}
               initial={{ scale: 0.9, y: 3 }}
               animate={{ scale: 1, y: 0 }}
-              className="px-2.5 py-1 rounded-full bg-white/90 dark:bg-[#1f2d1b] shadow-xs border border-black/5 dark:border-white/10 text-[11px] font-bold text-[#374e18] dark:text-[#c7e997]"
+              className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-[#1f2d1b] shadow-xs border border-black/5 dark:border-white/10 text-[11px] font-bold text-[#374e18] dark:text-[#c7e997]"
             >
               {formattedBoost}
             </motion.div>
@@ -1904,7 +1904,7 @@ export function AccountsPayableCard({
           <h3 className="text-xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2">
             <span>Accounts payable</span>
             {isOwner && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/40">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/40">
                 Owner Mode
               </span>
             )}
@@ -2005,7 +2005,7 @@ export function AccountsPayableCard({
               onClick={handlePay}
               disabled={paid}
               className={cn(
-                "px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-md transition cursor-pointer",
+                "px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-md transition cursor-pointer",
                 paid
                   ? "bg-emerald-600 text-white cursor-default"
                   : "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800"
@@ -2214,7 +2214,7 @@ export function AccountsReceivableCard({
           <h3 className="text-xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2">
             <span>Accounts receivable</span>
             {isOwner && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/40">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/40">
                 Owner Mode
               </span>
             )}
@@ -2515,7 +2515,7 @@ export function PayLaterCard({
           <h3 className="text-xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2">
             <span>Pay later</span>
             {isOwner && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40">
                 Owner Mode
               </span>
             )}
@@ -2826,7 +2826,7 @@ export function GetPaidEarlyCard({
           <h3 className="text-xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2">
             <span>Get paid early</span>
             {isOwner && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40">
                 Owner Mode
               </span>
             )}
@@ -2921,7 +2921,7 @@ export function GetPaidEarlyCard({
           whileTap={{ scale: 0.97 }}
           onClick={handleToggle}
           className={cn(
-            "w-full py-2.5 px-3 rounded-full flex items-center justify-between transition-all cursor-pointer shadow-md",
+            "w-full py-2.5 px-3 rounded-lg flex items-center justify-between transition-all cursor-pointer shadow-md",
             activated
               ? "bg-[#1f5f46] text-white"
               : "bg-[#294c3e] hover:bg-[#203c31] text-white"
@@ -3076,7 +3076,7 @@ export function FinanceWorkflowHub({
           <h2 className="text-2xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight flex items-center gap-2.5">
             <span>Financial Operations & Cash Flow</span>
             {isOwner && (
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                 🏢 {companyName} Admin
               </span>
             )}

@@ -341,66 +341,67 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-5xl mx-auto rounded-2xl border border-[var(--border)] bg-[var(--bg)] shadow-[0_1px_4px_rgba(0,0,0,0.03)] overflow-visible"
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      className="w-full rounded-2xl border border-[var(--border)] bg-[var(--panel)]/35 overflow-visible"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr_250px] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border)]">
+      <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr_256px] divide-y lg:divide-y-0 lg:divide-x divide-[var(--border)]">
         {/* Left Sidebar: Cal.com Minimal Metadata + Custom Popovers + Plus Actions */}
-        <div ref={leftColRef} className="p-6 flex flex-col justify-between gap-5">
+        <div ref={leftColRef} className="p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             {/* Host */}
             <div className="flex items-center gap-2.5">
-              <div className="h-7 w-7 rounded-full bg-[var(--text)] text-[var(--bg)] text-[11px] font-semibold flex items-center justify-center shrink-0">
+              <div className="h-6 w-6 rounded-lg bg-[var(--text)] text-[var(--bg)] text-[10px] font-semibold flex items-center justify-center shrink-0">
                 {hostName.slice(0, 2).toUpperCase()}
               </div>
-              <span className="text-[13px] font-medium text-[var(--secondary)] truncate">
+              <span className="text-xs font-medium text-[var(--secondary)] truncate">
                 {hostName}
               </span>
             </div>
 
-            {/* Editable Title & Description with clear hover/focus affordance */}
+            {/* Editable Title & Description */}
             <div className="space-y-1.5">
-              <div className="group flex items-center gap-1.5 border-b border-[var(--border)]/60 focus-within:border-[var(--text)] pb-1 transition-colors">
+              <div className="group flex items-center gap-1.5 rounded-xl border border-transparent hover:border-[var(--border)] focus-within:border-[var(--text)] focus-within:bg-[var(--surface)] px-2 -mx-2 py-1 transition-colors">
                 <input
                   type="text"
                   value={meetingTitle}
                   onChange={(e) => setMeetingTitle(e.target.value)}
                   placeholder="Design Workshop"
-                  className="w-full bg-transparent text-lg font-bold tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] outline-none"
+                  className="w-full bg-transparent text-base font-semibold tracking-tight text-[var(--text)] placeholder:text-[var(--muted)] outline-none"
                 />
-                <Pencil className="w-3.5 h-3.5 text-[var(--muted)] opacity-60 group-focus-within:opacity-100 shrink-0" />
+                <Pencil className="w-3 h-3 text-[var(--muted)] opacity-0 group-hover:opacity-70 group-focus-within:opacity-100 transition-opacity shrink-0" />
               </div>
               <textarea
                 rows={2}
                 value={meetingDescription}
                 onChange={(e) => setMeetingDescription(e.target.value)}
                 placeholder="Add a short description or context..."
-                className="w-full resize-none bg-transparent text-[13px] leading-relaxed text-[var(--secondary)] placeholder:text-[var(--muted)]/80 outline-none rounded-md focus:bg-[var(--surface)]/50 px-1 -mx-1 py-0.5 transition-colors"
+                className="w-full resize-none bg-transparent text-xs leading-relaxed text-[var(--secondary)] placeholder:text-[var(--muted)]/80 outline-none rounded-xl border border-transparent focus:border-[var(--border)] focus:bg-[var(--surface)] px-2 -mx-2 py-1.5 transition-colors"
               />
             </div>
 
-            {/* Custom Popover Metadata Rows (Zero native <select>) */}
-            <div className="space-y-2 pt-1">
+            {/* Custom Popover Metadata Rows */}
+            <div className="space-y-1 pt-1">
               {/* Duration Custom Popover */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setOpenMenu(openMenu === "duration" ? null : "duration")}
-                  className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 -mx-2 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 -mx-2.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <Clock className="w-4 h-4 text-[var(--muted)] shrink-0" />
-                    <span>{durationMinutes} mins</span>
+                    <Clock className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
+                    <span className="tabular-nums">{durationMinutes} mins</span>
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)]" />
                 </button>
                 <AnimatePresence>
                   {openMenu === "duration" && (
                     <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      className="absolute left-0 top-full mt-1 z-50 w-44 rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-lg p-1"
+                      initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.14 }}
+                      className="absolute left-0 top-full mt-1 z-50 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-lg p-1"
                     >
                       {DURATION_OPTIONS.map((m) => (
                         <button
@@ -413,11 +414,11 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                           className={cn(
                             "w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                             durationMinutes === m
-                              ? "bg-[var(--surface)] text-[var(--text)] font-semibold"
-                              : "text-[var(--secondary)] hover:bg-[var(--surface)]/70 hover:text-[var(--text)]"
+                              ? "bg-[var(--panel)] text-[var(--text)] font-semibold"
+                              : "text-[var(--secondary)] hover:bg-[var(--panel)]/60 hover:text-[var(--text)]"
                           )}
                         >
-                          <span>{m} mins</span>
+                          <span className="tabular-nums">{m} mins</span>
                           {durationMinutes === m && <Check className="w-3.5 h-3.5" />}
                         </button>
                       ))}
@@ -431,10 +432,10 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                 <button
                   type="button"
                   onClick={() => setOpenMenu(openMenu === "platform" ? null : "platform")}
-                  className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 -mx-2 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 -mx-2.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <span className="h-4 w-4 rounded-[4px] bg-[var(--text)] text-[var(--bg)] flex items-center justify-center shrink-0">
+                    <span className="h-4 w-4 rounded-md bg-[var(--text)] text-[var(--bg)] flex items-center justify-center shrink-0">
                       <activePlatform.icon className="w-2.5 h-2.5" />
                     </span>
                     <span>{activePlatform.label}</span>
@@ -444,10 +445,11 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                 <AnimatePresence>
                   {openMenu === "platform" && (
                     <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      className="absolute left-0 top-full mt-1 z-50 w-48 rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-lg p-1"
+                      initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.14 }}
+                      className="absolute left-0 top-full mt-1 z-50 w-48 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-lg p-1"
                     >
                       {PLATFORM_OPTIONS.map((p) => {
                         const Icon = p.icon;
@@ -462,8 +464,8 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                             className={cn(
                               "w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                               locationType === p.id
-                                ? "bg-[var(--surface)] text-[var(--text)] font-semibold"
-                                : "text-[var(--secondary)] hover:bg-[var(--surface)]/70 hover:text-[var(--text)]"
+                                ? "bg-[var(--panel)] text-[var(--text)] font-semibold"
+                                : "text-[var(--secondary)] hover:bg-[var(--panel)]/60 hover:text-[var(--text)]"
                             )}
                           >
                             <span className="flex items-center gap-2">
@@ -484,10 +486,10 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                 <button
                   type="button"
                   onClick={() => setOpenMenu(openMenu === "timezone" ? null : "timezone")}
-                  className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 -mx-2 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 -mx-2.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Globe className="w-4 h-4 text-[var(--muted)] shrink-0" />
+                    <Globe className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
                     <span className="truncate">{timezone}</span>
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
@@ -495,10 +497,11 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                 <AnimatePresence>
                   {openMenu === "timezone" && (
                     <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      className="absolute left-0 top-full mt-1 z-50 w-56 max-h-52 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-lg p-1"
+                      initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.14 }}
+                      className="absolute left-0 top-full mt-1 z-50 w-56 max-h-52 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-lg p-1"
                     >
                       {timezoneOptions.map((tz) => (
                         <button
@@ -511,8 +514,8 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                           className={cn(
                             "w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
                             timezone === tz
-                              ? "bg-[var(--surface)] text-[var(--text)] font-semibold"
-                              : "text-[var(--secondary)] hover:bg-[var(--surface)]/70 hover:text-[var(--text)]"
+                              ? "bg-[var(--panel)] text-[var(--text)] font-semibold"
+                              : "text-[var(--secondary)] hover:bg-[var(--panel)]/60 hover:text-[var(--text)]"
                           )}
                         >
                           <span className="truncate">{tz}</span>
@@ -526,16 +529,16 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
             </div>
 
             {/* Plus (+) Action Buttons: Guests, Agenda, Meeting Link */}
-            <div className="pt-2 border-t border-[var(--border)] space-y-2.5">
+            <div className="pt-3 border-t border-[var(--border)] space-y-2.5">
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setShowGuestInput((v) => !v)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
                     showGuestInput || attendees.length > 0
-                      ? "border-[var(--text)]/40 bg-[var(--surface)] text-[var(--text)]"
-                      : "border-[var(--border)] text-[var(--secondary)] hover:text-[var(--text)]"
+                      ? "border-[var(--text)]/40 bg-[var(--surface)] text-[var(--text)] shadow-2xs"
+                      : "border-[var(--border)] bg-[var(--surface)]/70 text-[var(--secondary)] hover:text-[var(--text)]"
                   )}
                 >
                   <Plus className="w-3 h-3" />
@@ -545,10 +548,10 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                   type="button"
                   onClick={() => setShowAgendaInput((v) => !v)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
                     showAgendaInput || agenda.length > 0
-                      ? "border-[var(--text)]/40 bg-[var(--surface)] text-[var(--text)]"
-                      : "border-[var(--border)] text-[var(--secondary)] hover:text-[var(--text)]"
+                      ? "border-[var(--text)]/40 bg-[var(--surface)] text-[var(--text)] shadow-2xs"
+                      : "border-[var(--border)] bg-[var(--surface)]/70 text-[var(--secondary)] hover:text-[var(--text)]"
                   )}
                 >
                   <Plus className="w-3 h-3" />
@@ -558,10 +561,10 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                   type="button"
                   onClick={() => setShowMeetingUrlInput((v) => !v)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
                     showMeetingUrlInput || meetingUrl
-                      ? "border-[var(--text)]/40 bg-[var(--surface)] text-[var(--text)]"
-                      : "border-[var(--border)] text-[var(--secondary)] hover:text-[var(--text)]"
+                      ? "border-[var(--text)]/40 bg-[var(--surface)] text-[var(--text)] shadow-2xs"
+                      : "border-[var(--border)] bg-[var(--surface)]/70 text-[var(--secondary)] hover:text-[var(--text)]"
                   )}
                 >
                   <Plus className="w-3 h-3" />
@@ -608,7 +611,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                         {attendees.map((att) => (
                           <span
                             key={att}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bg)] border border-[var(--border)] text-[11px] text-[var(--text)]"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-[11px] text-[var(--text)]"
                           >
                             <span className="truncate max-w-[140px]">{att}</span>
                             <button
@@ -729,32 +732,32 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
         </div>
 
         {/* Center Column: Cal.com Clean Month Grid */}
-        <div className="p-6 flex flex-col">
-          <div className="flex items-center justify-between mb-6 px-1">
-            <h3 className="text-[15px] tracking-tight">
+        <div className="p-5 sm:p-6 flex flex-col">
+          <div className="flex items-center justify-between mb-5 px-1">
+            <h3 className="text-sm tracking-tight">
               <span className="font-semibold text-[var(--text)]">{monthName}</span>{" "}
-              <span className="font-normal text-[var(--muted)]">{yearNum}</span>
+              <span className="font-normal text-[var(--muted)] tabular-nums">{yearNum}</span>
             </h3>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
                   setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))
                 }
-                className="h-7 w-7 rounded-md flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                className="h-7 w-7 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                 aria-label="Previous month"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() =>
                   setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))
                 }
-                className="h-7 w-7 rounded-md flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                className="h-7 w-7 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                 aria-label="Next month"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -763,7 +766,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
             {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((d) => (
               <div
                 key={d}
-                className="text-center text-[11px] font-medium tracking-wider text-[var(--muted)] py-1"
+                className="text-center text-[10.5px] font-semibold tracking-wider text-[var(--muted)] py-1"
               >
                 {d}
               </div>
@@ -773,7 +776,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
           <div className="grid grid-cols-7 gap-2">
             {calendarCells.map((day, idx) => {
               if (!day) {
-                return <div key={`blank-${idx}`} className="h-12" />;
+                return <div key={`blank-${idx}`} className="h-11" />;
               }
               const selected = isSameDay(day, selectedDate);
               const isToday = isSameDay(day, today);
@@ -787,12 +790,12 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                   type="button"
                   onClick={() => setSelectedDate(day)}
                   className={cn(
-                    "relative h-12 rounded-lg flex flex-col items-center justify-center text-[13px] font-medium transition-colors cursor-pointer",
+                    "relative h-11 rounded-xl flex flex-col items-center justify-center text-xs font-medium tabular-nums transition-colors cursor-pointer",
                     selected
-                      ? "bg-[var(--text)] text-[var(--bg)] font-semibold"
+                      ? "bg-[var(--text)] text-[var(--bg)] font-semibold shadow-2xs"
                       : isPast
-                        ? "bg-transparent text-[var(--muted)]/55 hover:bg-[var(--surface)]/50"
-                        : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--hover)]"
+                        ? "bg-transparent text-[var(--muted)]/50 hover:bg-[var(--surface)]/60"
+                        : "bg-[var(--surface)]/80 border border-[var(--border)]/60 text-[var(--text)] hover:bg-[var(--surface)] hover:border-[var(--border)]"
                   )}
                 >
                   <span>{day.getDate()}</span>
@@ -815,29 +818,29 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
         </div>
 
         {/* Right Column: Clean Time Slots + Custom Time (+) + Confirm */}
-        <div className="p-6 flex flex-col justify-between gap-4">
+        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-[var(--text)]">
+              <span className="text-xs font-semibold text-[var(--text)]">
                 {selectedDayLabel}
               </span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setShowCustomTime((v) => !v)}
-                  className="h-6 w-6 rounded-md border border-[var(--border)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  className="h-7 w-7 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                   title="Custom start time"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
-                <div className="inline-flex rounded-lg border border-[var(--border)] p-0.5 text-[11px]">
+                <div className="inline-flex h-7 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setUse24h(false)}
                     className={cn(
-                      "px-2 py-0.5 rounded-md transition-colors cursor-pointer",
+                      "px-2 py-0.5 rounded-lg transition-colors cursor-pointer",
                       !use24h
-                        ? "bg-[var(--surface)] text-[var(--text)] font-semibold"
+                        ? "bg-[var(--panel)] text-[var(--text)] font-semibold"
                         : "text-[var(--muted)]"
                     )}
                   >
@@ -847,9 +850,9 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                     type="button"
                     onClick={() => setUse24h(true)}
                     className={cn(
-                      "px-2 py-0.5 rounded-md transition-colors cursor-pointer",
+                      "px-2 py-0.5 rounded-lg transition-colors cursor-pointer",
                       use24h
-                        ? "bg-[var(--surface)] text-[var(--text)] font-semibold"
+                        ? "bg-[var(--panel)] text-[var(--text)] font-semibold"
                         : "text-[var(--muted)]"
                     )}
                   >
@@ -860,7 +863,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
             </div>
 
             {showCustomTime && (
-              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/50 p-1.5">
+              <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5">
                 <input
                   type="time"
                   value={customTimeInput}
@@ -870,7 +873,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                 <button
                   type="button"
                   onClick={applyCustomTime}
-                  className="px-2 py-1 rounded-md bg-[var(--text)] text-[var(--bg)] text-[11px] font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--text)] text-[var(--bg)] text-[11px] font-semibold cursor-pointer"
                 >
                   Set
                 </button>
@@ -887,10 +890,10 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                     type="button"
                     onClick={() => setStartTime(slot)}
                     className={cn(
-                      "w-full py-2 px-3 rounded-lg border text-[13px] font-medium transition-colors cursor-pointer flex items-center justify-center gap-2",
+                      "w-full py-2 px-3 rounded-xl border text-xs font-medium tabular-nums transition-colors cursor-pointer flex items-center justify-center gap-2",
                       active
-                        ? "bg-[var(--text)] text-[var(--bg)] border-[var(--text)] font-semibold"
-                        : "bg-[var(--bg)] text-[var(--text)] border-[var(--border)] hover:border-[var(--text)]/40",
+                        ? "bg-[var(--text)] text-[var(--bg)] border-[var(--text)] font-semibold shadow-2xs"
+                        : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--text)]/40",
                       isBooked && !active && "opacity-60"
                     )}
                     title={isBooked ? "Existing meeting scheduled at this time" : undefined}
@@ -911,7 +914,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
           </div>
 
           <div className="space-y-2.5 pt-3 border-t border-[var(--border)]">
-            <p className="text-[11px] text-[var(--muted)] text-center">
+            <p className="text-[11px] text-[var(--muted)] text-center tabular-nums">
               {selectedDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ·{" "}
               {formatSlotLabel(startTime, use24h)} – {formatSlotLabel(endTime, use24h)}
             </p>
@@ -920,7 +923,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                 type="button"
                 onClick={onCancel}
                 disabled={isSubmitting}
-                className="py-2 px-3 rounded-lg border border-[var(--border)] text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-colors cursor-pointer disabled:opacity-50"
+                className="py-2 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)] transition-colors cursor-pointer disabled:opacity-50"
               >
                 {cancelButtonText}
               </button>
@@ -928,7 +931,7 @@ export const MeetingScheduler: React.FC<MeetingSchedulerProps> = ({
                 type="button"
                 onClick={handleConfirm}
                 disabled={isSubmitting}
-                className="py-2 px-3 rounded-lg bg-[var(--text)] text-[var(--bg)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                className="py-2 px-3 rounded-xl bg-[var(--text)] text-[var(--bg)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? "Saving..." : scheduleButtonText}
               </button>

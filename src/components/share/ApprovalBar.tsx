@@ -482,7 +482,7 @@ export default function ApprovalBar({ pageId, isOwner, active = true, onToast }:
               <span
                 key={r.user_id}
                 className={[
-                  "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10.5px] ring-1 ring-inset",
+                  "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[10.5px] ring-1 ring-inset",
                   r.status === "approved" ? "bg-emerald-400/12 text-emerald-300 ring-emerald-400/20"
                     : r.status === "rejected" ? "bg-rose-400/12 text-rose-300 ring-rose-400/20"
                       : "bg-white/[0.07] text-white/55 ring-white/10",
@@ -524,7 +524,7 @@ export default function ApprovalBar({ pageId, isOwner, active = true, onToast }:
             <button
               disabled={busy}
               onClick={() => void run(() => cancelPageApproval(pageId), "Approval request withdrawn.", () => setOpen(false))}
-              className="mr-auto rounded-full px-2.5 py-1 text-[11.5px] font-medium text-white/50 transition hover:bg-white/10 hover:text-white/80 disabled:opacity-40"
+              className="mr-auto rounded-lg px-2.5 py-1 text-[11.5px] font-medium text-white/50 transition hover:bg-white/10 hover:text-white/80 disabled:opacity-40"
             >
               Withdraw request
             </button>
@@ -534,14 +534,14 @@ export default function ApprovalBar({ pageId, isOwner, active = true, onToast }:
               <>
                 <button
                   onClick={() => setRejecting(false)}
-                  className="rounded-full px-3 py-1.5 text-[12px] font-medium text-white/55 transition hover:bg-white/10 hover:text-white"
+                  className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-white/55 transition hover:bg-white/10 hover:text-white"
                 >
                   Cancel
                 </button>
                 <button
                   disabled={busy || !note.trim()}
                   onClick={sendRejection}
-                  className="rounded-full bg-rose-500 px-4 py-1.5 text-[12px] font-semibold text-white transition hover:bg-rose-400 disabled:opacity-40"
+                  className="rounded-lg bg-rose-500 px-4 py-1.5 text-[12px] font-semibold text-white transition hover:bg-rose-400 disabled:opacity-40"
                 >
                   Send back
                 </button>

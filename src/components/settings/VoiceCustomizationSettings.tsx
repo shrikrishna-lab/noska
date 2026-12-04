@@ -354,7 +354,7 @@ function CustomDropdown<T extends string>({
                         {opt.badge && (
                           <span
                             className={cn(
-                              "text-[9.5px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider",
+                              "text-[9.5px] px-1.5 py-0.2 rounded-lg font-bold uppercase tracking-wider",
                               isSelected
                                 ? "bg-white/20 text-white"
                                 : "bg-amber-100 text-amber-800"
@@ -608,12 +608,12 @@ export default function VoiceCustomizationSettings() {
                     </div>
 
                     {localModel?.installed ? (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-100/90 border border-emerald-300/60 px-3 py-1 rounded-full shadow-2xs shrink-0">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-100/90 border border-emerald-300/60 px-3 py-1 rounded-lg shadow-2xs shrink-0">
                         <CheckCircle2 size={12} className="text-emerald-600" />
                         <span>Ready (Offline)</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-900 bg-amber-100/90 border border-amber-300/60 px-3 py-1 rounded-full shadow-2xs shrink-0">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-900 bg-amber-100/90 border border-amber-300/60 px-3 py-1 rounded-lg shadow-2xs shrink-0">
                         <AlertCircle size={12} className="text-amber-700" />
                         <span>Not Installed</span>
                       </span>
@@ -703,7 +703,7 @@ export default function VoiceCustomizationSettings() {
                     <div className="text-sm font-semibold text-[var(--text)] flex items-center gap-1.5">
                       <Rewind size={14} className="text-purple-600" />
                       <span>Rewind (Hands-Free Voice Self-Correction)</span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">
+                      <span className="text-[10px] px-2 py-0.5 rounded-lg bg-purple-100 text-purple-800 font-bold">
                         Noska Signature
                       </span>
                     </div>
@@ -1068,7 +1068,7 @@ export default function VoiceCustomizationSettings() {
                         e.stopPropagation();
                         setPreviewTranslateMode((v) => !v);
                       }}
-                      className="relative h-7 px-2 rounded-full flex items-center justify-center gap-1.5 border bg-[#09090b]/98 border-white/20 text-white/90 shadow-xl backdrop-blur-3xl shrink-0 select-none overflow-hidden cursor-pointer hover:scale-105 active:scale-95 transition-all"
+                      className="relative h-7 px-2 rounded-lg flex items-center justify-center gap-1.5 border bg-[#09090b]/98 border-white/20 text-white/90 shadow-xl backdrop-blur-3xl shrink-0 select-none overflow-hidden cursor-pointer hover:scale-105 active:scale-95 transition-all"
                       title="Language & Translation (Click to toggle)"
                     >
                       <div className="pointer-events-none absolute inset-x-0 top-0 h-[45%] rounded-full bg-gradient-to-b from-white/25 via-white/5 to-transparent" />
@@ -1089,7 +1089,7 @@ export default function VoiceCustomizationSettings() {
                         }
                       }}
                       className={cn(
-                        "relative inline-flex items-center h-7 px-2.5 rounded-full border text-white gap-2 select-none cursor-pointer transition-all duration-300 shadow-2xl backdrop-blur-3xl overflow-hidden hover:scale-105 active:scale-95",
+                        "relative inline-flex items-center h-7 px-2.5 rounded-lg border text-white gap-2 select-none cursor-pointer transition-all duration-300 shadow-2xl backdrop-blur-3xl overflow-hidden hover:scale-105 active:scale-95",
                         currentTheme.bg,
                         currentTheme.border,
                         currentTheme.glow
@@ -1339,7 +1339,7 @@ export default function VoiceCustomizationSettings() {
                                 ) : (
                                   <div
                                     className={cn(
-                                      "h-6 px-3 rounded-full flex items-center justify-between gap-2 border text-[10px] select-none shadow-sm transition-all",
+                                      "h-6 px-3 rounded-lg flex items-center justify-between gap-2 border text-[10px] select-none shadow-sm transition-all",
                                       th.bg,
                                       th.border,
                                       th.glow

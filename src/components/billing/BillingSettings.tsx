@@ -128,7 +128,7 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
                   href={openDues[0].invoice_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-800 dark:bg-amber-300 dark:text-black"
+                  className="rounded-lg bg-amber-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-800 dark:bg-amber-300 dark:text-black"
                 >
                   Pay now
                 </a>
@@ -136,7 +136,7 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
                 <button
                   disabled={busy}
                   onClick={openPortal}
-                  className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-50 dark:bg-amber-300 dark:text-black"
+                  className="rounded-lg bg-amber-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-50 dark:bg-amber-300 dark:text-black"
                 >
                   Pay now
                 </button>
@@ -175,21 +175,21 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button disabled={busy} onClick={() => setShowPlans((v) => !v)} className="rounded-full bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+            <button disabled={busy} onClick={() => setShowPlans((v) => !v)} className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
               {showPlans ? "Hide plans" : "Change plan"}
             </button>
             {sub.status === "active" && !sub.cancel_at_period_end && (
-              <button disabled={busy} onClick={() => act("cancel")} className="rounded-full border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
+              <button disabled={busy} onClick={() => act("cancel")} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
                 Cancel
               </button>
             )}
             {sub.status === "cancelled" && sub.cancel_at_period_end && (
-              <button disabled={busy} onClick={() => act("resume")} className="rounded-full border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
+              <button disabled={busy} onClick={() => act("resume")} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
                 Resume
               </button>
             )}
             {(sub.status === "active" || sub.status === "past_due") && (
-              <button disabled={busy} onClick={openPortal} className="rounded-full border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
+              <button disabled={busy} onClick={openPortal} className="rounded-lg border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white">
                 Payment method
               </button>
             )}
@@ -208,7 +208,7 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
                   setBusy(false);
                 }
               }}
-              className="rounded-full border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white"
+              className="rounded-lg border border-neutral-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20 dark:text-white"
             >
               Sync status
             </button>
@@ -220,7 +220,7 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
             <div className="flex flex-wrap gap-2 text-xs">
               <span className="text-neutral-500">Check impact before downgrading:</span>
               {(["plus", "free"] as const).map((s) => (
-                <button key={s} onClick={() => showDowngradePreview(s)} className="rounded-full border border-neutral-300 px-3 py-1 dark:border-white/20 dark:text-white">
+                <button key={s} onClick={() => showDowngradePreview(s)} className="rounded-lg border border-neutral-300 px-3 py-1 dark:border-white/20 dark:text-white">
                   Preview {s}
                 </button>
               ))}
@@ -240,7 +240,7 @@ export function BillingSettings({ initialCoupon }: { initialCoupon?: string | nu
                 <button
                   disabled={busy}
                   onClick={() => act("change_plan", { plan_slug: preview.target, billing_cycle: sub.billing_cycle ?? "monthly" })}
-                  className="mt-3 rounded-full bg-black px-4 py-2 text-xs font-medium text-white dark:bg-white dark:text-black"
+                  className="mt-3 rounded-lg bg-black px-4 py-2 text-xs font-medium text-white dark:bg-white dark:text-black"
                 >
                   Confirm downgrade
                 </button>
@@ -349,7 +349,7 @@ function BillingProfileForm({ currentCountry, onSaved }: { currentCountry: strin
           className="mt-1 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2 font-mono text-sm dark:border-white/10 dark:text-white" />
       </label>
       <div className="flex items-end">
-        <button disabled={saving} onClick={save} className="rounded-full bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+        <button disabled={saving} onClick={save} className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
           {saving ? "Saving…" : "Save details"}
         </button>
       </div>

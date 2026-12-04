@@ -18,7 +18,7 @@ export default function BillingPage() {
       <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center p-8 text-center">
         <h1 className="text-xl font-bold">Billing</h1>
         <p className="mt-2 text-sm text-neutral-500">Please sign in to manage your subscription.</p>
-        <a href="/login" className="mt-4 rounded-full bg-black px-6 py-2 text-sm font-medium text-white">Sign in</a>
+        <a href="/login" className="mt-4 rounded-lg bg-black px-6 py-2 text-sm font-medium text-white">Sign in</a>
       </div>
     );
   }

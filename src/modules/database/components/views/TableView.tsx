@@ -236,7 +236,7 @@ function SelectCell({ value, options, onChange }: SelectCellProps) {
   const pill = (v: string) => {
     const c = colorForOption(v);
     return (
-      <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium max-w-full truncate"
+      <span className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium max-w-full truncate"
         style={{ background: c.fill, color: c.text }}>
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: c.dot }} />
         <span className="truncate">{v}</span>
@@ -289,7 +289,7 @@ function MultiSelectCell({ value }: MultiSelectCellProps) {
       {tags.map(t => {
         const c = colorForOption(t);
         return (
-          <span key={t} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
+          <span key={t} className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-medium"
             style={{ background: c.fill, color: c.text }}>
             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: c.dot }} />
             {t}

@@ -53,7 +53,7 @@ export default function WelcomeStep() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.12 + i * 0.06, duration: 0.35 }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
               style={{ background: "#FFFFFF", border: `1px solid ${C.border}`, color: C.text }}
             >
               <Icon size={12} style={{ color: C.accent }} />

@@ -119,7 +119,7 @@ export default function VoiceTelemetryModal({
                   </h2>
                   <span
                     className={cn(
-                      "text-[10px] font-bold px-2 py-0.5 rounded-full border",
+                      "text-[10px] font-bold px-2 py-0.5 rounded-lg border",
                       consent
                         ? "bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 border-purple-300/60"
                         : "bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-neutral-300/60"

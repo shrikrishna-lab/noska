@@ -106,7 +106,7 @@ notificationCommentId, locked = false }: CollabPanelProps) {
             </span>
             <h2 className="text-base font-normal font-serif text-[#1c1b18]">Collaboration Hub</h2>
           </div>
-          <span className="rounded-full border border-[#e8e4db] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[10px] text-[#706c64]">
+          <span className="rounded-lg border border-[#e8e4db] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[10px] text-[#706c64]">
             {mergedSessions.length} active
           </span>
         </div>

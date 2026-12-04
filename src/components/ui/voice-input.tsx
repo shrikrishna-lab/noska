@@ -1361,7 +1361,7 @@ function LanguageSwitcherPopover({
             <span>Translate</span>
             <span
               className={cn(
-                "text-[8.5px] font-bold px-1.5 py-0.2 rounded-full",
+                "text-[8.5px] font-bold px-1.5 py-0.2 rounded-lg",
                 isTranslationActive
                   ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30"
                   : "bg-black/[0.05] dark:bg-white/[0.08] text-zinc-400"
@@ -1434,7 +1434,7 @@ function LanguageIslandButton({
         backdropFilter: "blur(36px) saturate(190%)",
         WebkitBackdropFilter: "blur(36px) saturate(190%)",
       }}
-      className="relative h-7 px-2 rounded-full flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xl shrink-0 select-none overflow-hidden group"
+      className="relative h-7 px-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xl shrink-0 select-none overflow-hidden group"
       title={`Language & Translation: ${langLabel} (Click to change)`}
     >
       {/* Specular Liquid Top Sheen */}
@@ -1572,7 +1572,7 @@ export function VoiceAlertCapsule({
                 : "Voice Input Alert"}
           </span>
           {/* Subtle Countdown Indicator Pill */}
-          <span className="text-[9.5px] font-[600] tracking-tight px-1.5 py-0.5 rounded-full bg-black/8 dark:bg-white/12 text-[#2A1713]/80 dark:text-[#FDE8D3]/90 tabular-nums">
+          <span className="text-[9.5px] font-[600] tracking-tight px-1.5 py-0.5 rounded-lg bg-black/8 dark:bg-white/12 text-[#2A1713]/80 dark:text-[#FDE8D3]/90 tabular-nums">
             {secondsLeft}s
           </span>
         </div>
@@ -1588,7 +1588,7 @@ export function VoiceAlertCapsule({
           <a
             href={secureOriginUrl}
             title="Reopen on a secure origin to enable the microphone"
-            className="relative z-10 flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-[600] bg-black/8 hover:bg-black/15 dark:bg-white/10 dark:hover:bg-white/18 active:scale-95 text-[#2A1713] dark:text-[#FDE8D3] border border-black/10 dark:border-white/15 transition-all duration-200 cursor-pointer shadow-xs whitespace-nowrap"
+            className="relative z-10 flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-[600] bg-black/8 hover:bg-black/15 dark:bg-white/10 dark:hover:bg-white/18 active:scale-95 text-[#2A1713] dark:text-[#FDE8D3] border border-black/10 dark:border-white/15 transition-all duration-200 cursor-pointer shadow-xs whitespace-nowrap"
           >
             <Lock size={11} strokeWidth={2.6} />
             Open secure
@@ -2098,7 +2098,7 @@ export function VoiceInput({
                 onClick={(e) => {
                   handleStopVoice(e);
                 }}
-                className="relative flex items-center gap-2 h-7 px-2.5 rounded-full transition-all duration-300 overflow-hidden shadow-2xl shrink-0 select-none cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                className="relative flex items-center gap-2 h-7 px-2.5 rounded-lg transition-all duration-300 overflow-hidden shadow-2xl shrink-0 select-none cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
               >
                 {/* Specular Liquid Gloss Top Sheen */}
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-[48%] rounded-full bg-gradient-to-b from-white/30 via-white/10 to-transparent" />

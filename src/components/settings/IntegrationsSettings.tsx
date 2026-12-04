@@ -723,11 +723,11 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="font-serif text-base font-medium text-[var(--text)]">{pinned.name}</h2>
-                    <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                    <span className="rounded-lg bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                       Pinned
                     </span>
                     {pinnedConns.length > 0 && (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
+                      <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
                         {pinnedConns.length} connected
                       </span>
                     )}
@@ -926,7 +926,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         <div className="flex items-center gap-1.5">
                           <h3 className="font-semibold text-[var(--text)] text-sm truncate">{connector.name}</h3>
                           {connector.isRecommended && (
-                            <span className="rounded-full bg-amber-50 px-1.5 py-0.2 text-[9px] font-semibold text-amber-700 border border-amber-200/60 shrink-0">
+                            <span className="rounded-lg bg-amber-50 px-1.5 py-0.2 text-[9px] font-semibold text-amber-700 border border-amber-200/60 shrink-0">
                               Featured
                             </span>
                           )}
@@ -937,12 +937,12 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
 
                     {/* Connection status indicator */}
                     {isConnecting ? (
-                      <div className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 border border-amber-200 shrink-0">
+                      <div className="flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 border border-amber-200 shrink-0">
                         <Loader2 className="h-2.5 w-2.5 animate-spin" />
                         <span>Connecting…</span>
                       </div>
                     ) : isConnected ? (
-                      <div className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200 shrink-0">
+                      <div className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200 shrink-0">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                         <span>Connected</span>
                       </div>
@@ -1117,7 +1117,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <p className="truncate text-xs font-semibold text-[var(--text)]">{p.name}</p>
-                      <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--text-secondary)]">
+                      <span className="shrink-0 rounded-lg bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--text-secondary)]">
                         Soon
                       </span>
                     </div>
@@ -1181,7 +1181,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                             {selectedConnectorForManage.name}
                           </h2>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                            className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold border ${
                               isHealthyStatus
                                 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
                                 : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
@@ -1190,7 +1190,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                             {statusLabel}
                           </span>
                           {manageConn?.authMode && (
-                            <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] uppercase">
+                            <span className="rounded-lg bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] uppercase">
                               {manageConn.authMode === "oauth" ? "OAuth" : "Token"}
                             </span>
                           )}
@@ -1284,7 +1284,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                         >
                           <span>{tab.label}</span>
                           {tab.count !== undefined && (
-                            <span className="rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">
+                            <span className="rounded-lg bg-[var(--surface-2)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">
                               {tab.count}
                             </span>
                           )}
@@ -1362,7 +1362,7 @@ export default function IntegrationsSettings({ onToast }: { onToast?: (m: string
                                       <div className="flex items-center gap-2">
                                         <h4 className="text-xs font-semibold text-[var(--text)]">{service.name}</h4>
                                         {isEnabled && (
-                                          <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                          <span className="rounded-lg bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
                                             Active
                                           </span>
                                         )}

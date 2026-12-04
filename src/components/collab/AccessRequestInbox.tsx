@@ -83,7 +83,7 @@ export default function AccessRequestInbox({ pageTitleMap = {}, onToast }: Acces
             Access Request Inbox
           </h3>
           {pendingCount > 0 && (
-            <span className="rounded-full bg-blue-600 text-white px-2 py-0.5 text-[10px] font-bold tabular-nums">
+            <span className="rounded-lg bg-blue-600 text-white px-2 py-0.5 text-[10px] font-bold tabular-nums">
               {pendingCount}
             </span>
           )}

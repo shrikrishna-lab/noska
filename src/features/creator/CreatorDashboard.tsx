@@ -216,7 +216,7 @@ function ListingsView({ listings, onToast, onDelete, onSubmitReview, onRevertToD
                   {l.sourcePageTitle && (<><span>·</span><span className="truncate max-w-[140px]">from “{l.sourcePageTitle}”</span></>)}
                 </div>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium capitalize shrink-0 ${l.status === 'published' ? 'bg-[var(--success)]/10 text-[var(--success)]' : l.status === 'draft' ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : l.status === 'in_review' ? 'bg-[var(--noska-blue-soft)] text-[var(--noska-blue)]' : 'bg-[var(--danger)]/10 text-[var(--danger)]'}`}>{l.status.replace('_', ' ')}</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-lg font-medium capitalize shrink-0 ${l.status === 'published' ? 'bg-[var(--success)]/10 text-[var(--success)]' : l.status === 'draft' ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : l.status === 'in_review' ? 'bg-[var(--noska-blue-soft)] text-[var(--noska-blue)]' : 'bg-[var(--danger)]/10 text-[var(--danger)]'}`}>{l.status.replace('_', ' ')}</span>
               <div className="flex items-center gap-1 shrink-0">
                 {l.status === 'draft' && (
                   <IconBtn title="Submit for review" onClick={() => onSubmitReview(l.id)}><Send size={12} /></IconBtn>

@@ -42,7 +42,7 @@ export default function OnboardingSuggestions({
           whileHover={{ scale: 1.03, y: -1 }}
           whileTap={{ scale: 0.97 }}
           onClick={() => onSend?.(action.prompt)}
-          className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] hover:border-[var(--border-hover)] text-xs text-[var(--text-secondary)] hover:text-[var(--text)] transition-all shadow-2xs"
+          className="group flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] hover:bg-[var(--surface-2)] hover:border-[var(--border-hover)] text-xs text-[var(--text-secondary)] hover:text-[var(--text)] transition-all shadow-2xs"
         >
           <Sparkles size={11} className="text-[var(--muted)] group-hover:text-[var(--accent)] transition-colors" />
           <span>{action.label}</span>

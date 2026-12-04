@@ -417,7 +417,7 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                         >
                           <div className="flex items-center justify-between gap-2">
                             <h3 className="text-sm font-semibold text-[var(--text)]">{item.title}</h3>
-                            <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[var(--text-secondary)]">
+                            <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[var(--text-secondary)]">
                               {item.badge}
                             </span>
                           </div>
@@ -547,7 +547,7 @@ export function HelpCenterModal({ isOpen = true, onClose }: HelpCenterModalProps
                           <div className="text-base font-semibold text-[var(--text)]">Release Notes &amp; Desktop Updates</div>
                           <div className="text-xs text-[var(--text-secondary)]">Check for new versions or inspect the full changelog.</div>
                         </div>
-                        <span className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--text)]">
+                        <span className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--text)]">
                           v1.2.500
                         </span>
                       </div>

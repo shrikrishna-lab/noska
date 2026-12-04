@@ -658,7 +658,7 @@ export default function NoskaStudioDashboard({
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className="relative px-4 py-1.5 rounded-full text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                      className="relative px-4 py-1.5 rounded-lg text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                       style={{
                         color: active ? "var(--hm-bg)" : "var(--hm-ink)",
                         outlineColor: "var(--hm-focus)",
@@ -685,7 +685,7 @@ export default function NoskaStudioDashboard({
                   whileHover={reducedMotion ? undefined : { scale: 1.03 }}
                   whileTap={reducedMotion ? undefined : { scale: 0.96 }}
                   transition={APPLE_SPRING}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                   style={{
                     backgroundColor: "var(--hm-surface)",
                     borderColor: "var(--hm-border)",
@@ -762,7 +762,7 @@ export default function NoskaStudioDashboard({
                     whileTap={reducedMotion ? undefined : { scale: 0.97 }}
                     transition={APPLE_SPRING}
                     onClick={() => setActiveTab("router")}
-                    className="px-5 py-2.5 rounded-full text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                    className="px-5 py-2.5 rounded-lg text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                     style={{
                       backgroundColor: "var(--hm-surface)",
                       color: "var(--hm-card-ink)",
@@ -782,7 +782,7 @@ export default function NoskaStudioDashboard({
                         setRefreshTick((t) => t + 1);
                         onToast?.("Cleared cached studio route");
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                       style={{
                         borderColor: "rgba(255,255,255,0.28)",
                         color: "var(--hm-forest-ink)",
@@ -806,7 +806,7 @@ export default function NoskaStudioDashboard({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold">Session route &amp; limits</span>
                   <span
-                    className="text-xs px-2.5 py-0.5 rounded-full"
+                    className="text-xs px-2.5 py-0.5 rounded-lg"
                     style={{ backgroundColor: "var(--hm-surface-alt)", color: "var(--hm-muted)" }}
                   >
                     {cachedRoute && !cachedRoute.skip ? cachedRoute.routing.primary : "Auto"}
@@ -818,7 +818,7 @@ export default function NoskaStudioDashboard({
                     {cachedRoute.routing.skills.map((s) => (
                       <span
                         key={s.skill}
-                        className="px-2.5 py-1 rounded-full text-xs font-mono"
+                        className="px-2.5 py-1 rounded-lg text-xs font-mono"
                         style={{ backgroundColor: "var(--hm-surface-alt)" }}
                       >
                         {s.skill}
@@ -912,7 +912,7 @@ export default function NoskaStudioDashboard({
                       <button
                         type="button"
                         onClick={() => setActiveTab("catalog")}
-                        className="px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer"
                         style={{ borderColor: "var(--hm-border)", backgroundColor: "var(--hm-surface)" }}
                       >
                         Manage categories
@@ -941,7 +941,7 @@ export default function NoskaStudioDashboard({
                           >
                             <div className="flex items-start justify-between gap-2 relative z-10">
                               <span
-                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-transform duration-200 group-hover:scale-[1.03]"
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium border transition-transform duration-200 group-hover:scale-[1.03]"
                                 style={{
                                   borderColor: "rgba(19, 22, 19, 0.25)",
                                   backgroundColor: "rgba(255, 255, 255, 0.42)",
@@ -1016,7 +1016,7 @@ export default function NoskaStudioDashboard({
                       <select
                         value={settings.default}
                         onChange={(e) => updateSettings({ ...settings, default: e.target.value })}
-                        className="px-3 py-1.5 rounded-full border text-xs"
+                        className="px-3 py-1.5 rounded-lg border text-xs"
                         style={{ backgroundColor: "var(--hm-bg)", borderColor: "var(--hm-border)", color: "var(--hm-ink)" }}
                       >
                         <option value="auto">auto</option>
@@ -1042,7 +1042,7 @@ export default function NoskaStudioDashboard({
                           setDryResult(res);
                           setDryHistory((prev) => [{ prompt: sample, result: res }, ...prev.filter((h) => h.prompt !== sample)].slice(0, 5));
                         }}
-                        className="px-3 py-1 rounded-full text-[11px] border cursor-pointer hover:opacity-80"
+                        className="px-3 py-1 rounded-lg text-[11px] border cursor-pointer hover:opacity-80"
                         style={{ backgroundColor: "var(--hm-bg)", borderColor: "var(--hm-border)", color: "var(--hm-muted)" }}
                       >
                         {sample}
@@ -1055,7 +1055,7 @@ export default function NoskaStudioDashboard({
                       value={dryInput}
                       onChange={(e) => setDryInput(e.target.value)}
                       placeholder='e.g. "Make a dark theme for my React dashboard and add a toggle"'
-                      className="flex-1 min-w-[240px] px-4 py-2.5 rounded-full text-xs border focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="flex-1 min-w-[240px] px-4 py-2.5 rounded-lg text-xs border focus-visible:outline-2 focus-visible:outline-offset-2"
                       style={{
                         backgroundColor: "var(--hm-bg)",
                         borderColor: "var(--hm-border)",
@@ -1068,7 +1068,7 @@ export default function NoskaStudioDashboard({
                       whileHover={reducedMotion ? undefined : { scale: 1.03 }}
                       whileTap={reducedMotion ? undefined : { scale: 0.96 }}
                       transition={APPLE_SPRING}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                       style={{
                         backgroundColor: "var(--hm-ink)",
                         color: "var(--hm-bg)",
@@ -1107,7 +1107,7 @@ export default function NoskaStudioDashboard({
                                   void navigator.clipboard?.writeText(JSON.stringify(dryResult, null, 2));
                                   onToast?.("Copied route JSON");
                                 }}
-                                className="px-3 py-1 rounded-full text-[11px] border cursor-pointer"
+                                className="px-3 py-1 rounded-lg text-[11px] border cursor-pointer"
                                 style={{ borderColor: "var(--hm-border)", backgroundColor: "var(--hm-bg)" }}
                               >
                                 Copy JSON
@@ -1118,7 +1118,7 @@ export default function NoskaStudioDashboard({
                                   onInsertCommand(`/studio ${dryResult.routing.primary} ${dryInput}`.trim() + " ");
                                   onClose();
                                 }}
-                                className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+                                className="px-3 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
                                 style={{ backgroundColor: "var(--hm-ink)", color: "var(--hm-bg)" }}
                               >
                                 Run in chat
@@ -1145,7 +1145,7 @@ export default function NoskaStudioDashboard({
                             {dryResult.routing.skills.map((s) => (
                               <span
                                 key={s.skill}
-                                className="px-2.5 py-0.5 rounded-full text-[11px] font-mono border"
+                                className="px-2.5 py-0.5 rounded-lg text-[11px] font-mono border"
                                 style={{ backgroundColor: "var(--hm-bg)", borderColor: "var(--hm-border)" }}
                               >
                                 {s.studio}:{s.skill}
@@ -1202,7 +1202,7 @@ export default function NoskaStudioDashboard({
                       <button
                         type="button"
                         onClick={() => setShowNewCategory((v) => !v)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium border cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border cursor-pointer"
                         style={{ borderColor: "var(--hm-border)" }}
                       >
                         <FolderPlus size={12} />
@@ -1370,7 +1370,7 @@ export default function NoskaStudioDashboard({
                             onInsertCommand(`/studio ${activeStudio.id} `);
                             onClose();
                           }}
-                          className="px-4 py-2 rounded-full text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                          className="px-4 py-2 rounded-lg text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                           style={{
                             borderColor: "var(--hm-border)",
                             outlineColor: "var(--hm-focus)",
@@ -1396,7 +1396,7 @@ export default function NoskaStudioDashboard({
                         whileTap={reducedMotion ? undefined : { scale: 0.97 }}
                         transition={APPLE_SPRING}
                         onClick={() => uploadInputRef.current?.click()}
-                        className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                         style={{
                           borderColor: "var(--hm-border)",
                           outlineColor: "var(--hm-focus)",
@@ -1414,7 +1414,7 @@ export default function NoskaStudioDashboard({
                           setNewSkillStudio(activeStudio?.id ?? "design");
                           setShowAddSkill((v) => !v);
                         }}
-                        className="inline-flex items-center gap-1 px-4 py-2 rounded-full text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-4 py-2 rounded-lg text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                         style={{
                           backgroundColor: "var(--hm-ink)",
                           color: "var(--hm-bg)",
@@ -1516,14 +1516,14 @@ export default function NoskaStudioDashboard({
                           <button
                             type="button"
                             onClick={() => setShowAddSkill(false)}
-                            className="px-3 py-1.5 rounded-full text-xs border cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg text-xs border cursor-pointer"
                             style={{ borderColor: "var(--hm-border)" }}
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
-                            className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
+                            className="px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                             style={{ backgroundColor: "var(--hm-forest)", color: "var(--hm-forest-ink)" }}
                           >
                             Save skill
@@ -1551,14 +1551,14 @@ export default function NoskaStudioDashboard({
                               </span>
                               {sk.stub ? (
                                 <span
-                                  className="text-[11px] px-2 py-0.5 rounded-full"
+                                  className="text-[11px] px-2 py-0.5 rounded-lg"
                                   style={{ backgroundColor: "var(--hm-surface-alt)", color: "var(--hm-muted)" }}
                                 >
                                   stub
                                 </span>
                               ) : (
                                 <span
-                                  className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full"
+                                  className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg"
                                   style={{ backgroundColor: "var(--hm-lime)", color: "var(--hm-card-ink)" }}
                                 >
                                   <CheckCircle2 size={10} />
@@ -1566,7 +1566,7 @@ export default function NoskaStudioDashboard({
                                 </span>
                               )}
                               <span
-                                className="text-[10px] px-2 py-0.5 rounded-full"
+                                className="text-[10px] px-2 py-0.5 rounded-lg"
                                 style={{ backgroundColor: "var(--hm-surface-alt)", color: "var(--hm-muted)" }}
                               >
                                 {sk.custom ? "Yours" : "Built-in"}
@@ -1614,7 +1614,7 @@ export default function NoskaStudioDashboard({
                                 setRefreshTick((t) => t + 1);
                                 onToast?.(`Moved '${sk.name}' to ${target}`);
                               }}
-                              className="px-2 py-1 rounded-full text-[11px] border cursor-pointer max-w-[100px]"
+                              className="px-2 py-1 rounded-lg text-[11px] border cursor-pointer max-w-[100px]"
                               style={{
                                 backgroundColor: "var(--hm-surface)",
                                 borderColor: "var(--hm-border)",
@@ -1636,7 +1636,7 @@ export default function NoskaStudioDashboard({
                                 onInsertCommand(`/skill ${sk.name} `);
                                 onClose();
                               }}
-                              className="px-3 py-1.5 rounded-full text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg text-xs font-medium border focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
                               style={{
                                 borderColor: "var(--hm-border)",
                                 outlineColor: "var(--hm-focus)",
@@ -1778,7 +1778,7 @@ export default function NoskaStudioDashboard({
                             const res = await testModelConnection(roles.worker.providerId, roles.worker.modelId);
                             setConnStatus(res.message);
                           }}
-                          className="px-4 py-1.5 rounded-full border font-medium cursor-pointer"
+                          className="px-4 py-1.5 rounded-lg border font-medium cursor-pointer"
                           style={{ borderColor: "var(--hm-border)" }}
                         >
                           Test BYOK connection
@@ -1824,7 +1824,7 @@ export default function NoskaStudioDashboard({
                             const res = await unlockKeysWithPassphrase(vaultPass);
                             setVaultMsg(res.ok ? `Unlocked (${res.count} key(s), migrated ${migrated}).` : res.error || "Failed");
                           }}
-                          className="px-3 py-1.5 rounded-full border font-medium cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border font-medium cursor-pointer"
                           style={{ borderColor: "var(--hm-border)" }}
                         >
                           Unlock / Migrate
@@ -1862,7 +1862,7 @@ export default function NoskaStudioDashboard({
                           setStyleProfile({ corrections: [] });
                           onToast?.("Cleared all project memory and style rules");
                         }}
-                        className="px-3 py-1 rounded-full text-xs border cursor-pointer"
+                        className="px-3 py-1 rounded-lg text-xs border cursor-pointer"
                         style={{ borderColor: "var(--hm-border)" }}
                       >
                         Clear all
@@ -1904,7 +1904,7 @@ export default function NoskaStudioDashboard({
                         {projectMem.decisions.map((d, i) => (
                           <span
                             key={`${d}-${i}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] border"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] border"
                             style={{ backgroundColor: "var(--hm-bg)", borderColor: "var(--hm-border)" }}
                           >
                             <span>{d}</span>
@@ -1957,7 +1957,7 @@ export default function NoskaStudioDashboard({
                         {styleProfile.corrections.map((c, i) => (
                           <span
                             key={`${c}-${i}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] border"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] border"
                             style={{ backgroundColor: "var(--hm-bg)", borderColor: "var(--hm-border)" }}
                           >
                             <span>{c}</span>
@@ -2020,7 +2020,7 @@ export default function NoskaStudioDashboard({
                           Live BYOK provider status, default models, context limits, and supported capabilities.
                         </p>
                       </div>
-                      <span className="text-xs px-3 py-1 rounded-full border" style={{ borderColor: "var(--hm-border)", color: "var(--hm-muted)" }}>
+                      <span className="text-xs px-3 py-1 rounded-lg border" style={{ borderColor: "var(--hm-border)", color: "var(--hm-muted)" }}>
                         Active: {aiManager.getConfig().activeProvider} / {aiManager.getConfig().activeModel}
                       </span>
                     </div>
@@ -2045,7 +2045,7 @@ export default function NoskaStudioDashboard({
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-semibold">{prov.name}</span>
                                 <span
-                                  className="text-[10px] px-2 py-0.5 rounded-full font-medium"
+                                  className="text-[10px] px-2 py-0.5 rounded-lg font-medium"
                                   style={{
                                     backgroundColor: hasKey ? "var(--hm-lime)" : "var(--hm-surface-alt)",
                                     color: hasKey ? "var(--hm-card-ink)" : "var(--hm-muted)",
@@ -2059,22 +2059,22 @@ export default function NoskaStudioDashboard({
                               </div>
                               <div className="flex flex-wrap gap-1 pt-0.5">
                                 {hasStream && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full border" style={{ borderColor: "var(--hm-border)" }}>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-lg border" style={{ borderColor: "var(--hm-border)" }}>
                                     Stream
                                   </span>
                                 )}
                                 {hasVision && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full border" style={{ borderColor: "var(--hm-border)" }}>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-lg border" style={{ borderColor: "var(--hm-border)" }}>
                                     Vision
                                   </span>
                                 )}
                                 {hasImage && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full border" style={{ borderColor: "var(--hm-border)" }}>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-lg border" style={{ borderColor: "var(--hm-border)" }}>
                                     Image
                                   </span>
                                 )}
                                 {activeModelMeta?.context && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full border font-mono" style={{ borderColor: "var(--hm-border)", color: "var(--hm-muted)" }}>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-lg border font-mono" style={{ borderColor: "var(--hm-border)", color: "var(--hm-muted)" }}>
                                     {Math.round(activeModelMeta.context / 1000)}k ctx
                                   </span>
                                 )}

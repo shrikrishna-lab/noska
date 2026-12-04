@@ -167,45 +167,45 @@
   color-scheme: light;
 
   /* ─── Shadcn Theme Tokens (Light) ─── */
-  --bg-color: #F0FAFF;
-  --foreground-color: #1A1A1A;
-  --card-color: #F5F7FA;
-  --card-foreground-color: #1A1A1A;
+  --bg-color: #F7F6F3;
+  --foreground-color: #1A1A18;
+  --card-color: #FFFFFF;
+  --card-foreground-color: #1A1A18;
   --popover-color: #FFFFFF;
-  --popover-foreground-color: #1A1A1A;
-  --primary-color: #C9B090;
+  --popover-foreground-color: #1A1A18;
+  --primary-color: #1A1A18;
   --primary-foreground-color: #FFFFFF;
-  --secondary-color: #F0F0F0;
-  --secondary-foreground-color: #1A1A1A;
-  --muted-color: #F0F0F0;
-  --muted-foreground-color: #5A5A5A;
-  --accent-color: #E8E8E8;
-  --accent-foreground-color: #1A1A1A;
+  --secondary-color: #F2F0EB;
+  --secondary-foreground-color: #1A1A18;
+  --muted-color: #F2F0EB;
+  --muted-foreground-color: #6B6963;
+  --accent-color: #EAE7E0;
+  --accent-foreground-color: #1A1A18;
   --destructive-color: #D93025;
   --destructive-foreground-color: #FFFFFF;
-  --border-color: rgba(0, 0, 0, 0.08);
-  --input-color: #E8E8E8;
-  --ring-color: #0066FF;
-  --sidebar-color: #FFFFFF;
-  --sidebar-foreground-color: #1A1A1A;
-  --sidebar-primary-color: #111827;
+  --border-color: rgba(26, 26, 24, 0.08);
+  --input-color: #EAE7E0;
+  --ring-color: #1A1A18;
+  --sidebar-color: #F7F6F3;
+  --sidebar-foreground-color: #1A1A18;
+  --sidebar-primary-color: #1A1A18;
   --sidebar-primary-foreground-color: #FFFFFF;
-  --sidebar-accent-color: #F0F0F0;
-  --sidebar-accent-foreground-color: #1A1A1A;
-  --sidebar-border-color: rgba(0, 0, 0, 0.08);
-  --sidebar-ring-color: #0066FF;
+  --sidebar-accent-color: #EFECE6;
+  --sidebar-accent-foreground-color: #1A1A18;
+  --sidebar-border-color: rgba(26, 26, 24, 0.07);
+  --sidebar-ring-color: #1A1A18;
 
-  /* ─── Light Theme (New Palette) ─── */
-  --bg: #F0FAFF;
-  --surface-1: #F5F7FA;
-  --surface-2: #F0F0F0;
-  --surface-3: #E8E8E8;
-  --surface-4: #E0E0E0;
-  --border: rgba(0, 0, 0, 0.07);
-  --border-hover: rgba(0, 0, 0, 0.13);
-  --text: #1A1A1A;
-  --text-secondary: #5A5A5A;
-  --text-muted: #8A8A8A;
+  /* ─── Light Theme (Warm Editorial Sheet Palette) ─── */
+  --bg: #F7F6F3;
+  --surface-1: #F2F0EB;
+  --surface-2: #FFFFFF;
+  --surface-3: #EAE7E0;
+  --surface-4: #E0DDD5;
+  --border: rgba(26, 26, 24, 0.08);
+  --border-hover: rgba(26, 26, 24, 0.14);
+  --text: #1A1A18;
+  --text-secondary: #5C5A54;
+  --text-muted: #8A8780;
 
   --accent: #E3CFB3;
   --accent-light: #F0E6D6;

@@ -368,7 +368,7 @@ export default function TemplateBrowserModal({
                         <button
                           type="button"
                           onClick={() => setReviewingTemplate(template)}
-                          className="flex items-center gap-0.5 text-xs font-bold text-amber-600 dark:text-amber-400 px-2 py-0.8 rounded-full bg-amber-500/10 hover:bg-amber-500/20 transition cursor-pointer"
+                          className="flex items-center gap-0.5 text-xs font-bold text-amber-600 dark:text-amber-400 px-2 py-0.8 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 transition cursor-pointer"
                         >
                           <Star size={12} fill="currentColor" />
                           <span>{template.rating.toFixed(1)}</span>
@@ -376,11 +376,11 @@ export default function TemplateBrowserModal({
                       )}
 
                       {template.isOfficial ? (
-                        <span className="px-2.5 py-0.8 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[9.5px] font-bold uppercase tracking-wider">
+                        <span className="px-2.5 py-0.8 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[9.5px] font-bold uppercase tracking-wider">
                           Official
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9.5px] font-bold">
+                        <span className="px-2.5 py-0.8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9.5px] font-bold">
                           Community
                         </span>
                       )}

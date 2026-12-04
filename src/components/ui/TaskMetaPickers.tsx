@@ -91,7 +91,7 @@ export function TactilePriorityPicker({
       <button
         type="button"
         onClick={() => setIsOpen(prev => !prev)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all border shadow-2xs cursor-pointer select-none ${currentOption.bgClass} ${currentOption.textClass} ${currentOption.borderClass}`}
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-all border shadow-2xs cursor-pointer select-none ${currentOption.bgClass} ${currentOption.textClass} ${currentOption.borderClass}`}
       >
         <span className="flex items-center justify-center shrink-0">
           {currentOption.icon}
@@ -203,7 +203,7 @@ export function TactileDuePicker({
   return (
     <div className={`relative inline-block ${className}`} ref={containerRef}>
       <div
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all border ${
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-all border ${
           value
             ? "bg-blue-500/10 dark:bg-blue-500/15 border-blue-500/30 text-blue-600 dark:text-blue-400 font-medium"
             : "bg-black/[0.04] dark:bg-white/[0.06] border-black/[0.06] dark:border-white/[0.08] text-neutral-600 dark:text-neutral-400 hover:border-black/15 dark:hover:border-white/15"

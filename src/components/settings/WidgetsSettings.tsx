@@ -332,7 +332,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
             <h1 className="text-[28px] font-normal tracking-tight font-serif text-[var(--text)]">
               Widgets & Home Screen
             </h1>
-            <span className="rounded-full bg-[var(--surface-2)] dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#78716c] dark:text-white/70 border border-[#e3ded4] dark:border-white/10">
+            <span className="rounded-lg bg-[var(--surface-2)] dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#78716c] dark:text-white/70 border border-[#e3ded4] dark:border-white/10">
               Noska Dynamic Hub
             </span>
           </div>
@@ -428,7 +428,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                     <span className={`flex size-8 items-center justify-center rounded-xl border shadow-2xs ${preset.iconColor}`}>
                       <Icon size={16} />
                     </span>
-                    <span className="text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--surface-2)] dark:bg-white/10 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--surface-2)] dark:bg-white/10 px-2.5 py-0.5 rounded-lg">
                       {preset.widgets.length} Widgets
                     </span>
                   </div>
@@ -574,7 +574,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                   <div className="flex items-center gap-2">
                     <h2 className="text-sm font-bold text-[var(--text)]">{selectedDef.name}</h2>
                     {BEST_MATCH_IDS.has(selectedDef.id) && (
-                      <span className="flex items-center gap-1 text-[9.5px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
+                      <span className="flex items-center gap-1 text-[9.5px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-500/30">
                         <Flame size={10} fill="currentColor" /> Best Match
                       </span>
                     )}
@@ -684,7 +684,7 @@ export function WidgetsSettings({ onToast, pages = [] }: WidgetsSettingsProps) {
                             {def.name}
                           </span>
                           {isBestMatch && (
-                            <span className="flex items-center gap-1 text-[9.5px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30 shrink-0">
+                            <span className="flex items-center gap-1 text-[9.5px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-500/30 shrink-0">
                               <Flame size={10} fill="currentColor" /> Match
                             </span>
                           )}

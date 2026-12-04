@@ -116,7 +116,7 @@ export function TeamDashboard({ teamId, company, member, onBack, onSettings }: T
             >
               <tab.icon size={12} />
               {tab.label}
-              {tab.badge ? <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-white text-[8px]">{tab.badge}</span> : null}
+              {tab.badge ? <span className="ml-0.5 px-1.5 py-0.5 rounded-lg bg-[var(--accent)] text-white text-[8px]">{tab.badge}</span> : null}
             </button>
           ))}
         </div>
@@ -404,7 +404,7 @@ function TeamTaskBoard({ teamId, companyId, members, member }: {
                 <div className={`flex items-center gap-2 px-3 py-2 rounded-xl ${col.bg} mb-2`}>
                   <col.icon size={12} className={col.color} />
                   <span className={`text-[11px] font-semibold ${col.color}`}>{col.label}</span>
-                  <span className="ml-auto text-[9px] text-[var(--muted)] bg-[var(--surface)] px-1.5 py-0.5 rounded-full">{colTasks.length}</span>
+                  <span className="ml-auto text-[9px] text-[var(--muted)] bg-[var(--surface)] px-1.5 py-0.5 rounded-lg">{colTasks.length}</span>
                 </div>
                 <div className="space-y-1.5 min-h-[100px]">
                   {colTasks.map(task => {
@@ -625,7 +625,7 @@ function TeamChat({ teamId, companyId, member, teamName }: {
                         <button
                           key={emoji}
                           onClick={() => handleReact(msg.id, emoji)}
-                          className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] border transition cursor-pointer ${
+                          className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[9px] border transition cursor-pointer ${
                             users.includes(member?.user_id || "")
                               ? "bg-[var(--accent)]/10 border-[var(--accent)]/30 text-[var(--accent)]"
                               : "bg-[var(--surface-2)] border-[var(--border)] text-[var(--muted)] hover:border-[var(--accent)]/30"

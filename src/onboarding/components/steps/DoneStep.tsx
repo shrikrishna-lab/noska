@@ -67,17 +67,17 @@ export default function DoneStep() {
         {/* Summary pills */}
         <div className="flex flex-wrap justify-center gap-1.5">
           {form.username && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-mono font-semibold" style={{ background: "#fff", border: `1px solid ${C.border}`, color: C.text }}>
+            <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold" style={{ background: "#fff", border: `1px solid ${C.border}`, color: C.text }}>
               @{form.username}
             </span>
           )}
           {form.teamSize && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{ background: "#fff", border: `1px solid ${C.border}`, color: C.muted }}>
+            <span className="px-2.5 py-1 rounded-lg text-xs font-medium" style={{ background: "#fff", border: `1px solid ${C.border}`, color: C.muted }}>
               {form.teamSize}
             </span>
           )}
           {form.template && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{ background: C.purpleLight, color: C.text }}>
+            <span className="px-2.5 py-1 rounded-lg text-xs font-medium" style={{ background: C.purpleLight, color: C.text }}>
               {form.template}
             </span>
           )}

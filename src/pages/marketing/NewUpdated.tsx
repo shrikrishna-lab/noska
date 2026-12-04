@@ -217,7 +217,7 @@ export default function NewUpdated() {
                 type="button"
                 onClick={() => setCategory(c.id)}
                 style={category === c.id ? { color: '#ffffff' } : undefined}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                   category === c.id
                     ? 'bg-[var(--text)] text-[var(--bg)]'
                     : 'bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
@@ -261,7 +261,7 @@ export default function NewUpdated() {
                     <span className="rounded-lg bg-[var(--text)] px-2.5 py-1 font-mono text-xs font-semibold text-[#E3CFB3]">
                       {item.version}
                     </span>
-                    <span className="rounded-full bg-[#E3CFB3]/50 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--text)]">
+                    <span className="rounded-lg bg-[#E3CFB3]/50 border border-[#dcd0bc] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--text)]">
                       {item.badge}
                     </span>
                     <span className="text-xs text-[var(--text-muted)]">{item.date}</span>
@@ -269,7 +269,7 @@ export default function NewUpdated() {
                   <button
                     type="button"
                     onClick={() => setUpvoted((u) => ({ ...u, [item.id]: !u[item.id] }))}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition cursor-pointer ${
                       liked
                         ? 'border-[#1c1b18] bg-[#E3CFB3]/45 text-[var(--text)]'
                         : 'border-[var(--border)] bg-[#faf9f6] text-[var(--text-secondary)] hover:text-[var(--text)]'

@@ -207,7 +207,7 @@ export function CompanyCommandPalette({ open, onClose, onNavigate }: CompanyComm
                               <div className="text-[10px] text-[var(--muted)] truncate">{result.subtitle}</div>
                             )}
                           </div>
-                          <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${config.color} bg-[var(--surface-2)]`}>
+                          <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-lg ${config.color} bg-[var(--surface-2)]`}>
                             {config.label}
                           </span>
                         </button>

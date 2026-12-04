@@ -127,7 +127,7 @@ export function Banner04({
               type="button"
               aria-label="Show banner again"
               onClick={() => setOpen(true)}
-              className="group relative inline-flex items-center gap-2 rounded-full border border-neutral-200/90 bg-white/95 px-3 py-1.5 text-xs font-medium text-neutral-600 shadow-[0_4px_16px_rgba(0,0,0,0.06)] backdrop-blur-xl transition-all duration-200 hover:border-neutral-300 hover:bg-white hover:text-neutral-950 active:scale-95 dark:border-neutral-800 dark:bg-neutral-900/95 dark:text-neutral-300 dark:hover:border-neutral-700 dark:hover:text-white"
+              className="group relative inline-flex items-center gap-2 rounded-lg border border-neutral-200/90 bg-white/95 px-3 py-1.5 text-xs font-medium text-neutral-600 shadow-[0_4px_16px_rgba(0,0,0,0.06)] backdrop-blur-xl transition-all duration-200 hover:border-neutral-300 hover:bg-white hover:text-neutral-950 active:scale-95 dark:border-neutral-800 dark:bg-neutral-900/95 dark:text-neutral-300 dark:hover:border-neutral-700 dark:hover:text-white"
             >
               <span className="relative flex size-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />

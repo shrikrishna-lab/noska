@@ -242,7 +242,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2">
             <span
-              className={`inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 rounded-full text-[10.5px] font-mono font-semibold tabular-nums transition-colors ${
+              className={`inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 rounded-lg text-[10.5px] font-mono font-semibold tabular-nums transition-colors ${
                 isAnswered
                   ? "bg-emerald-500 text-white"
                   : isSkipped
@@ -258,7 +258,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
               </span>
             )}
             {isSkipped && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300">
                 Skipped
               </span>
             )}
@@ -287,7 +287,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
                 <button
                   type="button"
                   onClick={() => handleSkipQuestion(q.id, idx, isSingleStage)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                 >
                   <SkipForward size={11} />
                   <span>Skip</span>
@@ -324,7 +324,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
                       window.setTimeout(() => goToIndex(idx + 1), 180);
                     }
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                     isSelected
                       ? "bg-[var(--text)] text-[var(--bg)] border-transparent shadow-sm"
                       : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--text)]/35 hover:bg-black/[0.03] dark:hover:bg-white/[0.06]"
@@ -393,7 +393,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
               <span className="text-[12.5px] font-semibold tracking-tight text-[var(--text)] truncate">
                 {submitted ? "Responses Locked In" : "Quick Check-In"}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-mono tabular-nums bg-black/[0.05] dark:bg-white/[0.07] text-[var(--muted)]">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-mono tabular-nums bg-black/[0.05] dark:bg-white/[0.07] text-[var(--muted)]">
                 {completedCount}/{questions.length}
               </span>
             </div>
@@ -403,7 +403,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
             <button
               type="button"
               onClick={() => setViewAll((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
               <LayoutList size={12} />
               <span>{viewAll ? "Focus mode" : "View all"}</span>
@@ -508,7 +508,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
               disabled={safeIndex === 0}
               whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
               onClick={() => goToIndex(safeIndex - 1)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-35 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-35 transition-colors cursor-pointer"
             >
               <ArrowLeft size={12} />
               <span>Prev</span>
@@ -518,7 +518,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
                 type="button"
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                 onClick={() => goToIndex(safeIndex + 1)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 <span>Next</span>
                 <ArrowRight size={12} />
@@ -537,7 +537,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
             <button
               type="button"
               onClick={() => setCancelled(true)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
               <X size={12} />
               <span>Cancel</span>
@@ -549,7 +549,7 @@ export const InteractiveQuestionsCard = React.memo(function InteractiveQuestions
             whileHover={shouldReduceMotion || completedCount === 0 ? undefined : { y: -1 }}
             whileTap={shouldReduceMotion || completedCount === 0 ? undefined : { scale: 0.96 }}
             onClick={handleDone}
-            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
               submitted
                 ? "bg-emerald-600 text-white"
                 : completedCount > 0

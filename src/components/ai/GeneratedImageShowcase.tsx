@@ -112,7 +112,7 @@ export const GeneratedImageShowcase = React.memo(function GeneratedImageShowcase
                 <button
                   type="button"
                   onClick={() => onInsertToPage(`![${current.alt || 'Generated image'}](${current.url})`)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 >
                   <FilePlus2 size={11} />
                   <span>Insert</span>
@@ -121,7 +121,7 @@ export const GeneratedImageShowcase = React.memo(function GeneratedImageShowcase
               <button
                 type="button"
                 onClick={() => triggerImageDownload(current.url, current.alt)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--text)] text-[var(--bg)] hover:opacity-90 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--text)] text-[var(--bg)] hover:opacity-90 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               >
                 <Download size={11} />
                 <span>Download</span>
@@ -183,7 +183,7 @@ export const GeneratedImageShowcase = React.memo(function GeneratedImageShowcase
                       <button
                         type="button"
                         onClick={() => triggerImageDownload(current.url, current.alt)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-black text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white text-black text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
                       >
                         <Download size={12} />
                         <span>Download</span>

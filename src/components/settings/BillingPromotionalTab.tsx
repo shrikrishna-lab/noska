@@ -105,7 +105,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
     <div className="max-w-4xl space-y-6 pb-16 font-sans text-[var(--text)]">
       <div className="pt-1">
         <div className="mb-1.5 flex items-center gap-2">
-          <span className="flex items-center gap-1 rounded-full border border-[var(--text)]/10 bg-[var(--text)]/5 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--text)] dark:border-white/10 dark:bg-white/10 dark:text-[#E3CFB3]">
+          <span className="flex items-center gap-1 rounded-lg border border-[var(--text)]/10 bg-[var(--text)]/5 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--text)] dark:border-white/10 dark:bg-white/10 dark:text-[#E3CFB3]">
             <Sparkles className="h-2.5 w-2.5 text-[#b4915c] dark:text-[#E3CFB3]" />
             Billing & Hub
           </span>
@@ -258,7 +258,7 @@ export function BillingPromotionalTab({ currentUsername = "user", onToast }: Bil
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 px-3 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                <div className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
                   <Sparkles size={12} className="stroke-[2.5]" />
                   <span>
                     {referralLoading && !referral ? "Loading rewards…" : referral?.next_tier

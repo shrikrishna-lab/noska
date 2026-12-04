@@ -738,7 +738,7 @@ export default function MonthCalendar({
                   {WEEKDAYS_SUN[new Date(viewYear, viewMonth, selectedDay).getDay()]}, {MONTHS[viewMonth]} {selectedDay}, {viewYear}
                 </span>
                 {new Date(viewYear, viewMonth, selectedDay).toDateString() === liveNow.toDateString() && (
-                  <span className="rounded-full bg-[var(--text)] px-2 py-0.5 text-[9.5px] font-medium text-[var(--bg)]">
+                  <span className="rounded-lg bg-[var(--text)] px-2 py-0.5 text-[9.5px] font-medium text-[var(--bg)]">
                     Today
                   </span>
                 )}

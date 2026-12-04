@@ -89,7 +89,7 @@ export default function CustomProviders({ onToast }: { onToast?: (m: string) => 
           <div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-[var(--text)]">Custom Endpoints</span>
-              <span className="rounded-full bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+              <span className="rounded-lg bg-[var(--surface-1)] dark:bg-white/10 border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
                 BYO Gateway
               </span>
             </div>

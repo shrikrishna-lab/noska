@@ -508,7 +508,7 @@ const ChatMessage = React.memo(function ChatMessage({
                   setIsEditing(false);
                   setEditText(stripAttachmentBadges(cleanText || message.text));
                 }}
-                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-[#706c64] dark:text-[#a09c94] hover:text-[#1c1b18] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -516,7 +516,7 @@ const ChatMessage = React.memo(function ChatMessage({
                 type="button"
                 onClick={handleSendEdit}
                 disabled={!editText.trim()}
-                className="px-4 py-1.5 rounded-full bg-[#1c1b18] dark:bg-white text-white dark:text-[#18181a] text-xs font-bold hover:opacity-90 disabled:opacity-40 transition cursor-pointer shadow-xs"
+                className="px-4 py-1.5 rounded-lg bg-[#1c1b18] dark:bg-white text-white dark:text-[#18181a] text-xs font-bold hover:opacity-90 disabled:opacity-40 transition cursor-pointer shadow-xs"
               >
                 Send
               </button>
@@ -553,12 +553,12 @@ const ChatMessage = React.memo(function ChatMessage({
               </span>
               <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
                 {estimatedTokens > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-black/[0.045] dark:bg-white/[0.07] font-medium">
+                  <span className="px-2 py-0.5 rounded-lg bg-black/[0.045] dark:bg-white/[0.07] font-medium">
                     ~{estimatedTokens} tokens
                   </span>
                 )}
                 {typeof message.latencyMs === 'number' && message.latencyMs > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-black/[0.045] dark:bg-white/[0.07] font-medium">
+                  <span className="px-2 py-0.5 rounded-lg bg-black/[0.045] dark:bg-white/[0.07] font-medium">
                     {(message.latencyMs / 1000).toFixed(1)}s
                   </span>
                 )}

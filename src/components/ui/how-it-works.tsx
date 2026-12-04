@@ -131,7 +131,7 @@ const Card = ({
             >
               {number}
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-300 border border-black/10 dark:border-white/10">
+            <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-lg bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-300 border border-black/10 dark:border-white/10">
               Noska Flow
             </span>
           </div>
@@ -198,7 +198,7 @@ export default function HowItWorks({
             </span>
           </div>
           {/* Animated soundwave pill */}
-          <div className="flex items-center justify-center gap-1 py-1 px-3 bg-neutral-900 text-white rounded-full text-[11px] font-medium shadow-inner">
+          <div className="flex items-center justify-center gap-1 py-1 px-3 bg-neutral-900 text-white rounded-lg text-[11px] font-medium shadow-inner">
             <span className="text-emerald-400">🎙️</span>
             <span>Listening...</span>
             <div className="flex items-center gap-0.5 ml-1">
