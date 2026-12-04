@@ -9,6 +9,7 @@ import {
   Copy,
   Download,
   Edit3,
+  FileText,
   Link2,
   Loader2,
   MessageSquare,
@@ -737,10 +738,10 @@ export default function MeetingWorkspace({
   const formatDuration = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xs">
+    <div className="space-y-6">
       {/* Mode Switcher: Live Note Taker | Wispr Library | Scratchpad */}
-      <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)]/70 flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)]">
+        <div className="flex items-center gap-6 overflow-x-auto">
           {([
             { id: "live" as const, label: "Live Note Taker" },
             { id: "wispr_library" as const, label: "Wispr Library" },
@@ -750,10 +751,10 @@ export default function MeetingWorkspace({
               key={m.id}
               type="button"
               onClick={() => setWorkspaceMode(m.id)}
-              className={`rounded-lg px-3 py-1 text-xs font-medium transition cursor-pointer ${
+              className={`relative pb-3 text-sm transition cursor-pointer shrink-0 border-b-2 -mb-px ${
                 workspaceMode === m.id
-                  ? "bg-[var(--text)] text-[var(--bg)]"
-                  : "text-[var(--secondary)] hover:text-[var(--text)]"
+                  ? "border-[var(--text)] text-[var(--text)] font-semibold"
+                  : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
               }`}
             >
               {m.label}
@@ -761,7 +762,7 @@ export default function MeetingWorkspace({
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="flex items-center gap-2 pb-2 text-[11px]">
           {savedPageId && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300 font-medium">
               <Check size={11} />
@@ -769,7 +770,7 @@ export default function MeetingWorkspace({
             </span>
           )}
           {activeWisprMeeting && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--panel)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--secondary)]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--secondary)]">
               <span>Pre-read: {activeWisprMeeting.preRead ? "Available" : "No pre-read"}</span>
             </span>
           )}
@@ -777,229 +778,247 @@ export default function MeetingWorkspace({
       </div>
 
       {workspaceMode === "wispr_library" && (
-        <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-[var(--text)]">Wispr Notetaker Meetings</h3>
-              <p className="text-xs text-[var(--muted)]">
-                Search titles, summaries, and notes from your connected Wispr account (transcripts are not searched by Wispr).
-                {wisprMeetings.length > 0 && (
-                  <span className="ml-1.5 font-medium text-[var(--secondary)]">
-                    Showing {wisprMeetings.length} of {Math.max(wisprTotalCount, wisprMeetings.length)}
-                  </span>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+          <div className="min-w-0 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-[var(--text)]">Wispr Notetaker Meetings</h3>
+                <p className="text-xs text-[var(--muted)]">
+                  Search titles, summaries, and notes from your connected Wispr account.
+                  {wisprMeetings.length > 0 && (
+                    <span className="ml-1.5 font-medium text-[var(--secondary)]">
+                      Showing {wisprMeetings.length} of {Math.max(wisprTotalCount, wisprMeetings.length)}
+                    </span>
+                  )}
+                  {wisprLastSyncedAt && (
+                    <span className="ml-1.5 text-[var(--muted)]">
+                      · Synced {new Date(wisprLastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {!wisprConnected ? (
+                  <button
+                    type="button"
+                    onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                  >
+                    <span>Connect Wispr Flow</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void refreshWisprConnectionAndMeetings()}
+                    disabled={wisprLoading || wisprChecking}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw size={12} className={wisprLoading ? "animate-spin" : ""} />
+                    <span>Refresh</span>
+                  </button>
                 )}
-                {wisprLastSyncedAt && (
-                  <span className="ml-1.5 text-[var(--muted)]">
-                    · Synced {new Date(wisprLastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                )}
-              </p>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              {!wisprConnected ? (
-                <button
-                  type="button"
-                  onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold hover:opacity-90 cursor-pointer"
-                >
-                  <span>Connect Wispr Flow</span>
-                </button>
-              ) : (
+
+            {wisprError && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+                <span>{wisprError}</span>
                 <button
                   type="button"
                   onClick={() => void refreshWisprConnectionAndMeetings()}
-                  disabled={wisprLoading || wisprChecking}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
+                  className="underline font-semibold cursor-pointer shrink-0"
                 >
-                  <RefreshCw size={12} className={wisprLoading ? "animate-spin" : ""} />
-                  <span>Refresh</span>
+                  Retry
                 </button>
-              )}
-            </div>
-          </div>
+              </div>
+            )}
 
-          {wisprError && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
-              <span>{wisprError}</span>
-              <button
-                type="button"
-                onClick={() => void refreshWisprConnectionAndMeetings()}
-                className="underline font-semibold cursor-pointer shrink-0"
-              >
-                Retry
-              </button>
-            </div>
-          )}
+            {wisprStale && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300">
+                Showing last-synced Wispr meetings (offline/disconnected). Connect Wispr Flow for live updates.
+              </div>
+            )}
 
-          {wisprStale && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300">
-              Showing last-synced Wispr meetings (offline/disconnected). Connect Wispr Flow for live updates.
-            </div>
-          )}
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void refreshWisprConnectionAndMeetings();
-            }}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <div className="flex items-center gap-2 flex-1 min-w-[200px] rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5">
-              <Search size={13} className="text-[var(--muted)]" />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void refreshWisprConnectionAndMeetings();
+              }}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <div className="flex items-center gap-2 flex-1 min-w-[200px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+                <Search size={13} className="text-[var(--muted)]" />
+                <input
+                  type="text"
+                  value={wisprQuery}
+                  onChange={(e) => setWisprQuery(e.target.value)}
+                  placeholder="Search meeting titles, summaries, or notes..."
+                  className="w-full bg-transparent text-xs text-[var(--text)] outline-none"
+                />
+              </div>
               <input
                 type="text"
-                value={wisprQuery}
-                onChange={(e) => setWisprQuery(e.target.value)}
-                placeholder="Search meeting titles, summaries, or notes..."
-                className="w-full bg-transparent text-xs text-[var(--text)] outline-none"
+                value={wisprAttendeeFilter}
+                onChange={(e) => setWisprAttendeeFilter(e.target.value)}
+                placeholder="Filter by attendee..."
+                className="w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
               />
-            </div>
-            <input
-              type="text"
-              value={wisprAttendeeFilter}
-              onChange={(e) => setWisprAttendeeFilter(e.target.value)}
-              placeholder="Filter by attendee..."
-              className="w-44 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!wisprConnected || wisprLoading}
-              className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
-            >
-              Search
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={!wisprConnected || wisprLoading}
+                className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              >
+                Search
+              </button>
+            </form>
 
-          {wisprSeries.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-              <span className="text-[var(--muted)] font-medium">Series:</span>
-              {wisprSeries.slice(0, 6).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    setWisprQuery(s.title);
-                    void refreshWisprConnectionAndMeetings();
-                  }}
-                  className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-0.5 text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer"
-                >
-                  {s.title}{s.meetingCount ? ` (${s.meetingCount})` : ""}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {wisprLoading && wisprMeetings.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[var(--muted)] flex items-center justify-center gap-2">
-              <Loader2 size={14} className="animate-spin" />
-              <span>Loading Wispr Notetaker meetings...</span>
-            </div>
-          ) : wisprMeetings.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/40 p-8 text-center space-y-2">
-              <p className="text-sm font-medium text-[var(--text)]">
-                {wisprConnected ? "No Wispr Notetaker meetings found" : "Wispr Flow is not connected"}
-              </p>
-              <p className="text-xs text-[var(--muted)]">
-                {wisprConnected
-                  ? "Record a meeting in Wispr Notetaker on Mac/Windows, or try clearing your search filters."
-                  : "Connect with SSO (Google, Apple, Microsoft, or enterprise SSO) to read your real Wispr Notetaker meetings."}
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {wisprMeetings.map((m) => (
-                <div
-                  key={m.id}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 p-4 space-y-2.5 flex flex-col justify-between"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-sm font-semibold text-[var(--text)] line-clamp-1">{m.title}</h4>
-                      <span className="text-[11px] text-[var(--muted)] tabular-nums shrink-0">
-                        {new Date(m.startTime).toLocaleDateString()}
-                      </span>
-                    </div>
-                    {m.summary && (
-                      <p className="text-xs text-[var(--secondary)] line-clamp-2">{m.summary}</p>
-                    )}
-                    <p className="text-[11px] text-[var(--muted)]">
-                      {m.attendees.length > 0 ? m.attendees.map((a) => a.name).join(", ") : "No attendees listed"} ·{" "}
-                      {m.preRead ? "Pre-read available" : "No pre-read"}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]/60">
-                    <button
-                      type="button"
-                      disabled={wisprDetailLoading}
-                      onClick={() => void handleOpenWisprMeeting(m)}
-                      className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
-                    >
-                      Open Notes & Transcript
-                    </button>
-                    {m.recordingUrl && (
-                      <a
-                        href={m.recordingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-[var(--secondary)] hover:text-[var(--text)] underline"
-                      >
-                        Recording
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/50 px-3.5 py-2.5 text-[11px] text-[var(--secondary)] leading-relaxed">
-            <strong className="text-[var(--text)]">What Wispr MCP exposes:</strong> Notetaker meetings recorded with <strong>Cloud Sync on</strong>, transcripts, summaries, tasks, Scratchpad notes, and upcoming calendar events.{" "}
-            <strong className="text-[var(--text)]">Unavailable via MCP:</strong> dictation history, Notetaker chat history, and meetings recorded with Cloud Sync off.
-          </div>
-
-          {wisprTasks.length > 0 && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/40 p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[var(--text)]">Wispr Account Tasks ({wisprTasks.length})</span>
-                <span className="text-[11px] text-[var(--muted)]">Synced two-way via Wispr MCP</span>
+            {wisprSeries.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                <span className="text-[var(--muted)] font-medium">Series:</span>
+                {wisprSeries.slice(0, 6).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setWisprQuery(s.title);
+                      void refreshWisprConnectionAndMeetings();
+                    }}
+                    className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    {s.title}{s.meetingCount ? ` (${s.meetingCount})` : ""}
+                  </button>
+                ))}
               </div>
-              <div className="space-y-1.5 max-h-44 overflow-y-auto">
-                {wisprTasks.map((wt) => (
-                  <div key={wt.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          const updated = await updateWisprTask({ taskId: wt.id, completed: !wt.completed });
-                          setWisprTasks((prev) => prev.map((x) => (x.id === wt.id ? updated : x)));
-                          onToast?.(`Updated "${wt.title}" in Wispr`);
-                        } catch (err: any) {
-                          onToast?.(classifyWisprError(err).message);
-                        }
-                      }}
-                      className="flex items-center gap-2 text-left min-w-0 flex-1 cursor-pointer"
-                    >
-                      <span className={`size-3.5 rounded border flex items-center justify-center shrink-0 ${wt.completed ? "bg-emerald-600 border-emerald-600 text-white" : "border-[var(--border)]"}`}>
-                        {wt.completed && <Check size={9} strokeWidth={3} />}
-                      </span>
-                      <span className={`truncate ${wt.completed ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>{wt.title}</span>
-                    </button>
-                    {wt.dueDate && <span className="text-[10px] text-[var(--muted)] shrink-0">{wt.dueDate}</span>}
+            )}
+
+            {wisprLoading && wisprMeetings.length === 0 ? (
+              <div className="py-12 text-center text-xs text-[var(--muted)] flex items-center justify-center gap-2">
+                <Loader2 size={14} className="animate-spin" />
+                <span>Loading Wispr Notetaker meetings...</span>
+              </div>
+            ) : wisprMeetings.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center space-y-2">
+                <p className="text-sm font-medium text-[var(--text)]">
+                  {wisprConnected ? "No Wispr Notetaker meetings found" : "Wispr Flow is not connected"}
+                </p>
+                <p className="text-xs text-[var(--muted)] max-w-md mx-auto">
+                  {wisprConnected
+                    ? "Record a meeting in Wispr Notetaker on Mac/Windows, or try clearing your search filters."
+                    : "Connect with SSO (Google, Apple, Microsoft, or enterprise SSO) to read your real Wispr Notetaker meetings."}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {wisprMeetings.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-transparent hover:border-[var(--border)] hover:bg-[var(--surface)] px-3.5 py-3 transition"
+                  >
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] mt-0.5">
+                        <FileText size={14} />
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-medium text-[var(--text)] truncate">{m.title}</h4>
+                          <span className="text-[11px] text-[var(--muted)] tabular-nums shrink-0">
+                            {new Date(m.startTime).toLocaleDateString([], { month: "short", day: "numeric" })}
+                          </span>
+                        </div>
+                        {m.summary && (
+                          <p className="text-xs text-[var(--secondary)] line-clamp-1">{m.summary}</p>
+                        )}
+                        <p className="text-[11px] text-[var(--muted)] truncate">
+                          {m.attendees.length > 0 ? m.attendees.map((a) => a.name).join(", ") : "No attendees listed"} ·{" "}
+                          {m.preRead ? "Pre-read available" : "No pre-read"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {m.recordingUrl && (
+                        <a
+                          href={m.recordingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)]"
+                        >
+                          Recording
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        disabled={wisprDetailLoading}
+                        onClick={() => void handleOpenWisprMeeting(m)}
+                        className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3.5 py-1 text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
+                      >
+                        Import Notes
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+
+          <aside className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-5 space-y-5">
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
+                Wispr MCP Scope
+              </div>
+              <p className="text-xs text-[var(--secondary)] leading-relaxed">
+                Exposes Notetaker meetings recorded with <strong>Cloud Sync on</strong>, transcripts, summaries, tasks, Scratchpad notes, and upcoming calendar events.
+              </p>
+              <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+                Unavailable via MCP: dictation history, Notetaker chat history, and meetings with Cloud Sync off.
+              </p>
             </div>
-          )}
+
+            {wisprTasks.length > 0 && (
+              <div className="space-y-2.5 border-t border-[var(--border)] pt-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
+                    Wispr Tasks ({wisprTasks.length})
+                  </span>
+                  <span className="text-[10px] text-[var(--muted)]">Two-way sync</span>
+                </div>
+                <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                  {wisprTasks.map((wt) => (
+                    <div key={wt.id} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 px-2.5 py-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const updated = await updateWisprTask({ taskId: wt.id, completed: !wt.completed });
+                            setWisprTasks((prev) => prev.map((x) => (x.id === wt.id ? updated : x)));
+                            onToast?.(`Updated "${wt.title}" in Wispr`);
+                          } catch (err: any) {
+                            onToast?.(classifyWisprError(err).message);
+                          }
+                        }}
+                        className="flex items-center gap-2 text-left min-w-0 flex-1 cursor-pointer"
+                      >
+                        <span className={`size-3.5 rounded border flex items-center justify-center shrink-0 ${wt.completed ? "bg-emerald-600 border-emerald-600 text-white" : "border-[var(--border)]"}`}>
+                          {wt.completed && <Check size={9} strokeWidth={3} />}
+                        </span>
+                        <span className={`truncate ${wt.completed ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>{wt.title}</span>
+                      </button>
+                      {wt.dueDate && <span className="text-[10px] text-[var(--muted)] shrink-0">{wt.dueDate}</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </aside>
         </div>
       )}
 
       {workspaceMode === "scratchpad" && (
-        <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-[var(--text)]">Wispr Scratchpad Notes (Read-only)</h3>
+              <h3 className="text-base font-semibold text-[var(--text)]">Wispr Scratchpad Notes</h3>
               <p className="text-xs text-[var(--muted)]">
-                Read Scratchpad notes from your Wispr account and save any note as a real Noska page.
+                Read Scratchpad notes from your Wispr account and save any note as a Noska page.
                 {scratchpadNotes.length > 0 && <span className="ml-1.5 font-medium">({scratchpadNotes.length} loaded)</span>}
               </p>
             </div>
@@ -1009,7 +1028,7 @@ export default function MeetingWorkspace({
                   type="button"
                   disabled={scratchpadLoading}
                   onClick={() => void refreshScratchpad()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--panel)] cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw size={12} className={scratchpadLoading ? "animate-spin" : ""} />
                   <span>Refresh</span>
@@ -1018,7 +1037,7 @@ export default function MeetingWorkspace({
                 <button
                   type="button"
                   onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
-                  className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                  className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   Connect Wispr Flow
                 </button>
@@ -1031,9 +1050,9 @@ export default function MeetingWorkspace({
               e.preventDefault();
               void refreshScratchpad();
             }}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 max-w-xl"
           >
-            <div className="flex items-center gap-2 flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5">
+            <div className="flex items-center gap-2 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
               <Search size={13} className="text-[var(--muted)]" />
               <input
                 type="text"
@@ -1046,23 +1065,23 @@ export default function MeetingWorkspace({
             <button
               type="submit"
               disabled={!wisprConnected || scratchpadLoading}
-              className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
               Search
             </button>
           </form>
 
           {scratchpadLoading ? (
-            <div className="py-10 text-center text-xs text-[var(--muted)] flex items-center justify-center gap-2">
+            <div className="py-12 text-center text-xs text-[var(--muted)] flex items-center justify-center gap-2">
               <Loader2 size={14} className="animate-spin" />
               <span>Loading Scratchpad notes...</span>
             </div>
           ) : scratchpadNotes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/40 p-8 text-center text-xs text-[var(--muted)] space-y-1.5">
-              <p className="font-medium text-[var(--text)]">
+            <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center text-xs text-[var(--muted)] space-y-1.5">
+              <p className="text-sm font-medium text-[var(--text)]">
                 {wisprConnected ? "No Scratchpad notes found." : "Connect Wispr Flow to view your Scratchpad notes."}
               </p>
-              <p>
+              <p className="max-w-md mx-auto">
                 Wispr MCP only exposes Scratchpad notes with Cloud Sync enabled — dictation history and Notetaker chats are not exposed by Wispr&apos;s MCP server.
               </p>
             </div>
@@ -1071,7 +1090,7 @@ export default function MeetingWorkspace({
               {scratchpadNotes.map((note) => {
                 const isSaved = Boolean(savedScratchpadIds[note.id]);
                 return (
-                  <div key={note.id} className="rounded-xl border border-[var(--border)] bg-[var(--panel)]/60 p-4 space-y-2">
+                  <div key={note.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-sm font-semibold text-[var(--text)]">{note.title}</h4>
                       <button
@@ -1088,12 +1107,12 @@ export default function MeetingWorkspace({
                             onToast?.(`Saved "${note.title}" as Noska page`);
                           })
                         }
-                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
+                        className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-[11px] font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer"
                       >
                         {isSaved ? "Saved ✓" : "Save as Page"}
                       </button>
                     </div>
-                    <p className="text-xs text-[var(--secondary)] whitespace-pre-wrap">{note.content}</p>
+                    <p className="text-xs text-[var(--secondary)] whitespace-pre-wrap leading-relaxed">{note.content}</p>
                   </div>
                 );
               })}
@@ -1103,336 +1122,336 @@ export default function MeetingWorkspace({
       )}
 
       {workspaceMode === "live" && (
-        <>
-      {/* Top Bar: Meeting Title + Wispr Flow Controls + Save */}
-      <div className="p-4 sm:p-5 border-b border-[var(--border)] bg-[var(--panel)]/60 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className={`size-9 rounded-xl flex items-center justify-center border shrink-0 ${
-            voice.isListening
-              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-              : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
-          }`}>
-            <Waves size={16} />
-          </div>
-
-          <div className="min-w-0">
-            {editingName ? (
-              <input
-                type="text"
-                value={meetingName}
-                onChange={(e) => setMeetingName(e.target.value)}
-                onBlur={() => setEditingName(false)}
-                onKeyDown={(e) => e.key === "Enter" && setEditingName(false)}
-                autoFocus
-                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-sm font-semibold text-[var(--text)] outline-none"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingName(true)}
-                className="text-left text-sm sm:text-base font-semibold text-[var(--text)] hover:underline truncate cursor-pointer"
-                title="Click to rename meeting"
-              >
-                {meetingName}
-              </button>
-            )}
-            <div className="flex items-center gap-2 text-[11px] text-[var(--muted)] mt-0.5 flex-wrap">
-              <span className={`inline-flex items-center gap-1 font-medium ${
-                voice.connectionState === "needs_attention"
-                  ? "text-rose-500"
-                  : voice.isListening
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-[var(--secondary)]"
+        <div className="space-y-6">
+          {/* Top Bar: Meeting Title + Capture & Save Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`size-9 rounded-xl flex items-center justify-center border shrink-0 ${
+                voice.isListening
+                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                  : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
               }`}>
-                <span className={`size-1.5 rounded-full ${
-                  voice.connectionState === "needs_attention"
-                    ? "bg-rose-500"
-                    : voice.isListening
-                      ? "bg-emerald-500 animate-pulse"
-                      : "bg-[var(--muted)]"
-                }`} />
-                Live Capture · {voice.isListening ? (isFlowPaused ? "Paused" : `Listening ${formatDuration(elapsedSeconds)}`) : voice.connectionState === "needs_attention" ? "Mic Blocked" : "Ready"}
-              </span>
-              <span>·</span>
-              <span className={wisprConnected ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-[var(--muted)]"}>
-                Wispr Flow · {wisprConnected ? "Connected" : "Not connected"}
-              </span>
-              <span>·</span>
-              <span className="tabular-nums">{transcriptLines.length} lines</span>
-              <span>·</span>
-              <span className="tabular-nums">{tasks.length} tasks</span>
-            </div>
-          </div>
-        </div>
+                <Waves size={16} />
+              </div>
 
-        {/* Wispr Flow & AI Actions */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {voice.connectionState === "needs_attention" && (
-            <button
-              type="button"
-              onClick={() => void globalVoiceController.requestMicPermissionAgain()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300 cursor-pointer"
-            >
-              <MicOff size={13} />
-              <span>Enable Mic</span>
-            </button>
-          )}
-
-          {!voice.isListening ? (
-            captureMode === "noska" ? (
-              <button
-                type="button"
-                onClick={() => void handleStartNoskaCapture()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-              >
-                <Mic size={13} />
-                <span>Start Built-in Capture</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setWorkspaceMode("wispr_library")}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-              >
-                <Download size={13} />
-                <span>Import from Wispr</span>
-              </button>
-            )
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setIsFlowPaused((p) => !p)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] cursor-pointer"
-              >
-                {isFlowPaused ? <Play size={13} /> : <Pause size={13} />}
-                <span>{isFlowPaused ? "Resume" : "Pause"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleStopNoskaCapture}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 text-xs font-semibold cursor-pointer"
-              >
-                <Square size={12} />
-                <span>Stop</span>
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            disabled={summaryLoading}
-            onClick={() => void handleGenerateSummary()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--hover)] px-3 py-2 text-xs font-medium text-[var(--text)] disabled:opacity-50 cursor-pointer"
-          >
-            {summaryLoading ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
-            <span>AI Summary</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={() => void handleSaveToMeetingDb()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--hover)] px-3 py-2 text-xs font-medium text-[var(--text)] cursor-pointer"
-          >
-            <Save size={13} />
-            <span>{isSaving ? "Saving..." : "Save"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportMarkdown}
-            className="p-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--hover)] text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer"
-            title="Export Markdown"
-          >
-            <Download size={14} />
-          </button>
-        </div>
-      </div>
-
-      {/* Two Capture Options Picker (Wispr Flow Recommended vs Noska Built-in) */}
-      {!voice.isListening && (
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] bg-[var(--bg)]/40 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-              Capture Method
-            </span>
-            <span className="text-[11px] text-[var(--muted)]">
-              Last choice remembered · Wispr records in its desktop app and imports here when ended
-            </span>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            {/* Option 1: Use Wispr Flow (Recommended) */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setCaptureMode("wispr")}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setCaptureMode("wispr");
-                }
-              }}
-              className={`rounded-2xl border p-3.5 text-left transition cursor-pointer space-y-2 ${
-                captureMode === "wispr"
-                  ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
-                  : "border-[var(--border)] bg-[var(--panel)]/50 hover:border-[var(--text)]/40"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-semibold text-[var(--text)]">Use Wispr Flow</span>
-                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    Recommended
+              <div className="min-w-0">
+                {editingName ? (
+                  <input
+                    type="text"
+                    value={meetingName}
+                    onChange={(e) => setMeetingName(e.target.value)}
+                    onBlur={() => setEditingName(false)}
+                    onKeyDown={(e) => e.key === "Enter" && setEditingName(false)}
+                    autoFocus
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-sm font-semibold text-[var(--text)] outline-none"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditingName(true)}
+                    className="text-left text-base font-semibold text-[var(--text)] hover:underline truncate cursor-pointer"
+                    title="Click to rename meeting"
+                  >
+                    {meetingName}
+                  </button>
+                )}
+                <div className="flex items-center gap-2 text-[11px] text-[var(--muted)] mt-0.5 flex-wrap">
+                  <span className={`inline-flex items-center gap-1 font-medium ${
+                    voice.connectionState === "needs_attention"
+                      ? "text-rose-500"
+                      : voice.isListening
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-[var(--secondary)]"
+                  }`}>
+                    <span className={`size-1.5 rounded-full ${
+                      voice.connectionState === "needs_attention"
+                        ? "bg-rose-500"
+                        : voice.isListening
+                          ? "bg-emerald-500 animate-pulse"
+                          : "bg-[var(--muted)]"
+                    }`} />
+                    Live Capture · {voice.isListening ? (isFlowPaused ? "Paused" : `Listening ${formatDuration(elapsedSeconds)}`) : voice.connectionState === "needs_attention" ? "Mic Blocked" : "Ready"}
                   </span>
+                  <span>·</span>
+                  <span className={wisprConnected ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-[var(--muted)]"}>
+                    Wispr Flow · {wisprConnected ? "Connected" : "Not connected"}
+                  </span>
+                  <span>·</span>
+                  <span className="tabular-nums">{transcriptLines.length} lines</span>
+                  <span>·</span>
+                  <span className="tabular-nums">{tasks.length} tasks</span>
                 </div>
-                <span className={`size-2 rounded-full mt-1 shrink-0 ${wisprReadiness.ready ? "bg-emerald-500" : "bg-amber-500"}`} />
               </div>
-              <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
-                Better transcription, speaker detection, and full meeting record. Record in Wispr (Mac/Windows, Cloud Sync on), then import transcript, summary, tasks &amp; attendees here.
-              </p>
-
-              {captureMode === "wispr" && (
-                <div className="pt-2 border-t border-[var(--border)]/60 space-y-2" onClick={(e) => e.stopPropagation()}>
-                  {!wisprReadiness.ready ? (
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-1.5 text-[11px]">
-                      {wisprReadiness.issues.map((issue) => (
-                        <div key={issue.id} className="space-y-0.5">
-                          <div className="font-semibold text-amber-800 dark:text-amber-200">{issue.title}</div>
-                          <div className="text-amber-700 dark:text-amber-300">{issue.fix}</div>
-                        </div>
-                      ))}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {wisprReadiness.issues.some((i) => i.action === "connect" || i.action === "reconnect") && (
-                          <button
-                            type="button"
-                            onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
-                            className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
-                          >
-                            {wisprReadiness.issues.some((i) => i.action === "reconnect")
-                              ? "Reconnect Wispr Flow (SSO)"
-                              : "Connect Wispr Flow (SSO)"}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={wisprCheckLoading}
-                          onClick={() => void recheckWisprCaptureReadiness(true)}
-                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
-                        >
-                          {wisprCheckLoading ? "Checking..." : "Recheck"}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <span className="text-emerald-700 dark:text-emerald-300 font-medium">
-                          Wispr MCP ready · Record in Wispr app, then import
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={wisprCheckLoading}
-                            onClick={() => void recheckWisprCaptureReadiness(true)}
-                            className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[11px] text-[var(--text)] cursor-pointer"
-                          >
-                            {wisprCheckLoading ? "Refreshing..." : "Refresh"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setWorkspaceMode("wispr_library")}
-                            className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
-                          >
-                            Import Completed Meeting
-                          </button>
-                        </div>
-                      </div>
-
-                      {wisprUpcomingLoading ? (
-                        <div className="text-[11px] text-[var(--muted)] flex items-center gap-1.5">
-                          <Loader2 size={11} className="animate-spin" />
-                          <span>Loading upcoming Wispr calendar meetings...</span>
-                        </div>
-                      ) : wisprUpcoming.length > 0 ? (
-                        <div className="space-y-1.5">
-                          <div className="text-[10.5px] font-semibold text-[var(--muted)] uppercase tracking-wider flex items-center gap-1">
-                            <CalendarDays size={11} />
-                            <span>Upcoming from Wispr Calendar</span>
-                          </div>
-                          {wisprUpcoming.slice(0, 3).map((ev) => (
-                            <div
-                              key={ev.id}
-                              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-[11px]"
-                            >
-                              <div className="min-w-0">
-                                <div className="font-medium text-[var(--text)] truncate">{ev.title}</div>
-                                <div className="text-[10px] text-[var(--muted)] truncate">
-                                  {new Date(ev.startTime).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                                  {ev.attendees.length > 0 ? ` · ${ev.attendees.slice(0, 2).join(", ")}` : ""}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handlePrepareUpcomingWisprMeeting(ev)}
-                                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[10.5px] font-medium text-[var(--text)] hover:bg-[var(--hover)] shrink-0 cursor-pointer"
-                              >
-                                Prepare Note
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
 
-            {/* Option 2: Noska (built-in) */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => setCaptureMode("noska")}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setCaptureMode("noska");
-                }
-              }}
-              className={`rounded-2xl border p-3.5 text-left transition cursor-pointer space-y-2 ${
-                captureMode === "noska"
-                  ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
-                  : "border-[var(--border)] bg-[var(--panel)]/50 hover:border-[var(--text)]/40"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--text)]">Noska (built-in)</span>
-                <span className="rounded-full bg-[var(--surface)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--secondary)]">
-                  In-browser
-                </span>
-              </div>
-              <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
-                Direct browser speech capture (Web Speech API). Works anywhere including phone &amp; browser — no Wispr app required.
-              </p>
-              {captureMode === "noska" && (
-                <div className="pt-2 border-t border-[var(--border)]/60 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
-                  <span className="text-[11px] text-[var(--muted)]">Streams speech directly into this note.</span>
+            {/* Wispr Flow & AI Actions */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {voice.connectionState === "needs_attention" && (
+                <button
+                  type="button"
+                  onClick={() => void globalVoiceController.requestMicPermissionAgain()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300 cursor-pointer"
+                >
+                  <MicOff size={13} />
+                  <span>Enable Mic</span>
+                </button>
+              )}
+
+              {!voice.isListening ? (
+                captureMode === "noska" ? (
                   <button
                     type="button"
                     onClick={() => void handleStartNoskaCapture()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
                   >
-                    <Mic size={11} />
+                    <Mic size={13} />
                     <span>Start Built-in Capture</span>
                   </button>
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceMode("wispr_library")}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                  >
+                    <Download size={13} />
+                    <span>Import from Wispr</span>
+                  </button>
+                )
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsFlowPaused((p) => !p)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer"
+                  >
+                    {isFlowPaused ? <Play size={13} /> : <Pause size={13} />}
+                    <span>{isFlowPaused ? "Resume" : "Pause"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStopNoskaCapture}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Square size={12} />
+                    <span>Stop</span>
+                  </button>
+                </>
               )}
+
+              <button
+                type="button"
+                disabled={summaryLoading}
+                onClick={() => void handleGenerateSummary()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] disabled:opacity-50 cursor-pointer"
+              >
+                {summaryLoading ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
+                <span>AI Summary</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => void handleSaveToMeetingDb()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] cursor-pointer"
+              >
+                <Save size={13} />
+                <span>{isSaving ? "Saving..." : "Save"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportMarkdown}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--panel)] text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer"
+                title="Export Markdown"
+              >
+                <Download size={14} />
+              </button>
             </div>
           </div>
-        </div>
-      )}
+
+          {/* Two Capture Options Picker (Wispr Flow Recommended vs Noska Built-in) */}
+          {!voice.isListening && (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                  Capture Method
+                </span>
+                <span className="text-[11px] text-[var(--muted)]">
+                  Wispr records in its desktop app and imports here when ended
+                </span>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                {/* Option 1: Use Wispr Flow (Recommended) */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setCaptureMode("wispr")}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setCaptureMode("wispr");
+                    }
+                  }}
+                  className={`rounded-2xl border p-4 text-left transition cursor-pointer space-y-2.5 ${
+                    captureMode === "wispr"
+                      ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
+                      : "border-[var(--border)] bg-[var(--surface)]/50 hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-[var(--text)]">Use Wispr Flow</span>
+                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        Recommended
+                      </span>
+                    </div>
+                    <span className={`size-2 rounded-full mt-1 shrink-0 ${wisprReadiness.ready ? "bg-emerald-500" : "bg-amber-500"}`} />
+                  </div>
+                  <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
+                    Better transcription, speaker detection, and full meeting record. Record in Wispr (Mac/Windows, Cloud Sync on), then import transcript, summary, tasks &amp; attendees here.
+                  </p>
+
+                  {captureMode === "wispr" && (
+                    <div className="pt-2.5 border-t border-[var(--border)]/60 space-y-2" onClick={(e) => e.stopPropagation()}>
+                      {!wisprReadiness.ready ? (
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-1.5 text-[11px]">
+                          {wisprReadiness.issues.map((issue) => (
+                            <div key={issue.id} className="space-y-0.5">
+                              <div className="font-semibold text-amber-800 dark:text-amber-200">{issue.title}</div>
+                              <div className="text-amber-700 dark:text-amber-300">{issue.fix}</div>
+                            </div>
+                          ))}
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {wisprReadiness.issues.some((i) => i.action === "connect" || i.action === "reconnect") && (
+                              <button
+                                type="button"
+                                onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
+                                className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                              >
+                                {wisprReadiness.issues.some((i) => i.action === "reconnect")
+                                  ? "Reconnect Wispr Flow (SSO)"
+                                  : "Connect Wispr Flow (SSO)"}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={wisprCheckLoading}
+                              onClick={() => void recheckWisprCaptureReadiness(true)}
+                              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
+                            >
+                              {wisprCheckLoading ? "Checking..." : "Recheck"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                              Wispr MCP ready · Record in Wispr app, then import
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={wisprCheckLoading}
+                                onClick={() => void recheckWisprCaptureReadiness(true)}
+                                className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-[11px] text-[var(--text)] cursor-pointer"
+                              >
+                                {wisprCheckLoading ? "Refreshing..." : "Refresh"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setWorkspaceMode("wispr_library")}
+                                className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                              >
+                                Import Completed Meeting
+                              </button>
+                            </div>
+                          </div>
+
+                          {wisprUpcomingLoading ? (
+                            <div className="text-[11px] text-[var(--muted)] flex items-center gap-1.5">
+                              <Loader2 size={11} className="animate-spin" />
+                              <span>Loading upcoming Wispr calendar meetings...</span>
+                            </div>
+                          ) : wisprUpcoming.length > 0 ? (
+                            <div className="space-y-1.5">
+                              <div className="text-[10.5px] font-semibold text-[var(--muted)] uppercase tracking-wider flex items-center gap-1">
+                                <CalendarDays size={11} />
+                                <span>Upcoming from Wispr Calendar</span>
+                              </div>
+                              {wisprUpcoming.slice(0, 3).map((ev) => (
+                                <div
+                                  key={ev.id}
+                                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-[11px]"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-medium text-[var(--text)] truncate">{ev.title}</div>
+                                    <div className="text-[10px] text-[var(--muted)] truncate">
+                                      {new Date(ev.startTime).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                      {ev.attendees.length > 0 ? ` · ${ev.attendees.slice(0, 2).join(", ")}` : ""}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePrepareUpcomingWisprMeeting(ev)}
+                                    className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--text)] hover:bg-[var(--hover)] shrink-0 cursor-pointer"
+                                  >
+                                    Prepare Note
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Option 2: Noska (built-in) */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setCaptureMode("noska")}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setCaptureMode("noska");
+                    }
+                  }}
+                  className={`rounded-2xl border p-4 text-left transition cursor-pointer space-y-2.5 ${
+                    captureMode === "noska"
+                      ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
+                      : "border-[var(--border)] bg-[var(--surface)]/50 hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--text)]">Noska (built-in)</span>
+                    <span className="rounded-full bg-[var(--panel)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--secondary)]">
+                      In-browser
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
+                    Direct browser speech capture (Web Speech API). Works anywhere including phone &amp; browser — no Wispr app required.
+                  </p>
+                  {captureMode === "noska" && (
+                    <div className="pt-2.5 border-t border-[var(--border)]/60 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+                      <span className="text-[11px] text-[var(--muted)]">Streams speech directly into this note.</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleStartNoskaCapture()}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-[11px] font-semibold cursor-pointer"
+                      >
+                        <Mic size={11} />
+                        <span>Start Built-in Capture</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
       {/* Live Speech Waveform & Interim Caption Ribbon (Noska Built-in Capture) */}
       {voice.isListening && (
@@ -1474,11 +1493,11 @@ export default function MeetingWorkspace({
       )}
 
       {/* Main Split Body */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_290px]">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
         {/* Left: Tabs + Content */}
-        <div className="p-4 sm:p-5 space-y-4 border-b lg:border-b-0 lg:border-r border-[var(--border)]">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4 min-w-0">
           {/* Tab Strip */}
-          <div className="flex items-center gap-1 overflow-x-auto pb-1">
+          <div className="flex items-center gap-5 overflow-x-auto border-b border-[var(--border)]">
             {TABS.map((t) => {
               const Icon = t.icon;
               const isActive = activeTab === t.id;
@@ -1487,10 +1506,10 @@ export default function MeetingWorkspace({
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0 ${
+                  className={`relative inline-flex items-center gap-1.5 pb-2.5 text-xs transition cursor-pointer shrink-0 border-b-2 -mb-px ${
                     isActive
-                      ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs"
-                      : "text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)]"
+                      ? "border-[var(--text)] text-[var(--text)] font-semibold"
+                      : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
                   }`}
                 >
                   <Icon size={13} />
@@ -1896,9 +1915,9 @@ export default function MeetingWorkspace({
         </div>
 
         {/* Right Sidebar: Participants, Wispr Flow Settings & Linked Pages */}
-        <aside className="p-4 sm:p-5 space-y-5 bg-[var(--panel)]/40 text-xs">
+        <aside className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-5 space-y-5 text-xs lg:sticky lg:top-4">
           <div className="space-y-2">
-            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
               <Users size={12} />
               <span>Participants ({participants.length})</span>
             </div>
@@ -1916,12 +1935,12 @@ export default function MeetingWorkspace({
                 value={newParticipant}
                 onChange={(e) => setNewParticipant(e.target.value)}
                 placeholder="Add participant..."
-                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
+                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
               />
               <button
                 type="submit"
                 disabled={!newParticipant.trim()}
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] disabled:opacity-40 cursor-pointer"
+                className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] disabled:opacity-40 cursor-pointer"
               >
                 Add
               </button>
@@ -1931,7 +1950,7 @@ export default function MeetingWorkspace({
                 {participants.map((p) => (
                   <span
                     key={p}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] text-[var(--text)]"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-0.5 text-[11px] text-[var(--text)]"
                   >
                     <span>{p}</span>
                     <button
@@ -1947,9 +1966,9 @@ export default function MeetingWorkspace({
             )}
           </div>
 
-          <div className="space-y-2 pt-3 border-t border-[var(--border)]">
+          <div className="space-y-2 pt-4 border-t border-[var(--border)]">
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-1.5">
                 <Link2 size={12} />
                 <span>Linked Pages</span>
               </span>
@@ -1964,7 +1983,7 @@ export default function MeetingWorkspace({
             </div>
 
             {showPagePicker && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 space-y-1 max-h-36 overflow-y-auto">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2 space-y-1 max-h-36 overflow-y-auto">
                 {pages.filter((p) => !p.trashed).slice(0, 8).map((p) => (
                   <button
                     key={p.id}
@@ -1990,7 +2009,7 @@ export default function MeetingWorkspace({
                 {linkedPages.map((lp) => (
                   <div
                     key={lp.id}
-                    className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px]"
+                    className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-[11px]"
                   >
                     <span className="truncate font-medium text-[var(--text)]">{lp.title || "Untitled"}</span>
                     <button
@@ -2006,11 +2025,11 @@ export default function MeetingWorkspace({
             )}
           </div>
 
-          <div className="pt-3 border-t border-[var(--border)] space-y-2">
+          <div className="pt-4 border-t border-[var(--border)] space-y-2">
             <button
               type="button"
               onClick={() => onNew("standup")}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--hover)] px-3 py-2 text-xs font-medium text-[var(--text)] cursor-pointer flex items-center justify-center gap-1.5"
+              className="w-full rounded-full border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] px-3.5 py-2 text-xs font-medium text-[var(--text)] cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Sparkles size={12} />
               <span>Create Full Workspace Page</span>
@@ -2018,7 +2037,7 @@ export default function MeetingWorkspace({
           </div>
         </aside>
       </div>
-        </>
+        </div>
       )}
     </div>
   );
