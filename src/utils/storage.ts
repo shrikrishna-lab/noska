@@ -5,6 +5,7 @@ import {
   generateOpId,
   mergePageThreeWay,
   removeSyncOp,
+  removeSyncOpsForEntities,
   setSyncStatus,
 } from "../lib/syncEngine";
 
@@ -12,6 +13,34 @@ import {
 const syncedPagesMap = new Map<string, string>();
 const syncedPageObjectsMap = new Map<string, Page>();
 const dirtyPagesMap = new Map<string, any>();
+const recentlyDeletedPageIds = new Map<string, number>();
+const DELETE_TOMBSTONE_TTL_MS = 60_000;
+
+export function isRecentlyDeletedPage(id: string): boolean {
+  const ts = recentlyDeletedPageIds.get(id);
+  if (!ts) return false;
+  if (Date.now() - ts > DELETE_TOMBSTONE_TTL_MS) {
+    recentlyDeletedPageIds.delete(id);
+    return false;
+  }
+  return true;
+}
+
+export function purgePageFromSyncState(pageIds: Iterable<string>, explicitUserId?: string | null): void {
+  const ids = Array.from(pageIds).filter(Boolean);
+  if (!ids.length) return;
+  const now = Date.now();
+  for (const id of ids) {
+    recentlyDeletedPageIds.set(id, now);
+    dirtyPagesMap.delete(id);
+    syncedPagesMap.delete(id);
+    syncedPageObjectsMap.delete(id);
+  }
+  const uid = explicitUserId ?? getUserId();
+  if (uid) {
+    removeSyncOpsForEntities(uid, ids);
+  }
+}
 let isSavingPages = false;
 let pageSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let pageRetryCount = 0;
@@ -72,6 +101,10 @@ async function performPagesSync(userId: string) {
   try {
     let hadConflict = false;
     for (const p of batch as Page[]) {
+      if (!p?.id || isRecentlyDeletedPage(p.id)) {
+        if (p?.id) dirtyPagesMap.delete(p.id);
+        continue;
+      }
       const opId = generateOpId();
       const basePage = syncedPageObjectsMap.get(p.id);
       const expectedVersion = basePage?.version ?? p.version ?? null;

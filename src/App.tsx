@@ -155,7 +155,7 @@ import {
   migrateLegacyIds,
   slugifyWorkspaceName
 } from "./utils/helpers";
-import { storageApi, initStorageSyncBaseline, flushStorageSyncVerified, discardPendingSyncWrites } from "./utils/storage";
+import { storageApi, initStorageSyncBaseline, flushStorageSyncVerified, discardPendingSyncWrites, purgePageFromSyncState, isRecentlyDeletedPage } from "./utils/storage";
 import { subscribeToPages, subscribeToPagePermissions, subscribeToWorkspaces } from "./lib/pagesRealtime";
 import {
   fetchPagesDeltaOrFull,
@@ -1552,7 +1552,7 @@ function AppContent() {
         const byId = new Map(prev.map((p) => [p.id, p]));
         let changed = false;
         for (const page of incoming) {
-          if (isOwnEchoOp(page.lastOpId)) continue;
+          if (isOwnEchoOp(page.lastOpId) || isRecentlyDeletedPage(page.id)) continue;
           const local = byId.get(page.id);
           if (!local) {
             if (hydrated.current && appFlowState !== "onboarding") {
@@ -1598,7 +1598,7 @@ function AppContent() {
 
     const unsubPages = subscribeToPages(currentUserId, {
       onPageUpsert: (page) => {
-        if (isOwnEchoOp(page.lastOpId)) return;
+        if (isOwnEchoOp(page.lastOpId) || isRecentlyDeletedPage(page.id)) return;
         initStorageSyncBaseline([page]);
         if (page.updatedAt && (!deltaCursor || page.updatedAt > deltaCursor)) {
           deltaCursor = page.updatedAt;
@@ -2370,6 +2370,7 @@ function AppContent() {
     if (guardLocked()) return;
     const subtreeIds = getPageSubtreeIdsLocal(pageId);
     if (!subtreeIds.size) return;
+    purgePageFromSyncState(subtreeIds, currentUserId);
     setStackedPageIds((prev) => prev.filter((id) => !subtreeIds.has(id)));
     const nextPages = normalizePageTree(pages.filter((p) => !subtreeIds.has(p.id)));
     if (activeId && subtreeIds.has(activeId)) {

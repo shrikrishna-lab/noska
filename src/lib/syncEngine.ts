@@ -144,6 +144,13 @@ export function removeSyncOp(userId: string, opId: string): void {
   saveSyncQueue(userId, queue);
 }
 
+export function removeSyncOpsForEntities(userId: string, entityIds: Iterable<string>): void {
+  const ids = new Set(entityIds);
+  if (ids.size === 0) return;
+  const queue = loadSyncQueue(userId).filter((q) => !ids.has(q.entityId));
+  saveSyncQueue(userId, queue);
+}
+
 export function clearSyncQueue(userId: string): void {
   saveSyncQueue(userId, []);
 }
