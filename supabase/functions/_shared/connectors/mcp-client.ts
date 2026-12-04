@@ -40,14 +40,31 @@ export interface McpResource {
   [key: string]: unknown;
 }
 
+export function parseRetryAfterMs(headerValue: string | null | undefined, nowMs = Date.now()): number | undefined {
+  if (!headerValue) return undefined;
+  const trimmed = headerValue.trim();
+  if (!trimmed) return undefined;
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    return Math.max(0, dateMs - nowMs);
+  }
+  return undefined;
+}
+
 /** Transport-level failure (HTTP status, timeout, malformed response). */
 export class McpTransportError extends Error {
   status: number;
   body: string;
-  constructor(status: number, body: string) {
+  retryAfterMs?: number;
+  constructor(status: number, body: string, retryAfterMs?: number) {
     super(`MCP server responded ${status}`);
     this.status = status;
     this.body = body;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -211,7 +228,10 @@ export class McpClient {
         });
         const resSession = res.headers.get("Mcp-Session-Id");
         if (resSession) this.sessionId = resSession;
-        if (!res.ok) throw new McpTransportError(res.status, (await res.text()).slice(0, 500));
+        if (!res.ok) {
+          const retryAfterMs = res.status === 429 ? parseRetryAfterMs(res.headers.get("Retry-After")) : undefined;
+          throw new McpTransportError(res.status, (await res.text()).slice(0, 500), retryAfterMs);
+        }
         if (!expectResponse || res.status === 202 || res.headers.get("content-length") === "0") return null;
 
         const contentType = res.headers.get("content-type") ?? "";
@@ -228,7 +248,11 @@ export class McpClient {
           // Retry only transient transport failures, never RPC errors.
           const transient = err instanceof McpTransportError && (err.status >= 500 || err.status === 429);
           if (!transient || attempt === this.maxRetries - 1) throw err;
-          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+          const delayMs =
+            err instanceof McpTransportError && err.status === 429
+              ? Math.max(1000, err.retryAfterMs ?? 2000 * Math.pow(2, attempt))
+              : 250 * (attempt + 1);
+          await new Promise((r) => setTimeout(r, delayMs));
           continue;
         }
         if (err instanceof Error && err.name === "AbortError") {

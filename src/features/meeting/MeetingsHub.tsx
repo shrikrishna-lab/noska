@@ -1281,19 +1281,20 @@ export default function MeetingsHub({
                           onClick={async () => {
                             let sent = 0;
                             for (const email of selectedMeeting.attendees) {
-                              const { error } = await supabase.functions.invoke("reminder-email", {
+                              if (!email.includes("@")) continue;
+                              const { data, error } = await supabase.functions.invoke("invite-notify", {
                                 body: {
-                                  title: `Meeting Invite: ${selectedMeeting.title}`,
-                                  dueDate: selectedMeeting.startTime,
-                                  priority: "high",
-                                  recipientEmail: email,
-                                  pageTitle:
+                                  kind: "meeting",
+                                  recipient_email: email,
+                                  meeting_title: selectedMeeting.title,
+                                  start_time: selectedMeeting.startTime,
+                                  meeting_url:
                                     selectedMeeting.meetingUrl ||
                                     PLATFORM_LABELS[selectedMeeting.platform] ||
-                                    "Meeting",
+                                    "",
                                 },
                               });
-                              if (!error) sent++;
+                              if (!error && (data as any)?.sent !== false) sent++;
                             }
                             onToast?.(
                               sent > 0
@@ -1444,16 +1445,17 @@ export default function MeetingsHub({
                 let inviteCount = 0;
                 if (details.sendInvites && created.attendees.length > 0) {
                   for (const email of created.attendees) {
-                    const { error } = await supabase.functions.invoke("reminder-email", {
+                    if (!email.includes("@")) continue;
+                    const { data, error } = await supabase.functions.invoke("invite-notify", {
                       body: {
-                        title: `Meeting Invite: ${created.title}`,
-                        dueDate: created.startTime,
-                        priority: "high",
-                        recipientEmail: email,
-                        pageTitle: created.meetingUrl || PLATFORM_LABELS[platform] || "Meeting",
+                        kind: "meeting",
+                        recipient_email: email,
+                        meeting_title: created.title,
+                        start_time: created.startTime,
+                        meeting_url: created.meetingUrl || PLATFORM_LABELS[platform] || "",
                       },
                     });
-                    if (!error) inviteCount++;
+                    if (!error && (data as any)?.sent !== false) inviteCount++;
                   }
                 }
 

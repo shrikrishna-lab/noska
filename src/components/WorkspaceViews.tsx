@@ -128,6 +128,7 @@ import type { BentoVectorType } from "./ui/TactileVectorLibrary";
 import { recordUserActivity, analyzeUserPatterns, type IntelligenceReport } from "../lib/noskaIntelligence";
 import { TeamInvitation } from "./ui/team-invitation";
 import type { Event } from "./ui/event-manager";
+import { expandRecurringEvents } from "../lib/calendar/recurrence";
 import { useUser } from "@clerk/react";
 import { MeetingScheduler } from "./ui/meeting-scheduler";
 import { useTeams } from "../lib/TeamContext";
@@ -208,6 +209,7 @@ const EventManager = React.lazy(() =>
 );
 const MonthCalendar = React.lazy(() => import("./MonthCalendar"));
 const EditorialCalendarAgenda = React.lazy(() => import("./EditorialCalendarAgenda"));
+const TimelineWorkspace = React.lazy(() => import("./TimelineWorkspace"));
 
 function ViewLoadingFallback() {
   return <HomeDashboardSkeleton />;
@@ -6131,7 +6133,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const { user } = useUser();
   const { isSynced } = useCalendarSync();
   const { enabled: autoPagesEnabled } = useAutoPagesInCalendarSetting();
-  const [calendarView, setCalendarView] = useState<"month" | "agenda" | "timeline">("month");
+  const [calendarView, setCalendarView] = useState<"month" | "agenda" | "timeline" | "timelines">("month");
   const reducedMotion = usePrefersReducedMotion();
 
   const calendarStorageKey = calendarKeyFor(activeWorkspaceId);
@@ -6379,6 +6381,13 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
     });
   }, [buildDerivedCalendarEvents, calSearchQuery, hiddenGcalIds, pages, storedEvents]);
 
+  const expandedCalendarEvents = React.useMemo(() => {
+    const now = new Date();
+    const rangeStart = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+    const rangeEnd = new Date(now.getFullYear(), now.getMonth() + 6, 0);
+    return expandRecurringEvents(calendarEvents, rangeStart, rangeEnd);
+  }, [calendarEvents]);
+
   // Surface upcoming Google Meet link (within next 24h)
   const nextGoogleMeetEvent = React.useMemo(() => {
     const now = Date.now();
@@ -6393,16 +6402,15 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())[0];
   }, [calendarEvents]);
 
-  // Surface reminders/notifications for upcoming Google events via existing sendAppNotification
+  // Surface reminders/notifications for upcoming events (Noska + Google) via existing sendAppNotification
   useEffect(() => {
     const now = Date.now();
-    for (const ev of calendarEvents) {
-      const anyEv = ev as any;
-      if (anyEv.source !== "google") continue;
+    for (const ev of expandedCalendarEvents) {
+      if (ev.reminder === false) continue;
       const startMs = new Date(ev.startTime).getTime();
       const remMs = (ev.reminderMinutes ?? 15) * 60_000;
       if (Number.isFinite(startMs) && startMs > now && startMs - now <= remMs) {
-        const key = `noska_gcal_notified_${ev.id}`;
+        const key = `noska_event_notified_${ev.id}`;
         try {
           if (sessionStorage.getItem(key)) continue;
           sessionStorage.setItem(key, "1");
@@ -6413,7 +6421,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
         );
       }
     }
-  }, [calendarEvents]);
+  }, [expandedCalendarEvents]);
 
   const handleCreateUnifiedEvent = React.useCallback(
     async (e: Omit<Event, "id"> & { id?: string }) => {
@@ -6590,7 +6598,8 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
     <RouteShell
       title="Calendar"
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        (calendarView === "month" || calendarView === "agenda") ? (
+          <div className="flex flex-wrap items-center gap-2">
           <div className="flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] px-3 text-xs">
             <Search size={12.5} className="text-[var(--muted)] shrink-0" />
             <input
@@ -6687,6 +6696,9 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
             </div>
           )}
         </div>
+        ) : (calendarView === "timelines" || calendarView === "timeline") ? (
+          <div id="calendar-route-actions" className="flex flex-wrap items-center justify-end gap-1.5" />
+        ) : null
       }
     >
       {/* Underlined Wispr-style view tabs + connected calendar pills */}
@@ -6697,6 +6709,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
               { id: "month" as const, label: "Month" },
               { id: "agenda" as const, label: "Agenda" },
               { id: "timeline" as const, label: "Schedule & Events" },
+              { id: "timelines" as const, label: "Timelines" },
             ] as const
           ).map((tab) => {
             const active = calendarView === tab.id;
@@ -6720,7 +6733,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
           })}
         </div>
 
-        {gcalConnected && (gcalStatus.calendars.length > 0 || nextGoogleMeetEvent) && (
+        {(calendarView === "month" || calendarView === "agenda") && gcalConnected && (gcalStatus.calendars.length > 0 || nextGoogleMeetEvent) && (
           <div className="flex flex-wrap items-center gap-1.5 pb-2">
             {(() => {
               let chipMode: CalendarFilterChipVariant | "none" = "icon-only";
@@ -6755,9 +6768,12 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
           </div>
         )}
       </div>
-      {gcalStatus.lastError && gcalConnected && (
-        <div className="mb-3 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
-          <span>Google Calendar sync issue: {gcalStatus.lastError}</span>
+      {(calendarView === "month" || calendarView === "agenda") && gcalStatus.lastError && gcalConnected && (
+        <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2 text-xs text-[var(--text-secondary)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
+            <span className="truncate">Google Calendar sync issue: {gcalStatus.lastError}</span>
+          </div>
           <div className="flex items-center gap-3 shrink-0">
             {gcalStatus.lastDiagnostics && (
               <button
@@ -6786,6 +6802,27 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
           </div>
         </div>
       )}
+      {(calendarView === "month" || calendarView === "agenda") && !gcalStatus.lastError && gcalStatus.skipNote && gcalConnected && (
+        <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-3.5 py-2 text-xs text-[var(--text-secondary)] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
+            <span className="truncate">{gcalStatus.skipNote}</span>
+          </div>
+          {gcalStatus.lastDiagnostics && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(gcalStatus.lastDiagnostics || "").then(() => {
+                  onToast?.("Diagnostics copied");
+                }).catch(() => {});
+              }}
+              className="underline opacity-80 hover:opacity-100 cursor-pointer shrink-0"
+            >
+              Copy diagnostics
+            </button>
+          )}
+        </div>
+      )}
       <AnimatePresence mode="wait" initial={false}>
         {calendarView === "month" ? (
           <motion.div
@@ -6798,7 +6835,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
             <React.Suspense fallback={<CalendarViewSkeleton />}>
               <MonthCalendar
                 pages={pages}
-                events={calendarEvents}
+                events={expandedCalendarEvents}
                 meetings={meetings}
                 reminders={reminders}
                 onSelect={onSelect}
@@ -6822,15 +6859,28 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
           >
             <React.Suspense fallback={<CalendarViewSkeleton />}>
               <EditorialCalendarAgenda
-                events={calendarEvents}
+                events={expandedCalendarEvents}
                 meetings={meetings}
                 reminders={reminders}
+                pages={pages}
                 onSelectPage={onSelect}
                 onCreateEvent={(e) => void handleCreateUnifiedEvent(e)}
                 onUpdateEvent={(id, updated) => void handleUpdateUnifiedEvent(id, updated)}
                 onDeleteEvent={(id) => void handleDeleteUnifiedEvent(id)}
                 onToast={onToast}
               />
+            </React.Suspense>
+          </motion.div>
+        ) : calendarView === "timelines" ? (
+          <motion.div
+            key="calendar-timelines"
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <React.Suspense fallback={<CalendarViewSkeleton />}>
+              <TimelineWorkspace onToast={onToast} />
             </React.Suspense>
           </motion.div>
         ) : (
@@ -6843,7 +6893,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
           >
             <React.Suspense fallback={<CalendarViewSkeleton />}>
               <EventManager
-                events={calendarEvents}
+                events={expandedCalendarEvents}
                 defaultView="week"
                 workspaceTracks={workspaceTracks}
                 workspaceStats={workspaceStats}

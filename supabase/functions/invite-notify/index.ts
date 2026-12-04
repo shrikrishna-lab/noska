@@ -60,44 +60,90 @@ Deno.serve(async (req: Request) => {
   }
 
   const body = await req.json().catch(() => ({})) as {
-    kind?: "page" | "org";
+    kind?: "page" | "org" | "meeting";
     invite_token?: string;
     recipient_email?: string;
     inviter_name?: string;
     target_name?: string;
     role?: string;
+    meeting_title?: string;
+    start_time?: string;
+    meeting_url?: string;
   };
 
-  const kind = body.kind === "org" ? "org" : "page";
-  const token = String(body.invite_token ?? "").trim();
+  const kind = body.kind === "org" ? "org" : body.kind === "meeting" ? "meeting" : "page";
   const recipient = String(body.recipient_email ?? "").trim().toLowerCase();
-  if (!token || !recipient) {
-    return Response.json({ error: "Missing invite_token or recipient_email" }, { status: 400, headers: CORS });
+  if (!recipient || !recipient.includes("@")) {
+    return Response.json({ error: "Missing or invalid recipient_email" }, { status: 400, headers: CORS });
   }
 
   const inviterName = String(body.inviter_name ?? callerEmailFallback ?? "A teammate").trim();
-  const targetName = String(body.target_name ?? (kind === "org" ? "a workspace" : "a page")).trim();
-  const role = String(body.role ?? "editor").trim();
-  const acceptUrl = `${appOrigin}/accept-invite?token=${encodeURIComponent(token)}&kind=${kind}`;
 
-  const subject = `${inviterName} invited you to ${targetName} on Noska`;
-  const text = `${inviterName} invited you (${role}) to "${targetName}" on Noska.\n\nAccept invite: ${acceptUrl}\n\nThis invitation expires in 7 days.`;
-  const html = renderEmailShell({
-    preview: `${inviterName} invited you to ${targetName}`,
-    eyebrow: kind === "org" ? "Workspace invitation" : "Page invitation",
-    headline: `${inviterName} invited you to ${targetName}`,
-    bodyHtml: `<p style="margin:0 0 14px 0;">${escEmail(inviterName)} invited you to collaborate on ${escEmail(targetName)} in Noska.</p>
-      ${renderDataRows([
-        { label: "Invited by", value: inviterName },
-        { label: kind === "org" ? "Workspace" : "Page", value: targetName },
-        { label: "Role", value: role },
-        { label: "Expires", value: "In 7 days" },
-      ])}`,
-    ctaLabel: "Accept invite",
-    ctaUrl: acceptUrl,
-    ctaNote: "You'll join once you accept. Nothing is shared until you do.",
-    footerReason: "If you weren't expecting this invitation, ignore this email — no account is created.",
-  });
+  let subject: string;
+  let text: string;
+  let html: string;
+
+  if (kind === "meeting") {
+    const meetingTitle = String(body.meeting_title ?? body.target_name ?? "Meeting").trim();
+    const startRaw = String(body.start_time ?? "").trim();
+    const startFormatted = startRaw && !Number.isNaN(Date.parse(startRaw))
+      ? new Date(startRaw).toLocaleString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : startRaw || "Scheduled time";
+    const meetingUrl = String(body.meeting_url ?? "").trim();
+    const safeJoinUrl = /^https?:\/\//i.test(meetingUrl) ? meetingUrl : appOrigin;
+
+    subject = `Meeting Invite: ${meetingTitle}`;
+    text = `${inviterName} invited you to "${meetingTitle}" on ${startFormatted}.\n\n${meetingUrl ? `Join: ${meetingUrl}` : `Open Noska: ${appOrigin}`}`;
+    html = renderEmailShell({
+      preview: `${inviterName} invited you to ${meetingTitle}`,
+      eyebrow: "Meeting invitation",
+      headline: meetingTitle,
+      bodyHtml: `<p style="margin:0 0 14px 0;">${escEmail(inviterName)} invited you to a meeting in Noska.</p>
+        ${renderDataRows([
+          { label: "Organizer", value: inviterName },
+          { label: "When", value: startFormatted },
+          ...(meetingUrl ? [{ label: "Location / Link", value: meetingUrl }] : []),
+        ])}`,
+      ctaLabel: meetingUrl ? "Join meeting" : "Open Noska",
+      ctaUrl: safeJoinUrl,
+      ctaNote: "Reply to the organizer if you need to reschedule.",
+      footerReason: "You received this because someone added your email to a Noska meeting.",
+    });
+  } else {
+    const token = String(body.invite_token ?? "").trim();
+    if (!token) {
+      return Response.json({ error: "Missing invite_token or recipient_email" }, { status: 400, headers: CORS });
+    }
+
+    const targetName = String(body.target_name ?? (kind === "org" ? "a workspace" : "a page")).trim();
+    const role = String(body.role ?? "editor").trim();
+    const acceptUrl = `${appOrigin}/accept-invite?token=${encodeURIComponent(token)}&kind=${kind}`;
+
+    subject = `${inviterName} invited you to ${targetName} on Noska`;
+    text = `${inviterName} invited you (${role}) to "${targetName}" on Noska.\n\nAccept invite: ${acceptUrl}\n\nThis invitation expires in 7 days.`;
+    html = renderEmailShell({
+      preview: `${inviterName} invited you to ${targetName}`,
+      eyebrow: kind === "org" ? "Workspace invitation" : "Page invitation",
+      headline: `${inviterName} invited you to ${targetName}`,
+      bodyHtml: `<p style="margin:0 0 14px 0;">${escEmail(inviterName)} invited you to collaborate on ${escEmail(targetName)} in Noska.</p>
+        ${renderDataRows([
+          { label: "Invited by", value: inviterName },
+          { label: kind === "org" ? "Workspace" : "Page", value: targetName },
+          { label: "Role", value: role },
+          { label: "Expires", value: "In 7 days" },
+        ])}`,
+      ctaLabel: "Accept invite",
+      ctaUrl: acceptUrl,
+      ctaNote: "You'll join once you accept. Nothing is shared until you do.",
+      footerReason: "If you weren't expecting this invitation, ignore this email — no account is created.",
+    });
+  }
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",

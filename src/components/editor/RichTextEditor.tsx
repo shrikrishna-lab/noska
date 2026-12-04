@@ -85,6 +85,8 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
   const isInternal = useRef(false);
   const pendingInternalOpsRef = useRef(0);
   const lastEmittedPlainRef = useRef<string | null>(null);
+  const lastConfirmedPropRef = useRef<string>(richTextToPlainText(richText || []));
+  const emittedHistoryRef = useRef<Set<string>>(new Set());
   const [isComposing, setIsComposing] = useState(false);
   const commands = useMemo(() => new EditorCommands(null), []);
 
@@ -141,6 +143,10 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
     if (!divRef.current || isComposing) return;
 
     const isFocused = typeof document !== "undefined" && document.activeElement === divRef.current;
+    const incomingPlain = richTextToPlainText(richText || []);
+    const prevPropPlain = lastConfirmedPropRef.current;
+    lastConfirmedPropRef.current = incomingPlain;
+
     if (pendingInternalOpsRef.current > 0) {
       pendingInternalOpsRef.current = Math.max(0, pendingInternalOpsRef.current - 1);
       if (isFocused) {
@@ -149,11 +155,24 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
       }
     }
 
-    const incomingPlain = richTextToPlainText(richText || []);
-    if (isFocused && lastEmittedPlainRef.current !== null && lastEmittedPlainRef.current === incomingPlain) {
-      isInternal.current = false;
-      return;
+    if (isFocused) {
+      // Never overwrite focused DOM when prop hasn't changed or is an older/intermediate echo of our own typing
+      if (
+        incomingPlain === prevPropPlain ||
+        emittedHistoryRef.current.has(incomingPlain) ||
+        (lastEmittedPlainRef.current !== null && lastEmittedPlainRef.current === incomingPlain)
+      ) {
+        if (lastEmittedPlainRef.current === incomingPlain) {
+          emittedHistoryRef.current.clear();
+          lastEmittedPlainRef.current = null;
+        }
+        isInternal.current = false;
+        return;
+      }
     }
+
+    emittedHistoryRef.current.clear();
+    lastEmittedPlainRef.current = null;
 
     const targetHtml = syncFromRichText();
     const currentHtml = divRef.current.innerHTML;
@@ -186,6 +205,8 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
       const pt = richTextToPlainText(rt);
       pendingInternalOpsRef.current += 1;
       lastEmittedPlainRef.current = pt;
+      if (emittedHistoryRef.current.size > 60) emittedHistoryRef.current.clear();
+      emittedHistoryRef.current.add(pt);
       onRichTextChange?.(rt, pt);
     }
   }, [readOnly, syncToRichText, onRichTextChange]);
@@ -197,6 +218,8 @@ const RichTextMode = React.forwardRef<HTMLElement, RichTextModeProps>(function R
     const pt = richTextToPlainText(rt);
     pendingInternalOpsRef.current += 1;
     lastEmittedPlainRef.current = pt;
+    if (emittedHistoryRef.current.size > 60) emittedHistoryRef.current.clear();
+    emittedHistoryRef.current.add(pt);
     onRichTextChange?.(rt || [], pt);
   }, [readOnly, isComposing, syncToRichText, onRichTextChange]);
 
@@ -403,6 +426,8 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
   const isInternal = useRef(false);
   const pendingInternalOpsRef = useRef(0);
   const lastEmittedValueRef = useRef<string | null>(null);
+  const lastConfirmedValueRef = useRef<string>(value || "");
+  const emittedValueHistoryRef = useRef<Set<string>>(new Set());
 
   const setRef = useCallback((el: HTMLDivElement | null) => {
     divRef.current = el;
@@ -447,6 +472,10 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
   useLayoutEffect(() => {
     if (!divRef.current) return;
     const isFocused = typeof document !== "undefined" && document.activeElement === divRef.current;
+    const incomingVal = value || "";
+    const prevPropVal = lastConfirmedValueRef.current;
+    lastConfirmedValueRef.current = incomingVal;
+
     if (pendingInternalOpsRef.current > 0) {
       pendingInternalOpsRef.current = Math.max(0, pendingInternalOpsRef.current - 1);
       if (isFocused) {
@@ -454,10 +483,22 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
         return;
       }
     }
-    if (isFocused && lastEmittedValueRef.current !== null && lastEmittedValueRef.current === (value || "")) {
-      isInternal.current = false;
-      return;
+    if (isFocused) {
+      if (
+        incomingVal === prevPropVal ||
+        emittedValueHistoryRef.current.has(incomingVal) ||
+        (lastEmittedValueRef.current !== null && lastEmittedValueRef.current === incomingVal)
+      ) {
+        if (lastEmittedValueRef.current === incomingVal) {
+          emittedValueHistoryRef.current.clear();
+          lastEmittedValueRef.current = null;
+        }
+        isInternal.current = false;
+        return;
+      }
     }
+    emittedValueHistoryRef.current.clear();
+    lastEmittedValueRef.current = null;
     if (isInternal.current) {
       isInternal.current = false;
       if (isFocused) return;
@@ -476,6 +517,8 @@ const MarkdownMode = React.forwardRef<HTMLDivElement, MarkdownModeProps>(functio
     const md = syncToMarkdown();
     pendingInternalOpsRef.current += 1;
     lastEmittedValueRef.current = md;
+    if (emittedValueHistoryRef.current.size > 60) emittedValueHistoryRef.current.clear();
+    emittedValueHistoryRef.current.add(md);
     onChange(md);
   }, [onChange, syncToMarkdown, readOnly]);
 

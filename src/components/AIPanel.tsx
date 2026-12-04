@@ -1426,8 +1426,7 @@ export default function AIPanel({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 flex bg-[var(--bg)] text-[var(--text)] font-sans antialiased select-none",
-        isDesktop() && !isMobile() ? "top-7.5" : "top-0"
+        "h-full w-full flex-1 min-h-0 flex bg-[var(--surface)] text-[var(--text)] font-sans antialiased select-none overflow-hidden"
       )}
     >
       {/* Collapsible Left Sidebar for History */}

@@ -8,6 +8,7 @@ import {
   Clock,
   ExternalLink,
   Plus,
+  Repeat,
   Share2,
   Trash2,
   Video,
@@ -16,11 +17,14 @@ import {
 import type { Event } from "./ui/event-manager";
 import type { MeetingRecord } from "../lib/meetingStore";
 import type { InboxReminder } from "../lib/reminders";
+import type { Page } from "../lib/supabaseService";
+import { CalendarQuickComposer } from "./CalendarQuickComposer";
 
 interface EditorialCalendarAgendaProps {
   events: Event[];
   meetings?: MeetingRecord[];
   reminders?: InboxReminder[];
+  pages?: Page[];
   onSelectPage?: (pageId: string) => void;
   onCreateEvent: (event: Omit<Event, "id">) => void;
   onUpdateEvent: (id: string, updated: Partial<Event>) => void;
@@ -66,6 +70,7 @@ export default function EditorialCalendarAgenda({
   events,
   meetings = [],
   reminders = [],
+  pages = [],
   onSelectPage,
   onCreateEvent,
   onUpdateEvent,
@@ -79,10 +84,6 @@ export default function EditorialCalendarAgenda({
   });
   const [now, setNow] = useState(() => new Date());
   const [addingForIso, setAddingForIso] = useState<string | null>(null);
-  const [draftTitle, setDraftTitle] = useState("");
-  const [draftStart, setDraftStart] = useState("10:00");
-  const [draftEnd, setDraftEnd] = useState("11:00");
-  const [draftCategory, setDraftCategory] = useState("Meetings");
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 30_000);
@@ -194,32 +195,6 @@ export default function EditorialCalendarAgenda({
     }
     navigator.clipboard.writeText(lines.join("\n"));
     onToast?.("7-day agenda copied to clipboard");
-  };
-
-  const handleCreateForDay = (e: React.FormEvent, dayDate: Date) => {
-    e.preventDefault();
-    if (!draftTitle.trim()) return;
-    const [sh, sm] = draftStart.split(":").map((n) => parseInt(n, 10) || 0);
-    const [eh, em] = draftEnd.split(":").map((n) => parseInt(n, 10) || 0);
-    const start = new Date(dayDate);
-    start.setHours(sh, sm, 0, 0);
-    const end = new Date(dayDate);
-    end.setHours(eh, em, 0, 0);
-    if (end <= start) end.setTime(start.getTime() + 3600_000);
-
-    onCreateEvent({
-      title: draftTitle.trim(),
-      description: "",
-      startTime: start,
-      endTime: end,
-      color: draftCategory === "Meetings" ? "purple" : draftCategory === "Focus" ? "green" : "blue",
-      category: draftCategory,
-      status: "confirmed",
-      reminder: true,
-      reminderMinutes: 15,
-    });
-    setDraftTitle("");
-    setAddingForIso(null);
   };
 
   const monthLabel = anchorDate.toLocaleDateString("en-US", { month: "long" });
@@ -363,8 +338,11 @@ export default function EditorialCalendarAgenda({
                                 if (item.pageId) onSelectPage?.(item.pageId);
                               }}
                             >
-                              <div className="text-[11px] font-medium" style={{ color: barColor }}>
-                                {item.category}
+                              <div className="text-[11px] font-medium flex items-center gap-1.5" style={{ color: barColor }}>
+                                <span>{item.category}</span>
+                                {(item.rawEvent?.recurring || item.rawEvent?.recurrenceRule) && (
+                                  <Repeat size={10} className="text-[var(--muted)]" />
+                                )}
                               </div>
                               <div className={`text-sm font-semibold mt-0.5 ${item.done ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
                                 {item.title}
@@ -451,54 +429,14 @@ export default function EditorialCalendarAgenda({
 
                 {/* Inline Add Form or + Trigger */}
                 {addingForIso === iso ? (
-                  <form
-                    onSubmit={(e) => handleCreateForDay(e, d)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 flex flex-wrap items-center gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={draftTitle}
-                      onChange={(e) => setDraftTitle(e.target.value)}
-                      placeholder="Meeting, task, or focus block title..."
-                      autoFocus
-                      className="flex-1 min-w-[180px] rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
-                    />
-                    <input
-                      type="time"
-                      value={draftStart}
-                      onChange={(e) => setDraftStart(e.target.value)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1.5 text-xs text-[var(--text)] outline-none"
-                    />
-                    <input
-                      type="time"
-                      value={draftEnd}
-                      onChange={(e) => setDraftEnd(e.target.value)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1.5 text-xs text-[var(--text)] outline-none"
-                    />
-                    <select
-                      value={draftCategory}
-                      onChange={(e) => setDraftCategory(e.target.value)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
-                    >
-                      <option value="Meetings">Meetings</option>
-                      <option value="Tasks">Tasks</option>
-                      <option value="Focus">Focus</option>
-                    </select>
-                    <button
-                      type="submit"
-                      disabled={!draftTitle.trim()}
-                      className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-3 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
-                    >
-                      Add
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAddingForIso(null)}
-                      className="p-1.5 text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
-                    >
-                      <X size={13} />
-                    </button>
-                  </form>
+                  <CalendarQuickComposer
+                    date={d}
+                    mode="event"
+                    pages={pages}
+                    defaultCategory="Meetings"
+                    onCreateEvent={onCreateEvent}
+                    onClose={() => setAddingForIso(null)}
+                  />
                 ) : (
                   <div className="flex justify-end">
                     <button

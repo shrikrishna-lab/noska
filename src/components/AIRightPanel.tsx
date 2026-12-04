@@ -1050,7 +1050,9 @@ export default function AIRightPanel({
               "fixed right-0 z-50 bottom-0 w-[410px] max-w-[92vw] text-[var(--text)] flex flex-col font-sans select-none",
               "bg-[#faf9f6] dark:bg-[#121214] bg-[radial-gradient(#e4e1d8_1px,transparent_1px)] dark:bg-[radial-gradient(#27272a_1px,transparent_1px)] [background-size:20px_20px]",
               "border-l border-[#e8e4db]/80 dark:border-white/10",
-              docked ? "top-7.5 rounded-l-2xl shadow-[var(--shadow-floating)] overflow-hidden" : "top-0"
+              docked
+                ? "top-7.5 rounded-l-2xl shadow-[var(--shadow-floating)] overflow-hidden"
+                : "top-3 right-3 bottom-3 rounded-[22px] border border-[var(--border)] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.16)] overflow-hidden"
             )}
           >
             {/* ===== ULTRA-CLEAN FLOATING HEADER ===== */}

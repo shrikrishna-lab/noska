@@ -36,6 +36,8 @@ export interface GoogleCalendarSyncStatus {
   lastSyncedAt: string | null;
   syncedCount: number;
   removedCount: number;
+  skippedCount?: number;
+  skipNote?: string | null;
   lastError: string | null;
   lastDiagnostics?: string | null;
   needsReconnect?: boolean;
@@ -82,6 +84,8 @@ export function loadGoogleCalendarSyncStatus(): GoogleCalendarSyncStatus {
       lastSyncedAt: typeof parsed.lastSyncedAt === "string" ? parsed.lastSyncedAt : null,
       syncedCount: typeof parsed.syncedCount === "number" ? parsed.syncedCount : 0,
       removedCount: typeof parsed.removedCount === "number" ? parsed.removedCount : 0,
+      skippedCount: typeof parsed.skippedCount === "number" ? parsed.skippedCount : 0,
+      skipNote: typeof parsed.skipNote === "string" ? parsed.skipNote : null,
       lastError: typeof parsed.lastError === "string" ? parsed.lastError : null,
       lastDiagnostics: typeof parsed.lastDiagnostics === "string" ? parsed.lastDiagnostics : null,
       needsReconnect: Boolean(parsed.needsReconnect),
@@ -120,6 +124,13 @@ export function sanitizeGoogleCalendarError(rawMessage: string): {
       diagnostics,
     };
   }
+  if (lower.includes("429") || lower.includes("rate limit") || lower.includes("too many requests")) {
+    return {
+      userMessage: "Google is asking us to slow down — retrying in a moment.",
+      needsReconnect: false,
+      diagnostics,
+    };
+  }
   // Never dump raw JSON-RPC into the UI
   const stripped = rawMessage.replace(/\{[\s\S]*$/m, "").replace(/[:\s]+$/, "").trim();
   return {
@@ -128,11 +139,34 @@ export function sanitizeGoogleCalendarError(rawMessage: string): {
     diagnostics,
   };
 }
+
+const MIN_AUTO_SYNC_COOLDOWN_MS = 60_000;
+let syncInFlightPromise: Promise<{
+  syncedCount: number;
+  removedCount: number;
+  skippedCount: number;
+  skipNote: string | null;
+  calendars: GoogleCalendarInfo[];
+  lastSyncedAt: string;
+}> | null = null;
+let lastSyncAttemptAt = 0;
+let rateLimitedUntil = 0;
+
+export function resetGoogleCalendarSyncThrottleForTests(): void {
+  syncInFlightPromise = null;
+  lastSyncAttemptAt = 0;
+  rateLimitedUntil = 0;
+}
+
 export function isGoogleCalendarSyncStale(maxAgeMs = STALE_SYNC_MS): boolean {
+  const nowMs = Date.now();
+  if (syncInFlightPromise) return false;
+  if (nowMs < rateLimitedUntil) return false;
+  if (lastSyncAttemptAt > 0 && nowMs - lastSyncAttemptAt < MIN_AUTO_SYNC_COOLDOWN_MS) return false;
   const st = loadGoogleCalendarSyncStatus();
   if (!st.lastSyncedAt) return true;
   const ms = Date.parse(st.lastSyncedAt);
-  return !Number.isFinite(ms) || Date.now() - ms > maxAgeMs;
+  return !Number.isFinite(ms) || nowMs - ms > maxAgeMs;
 }
 
 export function getSelectedGoogleCalendarIds(): string[] | null {
@@ -361,6 +395,136 @@ export async function listGoogleCalendars(
   }
 }
 
+export function isPolicyRestrictedError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes("restricted by dlp") ||
+    lower.includes("grounding policies") ||
+    lower.includes("dlp or grounding")
+  );
+}
+
+export function formatGoogleCalendarSkipNote(opts: {
+  syncedCount: number;
+  skippedCount: number;
+  skippedLabels: string[];
+}): string | null {
+  if (opts.skippedCount <= 0) return null;
+  if (opts.syncedCount === 0) {
+    return "Nothing could be synced — all events in this range are restricted by DLP or grounding policies.";
+  }
+  if (opts.skippedCount === 1) {
+    const detail = opts.skippedLabels[0] ? ` (${opts.skippedLabels[0]})` : "";
+    return `1 event couldn't be synced${detail} — it's restricted by DLP or grounding policies.`;
+  }
+  const sample = opts.skippedLabels.slice(0, 2).join(", ");
+  const detail = sample ? ` (${sample}${opts.skippedLabels.length > 2 ? ", …" : ""})` : "";
+  return `${opts.skippedCount} events couldn't be synced${detail} — they're restricted by DLP or grounding policies.`;
+}
+
+function formatSkippedDateLabel(start: Date, end: Date): string {
+  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const startLabel = fmt(start);
+  const endLabel = fmt(end);
+  return startLabel === endLabel ? `an event on ${startLabel}` : `events on ${startLabel}–${endLabel}`;
+}
+
+const MIN_POLICY_SPLIT_MS = 60 * 60_000;
+const MAX_POLICY_SPLIT_CALLS = 20;
+
+async function fetchCalendarEventsWithPolicySkip(opts: {
+  cal: GoogleCalendarInfo;
+  rangeStart: Date;
+  rangeEnd: Date;
+  tz: string;
+  syncedAtIso: string;
+  gw: GoogleCalendarGateway;
+  seenEventKeys: Set<string>;
+  mappedEvents: Event[];
+  skippedLabels: string[];
+  budget: { calls: number; rawDiagnostic: string | null };
+}): Promise<void> {
+  const { cal, rangeStart, rangeEnd, tz, syncedAtIso, gw, seenEventKeys, mappedEvents, skippedLabels, budget } = opts;
+  const startParam = formatGoogleMcpLocalTime(rangeStart);
+  const endParam = formatGoogleMcpLocalTime(rangeEnd);
+
+  try {
+    let pageToken: string | undefined;
+    for (let page = 0; page < 20; page++) {
+      budget.calls += 1;
+      const payload = asRecord(
+        await callCalendarTool(
+          "list_events",
+          {
+            calendarId: cal.id,
+            startTime: startParam,
+            endTime: endParam,
+            timeZone: tz,
+            pageSize: 250,
+            orderBy: "startTime",
+            ...(pageToken ? { pageToken } : {}),
+          },
+          gw
+        )
+      );
+      const rows = Array.isArray(payload.events)
+        ? payload.events
+        : Array.isArray(payload.items)
+          ? payload.items
+          : [];
+
+      for (const row of rows) {
+        const rec = asRecord(row);
+        if (rec.restricted === true || typeof rec.error === "string") {
+          const rawErr = typeof rec.error === "string" ? rec.error : "Restricted by policy";
+          if (!budget.rawDiagnostic) budget.rawDiagnostic = rawErr.slice(0, 500);
+          const safeTitle = pickStr(rec, ["summary", "title"]);
+          skippedLabels.push(safeTitle || formatSkippedDateLabel(rangeStart, rangeStart));
+          continue;
+        }
+        const mapped = mapGoogleMcpEventToNoskaEvent(rec, cal, syncedAtIso);
+        if (!mapped) continue;
+        if (seenEventKeys.has(mapped.id)) continue;
+        seenEventKeys.add(mapped.id);
+        mappedEvents.push(mapped);
+      }
+
+      const next = pickStr(payload, ["nextPageToken"]);
+      if (!next || next === pageToken) break;
+      pageToken = next;
+    }
+  } catch (err) {
+    if (!isPolicyRestrictedError(err)) {
+      throw err;
+    }
+    const rawMsg = err instanceof Error ? err.message : String(err ?? "");
+    if (!budget.rawDiagnostic && rawMsg) {
+      budget.rawDiagnostic = rawMsg.slice(0, 500);
+    }
+    const spanMs = rangeEnd.getTime() - rangeStart.getTime();
+    if (spanMs <= MIN_POLICY_SPLIT_MS || budget.calls >= MAX_POLICY_SPLIT_CALLS) {
+      skippedLabels.push(formatSkippedDateLabel(rangeStart, rangeEnd));
+      return;
+    }
+    const mid = new Date(Math.floor((rangeStart.getTime() + rangeEnd.getTime()) / 2));
+    if (mid.getTime() <= rangeStart.getTime() || mid.getTime() >= rangeEnd.getTime()) {
+      skippedLabels.push(formatSkippedDateLabel(rangeStart, rangeEnd));
+      return;
+    }
+    await fetchCalendarEventsWithPolicySkip({
+      ...opts,
+      rangeStart,
+      rangeEnd: mid,
+    });
+    await fetchCalendarEventsWithPolicySkip({
+      ...opts,
+      rangeStart: mid,
+      rangeEnd,
+    });
+  }
+}
+
 export async function syncGoogleCalendarEvents(opts: {
   workspaceId?: string | null;
   calendarIds?: string[];
@@ -370,6 +534,32 @@ export async function syncGoogleCalendarEvents(opts: {
 } = {}): Promise<{
   syncedCount: number;
   removedCount: number;
+  skippedCount: number;
+  skipNote: string | null;
+  calendars: GoogleCalendarInfo[];
+  lastSyncedAt: string;
+}> {
+  if (syncInFlightPromise) {
+    return syncInFlightPromise;
+  }
+  lastSyncAttemptAt = Date.now();
+  syncInFlightPromise = runSyncGoogleCalendarEvents(opts).finally(() => {
+    syncInFlightPromise = null;
+  });
+  return syncInFlightPromise;
+}
+
+async function runSyncGoogleCalendarEvents(opts: {
+  workspaceId?: string | null;
+  calendarIds?: string[];
+  windowDaysBack?: number;
+  windowDaysForward?: number;
+  gw?: GoogleCalendarGateway;
+} = {}): Promise<{
+  syncedCount: number;
+  removedCount: number;
+  skippedCount: number;
+  skipNote: string | null;
   calendars: GoogleCalendarInfo[];
   lastSyncedAt: string;
 }> {
@@ -421,47 +611,28 @@ export async function syncGoogleCalendarEvents(opts: {
     const calendarsToSync = targetCalendars.length > 0 ? targetCalendars : allCalendars;
 
     const tz = localTimeZone();
-    const startParam = formatGoogleMcpLocalTime(windowStart);
-    const endParam = formatGoogleMcpLocalTime(windowEnd);
 
     const mappedEvents: Event[] = [];
     const seenEventKeys = new Set<string>();
+    const skippedLabels: string[] = [];
+    let rawPolicyDiagnostic: string | null = null;
 
     for (const cal of calendarsToSync) {
-      let pageToken: string | undefined;
-      for (let page = 0; page < 20; page++) {
-        const payload = asRecord(
-          await callCalendarTool(
-            "list_events",
-            {
-              calendarId: cal.id,
-              startTime: startParam,
-              endTime: endParam,
-              timeZone: tz,
-              pageSize: 250,
-              orderBy: "startTime",
-              ...(pageToken ? { pageToken } : {}),
-            },
-            gw
-          )
-        );
-        const rows = Array.isArray(payload.events)
-          ? payload.events
-          : Array.isArray(payload.items)
-            ? payload.items
-            : [];
-
-        for (const row of rows) {
-          const mapped = mapGoogleMcpEventToNoskaEvent(asRecord(row), cal, syncedAtIso);
-          if (!mapped) continue;
-          if (seenEventKeys.has(mapped.id)) continue;
-          seenEventKeys.add(mapped.id);
-          mappedEvents.push(mapped);
-        }
-
-        const next = pickStr(payload, ["nextPageToken"]);
-        if (!next || next === pageToken) break;
-        pageToken = next;
+      const budget = { calls: 0, rawDiagnostic: null as string | null };
+      await fetchCalendarEventsWithPolicySkip({
+        cal,
+        rangeStart: windowStart,
+        rangeEnd: windowEnd,
+        tz,
+        syncedAtIso,
+        gw,
+        seenEventKeys,
+        mappedEvents,
+        skippedLabels,
+        budget,
+      });
+      if (!rawPolicyDiagnostic && budget.rawDiagnostic) {
+        rawPolicyDiagnostic = budget.rawDiagnostic;
       }
     }
 
@@ -474,11 +645,21 @@ export async function syncGoogleCalendarEvents(opts: {
       workspaceId: opts.workspaceId,
     });
 
+    const skippedCount = skippedLabels.length;
+    const skipNote = formatGoogleCalendarSkipNote({
+      syncedCount: mappedEvents.length,
+      skippedCount,
+      skippedLabels,
+    });
+
     saveGoogleCalendarSyncStatus({
       lastSyncedAt: syncedAtIso,
       syncedCount: upserted,
       removedCount: removed,
+      skippedCount,
+      skipNote,
       lastError: null,
+      lastDiagnostics: skippedCount > 0 ? rawPolicyDiagnostic : null,
       needsReconnect: false,
       calendars: allCalendars,
     });
@@ -486,11 +667,17 @@ export async function syncGoogleCalendarEvents(opts: {
     return {
       syncedCount: upserted,
       removedCount: removed,
+      skippedCount,
+      skipNote,
       calendars: allCalendars,
       lastSyncedAt: syncedAtIso,
     };
   } catch (err: any) {
     const rawMessage = err?.message || "Google Calendar sync failed.";
+    const lowerRaw = String(rawMessage).toLowerCase();
+    if (lowerRaw.includes("429") || lowerRaw.includes("rate limit") || lowerRaw.includes("too many requests")) {
+      rateLimitedUntil = Date.now() + MIN_AUTO_SYNC_COOLDOWN_MS;
+    }
     const { userMessage, needsReconnect: inferredReconnect, diagnostics } = sanitizeGoogleCalendarError(rawMessage);
     const needsReconnect = Boolean(err?.needsReconnect) || inferredReconnect;
     const prev = loadGoogleCalendarSyncStatus();

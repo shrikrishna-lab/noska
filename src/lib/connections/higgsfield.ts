@@ -4,7 +4,7 @@
  * All API calls go through the `higgsfield-gateway` Supabase Edge Function.
  * Never embeds or logs API secrets in the browser bundle.
  */
-import { supabase, currentAccessToken } from "../supabase";
+import { currentAccessToken } from "../supabase";
 import { escapeDataTags, maskSecrets } from "../noskaGuard";
 import {
   resolveVideoModelByCapability,
@@ -53,11 +53,7 @@ export interface HiggsfieldTransport {
 
 const defaultTransport: HiggsfieldTransport = {
   async post(action, body) {
-    let token = await currentAccessToken();
-    if (!token) {
-      const { data } = await supabase.auth.getSession();
-      token = data?.session?.access_token ?? null;
-    }
+    const token = await currentAccessToken();
     if (!token) {
       throw new Error("Sign in to Noska to generate videos.");
     }

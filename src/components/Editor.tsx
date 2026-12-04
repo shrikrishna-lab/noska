@@ -2669,9 +2669,27 @@ const Block = memo(function Block({
     // ── Slash command trigger (spec §5.1 / §17) ──
     // Skip inside code and math blocks (spec §11)
     if (e.key === "/" && block.type !== "code" && block.type !== "inline-equation") {
-      const ta = e.target as HTMLTextAreaElement;
-      const cursorPos = ta.selectionStart ?? (block.text || "").length;
-      const textBefore = (block.text || "").slice(0, cursorPos);
+      const targetEl = e.target as HTMLElement;
+      let textBefore = "";
+      if (targetEl && (targetEl instanceof HTMLTextAreaElement || targetEl instanceof HTMLInputElement)) {
+        const cursorPos = targetEl.selectionStart ?? (targetEl.value || "").length;
+        textBefore = (targetEl.value || "").slice(0, cursorPos);
+      } else {
+        const domText = targetEl?.textContent ?? block.text ?? "";
+        const sel = typeof window !== "undefined" ? window.getSelection() : null;
+        if (sel && sel.rangeCount > 0 && targetEl && targetEl.contains(sel.anchorNode)) {
+          try {
+            const pre = document.createRange();
+            pre.selectNodeContents(targetEl);
+            pre.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+            textBefore = pre.toString();
+          } catch {
+            textBefore = domText;
+          }
+        } else {
+          textBefore = domText;
+        }
+      }
       // The "/" hasn't been inserted yet on keydown. It's a valid trigger if the
       // caret is at line start or immediately after whitespace.
       const validTrigger = textBefore === "" || /\s$/.test(textBefore);

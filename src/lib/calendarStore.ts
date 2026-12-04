@@ -181,6 +181,7 @@ const METADATA_KEYS = [
   "subtasks",
   "milestone",
   "recurring",
+  "recurrenceEnd",
   "timeSpentMinutes",
   "wordCount",
   "isCreatedPage",

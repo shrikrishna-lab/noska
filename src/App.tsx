@@ -2438,6 +2438,7 @@ function AppContent() {
   }
 
   const handlePageSelect = useCallback((pageId: string, options: PageSelectOptions = {}) => {
+    setAiOpen(false);
     if (options.openInNewTab) {
       openTab("page", pageId, { inNewTab: true, makeActive: true });
       return;
@@ -2463,6 +2464,7 @@ function AppContent() {
   }, [setAppView, setStackedPageIds, setActiveId, openTab, splitPage]);
 
   const handleViewSelect = useCallback((view: string, options: PageSelectOptions = {}) => {
+    setAiOpen(false);
     if (options.openInNewTab) {
       openTab("view", view, { inNewTab: true, makeActive: true });
       return;
@@ -3542,29 +3544,29 @@ function AppContent() {
   // loosely (`string | Record<string, unknown> | undefined`) to cover
   // both shapes; the runtime shuffle below narrows them per call.
   const handleBlockPatchByPage = useCallback((pageIdOrBlockId: string, blockIdOrPatch: string | Record<string, unknown>, maybePatch?: Record<string, unknown>) => {
-    let pageId: string | null = pageIdOrBlockId;
+    let targetPageId: string | null = pageIdOrBlockId;
     let blockId: string = blockIdOrPatch as string;
     let patch: Record<string, unknown> | undefined = maybePatch;
     // Support both 2-arg (blockId, patch) and 3-arg (pageId, blockId, patch) call patterns
     if (patch === undefined && typeof blockIdOrPatch === 'object') {
       patch = blockIdOrPatch;
       blockId = pageIdOrBlockId;
-      pageId = null;
+      targetPageId = null;
     }
-    // Find the block being patched
-    let patchedBlock: Block | null = null;
-    let patchedPage: Page | null = null;
-    for (const p of pages) {
-      const b = p.blocks?.find(b => b.id === blockId);
-      if (b) { patchedBlock = b; patchedPage = p; break; }
-    }
-    if (!pageId) pageId = patchedPage?.id ?? null;
-    if (!pageId || !patchedBlock) return;
-    const syncedGroupId = (patchedBlock as unknown as { syncedGroupId?: string })?.syncedGroupId;
-    commitPages((prevPages) =>
-      prevPages.map((page) => {
-        if (page.id !== pageId && !syncedGroupId) return page;
-        if (page.id === pageId) {
+    if (!blockId || !patch) return;
+    commitPages((prevPages) => {
+      let patchedBlock: Block | null = null;
+      let resolvedPageId: string | null = targetPageId;
+      for (const p of prevPages) {
+        if (targetPageId && p.id !== targetPageId) continue;
+        const b = p.blocks?.find(b => b.id === blockId);
+        if (b) { patchedBlock = b; resolvedPageId = p.id; break; }
+      }
+      if (!resolvedPageId || !patchedBlock) return prevPages;
+      const syncedGroupId = (patchedBlock as unknown as { syncedGroupId?: string })?.syncedGroupId;
+      return prevPages.map((page) => {
+        if (page.id !== resolvedPageId && !syncedGroupId) return page;
+        if (page.id === resolvedPageId) {
           const patchedBlocks = (page.blocks || []).map((block) =>
             block.id === blockId ? { ...block, ...patch } : block
           );
@@ -3591,9 +3593,9 @@ function AppContent() {
           }
         }
         return page;
-      })
-    );
-  }, [pages, commitPages, now, stampBlockAttribution]);
+      });
+    });
+  }, [commitPages, now, stampBlockAttribution]);
 
   const renamePage = (pageId: string) => {
     setActiveId(pageId);
@@ -4240,8 +4242,42 @@ function AppContent() {
               onNewPage={handleTabNewPage}
               onCopyLink={copyPageLink}
             />
-            <div className="flex-1 flex flex-col min-h-0 pr-3 pb-3">
+            <div className={`flex-1 flex flex-col min-h-0 pr-3 pb-3 ${!sidebarOpen && !(appView === "page" && pageMode !== "canvas" && pageMode !== "graph") ? "pl-3" : ""}`}>
               <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-[26px] border-4 border-[var(--sheet-frame)] bg-[var(--surface)] shadow-none">
+                {aiOpen ? (
+                  <Suspense fallback={null}>
+                    <AIPanel
+                      open={aiOpen}
+                      onClose={() => setAiOpen(false)}
+                      page={activePage}
+                      pages={visiblePages}
+                      apiKey={apiKey}
+                      aiProvider={aiProvider}
+                      nvidiaKey={nvidiaKey}
+                      aiChats={visibleAiChats}
+                      activeChatId={activeChatId}
+                      onChatsChange={(next) => setAiChats((prev) => mergeAiChats(prev, next))}
+                      onActiveChat={setActiveChatId}
+                      onNewChat={startAIChat}
+                      onSelectChat={(id) => { setActiveChatId(id); setAiOpen(true); }}
+                      onDeleteChat={(id) => setAiChats((prev) => prev.filter((c) => c.id !== id))}
+                      onRenameChat={(id, name) => setAiChats((prev) => prev.map((c) => c.id === id ? { ...c, name } : c))}
+                      onPagePatch={(patch) => updatePage(activePage.id, patch)}
+                      onInsert={(blocks) => updateBlocks([...blocks, ...activePage.blocks])}
+                      onAppend={(blocks) => updateBlocks([...activePage.blocks, ...blocks])}
+                      onReplaceText={(text) => updateBlocks([{ id: uid(), type: "callout", text, meta: { tone: "tip", icon: "✦" } }, ...activePage.blocks])}
+                      onSelectPage={(p) => { setAiOpen(false); setActiveId(p.id); }}
+                      onToast={showToast}
+                      toolContext={toolContext}
+                      currentUsername={currentUsername}
+                      currentUserEmail={currentUserEmail}
+                      currentUserAvatar={currentUserAvatar}
+                      currentUserId={currentUserId}
+                      locked={activeWorkspaceLocked}
+                    />
+                  </Suspense>
+                ) : (
+                  <>
                 {appView === "page" && (
                   <Topbar
                 page={topPage}
@@ -4425,6 +4461,8 @@ function AppContent() {
                 </motion.div>
               </AnimatePresence>
             </div>
+                  </>
+                )}
               </div>
             </div>
           </main>
@@ -4442,35 +4480,6 @@ function AppContent() {
             />
             </Suspense>
           )}
-          <Suspense fallback={null}><AIPanel
-            open={aiOpen}
-            onClose={() => setAiOpen(false)}
-            page={activePage}
-            pages={visiblePages}
-            apiKey={apiKey}
-            aiProvider={aiProvider}
-            nvidiaKey={nvidiaKey}
-            aiChats={visibleAiChats}
-            activeChatId={activeChatId}
-            onChatsChange={(next) => setAiChats((prev) => mergeAiChats(prev, next))}
-            onActiveChat={setActiveChatId}
-            onNewChat={startAIChat}
-            onSelectChat={(id) => { setActiveChatId(id); setAiOpen(true); }}
-            onDeleteChat={(id) => setAiChats((prev) => prev.filter((c) => c.id !== id))}
-            onRenameChat={(id, name) => setAiChats((prev) => prev.map((c) => c.id === id ? { ...c, name } : c))}
-            onPagePatch={(patch) => updatePage(activePage.id, patch)}
-            onInsert={(blocks) => updateBlocks([...blocks, ...activePage.blocks])}
-            onAppend={(blocks) => updateBlocks([...activePage.blocks, ...blocks])}
-            onReplaceText={(text) => updateBlocks([{ id: uid(), type: "callout", text, meta: { tone: "tip", icon: "✦" } }, ...activePage.blocks])}
-            onSelectPage={(p) => setActiveId(p.id)}
-            onToast={showToast}
-            toolContext={toolContext}
-            currentUsername={currentUsername}
-            currentUserEmail={currentUserEmail}
-            currentUserAvatar={currentUserAvatar}
-            currentUserId={currentUserId}
-            locked={activeWorkspaceLocked}
-          /></Suspense>
           <Suspense fallback={null}><AIRightPanel
             open={aiRightOpen}
             onClose={() => setAiRightOpen(false)}

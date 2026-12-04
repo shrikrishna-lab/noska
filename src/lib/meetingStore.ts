@@ -38,6 +38,7 @@ export interface MeetingRecord {
   actionItems?: MeetingActionItem[];
   pageId?: string;
   folderId?: string;
+  reminderMinutes?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -241,6 +242,8 @@ async function upsertMeetingToDb(m: MeetingRecord): Promise<void> {
       transcript: m.transcript || [],
       action_items: m.actionItems || [],
       page_id: m.pageId ?? null,
+      folder_id: m.folderId ?? null,
+      reminder_minutes: m.reminderMinutes ?? 15,
       updated_at: new Date().toISOString(),
     }, { onConflict: "id" });
     if (!error) {
@@ -264,8 +267,9 @@ function syncMeetingCalendarEvent(m: MeetingRecord): void {
     color: "purple",
     category: "Meetings",
     status: m.status === "completed" ? "done" : "confirmed",
-    reminder: true,
-    reminderMinutes: 15,
+    attendees: Array.isArray(m.attendees) ? m.attendees : [],
+    reminder: (m.reminderMinutes ?? 15) >= 0,
+    reminderMinutes: m.reminderMinutes ?? 15,
     pageId: m.pageId,
     meetingId: m.id,
   } as any, calKey, m.workspaceId);
@@ -403,6 +407,8 @@ export async function fetchMeetingsFromDb(workspaceId?: string | null, retryDept
       transcript: Array.isArray(row.transcript) ? row.transcript : [],
       actionItems: Array.isArray(row.action_items) ? row.action_items : [],
       pageId: row.page_id ?? undefined,
+      folderId: row.folder_id ?? undefined,
+      reminderMinutes: typeof row.reminder_minutes === "number" ? row.reminder_minutes : 15,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
@@ -445,6 +451,7 @@ export async function fetchMeetingsFromDb(workspaceId?: string | null, retryDept
     );
     writeMeetingsLocal(merged, workspaceId, false);
     reconcileMeetingCalendarEvents(merged, workspaceId);
+    void fetchMeetingFoldersFromDb(workspaceId);
     return merged;
   } catch {
     return loadMeetings(workspaceId);
@@ -484,6 +491,76 @@ function writeMeetingFolders(folders: MeetingFolder[], workspaceId?: string | nu
   notifyMeetingFoldersChanged();
 }
 
+async function upsertMeetingFolderToDb(folder: MeetingFolder, workspaceId?: string | null): Promise<void> {
+  const userId = await getAuthUserId();
+  if (!userId) return;
+  try {
+    await (supabase.from("meeting_folders" as any) as any).upsert(
+      {
+        id: folder.id,
+        ...(isUuid(userId) ? { user_id: userId } : {}),
+        workspace_id: workspaceId ?? null,
+        name: folder.name,
+        color: folder.color || "charcoal",
+        created_at: folder.createdAt,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" },
+    );
+  } catch { /* ignore offline/schema */ }
+}
+
+async function deleteMeetingFolderFromDb(id: string): Promise<void> {
+  const userId = await getAuthUserId();
+  if (!userId) return;
+  try {
+    let q = (supabase.from("meeting_folders" as any) as any).delete().eq("id", id);
+    if (isUuid(userId)) q = q.eq("user_id", userId);
+    await q;
+  } catch { /* ignore offline/schema */ }
+}
+
+export async function fetchMeetingFoldersFromDb(workspaceId?: string | null): Promise<MeetingFolder[]> {
+  const local = loadMeetingFolders(workspaceId);
+  const userId = await getAuthUserId();
+  if (!userId) return local;
+  try {
+    let query = (supabase.from("meeting_folders" as any) as any)
+      .select("*")
+      .order("created_at", { ascending: true });
+    if (isUuid(userId)) query = query.eq("user_id", userId);
+    if (workspaceId) {
+      query = query.eq("workspace_id", workspaceId);
+    } else {
+      query = query.is("workspace_id", null);
+    }
+    const { data, error } = await query;
+    if (error || !Array.isArray(data)) return local;
+
+    const byId = new Map<string, MeetingFolder>();
+    for (const row of data) {
+      if (!row?.id || typeof row.name !== "string") continue;
+      byId.set(row.id, {
+        id: row.id,
+        name: row.name,
+        color: row.color || "charcoal",
+        createdAt: row.created_at || new Date().toISOString(),
+      });
+    }
+    for (const lf of local) {
+      if (!byId.has(lf.id)) {
+        byId.set(lf.id, lf);
+        void upsertMeetingFolderToDb(lf, workspaceId);
+      }
+    }
+    const merged = Array.from(byId.values());
+    writeMeetingFolders(merged, workspaceId);
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
 export function createMeetingFolder(
   name: string,
   workspaceId?: string | null,
@@ -498,6 +575,7 @@ export function createMeetingFolder(
   };
   const existing = loadMeetingFolders(workspaceId);
   writeMeetingFolders([...existing, folder], workspaceId);
+  void upsertMeetingFolderToDb(folder, workspaceId);
   return folder;
 }
 
@@ -506,24 +584,37 @@ export function updateMeetingFolderColor(
   color: MeetingFolderColor,
   workspaceId?: string | null
 ): void {
-  const updated = loadMeetingFolders(workspaceId).map((f) =>
-    f.id === id ? { ...f, color } : f
-  );
+  let target: MeetingFolder | null = null;
+  const updated = loadMeetingFolders(workspaceId).map((f) => {
+    if (f.id === id) {
+      target = { ...f, color };
+      return target;
+    }
+    return f;
+  });
   writeMeetingFolders(updated, workspaceId);
+  if (target) void upsertMeetingFolderToDb(target, workspaceId);
 }
 
 export function renameMeetingFolder(id: string, name: string, workspaceId?: string | null): void {
   const trimmed = name.trim();
   if (!trimmed) return;
-  const updated = loadMeetingFolders(workspaceId).map((f) =>
-    f.id === id ? { ...f, name: trimmed } : f
-  );
+  let target: MeetingFolder | null = null;
+  const updated = loadMeetingFolders(workspaceId).map((f) => {
+    if (f.id === id) {
+      target = { ...f, name: trimmed };
+      return target;
+    }
+    return f;
+  });
   writeMeetingFolders(updated, workspaceId);
+  if (target) void upsertMeetingFolderToDb(target, workspaceId);
 }
 
 export function deleteMeetingFolder(id: string, workspaceId?: string | null): void {
   const remaining = loadMeetingFolders(workspaceId).filter((f) => f.id !== id);
   writeMeetingFolders(remaining, workspaceId);
+  void deleteMeetingFolderFromDb(id);
   const meetings = loadMeetings(workspaceId);
   for (const m of meetings) {
     if (m.folderId === id) {

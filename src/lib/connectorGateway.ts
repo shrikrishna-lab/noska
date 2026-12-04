@@ -10,7 +10,7 @@
  * the Supabase third-party-auth bridge.
  */
 
-import { supabase, currentEdgeAccessToken } from "./supabase";
+import { currentAccessToken, currentEdgeAccessToken } from "./supabase";
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? "https://yxgtmzksnyarlivgxujf.supabase.co").replace(/\/$/, "");
 const GATEWAY = `${SUPABASE_URL}/functions/v1/connector-gateway`;
@@ -71,8 +71,7 @@ export interface GatewayTool {
 export async function authedRequest(path: string, init: RequestInit = {}): Promise<any> {
   let token = await currentEdgeAccessToken();
   if (!token) {
-    const { data } = await supabase.auth.getSession();
-    token = data?.session?.access_token ?? null;
+    token = await currentAccessToken();
   }
   if (!token) throw new Error("Sign in to Noska to manage platform connections.");
   const send = (bearer: string) =>

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { computeRebalancePlan, type RebalancePlan } from "@/lib/calendar/rebalance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +46,6 @@ import {
   CheckSquare,
   Repeat,
   AlertTriangle,
-  Zap,
   Coffee,
   ExternalLink,
   Sliders,
@@ -59,7 +58,6 @@ import {
   CalendarCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NoskaIntelligencePanel } from "./noska-intelligence";
 import { useAutoPagesInCalendarSetting } from "../../lib/calendarSync";
 
 export interface Event {
@@ -85,6 +83,11 @@ export interface Event {
   priority?: "urgent" | "high" | "medium" | "low";
   subtasks?: { id: string; title: string; done: boolean }[];
   recurring?: boolean;
+  recurrenceRule?: string;
+  recurrenceEnd?: string;
+  source?: "noska" | "google" | "notion" | "wispr";
+  meetingId?: string;
+  meetingUrl?: string;
 }
 
 export interface WorkspaceTrack {
@@ -437,6 +440,12 @@ export function EventManager({
   const [events, setEvents] = useState<Event[]>(initialEvents);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<"timeline" | "week" | "day" | "month" | "board" | "list">(defaultView);
+  const [timelineScale, setTimelineScale] = useState<"day" | "2w" | "month">("2w");
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setPortalTarget(document.getElementById("calendar-route-actions"));
+  }, []);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -449,7 +458,6 @@ export function EventManager({
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [selectedDayDetails, setSelectedDayDetails] = useState<Date | null>(null);
-  const [nmiOpen, setNmiOpen] = useState(false);
 
   const [newEvent, setNewEvent] = useState<Partial<Event>>({
     title: "",
@@ -463,25 +471,9 @@ export function EventManager({
     reminderMinutes: 15,
   });
 
-  // KPI, Pipeline, Rebalance & Schedule Studio Modals
+  // KPI & Pipeline Modals
   const [activeKpiModal, setActiveKpiModal] = useState<"completion" | "focus" | "pages" | "balance" | null>(null);
   const [activePipelineModal, setActivePipelineModal] = useState<string | null>(null);
-  const [isRebalanceModalOpen, setIsRebalanceModalOpen] = useState(false);
-  const [rebalanceStrategy, setRebalanceStrategy] = useState<"circadian" | "deepwork" | "conflicts">("circadian");
-  const [rebalanceBufferMinutes, setRebalanceBufferMinutes] = useState<number>(15);
-  const [rebalanceBlockSizeMinutes, setRebalanceBlockSizeMinutes] = useState<number>(90);
-  const [rebalanceProtectEnergy, setRebalanceProtectEnergy] = useState<boolean>(true);
-  const [isSlotsStudioOpen, setIsSlotsStudioOpen] = useState(false);
-  const [slotFilterDuration, setSlotFilterDuration] = useState<"all" | "30m" | "45m" | "1h" | "2h">("all");
-  const [slotFilterTimeOfDay, setSlotFilterTimeOfDay] = useState<"all" | "morning" | "afternoon" | "evening">("all");
-  const [slotSelectedDayOffset, setSlotSelectedDayOffset] = useState<number>(0);
-  const [scheduleViewMode, setScheduleViewMode] = useState<"weekly" | "monthly">("weekly");
-  const [scheduleStudioTab, setScheduleStudioTab] = useState<"studio" | "matrix" | "metrics">("studio");
-  const [scheduleCategoryTagFilter, setScheduleCategoryTagFilter] = useState<string | null>(null);
-  const [bookmarkedMetrics, setBookmarkedMetrics] = useState<boolean>(false);
-  const [scheduleColorFilter, setScheduleColorFilter] = useState<string | null>(null);
-  const [scheduleSubtaskInputs, setScheduleSubtaskInputs] = useState<Record<string, string>>({});
-  const [activeMonthOffset, setActiveMonthOffset] = useState<number>(0);
 
   // Keep live time updated
   useEffect(() => {
@@ -516,7 +508,6 @@ export function EventManager({
     const inProgress = events.filter(e => e.status === "in-progress" || e.status === "confirmed").length;
     const reminders = events.filter(e => e.reminder).length;
     const calculatedRate = total > 0 ? Math.round((completed / total) * 100) : 0;
-    const completionRate = workspaceStats?.completionRate ?? calculatedRate;
 
     // Calculate total time spent & created pages count
     const totalTimeSpentHours = events.reduce((acc, e) => acc + (e.timeSpentMinutes || 60), 0) / 60;
@@ -524,10 +515,10 @@ export function EventManager({
 
     return {
       total,
-      completed: workspaceStats?.completedTasks ?? completed,
+      completed,
       inProgress,
       reminders,
-      completionRate,
+      completionRate: calculatedRate,
       totalPages: workspaceStats?.totalPages ?? 0,
       activeReviews: workspaceStats?.activeReviews ?? 0,
       totalTimeSpentHours: totalTimeSpentHours.toFixed(1),
@@ -619,156 +610,6 @@ export function EventManager({
     showToast(`Extended "${event.title}" by +${addMinutes}m`);
   }, [onEventUpdate]);
 
-  const [lastRebalanceSnapshot, setLastRebalanceSnapshot] = useState<
-    Array<{ id: string; startTime: Date; endTime: Date; appliedStartTime: Date; appliedEndTime: Date }>
-  >([]);
-  const [isStudioBookingDraft, setIsStudioBookingDraft] = useState(false);
-
-  const rebalancePlan: RebalancePlan = useMemo(() => {
-    return computeRebalancePlan(events as any, {
-      strategy: rebalanceStrategy,
-      bufferMinutes: rebalanceBufferMinutes,
-      blockSizeMinutes: rebalanceBlockSizeMinutes,
-      protectPeak: rebalanceProtectEnergy,
-    });
-  }, [events, rebalanceStrategy, rebalanceBufferMinutes, rebalanceBlockSizeMinutes, rebalanceProtectEnergy]);
-
-  const executeSmartRebalance = useCallback(async () => {
-    if (rebalancePlan.moves.length === 0) {
-      setIsRebalanceModalOpen(false);
-      showToast("No eligible events need moving under current bounds.");
-      return;
-    }
-    const moveMap = new Map(rebalancePlan.moves.map((m) => [m.eventId, m]));
-    setLastRebalanceSnapshot(
-      rebalancePlan.moves.map((m) => ({
-        id: m.eventId,
-        startTime: m.fromStart,
-        endTime: m.fromEnd,
-        appliedStartTime: m.toStart,
-        appliedEndTime: m.toEnd,
-      }))
-    );
-    const updated = events.map((ev) => {
-      const m = moveMap.get(ev.id);
-      if (!m) return ev;
-      return { ...ev, startTime: m.toStart, endTime: m.toEnd };
-    });
-    setEvents(updated);
-    setIsRebalanceModalOpen(false);
-
-    const results = await Promise.all(
-      rebalancePlan.moves.map(async (m) => {
-        try {
-          const res = await onEventUpdate?.(m.eventId, { startTime: m.toStart, endTime: m.toEnd });
-          return { title: m.title, ok: res !== false };
-        } catch {
-          return { title: m.title, ok: false };
-        }
-      })
-    );
-    const failed = results.filter((r) => !r.ok);
-    const appliedCount = results.length - failed.length;
-    if (failed.length > 0) {
-      showToast(
-        `Rebalance partial: ${appliedCount}/${results.length} synced; failed: ${failed.map((f) => f.title).join(", ")}`
-      );
-    } else {
-      showToast(
-        `Rebalance applied: ${rebalancePlan.moves.length} event${rebalancePlan.moves.length === 1 ? "" : "s"} moved` +
-        (rebalancePlan.unplaceable.length > 0 ? ` (${rebalancePlan.unplaceable.length} kept within bounds)` : "")
-      );
-    }
-  }, [events, onEventUpdate, rebalancePlan]);
-
-  const handleUndoRebalance = useCallback(async () => {
-    if (lastRebalanceSnapshot.length === 0) return;
-    let latestEvents = events;
-    if (onSyncEvents) {
-      try {
-        const synced = await onSyncEvents();
-        if (Array.isArray(synced)) latestEvents = synced;
-      } catch { /* fall back to current events */ }
-    }
-    const snapMap = new Map(lastRebalanceSnapshot.map((s) => [s.id, s]));
-    let skippedModified = 0;
-    let skippedConflict = 0;
-    const toPersist: Array<{ id: string; title: string; startTime: Date; endTime: Date }> = [];
-
-    // Evaluate multi-event undo as one schedule: stage eligible restores first, then check against non-snapshot events
-    const stagedRestoreIds = new Set<string>();
-    const working = latestEvents.map((ev) => ({ ...ev }));
-    for (let i = 0; i < working.length; i++) {
-      const ev = working[i];
-      const s = snapMap.get(ev.id);
-      if (!s) continue;
-      const curStart = new Date(ev.startTime).getTime();
-      const curEnd = new Date(ev.endTime).getTime();
-      if (curStart !== s.appliedStartTime.getTime() || curEnd !== s.appliedEndTime.getTime()) {
-        skippedModified++;
-        continue;
-      }
-      working[i] = { ...ev, startTime: s.startTime, endTime: s.endTime };
-      stagedRestoreIds.add(ev.id);
-    }
-
-    for (let i = 0; i < working.length; i++) {
-      const ev = working[i];
-      if (!stagedRestoreIds.has(ev.id)) continue;
-      const s = snapMap.get(ev.id)!;
-      const restoreStart = s.startTime.getTime();
-      const restoreEnd = s.endTime.getTime();
-      const hasExternalOverlap = working.some((other) => {
-        if (other.id === ev.id || stagedRestoreIds.has(other.id)) return false;
-        const os = new Date(other.startTime).getTime();
-        const oe = new Date(other.endTime).getTime();
-        return restoreStart < oe && restoreEnd > os;
-      });
-      if (hasExternalOverlap) {
-        skippedConflict++;
-        working[i] = { ...ev, startTime: s.appliedStartTime, endTime: s.appliedEndTime };
-        continue;
-      }
-      toPersist.push({ id: ev.id, title: ev.title, startTime: s.startTime, endTime: s.endTime });
-    }
-
-    setEvents(working);
-
-    const results = await Promise.all(
-      toPersist.map(async (p) => {
-        try {
-          const res = await onEventUpdate?.(p.id, { startTime: p.startTime, endTime: p.endTime });
-          return { id: p.id, title: p.title, ok: res !== false };
-        } catch {
-          return { id: p.id, title: p.title, ok: false };
-        }
-      })
-    );
-    const failed = results.filter((r) => !r.ok);
-    const failedIds = new Set(failed.map((f) => f.id));
-    if (failedIds.size > 0) {
-      setLastRebalanceSnapshot((prev) => prev.filter((s) => failedIds.has(s.id)));
-    } else {
-      setLastRebalanceSnapshot([]);
-    }
-
-    const skippedParts: string[] = [];
-    if (skippedModified > 0) skippedParts.push(`${skippedModified} edited since rebalance`);
-    if (skippedConflict > 0) skippedParts.push(`${skippedConflict} would conflict`);
-    if (failed.length > 0) skippedParts.push(`failed remote sync: ${failed.map((f) => f.title).join(", ")}`);
-
-    if (skippedParts.length > 0) {
-      showToast(`Restored ${toPersist.length - failed.length} event(s); ${skippedParts.join("; ")}`);
-    } else {
-      showToast("Rebalance undone — events restored to original times");
-    }
-  }, [events, lastRebalanceSnapshot, onEventUpdate, onSyncEvents]);
-
-  // Opens preview modal instead of silently mutating
-  const handleSmartRebalance = useCallback(() => {
-    setIsRebalanceModalOpen(true);
-  }, []);
-
   // ── ORIGINAL FREE SLOT FINDER (1-Click Instant Discovery) ──
   const handleFindFreeSlot = useCallback(() => {
     const target = new Date(currentDate);
@@ -848,336 +689,6 @@ export function EventManager({
     showToast("No open free slots found in the next 48 hours.");
   }, [currentDate, events, colors]);
 
-  // ── SLOTS STUDIO & GAP INTELLIGENCE ENGINE ──
-  const discoveredDaySlots = useMemo(() => {
-    const targetDate = new Date(currentDate);
-    targetDate.setDate(targetDate.getDate() + slotSelectedDayOffset);
-
-    // Get all events for this target day, sorted chronologically
-    const dayEvents = events
-      .filter(e => {
-        const ed = new Date(e.startTime);
-        return ed.getDate() === targetDate.getDate() &&
-          ed.getMonth() === targetDate.getMonth() &&
-          ed.getFullYear() === targetDate.getFullYear();
-      })
-      .map(e => ({
-        ...e,
-        startMs: new Date(e.startTime).getTime(),
-        endMs: new Date(e.endTime).getTime()
-      }))
-      .sort((a, b) => a.startMs - b.endMs);
-
-    // Active schedule window: 08:00 to 20:00
-    const dayStart = new Date(targetDate);
-    dayStart.setHours(8, 0, 0, 0);
-    const dayEnd = new Date(targetDate);
-    dayEnd.setHours(20, 0, 0, 0);
-
-    const slots: Array<{
-      id: string;
-      startTime: Date;
-      endTime: Date;
-      durationMinutes: number;
-      formattedTime: string;
-      formattedDuration: string;
-      circadianScore: number;
-      circadianLabel: string;
-      badgeCategory: "deep" | "recharge" | "execution" | "review";
-      precedingEventTitle?: string;
-      followingEventTitle?: string;
-      timeOfDay: "morning" | "afternoon" | "evening";
-    }> = [];
-
-    let currentCursor = dayStart.getTime();
-
-    dayEvents.forEach((ev, idx) => {
-      if (ev.startMs > currentCursor) {
-        const gapDurationMin = Math.round((ev.startMs - currentCursor) / 60000);
-        if (gapDurationMin >= 15) {
-          const sDate = new Date(currentCursor);
-          const eDate = new Date(ev.startMs);
-          const hour = sDate.getHours();
-
-          let circadianScore = 80;
-          let circadianLabel = "Standard Productivity Gap";
-          let badgeCategory: "deep" | "recharge" | "execution" | "review" = "execution";
-          let timeOfDay: "morning" | "afternoon" | "evening" = "afternoon";
-
-          if (hour < 12) {
-            timeOfDay = "morning";
-            circadianScore = 95;
-            circadianLabel = "Morning Focus Window";
-            badgeCategory = "deep";
-          } else if (hour >= 12 && hour < 14) {
-            timeOfDay = "afternoon";
-            circadianScore = 75;
-            circadianLabel = "🌿 Post-Lunch Restorative Window / Buffer";
-            badgeCategory = "recharge";
-          } else if (hour >= 14 && hour < 18) {
-            timeOfDay = "afternoon";
-            circadianScore = 90;
-            circadianLabel = "🚀 High Momentum Execution Zone";
-            badgeCategory = "execution";
-          } else {
-            timeOfDay = "evening";
-            circadianScore = 70;
-            circadianLabel = "🌙 Wind-down Strategy & Wrap-up";
-            badgeCategory = "review";
-          }
-
-          const hours = Math.floor(gapDurationMin / 60);
-          const mins = gapDurationMin % 60;
-          const formattedDuration = hours > 0 ? (mins > 0 ? `${hours}h ${mins}m` : `${hours}h`) : `${mins}m`;
-
-          slots.push({
-            id: `slot-gap-${currentCursor}-${ev.startMs}`,
-            startTime: sDate,
-            endTime: eDate,
-            durationMinutes: gapDurationMin,
-            formattedTime: `${String(sDate.getHours()).padStart(2, "0")}:${String(sDate.getMinutes()).padStart(2, "0")} - ${String(eDate.getHours()).padStart(2, "0")}:${String(eDate.getMinutes()).padStart(2, "0")}`,
-            formattedDuration,
-            circadianScore,
-            circadianLabel,
-            badgeCategory,
-            precedingEventTitle: idx > 0 ? dayEvents[idx - 1].title : undefined,
-            followingEventTitle: ev.title,
-            timeOfDay
-          });
-        }
-      }
-      currentCursor = Math.max(currentCursor, ev.endMs);
-    });
-
-    // Gap after last event until 20:00
-    if (currentCursor < dayEnd.getTime()) {
-      const gapDurationMin = Math.round((dayEnd.getTime() - currentCursor) / 60000);
-      if (gapDurationMin >= 15) {
-        const sDate = new Date(currentCursor);
-        const eDate = new Date(dayEnd);
-        const hour = sDate.getHours();
-
-        const timeOfDay: "morning" | "afternoon" | "evening" = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
-        const hours = Math.floor(gapDurationMin / 60);
-        const mins = gapDurationMin % 60;
-        const formattedDuration = hours > 0 ? (mins > 0 ? `${hours}h ${mins}m` : `${hours}h`) : `${mins}m`;
-
-        slots.push({
-          id: `slot-gap-${currentCursor}-${dayEnd.getTime()}`,
-          startTime: sDate,
-          endTime: eDate,
-          durationMinutes: gapDurationMin,
-          formattedTime: `${String(sDate.getHours()).padStart(2, "0")}:${String(sDate.getMinutes()).padStart(2, "0")} - ${String(eDate.getHours()).padStart(2, "0")}:${String(eDate.getMinutes()).padStart(2, "0")}`,
-          formattedDuration,
-          circadianScore: hour < 17 ? 85 : 70,
-          circadianLabel: hour < 17 ? "🚀 Open Afternoon Focus Slot" : "🌙 Evening Planning & Strategy",
-          badgeCategory: hour < 17 ? "execution" : "review",
-          precedingEventTitle: dayEvents.length > 0 ? dayEvents[dayEvents.length - 1].title : undefined,
-          followingEventTitle: undefined,
-          timeOfDay
-        });
-      }
-    }
-
-    return slots;
-  }, [events, currentDate, slotSelectedDayOffset]);
-
-  // 7-day week calendar strip for Slots Studio matching reference UI
-  const slotStudioWeekDays = useMemo(() => {
-    const base = new Date(currentDate);
-    const dayOfWeek = base.getDay(); // 0 is Sun, 6 is Sat
-    const sunday = new Date(base);
-    sunday.setDate(base.getDate() - dayOfWeek);
-    sunday.setHours(0, 0, 0, 0);
-
-    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(sunday);
-      d.setDate(sunday.getDate() + i);
-      const isSunOrSat = i === 0 || i === 6;
-
-      const diffMs = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(base.getFullYear(), base.getMonth(), base.getDate()).getTime();
-      const offset = Math.round(diffMs / 86400000);
-      const isSelected = slotSelectedDayOffset === offset;
-
-      return {
-        date: d,
-        dayName: dayNames[i],
-        dayNum: d.getDate(),
-        isSunOrSat,
-        offset,
-        isSelected
-      };
-    });
-  }, [currentDate, slotSelectedDayOffset]);
-
-  const format12Hour = useCallback((d: Date | string) => {
-    const dateObj = typeof d === "string" ? new Date(d) : d;
-    let hours = dateObj.getHours();
-    const minutes = dateObj.getMinutes();
-    const ampm = hours >= 12 ? "pm" : "am";
-    hours = hours % 12;
-    hours = hours ? hours : 12;
-    const minutesStr = minutes < 10 ? "0" + minutes : minutes;
-    return `${hours}:${minutesStr} ${ampm}`;
-  }, []);
-
-  // Filtered slots according to duration and time-of-day filters
-  const filteredDiscoveredSlots = useMemo(() => {
-    return discoveredDaySlots.filter(slot => {
-      if (slotFilterDuration === "30m" && (slot.durationMinutes < 15 || slot.durationMinutes > 35)) return false;
-      if (slotFilterDuration === "45m" && (slot.durationMinutes < 40 || slot.durationMinutes > 55)) return false;
-      if (slotFilterDuration === "1h" && (slot.durationMinutes < 55 || slot.durationMinutes > 80)) return false;
-      if (slotFilterDuration === "2h" && slot.durationMinutes < 90) return false;
-
-      if (slotFilterTimeOfDay !== "all" && slot.timeOfDay !== slotFilterTimeOfDay) return false;
-      return true;
-    });
-  }, [discoveredDaySlots, slotFilterDuration, slotFilterTimeOfDay]);
-
-  const availableSlotsCount = discoveredDaySlots.length;
-
-  const handleBookSlot = useCallback((slot: { startTime: Date; endTime: Date; formattedTime: string; badgeCategory: string }) => {
-    const slotStart = new Date(slot.startTime).getTime();
-    const slotEnd = new Date(slot.endTime).getTime();
-    const hasConflict = events.some((ev) => {
-      const es = new Date(ev.startTime).getTime();
-      const ee = new Date(ev.endTime).getTime();
-      return slotStart < ee && slotEnd > es;
-    });
-    if (hasConflict) {
-      showToast(`Conflict detected at ${slot.formattedTime} — another event was just scheduled there.`);
-      return;
-    }
-    setNewEvent({
-      title: slot.badgeCategory === "deep" ? "Deep Focus Block" : "Focus Session",
-      description: `Scheduled in free gap: ${slot.formattedTime}`,
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-      color: colors[0].value,
-      category: "Tasks",
-      tags: ["Focus", "Slot"],
-      status: "confirmed",
-      progress: 0,
-      reminder: true,
-      reminderMinutes: 15,
-    });
-    setIsCreating(true);
-    setIsStudioBookingDraft(true);
-    setIsSlotsStudioOpen(false);
-    setIsDialogOpen(true);
-    showToast(`Pre-filled slot: ${slot.formattedTime}`);
-  }, [colors, events]);
-
-  const handleInsertBreakInSlot = useCallback((slot: { startTime: Date }) => {
-    const breakEnd = new Date(slot.startTime.getTime() + 15 * 60000);
-    const breakItem: Event = {
-      id: `evt-break-${Date.now()}`,
-      title: "Restorative Break",
-      description: "Recharge buffer between focus blocks",
-      startTime: slot.startTime,
-      endTime: breakEnd,
-      color: "#a855f7",
-      category: "Tasks",
-      tags: ["Rest", "Break"],
-      status: "confirmed",
-      progress: 100,
-      reminder: false
-    };
-    setEvents(prev => [...prev, breakItem]);
-    onEventCreate?.(breakItem);
-    showToast("Break inserted into open slot");
-  }, [onEventCreate]);
-
-  const handleBatchFillSlots = useCallback(() => {
-    let count = 0;
-    const newItems: Event[] = [];
-    discoveredDaySlots.forEach((slot, idx) => {
-      if (slot.durationMinutes >= 30) {
-        const item: Event = {
-          id: `evt-slot-batch-${Date.now()}-${idx}`,
-          title: slot.badgeCategory === "deep" ? "Deep Work Sprint" : "Focused Execution",
-          description: `Auto-scheduled in ${slot.formattedDuration} gap`,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-          color: colors[idx % colors.length].value,
-          category: "Tasks",
-          tags: ["Focus", "AutoFill"],
-          status: "confirmed",
-          progress: 0,
-          reminder: true,
-          reminderMinutes: 15
-        };
-        newItems.push(item);
-        onEventCreate?.(item);
-        count++;
-      }
-    });
-    if (count > 0) {
-      setEvents(prev => [...prev, ...newItems]);
-      setIsSlotsStudioOpen(false);
-      showToast(`🚀 Auto-filled ${count} open slots with focus blocks!`);
-    } else {
-      showToast("No open slots >= 30m to auto-fill.");
-    }
-  }, [discoveredDaySlots, colors, onEventCreate]);
-
-  // Selected day's real events in Schedule Studio
-  const selectedDayRealEvents = useMemo(() => {
-    const targetDate = new Date(currentDate);
-    targetDate.setDate(targetDate.getDate() + slotSelectedDayOffset);
-
-    return events.filter(e => {
-      const ed = new Date(e.startTime);
-      const isDayMatch = ed.getDate() === targetDate.getDate() &&
-        ed.getMonth() === targetDate.getMonth() &&
-        ed.getFullYear() === targetDate.getFullYear();
-      if (!isDayMatch) return false;
-      if (scheduleColorFilter && !e.color?.toLowerCase().includes(scheduleColorFilter.toLowerCase())) {
-        return false;
-      }
-      return true;
-    });
-  }, [events, currentDate, slotSelectedDayOffset, scheduleColorFilter]);
-
-  const handleAddSubtaskToEvent = useCallback((eventId: string, title: string) => {
-    if (!title.trim()) return;
-    const target = events.find(e => e.id === eventId);
-    if (!target) return;
-
-    const currentSubtasks = target.subtasks || [];
-    const newSubtask = { id: `sub-${Date.now()}`, title: title.trim(), done: false };
-    const updatedSubtasks = [...currentSubtasks, newSubtask];
-    const completedCount = updatedSubtasks.filter(s => s.done).length;
-    const progress = Math.round((completedCount / updatedSubtasks.length) * 100);
-
-    const updated = { ...target, subtasks: updatedSubtasks, progress };
-    setEvents(prev => prev.map(e => e.id === eventId ? updated : e));
-    onEventUpdate?.(eventId, { subtasks: updatedSubtasks, progress });
-    setScheduleSubtaskInputs(prev => ({ ...prev, [eventId]: "" }));
-    showToast(`Added sub-task "${title.trim()}"`);
-  }, [events, onEventUpdate]);
-
-  const handleToggleSubtask = useCallback((eventId: string, subtaskId: string) => {
-    const target = events.find(e => e.id === eventId);
-    if (!target || !target.subtasks) return;
-
-    const updatedSubtasks = target.subtasks.map(s => s.id === subtaskId ? { ...s, done: !s.done } : s);
-    const completedCount = updatedSubtasks.filter(s => s.done).length;
-    const progress = Math.round((completedCount / updatedSubtasks.length) * 100);
-    const allDone = updatedSubtasks.length > 0 && updatedSubtasks.every(s => s.done);
-
-    const updated = {
-      ...target,
-      subtasks: updatedSubtasks,
-      progress,
-      status: allDone ? ("done" as const) : target.status === "done" ? ("in-progress" as const) : target.status
-    };
-    setEvents(prev => prev.map(e => e.id === eventId ? updated : e));
-    onEventUpdate?.(eventId, { subtasks: updatedSubtasks, progress, status: updated.status });
-  }, [events, onEventUpdate]);
-
   const handleToggleEventRecurring = useCallback((eventId: string) => {
     const target = events.find(e => e.id === eventId);
     if (!target) return;
@@ -1243,17 +754,6 @@ export function EventManager({
       showToast("End time must be after start time.");
       return;
     }
-    if (isStudioBookingDraft) {
-      const conflicts = events.some((ev) => {
-        const es = new Date(ev.startTime).getTime();
-        const ee = new Date(ev.endTime).getTime();
-        return s < ee && e > es;
-      });
-      if (conflicts) {
-        showToast("Conflict detected for the selected booking interval — adjust time before saving.");
-        return;
-      }
-    }
     const item: Event = {
       id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: newEvent.title.trim(),
@@ -1274,10 +774,9 @@ export function EventManager({
     onEventCreate?.(item);
     setIsDialogOpen(false);
     setIsCreating(false);
-    setIsStudioBookingDraft(false);
     showToast(`Event "${item.title}" created`);
     setNewEvent({ title: "", description: "", color: colors[0].value, category: "Tasks", tags: [], status: "confirmed", progress: 0, reminder: false, reminderMinutes: 15 });
-  }, [newEvent, colors, onEventCreate, isStudioBookingDraft, events]);
+  }, [newEvent, colors, onEventCreate]);
 
   const handleUpdateEvent = useCallback(() => {
     if (!selectedEvent) return;
@@ -1455,241 +954,166 @@ export function EventManager({
     }
   }, [liveNow]);
 
+  const headerControlsNode = (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="inline-flex h-8 items-center gap-0.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] p-0.5">
+        <button
+          type="button"
+          onClick={() => navigateDate("prev")}
+          className="grid h-7 w-7 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          title="Previous"
+          aria-label="Previous period"
+        >
+          <ChevronLeft size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setCurrentDate(new Date())}
+          className="px-2.5 py-0.5 text-[12px] font-medium text-[var(--text)] hover:bg-[var(--hover)] rounded-lg transition-colors cursor-pointer tabular-nums"
+          title="Jump to today"
+        >
+          {formattedRangeTitle}
+        </button>
+        <button
+          type="button"
+          onClick={() => navigateDate("next")}
+          className="grid h-7 w-7 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          title="Next"
+          aria-label="Next period"
+        >
+          <ChevronRight size={14} />
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          setNewEvent({
+            title: "",
+            description: "",
+            startTime: new Date(),
+            endTime: new Date(Date.now() + 3600000),
+            color: colors[0].value,
+            category: "Tasks",
+            tags: [],
+            status: "confirmed",
+            progress: 0,
+            reminder: false,
+            reminderMinutes: 15,
+          });
+          setIsCreating(true);
+          setIsDialogOpen(true);
+        }}
+        className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-[var(--text)] text-[var(--surface)] px-3.5 text-[12px] font-medium hover:opacity-90 transition-opacity cursor-pointer"
+      >
+        <Plus size={13} />
+        <span>Add Event</span>
+      </button>
+    </div>
+  );
+
   return (
-    <div className={cn("space-y-6 select-none relative", className)}>
+    <div className={cn("space-y-4 select-none relative", className)}>
+      {portalTarget && createPortal(headerControlsNode, portalTarget)}
       {/* ── TOAST NOTIFICATION ── */}
       <AnimatePresence>
         {toastMessage && (
           <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-6 right-8 z-[70] px-4 py-2.5 rounded-2xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-semibold shadow-2xl flex items-center gap-2 border border-white/20"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            className="fixed top-6 right-8 z-[70] px-3.5 py-2 rounded-[10px] bg-[var(--text)] text-[var(--surface)] text-xs font-medium shadow-lg flex items-center gap-2 border border-[var(--border)]"
           >
-            <Sparkles size={14} className="text-amber-400" />
             <span>{toastMessage}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── BENTO SUMMARY & INTELLIGENCE HEADER (SHENLLCRM + DELOS STYLE) ── */}
-      <div className="space-y-4">
-        {/* Top Greeting & CRM Master Navigation Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-          <motion.div
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50 flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-neutral-500 dark:text-neutral-400 shrink-0" />
-              <span>
-                {(() => {
-                  const hour = liveNow.getHours();
-                  if (hour < 12) return "Good Morning";
-                  if (hour < 17) return "Good Afternoon";
-                  return "Good Evening";
-                })()}, {workspaceStats?.userName || "there"}
-              </span>
-            </h1>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 font-medium">
-              {liveNow.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • Track schedule rhythm, balance cognitive load, and optimize opportunities.
-            </p>
-          </motion.div>
-
-          {/* Monochrome-First Executive Controls Pill */}
-          <div className="inline-flex items-center p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-xs gap-1 shrink-0 self-start sm:self-auto">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => setIsRebalanceModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-[var(--hover)] text-[var(--secondary)] hover:text-[var(--text)] text-xs font-medium transition-colors cursor-pointer"
-              title="Open Smart Rebalancing Studio"
-            >
-              <Sparkles size={13} className="text-[var(--muted)]" />
-              <span>Rebalance</span>
-            </motion.button>
-
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => setIsSlotsStudioOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-[var(--hover)] text-[var(--secondary)] hover:text-[var(--text)] text-xs font-medium transition-colors cursor-pointer"
-              title="Open Schedule Studio & Gap Explorer"
-            >
-              <Zap size={13} className="text-[var(--muted)]" />
-              <span>Schedule</span>
-              <span className="px-1.5 py-0.2 rounded-md text-[10px] bg-[var(--panel)] border border-[var(--border)] text-[var(--text)] font-medium tabular-nums">
-                {availableSlotsCount}
-              </span>
-            </motion.button>
-
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => setNmiOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--text)] hover:opacity-90 text-[var(--bg)] text-xs font-semibold transition-opacity cursor-pointer"
-              title="Open Noska Manager Intelligence"
-            >
-              <BrainCircuit size={13} />
-              <span>Noska Intelligence</span>
-            </motion.button>
-          </div>
-        </div>
-
-        {/* Clean Monochrome-First Summary Metrics */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {[
-            {
-              id: "completion" as const,
-              title: "Completion Rate",
-              value: `${summaryMetrics.completionRate}%`,
-              sub: `${summaryMetrics.completed} of ${summaryMetrics.total} items`,
-              icon: <TrendingUp size={14} className="text-[var(--muted)]" />,
-            },
-            {
-              id: "focus" as const,
-              title: "Scheduled Work",
-              value: `${summaryMetrics.totalTimeSpentHours}h`,
-              sub: "Active rhythm",
-              icon: <Clock size={14} className="text-[var(--muted)]" />,
-            },
-            {
-              id: "pages" as const,
-              title: "Knowledge Pages",
-              value: `${summaryMetrics.totalPages}`,
-              sub: "Active pages",
-              icon: <FileText size={14} className="text-[var(--muted)]" />,
-            },
-            {
-              id: "balance" as const,
-              title: "Workload Balance",
-              value: Number(summaryMetrics.totalTimeSpentHours) > 15 ? "Heavy" : "Balanced",
-              sub: `${summaryMetrics.totalTimeSpentHours}h scheduled`,
-              icon: <Activity size={14} className="text-[var(--muted)]" />,
-            },
-          ].map((card, idx) => (
-            <motion.button
-              key={card.id}
-              type="button"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.04, duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.99 }}
-              onClick={() => setActiveKpiModal(card.id)}
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)]/80 px-4 py-3 text-left transition-colors hover:border-[var(--muted)]/50 hover:bg-[var(--surface)] cursor-pointer group"
-              title={`Inspect ${card.title}`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[var(--muted)]">{card.title}</span>
-                {card.icon}
-              </div>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                <span className="text-xl font-semibold tracking-tight tabular-nums text-[var(--text)]">
-                  {card.value}
+      {/* ── EDITORIAL CALENDAR HEADER (Fallback when rendered standalone) ── */}
+      {!portalTarget && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-[12px] border border-[var(--border)] bg-[var(--surface-1)]">
+              <Calendar size={16} className="text-[var(--text)]" />
+            </div>
+            <div>
+              <div className="flex items-baseline gap-2">
+                <h2 className="font-serif text-[22px] font-normal leading-none tracking-tight text-[var(--text)]">
+                  Schedule
+                </h2>
+                <span className="font-serif text-[20px] font-normal text-[var(--muted)] tabular-nums">
+                  {currentDate.getFullYear()}
                 </span>
-                <span className="text-[10.5px] text-[var(--muted)] truncate">{card.sub}</span>
               </div>
-            </motion.button>
-          ))}
-        </div>
-
-        {/* Compact Schedule Pipeline & Filter Bar */}
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.14, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/75 p-4 space-y-3"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-              Schedule Pipeline
-            </h3>
-            <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--panel)] border border-[var(--border)] text-xs gap-0.5">
-              {[
-                { id: "all", label: "All", count: filterCounts.all },
-                { id: "tasks", label: "Tasks", count: filterCounts.tasks },
-                { id: "reviews", label: "Reviews", count: filterCounts.reviews },
-                { id: "pages", label: "Pages", count: filterCounts.pages }
-              ].map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTypeFilter(item.id as any)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
-                    activeTypeFilter === item.id
-                      ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs"
-                      : "text-[var(--secondary)] hover:text-[var(--text)]"
-                  )}
-                >
-                  <span>{item.label}</span>
-                  <span className={cn(
-                    "text-[10px] tabular-nums opacity-75",
-                    activeTypeFilter === item.id ? "text-[var(--bg)]" : "text-[var(--muted)]"
-                  )}>
-                    {item.count}
-                  </span>
-                </button>
-              ))}
+              <div className="mt-0.5 text-[11px] text-[var(--muted)] flex items-center gap-2">
+                <span>{formattedRangeTitle}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock size={10.5} />
+                  <span>{timezoneStr}</span>
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {[
-              {
-                label: "Todo",
-                count: filteredEvents.filter(e => e.status === "todo" || !e.status).length,
-                icon: <Tag size={13} />,
-              },
-              {
-                label: "In Progress",
-                count: filteredEvents.filter(e => e.status === "in-progress").length,
-                icon: <Activity size={13} />,
-              },
-              {
-                label: "Confirmed",
-                count: filteredEvents.filter(e => e.status === "confirmed").length,
-                icon: <CheckCircle2 size={13} />,
-              },
-              {
-                label: "In Review",
-                count: filteredEvents.filter(e => e.status === "in-review" || e.category === "Review").length,
-                icon: <Bookmark size={13} />,
-              },
-              {
-                label: "Completed",
-                count: filteredEvents.filter(e => e.status === "done").length,
-                icon: <Award size={13} />,
-              },
-              {
-                label: "Milestones",
-                count: workspaceMilestones.length || 3,
-                icon: <Flame size={13} />,
-              },
-            ].map((col) => (
-              <motion.button
-                key={col.label}
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                onClick={() => setActivePipelineModal(col.label)}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-left transition-colors hover:border-[var(--muted)]/50 hover:bg-[var(--hover)] cursor-pointer"
-                title={`Click to view ${col.label} items`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[var(--muted)] shrink-0">{col.icon}</span>
-                  <span className="text-[11px] font-medium text-[var(--secondary)] truncate">{col.label}</span>
-                </div>
-                <span className="text-xs font-semibold tabular-nums text-[var(--text)] shrink-0">
-                  {col.count}
-                </span>
-              </motion.button>
-            ))}
-          </div>
-        </motion.div>
+          {headerControlsNode}
+        </div>
+      )}
+
+      {/* ── 4-COLUMN SUMMARY STRIP (MATCHES MONTH CALENDAR METRICS) ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {[
+          {
+            id: "completion" as const,
+            title: "Completion rate",
+            value: `${summaryMetrics.completionRate}%`,
+            sub: `${summaryMetrics.completed} of ${summaryMetrics.total} items`,
+            icon: <TrendingUp size={13.5} className="text-[var(--muted)]" />,
+          },
+          {
+            id: "focus" as const,
+            title: "Scheduled work",
+            value: `${summaryMetrics.totalTimeSpentHours}h`,
+            sub: "Active rhythm",
+            icon: <Clock size={13.5} className="text-[var(--muted)]" />,
+          },
+          {
+            id: "pages" as const,
+            title: "Knowledge pages",
+            value: `${summaryMetrics.totalPages}`,
+            sub: "Active pages",
+            icon: <FileText size={13.5} className="text-[var(--muted)]" />,
+          },
+          {
+            id: "balance" as const,
+            title: "Workload balance",
+            value: Number(summaryMetrics.totalTimeSpentHours) > 15 ? "Heavy" : "Balanced",
+            sub: `${summaryMetrics.totalTimeSpentHours}h scheduled`,
+            icon: <Activity size={13.5} className="text-[var(--muted)]" />,
+          },
+        ].map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => setActiveKpiModal(card.id)}
+            className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-left transition-colors hover:border-[var(--muted)]/50 hover:bg-[var(--hover)]/40 cursor-pointer"
+            title={`Inspect ${card.title}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--muted)]">{card.title}</span>
+              {card.icon}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-[20px] font-semibold tracking-tight tabular-nums text-[var(--text)]">
+                {card.value}
+              </span>
+              <span className="text-[11px] text-[var(--muted)] truncate">{card.sub}</span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-4">
 
         {/* ── INTERACTIVE KPI TELEMETRY DETAIL MODALS ── */}
         <AnimatePresence>
@@ -1794,16 +1218,6 @@ export function EventManager({
                           <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Total Workload Logged</div>
                           <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{summaryMetrics.totalTimeSpentHours} Hours</div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleSmartRebalance();
-                            setActiveKpiModal(null);
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
-                        >
-                          Auto-Insert 15m Breaks
-                        </button>
                       </div>
 
                       <div className="space-y-2">
@@ -2023,1345 +1437,80 @@ export function EventManager({
           )}
         </AnimatePresence>
 
-        {/* ── AI SMART REBALANCE STUDIO MODAL (SOFT, SMOOTH & ULTRA-CLEAN LUXURY DESIGN) ── */}
-        <AnimatePresence>
-          {isRebalanceModalOpen && (
-            <div className="fixed inset-0 z-50 bg-[var(--bg)] select-none flex flex-col overflow-hidden">
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                className="w-full max-w-6xl mx-auto h-full flex flex-col p-6 sm:p-8 space-y-5 relative overflow-hidden text-[var(--text)]"
+      </div>
+
+      {/* ── WORKSPACE TRACKS ── */}
+      {workspaceTracks.length > 0 && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between px-0.5">
+            <h3 className="text-[12px] font-medium text-[var(--text-secondary)]">Workspace tracks</h3>
+            <span className="text-[11px] text-[var(--muted)] tabular-nums">{workspaceTracks.length} active</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {workspaceTracks.map((track) => (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() => onSelectTrack?.(track.id)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5 text-left transition-colors hover:border-[var(--muted)]/50 hover:bg-[var(--hover)]/40 flex flex-col justify-between gap-3 cursor-pointer group"
               >
-                {/* Clean Editorial Header */}
-                <div className="flex items-start justify-between relative z-10 shrink-0 pb-3 border-b border-[var(--border)]">
-                  <div className="flex items-center gap-3.5">
-                    <div className="size-10 rounded-xl bg-[var(--panel)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shrink-0">
-                      <Sparkles size={18} />
-                    </div>
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-semibold tracking-tight text-[var(--text)]">
-                          Rebalance Schedule
-                        </h3>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--panel)] border border-[var(--border)] text-[var(--secondary)] text-[11px] font-medium tabular-nums">
-                          {events.length} event{events.length === 1 ? "" : "s"}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[var(--muted)]">
-                        Preview exact time adjustments within 08:00–20:00 bounds. External meetings remain locked.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsRebalanceModalOpen(false)}
-                    aria-label="Close rebalance studio"
-                    className="size-8 rounded-lg border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--text)] transition flex items-center justify-center cursor-pointer shrink-0 ml-2"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-
-                {/* Scrollable Body */}
-                <div className="space-y-4 relative z-10 overflow-y-auto flex-1 overscroll-contain pr-1 [scrollbar-width:thin]">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between px-0.5">
-                      <span className="text-xs font-semibold text-[var(--text)]">
-                        Strategy
-                      </span>
-                      <span className="text-xs text-[var(--muted)] tabular-nums">
-                        {overlappingEventIds.size > 0 ? `${overlappingEventIds.size} overlapping` : "No overlaps detected"}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {[
-                        {
-                          id: "circadian" as const,
-                          label: "Circadian Flow",
-                          Icon: Sun,
-                          desc: `Adds +${rebalanceBufferMinutes}m recovery gaps and keeps high-priority blocks in peak hours.`,
-                        },
-                        {
-                          id: "deepwork" as const,
-                          label: "Deep Work",
-                          Icon: Zap,
-                          desc: `Compacts adjacent tasks up to ${rebalanceBlockSizeMinutes}m into focused sprint blocks.`,
-                        },
-                        {
-                          id: "conflicts" as const,
-                          label: "Resolve Conflicts",
-                          Icon: CheckCircle2,
-                          desc: `Touches only overlapping events (${overlappingEventIds.size} detected) and leaves all others fixed.`,
-                        },
-                      ].map(st => {
-                        const isSelected = rebalanceStrategy === st.id;
-                        const StrategyIcon = st.Icon;
-                        return (
-                          <button
-                            key={st.id}
-                            type="button"
-                            onClick={() => setRebalanceStrategy(st.id)}
-                            className={cn(
-                              "p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col gap-1.5",
-                              isSelected
-                                ? "bg-[var(--surface)] border-[var(--text)] shadow-xs"
-                                : "bg-[var(--bg)] border-[var(--border)] hover:bg-[var(--surface)]/60"
-                            )}
-                          >
-                            <div className="flex items-center justify-between w-full">
-                              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
-                                <StrategyIcon size={14} className={isSelected ? "text-[var(--text)]" : "text-[var(--muted)]"} />
-                                <span>{st.label}</span>
-                              </span>
-                              {isSelected && <Check size={14} className="text-[var(--text)] shrink-0" />}
-                            </div>
-                            <p className="text-[11px] text-[var(--muted)] leading-relaxed">{st.desc}</p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Parameter Controls Strip */}
-                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-[var(--secondary)]">Buffer</span>
-                      <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] gap-0.5">
-                        {[10, 15, 20, 30].map(mins => (
-                          <button
-                            key={mins}
-                            type="button"
-                            onClick={() => setRebalanceBufferMinutes(mins)}
-                            className={cn(
-                              "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
-                              rebalanceBufferMinutes === mins
-                                ? "bg-[var(--text)] text-[var(--bg)] font-semibold"
-                                : "text-[var(--secondary)] hover:text-[var(--text)]"
-                            )}
-                          >
-                            +{mins}m
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-[var(--secondary)]">Sprint Block</span>
-                      <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] gap-0.5">
-                        {[45, 60, 90, 120].map(mins => (
-                          <button
-                            key={mins}
-                            type="button"
-                            onClick={() => setRebalanceBlockSizeMinutes(mins)}
-                            className={cn(
-                              "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
-                              rebalanceBlockSizeMinutes === mins
-                                ? "bg-[var(--text)] text-[var(--bg)] font-semibold"
-                                : "text-[var(--secondary)] hover:text-[var(--text)]"
-                            )}
-                          >
-                            {mins}m
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setRebalanceProtectEnergy(!rebalanceProtectEnergy)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer",
-                        rebalanceProtectEnergy
-                          ? "bg-[var(--bg)] text-[var(--text)] border-[var(--text)]/40"
-                          : "bg-transparent text-[var(--muted)] border-[var(--border)]"
-                      )}
-                    >
-                      <span className={cn("size-1.5 rounded-full", rebalanceProtectEnergy ? "bg-emerald-500" : "bg-[var(--muted)]")} />
-                      <span>Protect Peak (09:00–13:00)</span>
-                    </button>
-                  </div>
-
-                  {/* Schedule Preview (Before vs After) */}
-                  <div className="p-4 rounded-xl bg-[var(--bg)] border border-[var(--border)] space-y-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-[var(--text)]">
-                      <span className="flex items-center gap-1.5">
-                        <Sliders size={13} className="text-[var(--muted)]" />
-                        <span>Schedule Diff (Before → After)</span>
-                      </span>
-                      <span className="text-[11px] text-[var(--secondary)] font-medium tabular-nums">
-                        {rebalancePlan.moves.length} move{rebalancePlan.moves.length === 1 ? "" : "s"} · {rebalancePlan.remainingConflicts} conflict{rebalancePlan.remainingConflicts === 1 ? "" : "s"} left
-                      </span>
-                    </div>
-
-                    {events.length === 0 ? (
-                      <div className="py-8 px-4 rounded-xl bg-[var(--surface)]/50 border border-dashed border-[var(--border)] text-center space-y-1">
-                        <div className="text-xs font-semibold text-[var(--text)]">
-                          No scheduled events to rebalance
-                        </div>
-                        <p className="text-xs text-[var(--muted)]">
-                          Add events or sync a calendar first to preview schedule adjustments.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {/* Panel 1: Current Schedule (Before) */}
-                        <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-2">
-                          <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--secondary)]">
-                            <span>Current Schedule</span>
-                            <span className="text-[var(--muted)] font-normal">
-                              {overlappingEventIds.size > 0 ? `${overlappingEventIds.size} overlapping` : "No overlaps"}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            {events.slice(0, 5).map((ev) => {
-                              const isOverlap = overlappingEventIds.has(ev.id);
-                              return (
-                                <div
-                                  key={ev.id}
-                                  className={cn(
-                                    "p-2.5 rounded-xl text-xs flex items-center justify-between gap-2 border transition",
-                                    isOverlap
-                                      ? "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-300"
-                                      : "bg-white dark:bg-slate-800/90 border-slate-200/70 dark:border-slate-700/70 text-slate-800 dark:text-slate-200"
-                                  )}
-                                >
-                                  <div className="flex items-center gap-2 truncate">
-                                    <span
-                                      className="size-2 rounded-full shrink-0"
-                                      style={{ backgroundColor: ev.color || "#059669" }}
-                                    />
-                                    <span className="font-semibold truncate">{ev.title}</span>
-                                  </div>
-                                  <div className="text-[10.5px] font-mono text-slate-400 shrink-0">
-                                    {new Date(ev.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Panel 2: Real Rebalance Preview (Exact Engine Output) */}
-                        <div className="p-3.5 rounded-[20px] bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-500/20 space-y-2 relative overflow-hidden">
-                          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                            <span>Previewed Result ({rebalancePlan.moves.length} move{rebalancePlan.moves.length === 1 ? "" : "s"})</span>
-                            <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                              <CheckCircle2 size={11} />
-                              <span>
-                                {rebalancePlan.remainingConflicts === 0
-                                  ? "0 conflicts remaining"
-                                  : `${rebalancePlan.remainingConflicts} conflict(s) remaining`}
-                              </span>
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                            {rebalancePlan.moves.length === 0 ? (
-                              <div className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-800/90 border border-emerald-500/20 text-slate-600 dark:text-slate-300">
-                                No events need moving under current bounds and settings.
-                              </div>
-                            ) : (
-                              rebalancePlan.moves.map((m) => (
-                                <div key={m.eventId} className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-800/90 border border-emerald-500/30 shadow-xs flex items-center justify-between gap-2 text-slate-800 dark:text-slate-200">
-                                  <div className="flex items-center gap-2 truncate">
-                                    <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-                                    <span className="font-semibold truncate">{m.title}</span>
-                                  </div>
-                                  <div className="text-[10.5px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">
-                                    {m.fromStart.toLocaleDateString([], { month: "short", day: "numeric" })} · {m.fromStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} → {m.toStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                                  </div>
-                                </div>
-                              ))
-                            )}
-                            {rebalancePlan.unplaceable.length > 0 && (
-                              <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10.5px] text-amber-800 dark:text-amber-200">
-                                {rebalancePlan.unplaceable.length} event(s) kept unchanged: {rebalancePlan.unplaceable[0].reason}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Compact Summary Strip (unclipped) */}
-                  <div className="px-3.5 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--secondary)]">
-                    <span>
-                      <strong className="text-[var(--text)]">{rebalancePlan.moves.length}</strong> planned move{rebalancePlan.moves.length === 1 ? "" : "s"} ·{" "}
-                      <strong className="text-[var(--text)]">{rebalancePlan.remainingConflicts}</strong> conflict{rebalancePlan.remainingConflicts === 1 ? "" : "s"} remaining
-                    </span>
-                    <span className="text-[11px] text-[var(--muted)]">
-                      {rebalancePlan.unplaceable.length === 0 ? "Proposed moves within 08:00–20:00 bounds" : `${rebalancePlan.unplaceable.length} kept within bounds`} · {rebalanceProtectEnergy ? "Peak 09:00–13:00 protected" : "Peak unlocked"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* ── FOOTER ACTIONS (CLEAN & SOPHISTICATED) ── */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-200/80 dark:border-slate-800/80 relative z-10 shrink-0 gap-2">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsRebalanceModalOpen(false)}
-                      className="px-5 py-2.5 rounded-2xl text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    {lastRebalanceSnapshot.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleUndoRebalance}
-                        className="px-4 py-2.5 rounded-2xl text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition cursor-pointer"
-                      >
-                        Undo Last Rebalance
-                      </button>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => executeSmartRebalance()}
-                    className="px-6 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 text-xs font-bold tracking-wide shadow-[0_4px_16px_rgba(15,23,42,0.18)] dark:shadow-[0_4px_16px_rgba(255,255,255,0.18)] transition cursor-pointer flex items-center gap-2"
-                  >
-                    <Sparkles size={14} className="text-emerald-400 dark:text-emerald-600" />
-                    <span>Apply Rebalance ({rebalancePlan.moves.length})</span>
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
-
-        {/* ── DEDICATED SCHEDULE STUDIO & BENTO DASHBOARD (IMAGES 1, 2, 3, 4, 5 INSPIRATION - 100% REAL DATA) ── */}
-        <AnimatePresence>
-          {isSlotsStudioOpen && (
-            <div className="fixed inset-0 z-50 bg-[var(--bg)] select-none flex flex-col overflow-hidden">
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                className="w-full max-w-6xl mx-auto h-full flex flex-col p-6 sm:p-8 space-y-5 relative overflow-hidden text-[var(--text)]"
-              >
-                {/* Clean Editorial Header */}
-                <div className="flex items-start justify-between relative z-10 shrink-0 pb-3 border-b border-[var(--border)]">
-                  <div className="space-y-0.5">
-                    <h2 className="text-lg sm:text-xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2">
-                      <span>Schedule Studio</span>
-                      <span className="text-[11px] px-2 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)] font-medium tabular-nums">
-                        {events.length} event{events.length === 1 ? "" : "s"}
-                      </span>
-                    </h2>
-                    <p className="text-xs text-[var(--muted)]">
-                      Inspect open focus windows and book events against your real schedule.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {/* Weekly / Monthly Toggle Pill */}
-                    <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--panel)] border border-[var(--border)] text-xs font-medium">
-                      <button
-                        type="button"
-                        onClick={() => setScheduleViewMode("weekly")}
-                        className={cn(
-                          "px-3 py-1 rounded-lg transition-all cursor-pointer",
-                          scheduleViewMode === "weekly"
-                            ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs font-semibold"
-                            : "text-[var(--secondary)] hover:text-[var(--text)]"
-                        )}
-                      >
-                        Weekly
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setScheduleViewMode("monthly")}
-                        className={cn(
-                          "px-3 py-1 rounded-lg transition-all cursor-pointer",
-                          scheduleViewMode === "monthly"
-                            ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs font-semibold"
-                            : "text-[var(--secondary)] hover:text-[var(--text)]"
-                        )}
-                      >
-                        Monthly
-                      </button>
-                    </div>
-
-                    {/* Quick + Add Event Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = new Date(currentDate);
-                        target.setDate(target.getDate() + slotSelectedDayOffset);
-                        setNewEvent({
-                          title: "",
-                          description: "",
-                          startTime: target,
-                          endTime: new Date(target.getTime() + 3600000),
-                          color: colors[0].value,
-                          category: "Tasks",
-                          tags: [],
-                          status: "confirmed",
-                          progress: 0,
-                          reminder: false,
-                          reminderMinutes: 15
-                        });
-                        setIsCreating(true);
-                        setIsSlotsStudioOpen(false);
-                        setIsDialogOpen(true);
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-2xs text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
-                      title="Add new event to schedule"
-                    >
-                      <Plus size={13} />
-                      <span className="hidden sm:inline">Add Event</span>
-                    </button>
-
-                    {/* Sleek Close Button */}
-                    <button
-                      type="button"
-                      onClick={() => setIsSlotsStudioOpen(false)}
-                      className="size-8.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition flex items-center justify-center border border-slate-200 dark:border-slate-700 cursor-pointer"
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Clean 3-Tab Studio Switcher */}
-                <div className="flex items-center justify-between p-1 rounded-xl bg-[var(--panel)] border border-[var(--border)] relative z-10 shrink-0">
-                  <div className="flex items-center gap-1">
-                    {[
-                      { id: "studio" as const, label: "Overview", Icon: CalendarDays },
-                      { id: "matrix" as const, label: "Week Grid", Icon: Grid3x3 },
-                      { id: "metrics" as const, label: "Focus Metrics", Icon: Activity },
-                    ].map(tab => {
-                      const TabIcon = tab.Icon;
-                      return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setScheduleStudioTab(tab.id)}
-                        className={cn(
-                          "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5",
-                          scheduleStudioTab === tab.id
-                            ? "bg-[var(--text)] text-[var(--bg)] font-semibold"
-                            : "text-[var(--secondary)] hover:text-[var(--text)]"
-                        )}
-                      >
-                        <TabIcon size={13} />
-                        <span>{tab.label}</span>
-                      </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="text-[11px] font-medium text-[var(--muted)] hidden sm:block pr-2 tabular-nums">
-                    {liveNow.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {availableSlotsCount} open gap{availableSlotsCount === 1 ? "" : "s"}
-                  </div>
-                </div>
-
-                {/* ══════════════════════════════════════════════════════════
-                    TAB 1: SCHEDULE STUDIO & BENTO DASHBOARD (IMAGES 2, 3, 4, 5)
-                   ══════════════════════════════════════════════════════════ */}
-                {scheduleStudioTab === "studio" && (
-                  <div className="space-y-3.5 flex-1 min-h-0 flex flex-col relative z-10 overflow-y-auto overscroll-contain pr-1.5 scroll-smooth [scrollbar-width:thin] [scrollbar-color:rgba(100,116,139,0.3)_transparent] transform-gpu will-change-transform">
-                    {/* ── BENTO TOP DASHBOARD WIDGETS (IMAGE 5 INSPIRED) ── */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
-                      {/* Widget 1: Circular Progress Gauge (Image 5) */}
-                      <div className="p-4 rounded-[26px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex items-center gap-4 relative overflow-hidden">
-                        <div className="relative size-16 shrink-0 flex items-center justify-center">
-                          <svg className="size-full -rotate-90" viewBox="0 0 36 36">
-                            <path
-                              className="text-slate-100 dark:text-slate-800"
-                              strokeWidth="3.5"
-                              stroke="currentColor"
-                              fill="none"
-                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                            />
-                            <path
-                              className="text-emerald-500 transition-all duration-700"
-                              strokeDasharray={`${summaryMetrics.completionRate}, 100`}
-                              strokeWidth="3.5"
-                              strokeLinecap="round"
-                              stroke="currentColor"
-                              fill="none"
-                              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                            />
-                          </svg>
-                          <span className="absolute text-sm font-black text-slate-900 dark:text-slate-100">
-                            {summaryMetrics.completionRate}%
-                          </span>
-                        </div>
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                            Weekly Progress
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {summaryMetrics.completed} of {summaryMetrics.total} tasks done.
-                          </div>
-                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                            {summaryMetrics.inProgress} active in flow
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Widget 2: Weekly Hours Real Bar Chart (Image 5) */}
-                      <div className="p-4 rounded-[26px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col justify-between sm:col-span-2 relative overflow-hidden">
-                        <div className="flex items-center justify-between mb-1.5">
-                          <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                            Total Scheduled Hours
-                          </div>
-                          <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100">
-                            {summaryMetrics.totalTimeSpentHours}h Focus
-                          </div>
-                        </div>
-
-                        {/* Mon - Sun Bar Columns from Real Data */}
-                        <div className="grid grid-cols-7 gap-1.5 items-end h-12 pt-1">
-                          {slotStudioWeekDays.map((day) => {
-                            const targetDate = new Date(currentDate);
-                            targetDate.setDate(targetDate.getDate() + day.offset);
-                            const dayKey = targetDate.toISOString().slice(0, 10);
-                            const workload = dailyWorkload.get(dayKey);
-                            const hours = workload ? workload.totalHours : 0;
-                            const isSelected = day.isSelected;
-                            const heightPct = Math.min(100, Math.max(15, (hours / 8) * 100));
-
-                            return (
-                              <div
-                                key={day.dayName}
-                                onClick={() => setSlotSelectedDayOffset(day.offset)}
-                                className="flex flex-col items-center gap-1 cursor-pointer group select-none"
-                              >
-                                <div className="w-full max-w-[20px] h-9 bg-slate-100 dark:bg-slate-800 rounded-t-lg flex items-end justify-center overflow-hidden p-0.5">
-                                  <div
-                                    className={cn(
-                                      "w-full rounded-t-sm transition-all duration-300",
-                                      isSelected
-                                        ? "bg-emerald-500 dark:bg-emerald-400 shadow-2xs"
-                                        : hours > 0
-                                          ? "bg-slate-300 dark:bg-slate-600 group-hover:bg-slate-400"
-                                          : "bg-slate-200/60 dark:bg-slate-700/40"
-                                    )}
-                                    style={{ height: `${heightPct}%` }}
-                                  />
-                                </div>
-                                <span className={cn(
-                                  "text-[9.5px] font-bold transition-colors",
-                                  isSelected ? "text-emerald-600 dark:text-emerald-400 font-black" : "text-slate-400"
-                                )}>
-                                  {day.dayName.slice(0, 3)}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Month Switcher & 7 Vertical Clay Pill Day Capsules */}
-                    <div className="space-y-2 shrink-0">
-                      <div className="flex items-center justify-center p-1 rounded-2xl bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 shadow-2xs gap-3">
-                        {[-1, 0, 1].map((offset) => {
-                          const d = new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1);
-                          const mName = d.toLocaleDateString("en-US", { month: "long" });
-                          const isActive = activeMonthOffset === offset;
-                          return (
-                            <button
-                              key={offset}
-                              type="button"
-                              onClick={() => {
-                                setActiveMonthOffset(offset);
-                                setSlotSelectedDayOffset(offset * 30);
-                              }}
-                              className={cn(
-                                "px-3.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer",
-                                isActive
-                                  ? "text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 dark:bg-emerald-500/20 shadow-2xs"
-                                  : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                              )}
-                            >
-                              {mName}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* 7 Vertical Clay Pill Day Capsules */}
-                      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-                        {slotStudioWeekDays.map((day) => {
-                          const isSelected = day.isSelected;
-                          return (
-                            <button
-                              key={day.dayName}
-                              type="button"
-                              onClick={() => setSlotSelectedDayOffset(day.offset)}
-                              className={cn(
-                                "py-2 sm:py-2.5 px-1 sm:px-2 rounded-[20px] transition-all flex flex-col items-center justify-between min-h-[76px] sm:min-h-[82px] cursor-pointer select-none relative border",
-                                isSelected
-                                  ? "bg-white dark:bg-slate-850 text-emerald-700 dark:text-emerald-300 shadow-[0_6px_18px_rgba(16,185,129,0.12),inset_0_1px_2px_rgba(255,255,255,0.95)] border-emerald-500/60 dark:border-emerald-500/60 scale-[1.02]"
-                                  : "bg-white/90 dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-850 border-slate-200/80 dark:border-slate-800/80 shadow-2xs"
-                              )}
-                            >
-                              <span className={cn(
-                                "text-[11px] font-semibold",
-                                isSelected ? "text-emerald-700 dark:text-emerald-300 font-bold" : day.isSunOrSat ? "text-amber-600 dark:text-amber-400" : "text-slate-400"
-                              )}>
-                                {day.dayName}
-                              </span>
-
-                              <span className={cn(
-                                "text-base sm:text-lg font-black my-0.5",
-                                isSelected ? "text-emerald-700 dark:text-emerald-300" : "text-slate-800 dark:text-slate-200"
-                              )}>
-                                {day.dayNum}
-                              </span>
-
-                              <span className={cn(
-                                "text-[9px] font-semibold",
-                                isSelected ? "text-emerald-600 dark:text-emerald-400 opacity-100" : "opacity-30 text-slate-400"
-                              )}>
-                                ✦
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Dynamic Real Category Tag Pills (Image 5 & Image 3) */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-1 shrink-0">
-                      <div className="flex items-center gap-1.5 p-1 rounded-full bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-x-auto no-scrollbar max-w-full">
-                        {dynamicCategories.slice(0, 6).map(tag => {
-                          const isTagSelected = (tag === "All" && !scheduleCategoryTagFilter) || scheduleCategoryTagFilter === tag;
-                          return (
-                            <button
-                              key={tag}
-                              type="button"
-                              onClick={() => setScheduleCategoryTagFilter(tag === "All" ? null : tag)}
-                              className={cn(
-                                "px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-                                isTagSelected
-                                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs"
-                                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                              )}
-                            >
-                              {tag}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Soft Color Filter Dots */}
-                      <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-                        {[
-                          { id: "emerald", name: "Emerald", bg: "bg-emerald-500" },
-                          { id: "sky", name: "Sky", bg: "bg-sky-500" },
-                          { id: "teal", name: "Teal", bg: "bg-teal-500" },
-                          { id: "amber", name: "Amber", bg: "bg-amber-500" },
-                          { id: "slate", name: "Slate", bg: "bg-slate-500" },
-                        ].map(c => {
-                          const isSelected = scheduleColorFilter === c.id;
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => setScheduleColorFilter(scheduleColorFilter === c.id ? null : c.id)}
-                              className={cn(
-                                "size-4 rounded-full transition-transform cursor-pointer relative shadow-2xs",
-                                c.bg,
-                                isSelected ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110" : "hover:scale-110 opacity-80 hover:opacity-100"
-                              )}
-                              title={`Filter by ${c.name}`}
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Interactive Real Task Cards with Halftone Texture & Scalloped Accents (Image 2, 3, 4) */}
-                    <div className="space-y-3 shrink-0">
-                      {selectedDayRealEvents.length === 0 ? (
-                        <div className="py-6 text-center space-y-1.5 rounded-[22px] bg-white/80 dark:bg-slate-900/60 border border-dashed border-slate-200 dark:border-slate-800 p-4">
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            No events scheduled for this day
-                          </div>
-                          <p className="text-[11px] text-slate-400">
-                            Click &ldquo;+ Add Event&rdquo; above or book an open gap below to add real focus tasks!
-                          </p>
-                        </div>
-                      ) : (
-                        selectedDayRealEvents
-                          .filter(e => !scheduleCategoryTagFilter || (e.category || "").toLowerCase() === scheduleCategoryTagFilter.toLowerCase())
-                          .map((event) => {
-                            const isDone = event.status === "done";
-                            const subtasks = event.subtasks || [];
-                            const doneSubtasksCount = subtasks.filter(s => s.done).length;
-                            const timeString = `${new Date(event.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} - ${new Date(event.endTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-
-                            return (
-                              <div
-                                key={event.id}
-                                className="p-4 sm:p-5 rounded-[24px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-[0_4px_16px_rgba(0,0,0,0.02)] space-y-3 relative overflow-hidden group"
-                              >
-                                {/* Subtle Halftone Dot Ring Accent in Top Corner (Image 2) */}
-                                <div
-                                  className="absolute top-0 right-0 size-24 pointer-events-none opacity-25 dark:opacity-10"
-                                  style={{
-                                    backgroundImage: "radial-gradient(circle, rgba(16, 185, 129, 0.4) 1px, transparent 1px)",
-                                    backgroundSize: "8px 8px"
-                                  }}
-                                />
-
-                                {/* Top Row */}
-                                <div className="flex items-start justify-between gap-3 relative z-10">
-                                  <div className="flex items-start gap-3 min-w-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const newStatus = isDone ? "in-progress" : "done";
-                                        setEvents(prev => prev.map(e => e.id === event.id ? { ...e, status: newStatus } : e));
-                                        onEventUpdate?.(event.id, { status: newStatus });
-                                        showToast(newStatus === "done" ? `Completed "${event.title}"` : `Marked "${event.title}" in-progress`);
-                                      }}
-                                      className={cn(
-                                        "size-5.5 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer shrink-0 mt-0.5",
-                                        isDone
-                                          ? "bg-emerald-600 border-emerald-600 text-white"
-                                          : "border-slate-300 dark:border-slate-600 hover:border-emerald-600"
-                                      )}
-                                    >
-                                      {isDone && <Check size={13} strokeWidth={3} />}
-                                    </button>
-
-                                    <div className="min-w-0 space-y-0.5">
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <h4 className={cn(
-                                          "text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight",
-                                          isDone && "line-through text-slate-400 dark:text-slate-500"
-                                        )}>
-                                          {event.title}
-                                        </h4>
-                                        {/* Category Chip Badge (Image 2 & 4) */}
-                                        <span className="px-2 py-0.5 rounded-lg text-[9.5px] font-extrabold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                                          {event.category || "Task"}
-                                        </span>
-                                      </div>
-                                      {event.description && (
-                                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                                          {event.description}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0 border border-slate-200/60 dark:border-slate-700/60">
-                                    {timeString}
-                                  </span>
-                                </div>
-
-                                {/* Real Subtasks Badges List (Image 3) */}
-                                {subtasks.length > 0 && (
-                                  <div className="space-y-1.5 pl-8 relative z-10">
-                                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-400">
-                                      <span>Sub-tasks</span>
-                                      <span className="text-emerald-600 dark:text-emerald-400">{doneSubtasksCount} of {subtasks.length}</span>
-                                    </div>
-                                    <div className="space-y-1">
-                                      {subtasks.map((sub, sIdx) => {
-                                        return (
-                                          <div
-                                            key={sub.id}
-                                            onClick={() => handleToggleSubtask(event.id, sub.id)}
-                                            className={cn(
-                                              "p-2 rounded-xl border flex items-center justify-between text-xs font-semibold cursor-pointer transition-all",
-                                              sub.done
-                                                ? "bg-slate-100/80 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-400 line-through"
-                                                : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-500/20 text-emerald-900 dark:text-emerald-200"
-                                            )}
-                                          >
-                                            <div className="flex items-center gap-2">
-                                              <span className={cn("size-3 rounded-full border", sub.done ? "bg-emerald-600 border-emerald-600" : "border-slate-400")} />
-                                              <span>{sub.title}</span>
-                                            </div>
-                                            <span className="text-[10px] opacity-75 font-bold">
-                                              {sub.done ? "Done" : `${sIdx + 1} of ${subtasks.length}`}
-                                            </span>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                )}
-
-                                {/* Inline Add Sub-task Row */}
-                                <div className="flex items-center gap-2 pl-8 pt-1 relative z-10">
-                                  <Input
-                                    placeholder="+ Add Sub-task..."
-                                    value={scheduleSubtaskInputs[event.id] || ""}
-                                    onChange={(e) => setScheduleSubtaskInputs(prev => ({ ...prev, [event.id]: e.target.value }))}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        handleAddSubtaskToEvent(event.id, scheduleSubtaskInputs[event.id] || "");
-                                      }
-                                    }}
-                                    className="h-8 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleAddSubtaskToEvent(event.id, scheduleSubtaskInputs[event.id] || "")}
-                                    className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shrink-0 hover:opacity-90 cursor-pointer"
-                                  >
-                                    Add
-                                  </button>
-                                </div>
-
-                                {/* Repeat Switch & Tag Row */}
-                                <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-800 pl-8 relative z-10">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
-                                      Repeat daily
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleEventRecurring(event.id)}
-                                      className={cn(
-                                        "w-8 h-4.5 rounded-full transition-colors cursor-pointer relative p-0.5",
-                                        event.recurring ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-700"
-                                      )}
-                                    >
-                                      <div
-                                        className={cn(
-                                          "size-3.5 rounded-full bg-white shadow-xs transition-transform",
-                                          event.recurring ? "translate-x-3.5" : "translate-x-0"
-                                        )}
-                                      />
-                                    </button>
-                                  </div>
-
-                                  <div className="flex items-center gap-1.5">
-                                    {event.tags && event.tags.slice(0, 2).map(t => (
-                                      <span key={t} className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
-                                        #{t}
-                                      </span>
-                                    ))}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedEvent(event);
-                                        setIsCreating(false);
-                                        setIsSlotsStudioOpen(false);
-                                        setIsDialogOpen(true);
-                                      }}
-                                      className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 cursor-pointer"
-                                    >
-                                      Edit
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })
-                      )}
-
-                      {/* Open Schedule Gaps Discovery Cards */}
-                      <div className="pt-2">
-                        <div className="text-xs font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400 mb-2 px-1 flex items-center justify-between">
-                          <span>Available Open Focus Windows</span>
-                          <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            {filteredDiscoveredSlots.length} Gaps Discovered
-                          </span>
-                        </div>
-
-                        {filteredDiscoveredSlots.length === 0 ? (
-                          <div className="py-4 text-center text-xs text-slate-400 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-dashed border-slate-200 dark:border-slate-800">
-                            No open gaps found on this day. Schedule is fully balanced.
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            {filteredDiscoveredSlots.map((slot) => (
-                              <div
-                                key={slot.id}
-                                className="p-3.5 rounded-[20px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center justify-between gap-3"
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="size-7.5 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 shrink-0">
-                                    <Clock size={14} />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                                      {format12Hour(slot.startTime)} • {slot.formattedDuration}
-                                    </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                      {slot.circadianLabel}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleInsertBreakInSlot(slot)}
-                                    className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-                                  >
-                                    +15m Break
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleBookSlot(slot)}
-                                    className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
-                                  >
-                                    ✓ Book
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* ══════════════════════════════════════════════════════════
-                    TAB 2: RHYTHM SEQUENCER MATRIX (IMAGE 1 INSPIRATION)
-                   ══════════════════════════════════════════════════════════ */}
-                {scheduleStudioTab === "matrix" && (
-                  <div className="space-y-4 flex-1 min-h-0 flex flex-col justify-between relative z-10 overflow-y-auto overscroll-contain pr-1.5 scroll-smooth [scrollbar-width:thin] [scrollbar-color:rgba(100,116,139,0.3)_transparent] transform-gpu will-change-transform">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between px-1">
-                        <div>
-                          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                            Weekly Schedule Grid
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            1-Click interactive schedule matrix. Click any block to view or book real events.
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-                          <span className="flex items-center gap-1">
-                            <span className="size-2.5 rounded-sm bg-slate-900 dark:bg-white" />
-                            <span>Booked</span>
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <span className="size-2.5 rounded-sm border border-emerald-500 bg-emerald-500/20" />
-                            <span>Active Day</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* ── THE 7-DAY x 4-ROW TACTILE MATRIX (IMAGE 1 & 2) ── */}
-                      <div className="p-4 sm:p-6 rounded-[28px] bg-slate-100/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 shadow-[inset_0_2px_4px_rgba(0,0,0,0.03)] space-y-3">
-                        {/* Top Columns Pills Header */}
-                        <div className="grid grid-cols-8 gap-2 items-center">
-                          {/* Top-left corner row label */}
-                          <div className="size-8 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center text-slate-400 font-bold text-sm shadow-2xs">
-                            +
-                          </div>
-
-                          {/* 7 Days Columns */}
-                          {slotStudioWeekDays.map((day) => {
-                            const isSelected = day.isSelected;
-                            return (
-                              <button
-                                key={day.dayName}
-                                type="button"
-                                onClick={() => setSlotSelectedDayOffset(day.offset)}
-                                className={cn(
-                                  "h-8 rounded-full font-bold text-xs transition-all cursor-pointer flex items-center justify-center select-none shadow-2xs",
-                                  isSelected
-                                    ? "bg-emerald-600 text-white shadow-[0_4px_12px_rgba(16,185,129,0.3)] scale-105"
-                                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200/80"
-                                )}
-                              >
-                                {day.dayName}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* 4 Matrix Period Rows */}
-                        {[
-                          { periodIdx: 0, label: "1", timeLabel: "08:00 - 12:00 (Morning)" },
-                          { periodIdx: 1, label: "2", timeLabel: "12:00 - 16:00 (Afternoon)", isCurrentHour: true },
-                          { periodIdx: 2, label: "3", timeLabel: "16:00 - 20:00 (Evening)" },
-                          { periodIdx: 3, label: "4", timeLabel: "20:00 - 24:00 (Night)" },
-                        ].map((row) => (
-                          <div key={row.periodIdx} className="grid grid-cols-8 gap-2 items-center">
-                            {/* Left Row Number Circle */}
-                            <div
-                              className={cn(
-                                "size-8 rounded-full font-bold text-xs flex items-center justify-center select-none shadow-2xs shrink-0 transition-transform",
-                                row.isCurrentHour
-                                  ? "bg-emerald-600 text-white shadow-[0_4px_12px_rgba(16,185,129,0.3)] scale-105"
-                                  : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                              )}
-                              title={row.timeLabel}
-                            >
-                              {row.label}
-                            </div>
-
-                            {/* 7 Squircle Cells for this Period */}
-                            {slotStudioWeekDays.map((day) => {
-                              const targetDate = new Date(currentDate);
-                              targetDate.setDate(targetDate.getDate() + day.offset);
-
-                              const startHour = row.periodIdx * 4 + 8;
-                              const endHour = row.periodIdx * 4 + 12;
-
-                              // Check real events occurring in this day + time window
-                              const matchingEvents = events.filter(e => {
-                                const ed = new Date(e.startTime);
-                                const eh = ed.getHours();
-                                return (
-                                  ed.getDate() === targetDate.getDate() &&
-                                  ed.getMonth() === targetDate.getMonth() &&
-                                  ed.getFullYear() === targetDate.getFullYear() &&
-                                  eh >= startHour && eh < endHour
-                                );
-                              });
-
-                              const hasEvent = matchingEvents.length > 0;
-                              const isSelectedDay = day.isSelected;
-
-                              return (
-                                <div
-                                  key={day.dayName}
-                                  onClick={() => {
-                                    setSlotSelectedDayOffset(day.offset);
-                                    if (hasEvent) {
-                                      showToast(`Event: "${matchingEvents[0].title}" at ${new Date(matchingEvents[0].startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`);
-                                    } else {
-                                      showToast(`Selected ${day.dayName} ${row.timeLabel}. Free slot available!`);
-                                    }
-                                  }}
-                                  className={cn(
-                                    "aspect-square rounded-[16px] sm:rounded-[18px] transition-all cursor-pointer flex items-center justify-center select-none relative",
-                                    hasEvent
-                                      ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs"
-                                      : isSelectedDay
-                                        ? "border-2 border-emerald-500 bg-emerald-500/15 dark:bg-emerald-500/25 shadow-2xs"
-                                        : "bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700"
-                                  )}
-                                  title={`${day.dayName} • ${row.timeLabel} ${hasEvent ? `(${matchingEvents.length} Event)` : "(Available)"}`}
-                                >
-                                  {hasEvent && (
-                                    <span className="text-[10px] font-black">
-                                      {matchingEvents.length > 1 ? matchingEvents.length : "●"}
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-                      <span>Focused Day: <strong>{slotStudioWeekDays.find(d => d.isSelected)?.dayName || "Today"}</strong></span>
-                      <span className="text-emerald-600 dark:text-emerald-400">
-                        {selectedDayRealEvents.length} Scheduled • {filteredDiscoveredSlots.length} Open Windows
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* ══════════════════════════════════════════════════════════
-                    TAB 3: SPECTRUM LOAD & DOTTED PROGRESS HUD (IMAGE 2 & 5)
-                   ══════════════════════════════════════════════════════════ */}
-                {scheduleStudioTab === "metrics" && (
-                  <div className="space-y-4 flex-1 min-h-0 flex flex-col justify-between relative z-10 overflow-y-auto overscroll-contain pr-1.5 scroll-smooth [scrollbar-width:thin] [scrollbar-color:rgba(100,116,139,0.3)_transparent] transform-gpu will-change-transform">
-                    {/* The Clean White Card with Dotted LED Number & Spectrum Bar (Image 2) */}
-                    <div className="p-6 sm:p-7 rounded-[30px] bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-[0_8px_24px_rgba(0,0,0,0.02)] space-y-5 relative">
-                      {/* Top Header Row with Bookmark Button (Image 2) */}
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                            Total Scheduled
-                          </h3>
-                          <p className="text-xs font-medium text-slate-400">
-                            Real Workspace Focus Units & Flow Load
-                          </p>
-                        </div>
-
-                        {/* Bookmark Button (Image 2) */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBookmarkedMetrics(!bookmarkedMetrics);
-                            showToast(bookmarkedMetrics ? "Bookmark removed" : "Schedule metrics pinned to dashboard");
-                          }}
-                          className={cn(
-                            "size-9.5 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs",
-                            bookmarkedMetrics
-                              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                              : "bg-white dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                          )}
-                        >
-                          <Bookmark size={16} className={bookmarkedMetrics ? "fill-current" : ""} />
-                        </button>
-                      </div>
-
-                      {/* Big Dot Matrix / LED Number Display (Image 2) */}
-                      <div className="flex justify-end py-1">
-                        <DotMatrixNumber
-                          value={summaryMetrics.completed > 0 ? summaryMetrics.completed : summaryMetrics.total > 0 ? summaryMetrics.total : events.length}
-                          dotColor="#10b981"
-                          size="lg"
-                        />
-                      </div>
-
-                      {/* Bottom Section: All Tasks Label + Soft Dotted Spectrum Bar (Image 2) */}
-                      <div className="space-y-2 pt-2 border-t border-slate-200/60 dark:border-slate-800">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-400">
-                          <span>All Scheduled Focus Units</span>
-                          <span className="text-slate-900 dark:text-white font-black">
-                            {summaryMetrics.completionRate}% Done
-                          </span>
-                        </div>
-
-                        {/* Soft Spectrum Bar (Sage to Sky to Teal) */}
-                        <DotSpectrumBar percentage={summaryMetrics.completionRate || 68} />
-                      </div>
-                    </div>
-
-                    {/* Quick Real Stats Tiles (Image 5) */}
-                    <div className="grid grid-cols-3 gap-3">
-                      <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 text-center shadow-2xs">
-                        <div className="text-[11px] text-slate-400 font-bold">Total Events</div>
-                        <div className="text-lg font-black text-slate-900 dark:text-white">{summaryMetrics.total}</div>
-                      </div>
-                      <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 text-center shadow-2xs">
-                        <div className="text-[11px] text-slate-400 font-bold">Completed Tasks</div>
-                        <div className="text-lg font-black text-emerald-600 dark:text-emerald-400">{summaryMetrics.completed}</div>
-                      </div>
-                      <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 text-center shadow-2xs">
-                        <div className="text-[11px] text-slate-400 font-bold">Focus Hours</div>
-                        <div className="text-lg font-black text-sky-600 dark:text-sky-400">{summaryMetrics.totalTimeSpentHours}h</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Footer Actions */}
-                <div className="flex items-center justify-between pt-3 border-t border-[var(--border)] relative z-10 shrink-0">
-                  <span className="text-xs text-[var(--muted)]">
-                    Booking checks for conflicts before saving.
+                <div className="space-y-1 min-w-0">
+                  <span className="inline-block text-[10.5px] font-medium text-[var(--muted)]">
+                    {track.category}
                   </span>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsSlotsStudioOpen(false)}
-                    className="px-5 py-2 rounded-xl bg-[var(--text)] text-[var(--bg)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    Done
-                  </button>
+                  <h4 className="text-[13px] font-semibold text-[var(--text)] truncate">
+                    {track.title}
+                  </h4>
+                  <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                    {track.subtitle}
+                  </p>
                 </div>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
-      </div>
 
-      {/* ── REAL WORKSPACE TRACKS ── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <h3 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">My Workspace Tracks</h3>
-          <span className="text-xs text-neutral-400">{workspaceTracks.length} Active Tracks</span>
-        </div>
-
-        {workspaceTracks.length === 0 ? (
-          <div className="rounded-[24px] p-6 text-center border border-dashed border-black/10 dark:border-white/10 text-neutral-400 text-xs flex flex-col items-center justify-center gap-1.5 py-8">
-            <span className="font-semibold text-neutral-700 dark:text-neutral-300">No workspace tracks added to calendar yet</span>
-            <span className="text-[11px] text-neutral-400">Click &ldquo;Add to My Calendar&rdquo; in any workspace page topbar to track and monitor its progress here.</span>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {workspaceTracks.map((track) => {
-              const theme = getEventTheme(track.color);
-              return (
-                <motion.div
-                  key={track.id}
-                  whileHover={{ y: -3, transition: { duration: 0.2 } }}
-                  onClick={() => onSelectTrack?.(track.id)}
-                  className={`rounded-[26px] p-5 bg-gradient-to-br ${theme.gradient} border border-black/[0.06] dark:border-white/[0.08] shadow-[0_8px_24px_rgb(0,0,0,0.03)] flex flex-col justify-between min-h-[160px] relative overflow-hidden group cursor-pointer`}
-                >
-                  <div className="absolute right-3 top-3 opacity-20 group-hover:opacity-30 transition-opacity">
-                    <Sparkles size={48} />
-                  </div>
-
-                  <div>
-                    <span className={`inline-block px-3 py-1 rounded-lg text-[10px] font-bold tracking-wide ${theme.bg} ${theme.text}`}>
-                      {track.category}
-                    </span>
-                    <h4 className="text-base font-bold text-neutral-900 dark:text-neutral-100 mt-2 truncate">
-                      {track.title}
-                    </h4>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                      {track.subtitle}
-                    </p>
-                  </div>
-
-                  <div className="pt-4 flex items-center justify-between gap-3">
-                    <div className="flex-1 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
-                        <span>{track.progress}% completed</span>
-                      </div>
-                      <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${theme.bar} transition-all duration-500`}
-                          style={{ width: `${Math.max(5, track.progress)}%` }}
-                        />
-                      </div>
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex-1 space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px] text-[var(--muted)] tabular-nums">
+                      <span>{track.progress}%</span>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectTrack?.(track.id);
-                      }}
-                      className="size-8 rounded-xl bg-white/90 dark:bg-black/40 hover:bg-white text-neutral-700 dark:text-neutral-200 flex items-center justify-center shadow-xs transition-all cursor-pointer group-hover:scale-105"
-                      title="Open Document"
-                    >
-                      <ArrowRight size={14} />
-                    </button>
+                    <div className="w-full h-1 rounded-full bg-[var(--border)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--text)] transition-all duration-300"
+                        style={{ width: `${Math.max(5, track.progress)}%` }}
+                      />
+                    </div>
                   </div>
-                </motion.div>
-              );
-            })}
+                  <ArrowRight size={13} className="text-[var(--muted)] group-hover:text-[var(--text)] transition-colors shrink-0" />
+                </div>
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* ── SCHEDULE CONTROLS & FILTER ROW ── */}
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/80 p-4 sm:p-5 shadow-xs space-y-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-lg font-semibold tracking-tight text-[var(--text)]">
-              Schedule
-            </h2>
-            <div className="inline-flex items-center gap-0.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-0.5">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => navigateDate("prev")}
-                className="size-7 rounded-lg flex items-center justify-center text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition-colors cursor-pointer"
-                title="Previous"
-                aria-label="Previous period"
-              >
-                <ChevronLeft size={14} />
-              </motion.button>
-              <button
-                type="button"
-                onClick={() => setCurrentDate(new Date())}
-                className="px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] rounded-lg transition-colors cursor-pointer tabular-nums"
-                title="Jump to today"
-              >
-                {formattedRangeTitle}
-              </button>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => navigateDate("next")}
-                className="size-7 rounded-lg flex items-center justify-center text-[var(--secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition-colors cursor-pointer"
-                title="Next"
-                aria-label="Next period"
-              >
-                <ChevronRight size={14} />
-              </motion.button>
-            </div>
-            <span className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--muted)]">
-              <Clock size={11.5} />
-              <span>{timezoneStr}</span>
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center p-0.5 rounded-xl border border-[var(--border)] bg-[var(--panel)]">
-              {(["timeline", "day", "week", "month", "board", "list"] as const).map(v => {
-                const isActive = view === v;
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setView(v)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all cursor-pointer ${
-                      isActive
-                        ? "bg-[var(--text)] text-[var(--bg)] shadow-2xs font-semibold"
-                        : "text-[var(--secondary)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {v}
-                  </button>
-                );
-              })}
-            </div>
-
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => {
-                setNewEvent({
-                  title: "",
-                  description: "",
-                  startTime: new Date(),
-                  endTime: new Date(Date.now() + 3600000),
-                  color: colors[0].value,
-                  category: "Tasks",
-                  tags: [],
-                  status: "confirmed",
-                  progress: 0,
-                  reminder: false,
-                  reminderMinutes: 15,
-                });
-                setIsCreating(true);
-                setIsDialogOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--text)] hover:opacity-90 text-[var(--bg)] text-xs font-semibold shadow-xs transition-opacity cursor-pointer"
-            >
-              <Plus size={13.5} strokeWidth={2.4} />
-              <span>Add Event</span>
-            </motion.button>
-          </div>
-        </div>
-
-        {/* Clean Icon-Only Smart Filter & Search Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[var(--border)]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: "all", label: "All Items", icon: null },
-              { id: "pages", label: "Pages", icon: <FileText size={12} /> },
-              { id: "tasks", label: "Tasks", icon: <CheckCircle2 size={12} /> },
-              { id: "reviews", label: "Reviews", icon: <BrainCircuit size={12} /> },
-              { id: "stress", label: "High Stress", icon: <Flame size={12} /> },
-            ].map(f => {
-              const isSelected = activeTypeFilter === f.id;
+      <div className="space-y-2.5">
+        {/* Row 1: View Switcher + Show Pages + Search */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="inline-flex items-center p-0.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)]">
+            {(["timeline", "day", "week", "month", "board", "list"] as const).map(v => {
+              const isActive = view === v;
               return (
                 <button
-                  key={f.id}
+                  key={v}
                   type="button"
-                  onClick={() => setActiveTypeFilter(f.id as any)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
-                    isSelected
-                      ? "bg-[var(--text)] text-[var(--bg)] border-transparent shadow-2xs"
-                      : "bg-[var(--panel)] text-[var(--secondary)] border-[var(--border)] hover:text-[var(--text)] hover:bg-[var(--hover)]"
+                  onClick={() => setView(v)}
+                  className={`px-3 py-1 rounded-lg text-[12px] font-medium capitalize transition-colors cursor-pointer ${
+                    isActive
+                      ? "bg-[var(--text)] text-[var(--surface)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
-                  {f.icon}
-                  <span>{f.label}</span>
+                  {v}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -3369,10 +1518,10 @@ export function EventManager({
                 showToast(next ? "Showing all workspace pages in calendar" : "Only showing added calendar items");
               }}
               className={cn(
-                "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border cursor-pointer select-none",
+                "inline-flex h-8 items-center gap-2 px-3 rounded-[10px] text-[12px] font-medium transition-colors border cursor-pointer select-none",
                 autoPagesEnabled
                   ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                  : "bg-[var(--panel)] border-[var(--border)] text-[var(--secondary)] hover:text-[var(--text)]"
+                  : "bg-[var(--surface-1)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
               )}
               title={autoPagesEnabled ? "Auto-showing created pages in timetable · Click to turn off" : "Show all created workspace pages in calendar"}
             >
@@ -3393,146 +1542,438 @@ export function EventManager({
               </span>
             </button>
 
-            <div className="relative w-52">
+            <div className="relative w-48 sm:w-56">
               <Search size={12.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search schedule..."
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--panel)] pl-8 pr-3 py-1.5 text-xs text-[var(--text)] outline-none focus:border-[var(--text)] placeholder:text-[var(--muted)]"
+                className="h-8 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] pl-8 pr-3 text-[12px] text-[var(--text)] outline-none focus:border-[var(--text)]/40 placeholder:text-[var(--muted)]"
               />
             </div>
+          </div>
+        </div>
+
+        {/* Row 2: Type Filters + Status Counts */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+          <div className="flex flex-wrap items-center gap-1">
+            {[
+              { id: "all", label: "All", icon: null },
+              { id: "pages", label: "Pages", icon: <FileText size={11.5} /> },
+              { id: "tasks", label: "Tasks", icon: <CheckCircle2 size={11.5} /> },
+              { id: "reviews", label: "Reviews", icon: <BrainCircuit size={11.5} /> },
+              { id: "stress", label: "High stress", icon: <Flame size={11.5} /> },
+            ].map(f => {
+              const isSelected = activeTypeFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setActiveTypeFilter(f.id as any)}
+                  className={`inline-flex h-7 items-center gap-1.5 px-2.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    isSelected
+                      ? "bg-[var(--text)] text-[var(--surface)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)]"
+                  }`}
+                >
+                  {f.icon}
+                  <span>{f.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11.5px]">
+            {[
+              { label: "Todo", count: filteredEvents.filter(e => e.status === "todo" || !e.status).length },
+              { label: "In Progress", count: filteredEvents.filter(e => e.status === "in-progress").length },
+              { label: "Confirmed", count: filteredEvents.filter(e => e.status === "confirmed").length },
+              { label: "In Review", count: filteredEvents.filter(e => e.status === "in-review" || e.category === "Review").length },
+              { label: "Completed", count: filteredEvents.filter(e => e.status === "done").length },
+              { label: "Milestones", count: workspaceMilestones.length || 3 },
+            ].map((col) => (
+              <button
+                key={col.label}
+                type="button"
+                onClick={() => setActivePipelineModal(col.label)}
+                className="inline-flex items-center gap-1 text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                title={`Inspect ${col.label}`}
+              >
+                <span>{col.label}</span>
+                <span className="font-medium tabular-nums text-[var(--text)]">{col.count}</span>
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
       {/* ── VIEW 1: TIMELINE / GANTT VIEW ── */}
-      {view === "timeline" && (
-        <div className="rounded-[28px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#14151a] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_12px_32px_-4px_rgba(0,0,0,0.45)] space-y-6 overflow-x-auto">
-          <div className="min-w-[800px] space-y-6">
-            <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-400">
-                <GanttChart size={15} />
-                <span>Continuous Timeline & Focus Flow</span>
-              </div>
-              <div className="text-xs text-neutral-400">
-                Drag cards or click <b>Extend</b> (+15m/+30m) to stretch duration
-              </div>
-            </div>
+      {view === "timeline" && (() => {
+        const isHourly = timelineScale === "day";
+        const totalSlots = isHourly ? 13 : timelineScale === "2w" ? 14 : 30;
+        const timelineStart = new Date(currentDate);
+        if (isHourly) {
+          timelineStart.setHours(8, 0, 0, 0);
+        } else {
+          timelineStart.setDate(timelineStart.getDate() - (timelineScale === "2w" ? 3 : 5));
+          timelineStart.setHours(0, 0, 0, 0);
+        }
 
-            <div className="space-y-4">
-              {dynamicCategories.filter(c => c !== "All").map(category => {
-                const catEvents = filteredEvents.filter(e => (e.category || "Tasks").toLowerCase() === category.toLowerCase());
-                if (catEvents.length === 0) return null;
+        const slotMs = isHourly ? 3600_000 : 86400_000;
+        const timelineSlots = Array.from({ length: totalSlots }, (_, i) => new Date(timelineStart.getTime() + i * slotMs));
+        const rangeStartMs = timelineStart.getTime();
+        const rangeEndMs = rangeStartMs + totalSlots * slotMs;
+        const rangeSpanMs = rangeEndMs - rangeStartMs;
+        const todayStr = liveNow.toDateString();
+        const currentHour = liveNow.getHours();
+        const todayOffsetPct = ((liveNow.getTime() - rangeStartMs) / rangeSpanMs) * 100;
+        const showTodayLine = todayOffsetPct >= 0 && todayOffsetPct <= 100;
 
-                return (
-                  <div key={category} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
-                        {category}
+        const activeCategories = dynamicCategories.filter(c => c !== "All");
+
+        const cycleStatus = (ev: Event, e: React.MouseEvent) => {
+          e.stopPropagation();
+          const order: Array<NonNullable<Event["status"]>> = ["todo", "in-progress", "confirmed", "done"];
+          const curIdx = order.indexOf(ev.status || "confirmed");
+          const nextStatus = order[(curIdx + 1) % order.length];
+          const nextProgress = nextStatus === "done" ? 100 : nextStatus === "todo" ? 0 : 50;
+          setEvents(prev => prev.map(item => item.id === ev.id ? { ...item, status: nextStatus, progress: nextProgress } : item));
+          onEventUpdate?.(ev.id, { status: nextStatus, progress: nextProgress });
+          showToast(`"${ev.title}" marked ${nextStatus}`);
+        };
+
+        const handleTimelineSlotDrop = (e: React.DragEvent, slotDate: Date, targetCategory: string) => {
+          e.preventDefault();
+          setDragOverTarget(null);
+          if (!draggedEventId) return;
+          const ev = events.find(x => x.id === draggedEventId);
+          if (!ev) return;
+          const oldStart = new Date(ev.startTime);
+          const duration = Math.max(15 * 60_000, new Date(ev.endTime).getTime() - oldStart.getTime());
+          const nextStart = new Date(slotDate);
+          if (!isHourly) {
+            nextStart.setHours(oldStart.getHours(), oldStart.getMinutes(), 0, 0);
+          }
+          const nextEnd = new Date(nextStart.getTime() + duration);
+          setEvents(prev => prev.map(item => item.id === ev.id ? { ...item, startTime: nextStart, endTime: nextEnd, category: targetCategory } : item));
+          onEventUpdate?.(ev.id, { startTime: nextStart, endTime: nextEnd, category: targetCategory });
+          setDraggedEventId(null);
+          showToast(`Moved "${ev.title}" to ${isHourly ? nextStart.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : nextStart.toLocaleDateString([], { month: "short", day: "numeric" })}`);
+        };
+
+        const openCreateAtSlot = (slotDate: Date, targetCategory: string) => {
+          const start = new Date(slotDate);
+          if (!isHourly) start.setHours(10, 0, 0, 0);
+          const end = new Date(start.getTime() + 60 * 60_000);
+          setNewEvent({
+            title: "",
+            description: "",
+            startTime: start,
+            endTime: end,
+            color: targetCategory.toLowerCase().includes("meet") ? "purple" : colors[0].value,
+            category: targetCategory,
+            tags: [],
+            status: "confirmed",
+            progress: 0,
+            reminder: true,
+            reminderMinutes: 15,
+          });
+          setIsCreating(true);
+          setIsDialogOpen(true);
+        };
+
+        const visibleMilestones = !isHourly
+          ? workspaceMilestones
+              .map((m) => {
+                const ms = m.targetDate ? new Date(m.targetDate).getTime() : NaN;
+                if (!Number.isFinite(ms) || ms < rangeStartMs || ms > rangeEndMs) return null;
+                return { ...m, pct: ((ms - rangeStartMs) / rangeSpanMs) * 100 };
+              })
+              .filter((m): m is NonNullable<typeof m> => Boolean(m))
+          : [];
+
+        return (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-x-auto shadow-xs">
+            <div className={timelineScale === "month" ? "min-w-[1280px] relative" : "min-w-[940px] relative"}>
+              {/* Top Day / Hour Axis */}
+              <div className="flex border-b border-[var(--border)] bg-[var(--surface)] relative">
+                <div className="w-52 shrink-0 border-r border-[var(--border)] px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[var(--surface)] sticky left-0 z-30 shadow-[4px_0_16px_rgba(0,0,0,0.03)]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="size-6 rounded-full bg-[var(--text)] text-[var(--surface)] grid place-items-center shrink-0">
+                      <GanttChart size={12} />
+                    </span>
+                    <span className="text-[12.5px] font-semibold tracking-tight text-[var(--text)] truncate">
+                      Timeline
+                    </span>
+                  </div>
+                  <div className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--panel)] p-0.5 shrink-0">
+                    {(
+                      [
+                        { id: "day", label: "1d" },
+                        { id: "2w", label: "2w" },
+                        { id: "month", label: "1m" },
+                      ] as const
+                    ).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setTimelineScale(s.id)}
+                        className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer ${
+                          timelineScale === s.id
+                            ? "bg-[var(--text)] text-[var(--surface)]"
+                            : "text-[var(--muted)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex-1 grid relative" style={{ gridTemplateColumns: `repeat(${totalSlots}, minmax(0, 1fr))` }}>
+                  {timelineSlots.map((d, i) => {
+                    const isNowSlot = isHourly
+                      ? d.toDateString() === todayStr && d.getHours() === currentHour
+                      : d.toDateString() === todayStr;
+                    const label = isHourly
+                      ? d.toLocaleTimeString("en-US", { hour: "numeric" }).replace(" ", "")
+                      : `${d.toLocaleDateString("en-US", { weekday: "narrow" })} ${d.getDate()}`;
+                    return (
+                      <div
+                        key={i}
+                        className="py-2.5 text-center border-r border-[var(--border)]/35 last:border-r-0 flex items-center justify-center"
+                      >
+                        <span
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+                            isNowSlot
+                              ? "bg-[var(--text)] text-[var(--surface)] font-semibold"
+                              : "text-[var(--muted)] font-medium"
+                          }`}
+                        >
+                          {label}
+                        </span>
+                      </div>
+                    );
+                  })}
+
+                  {/* Elapsed Progress Line up to Today */}
+                  {showTodayLine && (
+                    <div
+                      className="absolute bottom-0 left-0 h-[2px] bg-[var(--accent,currentColor)] opacity-75 pointer-events-none"
+                      style={{ width: `${todayOffsetPct}%` }}
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* Milestone Chips Row (when milestones fall in range) */}
+              {visibleMilestones.length > 0 && (
+                <div className="flex border-b border-[var(--border)]/50 bg-[var(--surface-1)]/40">
+                  <div className="w-52 shrink-0 border-r border-[var(--border)] px-4 py-1.5 text-[10.5px] text-[var(--muted)] bg-[var(--surface)] sticky left-0 z-30">
+                    Milestones
+                  </div>
+                  <div className="flex-1 relative h-7">
+                    {visibleMilestones.map((m, idx) => (
+                      <span
+                        key={m.id || `ms-${idx}`}
+                        style={{ left: `${Math.min(92, Math.max(1, m.pct))}%` }}
+                        className="absolute top-1 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[var(--text)] text-[var(--surface)] text-[10px] font-medium whitespace-nowrap shadow-2xs"
+                        title={`${m.title} (${m.progress ?? 0}%)`}
+                      >
+                        {m.title}
                       </span>
-                      <span className="text-[11px] text-neutral-400">{catEvents.length} items</span>
-                    </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-                    <div className="space-y-2 pl-2 border-l-2 border-black/[0.08] dark:border-white/[0.08]">
-                      {catEvents.map(event => {
-                        const theme = getEventTheme(event.color || event.category || "");
-                        const start = new Date(event.startTime);
-                        const end = new Date(event.endTime);
-                        const isConflict = overlappingEventIds.has(event.id);
+              {/* Continuous Vertical Grid + Lanes */}
+              <div className="relative">
+                {/* Full-height Today Vertical Line */}
+                {showTodayLine && (
+                  <div className="absolute top-0 bottom-0 left-52 right-0 pointer-events-none z-10">
+                    <div
+                      className="absolute top-0 bottom-0 w-[1.5px] bg-[var(--text)]/65"
+                      style={{ left: `${todayOffsetPct}%` }}
+                    />
+                  </div>
+                )}
 
-                        return (
-                          <motion.div
-                            key={event.id}
-                            draggable
-                            onDragStart={e => handleDragStart(e as any, event.id)}
-                            onDragEnd={handleDragEnd}
-                            onClick={() => {
-                              setSelectedEvent(event);
-                              setIsDialogOpen(true);
-                            }}
-                            className={`rounded-2xl p-3.5 border shadow-2xs ${theme.bg} ${theme.border} flex items-center justify-between gap-4 cursor-pointer hover:shadow-md transition-all group ${isConflict ? "ring-2 ring-rose-500/40" : ""
-                              }`}
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className={`size-3 rounded-full ${theme.solidBg} shrink-0`} />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <h4 className={`text-xs font-bold truncate ${theme.text}`}>
+                {activeCategories.length === 0 ? (
+                  <div className="py-14 text-center text-xs text-[var(--muted)]">
+                    No scheduled items to display on timeline.
+                  </div>
+                ) : (
+                  activeCategories.map((category) => {
+                    const catEvents = filteredEvents
+                      .filter(e => (e.category || "Tasks").toLowerCase() === category.toLowerCase())
+                      .filter(e => {
+                        const s = new Date(e.startTime).getTime();
+                        const en = new Date(e.endTime).getTime();
+                        return en >= rangeStartMs && s <= rangeEndMs;
+                      })
+                      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+                    if (catEvents.length === 0) return null;
+
+                    const laneHeight = Math.max(92, 24 + catEvents.length * 42);
+
+                    return (
+                      <div key={category} className="flex relative">
+                        {/* Left Sticky Lane Label */}
+                        <div className="w-52 shrink-0 border-r border-[var(--border)] px-4 py-5 bg-[var(--surface)] sticky left-0 z-30 shadow-[4px_0_16px_rgba(0,0,0,0.03)] flex flex-col justify-start">
+                          <span className="text-[13px] font-medium text-[var(--text)] truncate">
+                            {category}
+                          </span>
+                          <span className="text-[11px] text-[var(--muted)] tabular-nums mt-0.5 flex items-center gap-1">
+                            <Layers size={10.5} />
+                            <span>{catEvents.length} {catEvents.length === 1 ? "item" : "items"}</span>
+                          </span>
+                        </div>
+
+                        {/* Horizontal Interactive Gantt Track */}
+                        <div className="flex-1 relative" style={{ minHeight: `${laneHeight}px` }}>
+                          {/* Interactive Slot Columns (click to add, drop to move) */}
+                          <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${totalSlots}, minmax(0, 1fr))` }}>
+                            {timelineSlots.map((slotDate, i) => {
+                              const dropKey = `tl-${category}-${i}`;
+                              const isOver = dragOverTarget === dropKey;
+                              return (
+                                <div
+                                  key={i}
+                                  onClick={() => openCreateAtSlot(slotDate, category)}
+                                  onDragOver={(e) => {
+                                    e.preventDefault();
+                                    setDragOverTarget(dropKey);
+                                  }}
+                                  onDragLeave={() => setDragOverTarget(null)}
+                                  onDrop={(e) => handleTimelineSlotDrop(e, slotDate, category)}
+                                  className={`border-r border-[var(--border)]/30 last:border-r-0 h-full transition-colors cursor-crosshair ${
+                                    isOver ? "bg-[var(--text)]/5" : "hover:bg-[var(--hover)]/35"
+                                  }`}
+                                  title={`Click to add ${category} event`}
+                                />
+                              );
+                            })}
+                          </div>
+
+                          {/* Capsule Event Bars */}
+                          {catEvents.map((event, idx) => {
+                            const startMs = new Date(event.startTime).getTime();
+                            const endMs = new Date(event.endTime).getTime();
+                            const clampedStart = Math.max(rangeStartMs, Math.min(rangeEndMs - slotMs * 0.5, startMs));
+                            const leftPct = Math.max(0.4, Math.min(84, ((clampedStart - rangeStartMs) / rangeSpanMs) * 100));
+                            const minDurationMs = isHourly ? 30 * 60_000 : slotMs * 0.9;
+                            const rawWidthPct = ((Math.max(endMs - startMs, minDurationMs)) / rangeSpanMs) * 100;
+                            const widthPct = Math.max(isHourly ? 9 : 14, Math.min(99 - leftPct, rawWidthPct));
+                            const isConflict = overlappingEventIds.has(event.id);
+                            const isDone = event.status === "done";
+                            const isTodo = event.status === "todo";
+                            const pct = isDone ? 100 : (event.progress && event.progress > 0 ? event.progress : 45);
+
+                            return (
+                              <div
+                                key={event.id}
+                                draggable
+                                onDragStart={e => handleDragStart(e as any, event.id)}
+                                onDragEnd={handleDragEnd}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedEvent(event);
+                                  setIsDialogOpen(true);
+                                }}
+                                style={{
+                                  left: `${leftPct}%`,
+                                  width: `${widthPct}%`,
+                                  top: `${16 + idx * 42}px`,
+                                }}
+                                className="absolute z-20 h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--text)]/45 px-2.5 flex items-center justify-between gap-2 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-colors cursor-pointer group"
+                                title={`${event.title} · ${new Date(event.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} - ${new Date(event.endTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {/* Clickable Status Ring */}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => cycleStatus(event, e)}
+                                    className="shrink-0 cursor-pointer flex items-center justify-center"
+                                    title={`Status: ${event.status || "confirmed"} (click to cycle)`}
+                                  >
+                                    {isDone ? (
+                                      <span className="size-4 rounded-full border border-indigo-400/70 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                        <Check size={9.5} strokeWidth={2.5} />
+                                      </span>
+                                    ) : isTodo ? (
+                                      <span className="size-4 rounded-full border border-dashed border-[var(--muted)]" />
+                                    ) : (
+                                      <svg viewBox="0 0 16 16" className="size-4 text-[var(--text-secondary)]">
+                                        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.3" />
+                                        <path
+                                          d={`M8 8 L8 1.75 A6.25 6.25 0 ${pct > 50 ? 1 : 0} 1 ${
+                                            8 + 6.25 * Math.sin((2 * Math.PI * pct) / 100)
+                                          } ${
+                                            8 - 6.25 * Math.cos((2 * Math.PI * pct) / 100)
+                                          } Z`}
+                                          fill="currentColor"
+                                          fillOpacity="0.65"
+                                        />
+                                      </svg>
+                                    )}
+                                  </button>
+
+                                  <span className={`text-[12px] font-medium truncate ${isDone ? "text-[var(--muted)]" : "text-[var(--text)]"}`}>
                                     {event.title}
-                                  </h4>
+                                  </span>
                                   {isConflict && (
-                                    <span className="px-2 py-0.5 rounded-md bg-rose-500 text-white text-[9px] font-bold">
-                                      Conflict
-                                    </span>
+                                    <span
+                                      className="size-1.5 rounded-full bg-rose-500 shrink-0"
+                                      title="Overlaps another event"
+                                    />
                                   )}
                                 </div>
-                                <div className="flex items-center gap-2 text-[10.5px] opacity-75 mt-0.5">
-                                  <span>{start.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span>
-                                  <span>·</span>
-                                  <span>{start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} - {end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={e => handleExtendEvent(event, 30, e)}
+                                    className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                                    title="Extend duration by +30m"
+                                  >
+                                    +30m
+                                  </button>
+                                  {event.attendees && event.attendees.length > 0 && (
+                                    <div className="flex -space-x-1.5">
+                                      {event.attendees.slice(0, 3).map((att, aIdx) => (
+                                        <span
+                                          key={aIdx}
+                                          className="size-5 rounded-full bg-[var(--panel)] border border-[var(--surface)] ring-1 ring-[var(--border)] text-[9.5px] font-medium text-[var(--text)] flex items-center justify-center"
+                                          title={att}
+                                        >
+                                          {att.slice(0, 1).toUpperCase()}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              {/* Quick Extend Buttons */}
-                              <button
-                                type="button"
-                                onClick={e => handleExtendEvent(event, 30, e)}
-                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-white/70 dark:bg-black/40 hover:bg-white text-neutral-700 dark:text-neutral-200 opacity-0 group-hover:opacity-100 transition shadow-2xs"
-                                title="Extend duration by +30m"
-                              >
-                                +30m
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={e => handleToggleReminder(event, e)}
-                                className={`p-1.5 rounded-xl transition ${event.reminder
-                                  ? "text-amber-600 bg-amber-500/10 font-bold"
-                                  : "text-neutral-400 hover:text-neutral-700 opacity-0 group-hover:opacity-100"
-                                  }`}
-                                title={event.reminder ? "Reminder Active" : "Set Reminder"}
-                              >
-                                {event.reminder ? <BellRing size={13} /> : <Bell size={13} />}
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleDuplicateEvent(event);
-                                }}
-                                className="p-1.5 rounded-xl text-neutral-400 hover:text-neutral-700 hover:bg-black/5 dark:hover:bg-white/5 opacity-0 group-hover:opacity-100 transition"
-                                title="Duplicate Event"
-                              >
-                                <Copy size={13} />
-                              </button>
-
-                              <span className="px-2.5 py-0.5 rounded-lg bg-white/80 dark:bg-black/40 text-[10px] font-semibold capitalize">
-                                {event.status || "Planned"}
-                              </span>
-                            </div>
-                          </motion.div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      {/* ── VIEW 2: WEEKLY TIMETABLE (With Drag, Stress Analyzer & Duration Resizing) ── */}
+      {/* ── VIEW 2: WEEKLY TIMETABLE ── */}
       {view === "week" && (
-        <div className="rounded-[28px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#14151a] p-4 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_12px_32px_-4px_rgba(0,0,0,0.45)] overflow-x-auto">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs overflow-x-auto">
           <div className="min-w-[780px]">
-            <div className="grid grid-cols-[70px_repeat(7,1fr)] border-b border-black/[0.06] dark:border-white/[0.08] pb-3 mb-2">
-              <div className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-2">
+            <div className="grid grid-cols-[64px_repeat(7,1fr)] border-b border-[var(--border)] pb-3 mb-1">
+              <div className="text-[10.5px] font-medium text-[var(--muted)] uppercase tracking-wider pl-2 pt-1">
                 Time
               </div>
               {weekDays.map((d, i) => {
@@ -3545,30 +1986,18 @@ export function EventManager({
                 return (
                   <div key={i} className="text-center px-1 space-y-1">
                     {isToday ? (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 text-xs font-bold shadow-xs">
+                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--text)] text-[var(--surface)] text-[11.5px] font-semibold tabular-nums">
                         <span>{dayNum}</span>
-                        <span>·</span>
                         <span>{dayName}</span>
                       </div>
                     ) : (
-                      <div className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 py-0.5">
-                        <span>{dayNum}</span> <span>{dayName}</span>
+                      <div className="text-[12px] font-medium text-[var(--text-secondary)] py-0.5 tabular-nums">
+                        <span>{dayNum}</span> <span className="text-[var(--muted)]">{dayName}</span>
                       </div>
                     )}
 
-                    <div className="text-[9.5px]">
-                      {load ? (
-                        <span className={`inline-block px-2 py-0.5 rounded-lg font-semibold ${load.status === "busy"
-                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold"
-                          : load.status === "moderate"
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium"
-                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          }`}>
-                          {load.label}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-[var(--muted)]">Free</span>
-                      )}
+                    <div className="text-[10px] text-[var(--muted)] tabular-nums">
+                      {load ? load.label : "Free"}
                     </div>
                   </div>
                 );
@@ -3581,9 +2010,9 @@ export function EventManager({
                 return (
                   <div
                     key={hour}
-                    className="grid grid-cols-[70px_repeat(7,1fr)] min-h-[76px] border-b border-black/[0.04] dark:border-white/[0.06] relative group/row"
+                    className="grid grid-cols-[64px_repeat(7,1fr)] min-h-[72px] border-b border-[var(--border)]/45 last:border-b-0 relative"
                   >
-                    <div className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 pt-1 pl-2">
+                    <div className="text-[11px] font-medium text-[var(--muted)] pt-1.5 pl-2 tabular-nums">
                       {hourLabel}
                     </div>
 
@@ -3615,94 +2044,68 @@ export function EventManager({
                             if (dragOverTarget === slotKey) setDragOverTarget(null);
                           }}
                           onDrop={e => handleSlotDrop(d, hour, e)}
-                          className={`border-l border-black/[0.04] dark:border-white/[0.06] p-1.5 relative transition-colors cursor-pointer hover:bg-black/[0.015] dark:hover:bg-white/[0.02] ${isToday ? "bg-neutral-50/40 dark:bg-neutral-900/30" : ""
-                            } ${isDragOver ? "bg-blue-500/10 border-blue-500/40" : ""}`}
+                          className={`border-l border-[var(--border)]/45 p-1.5 relative transition-colors cursor-pointer hover:bg-[var(--hover)]/35 ${
+                            isToday ? "bg-[var(--surface-1)]/45" : ""
+                          } ${isDragOver ? "bg-[var(--text)]/5" : ""}`}
                         >
                           <div className="space-y-1.5">
                             {slotEvents.map(event => {
                               const theme = getEventTheme(event.color || event.category || "");
-                              const timeSpan = `${new Date(event.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} - ${new Date(event.endTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+                              const timeSpan = `${new Date(event.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} – ${new Date(event.endTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
                               const isConflict = overlappingEventIds.has(event.id);
+                              const isDone = event.status === "done";
 
                               return (
-                                <motion.div
+                                <div
                                   key={event.id}
                                   draggable
                                   onDragStart={e => handleDragStart(e as any, event.id)}
                                   onDragEnd={handleDragEnd}
-                                  initial={{ opacity: 0, scale: 0.95 }}
-                                  animate={{ opacity: 1, scale: 1 }}
                                   onClick={e => {
                                     e.stopPropagation();
                                     setSelectedEvent(event);
                                     setIsDialogOpen(true);
                                   }}
-                                  className={`rounded-2xl p-2.5 border shadow-2xs transition-all hover:scale-[1.02] hover:shadow-md cursor-grab active:cursor-grabbing select-none group/card relative ${theme.bg} ${theme.border} ${isConflict ? "ring-2 ring-rose-500/50" : ""
-                                    }`}
+                                  className="rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--text)]/45 p-2 shadow-2xs transition-colors cursor-grab active:cursor-grabbing select-none group/card relative flex gap-2"
                                 >
-                                  <div className="flex items-start justify-between gap-1.5">
-                                    <h4 className={`text-xs font-bold leading-snug truncate ${theme.text}`}>
-                                      {event.title}
-                                    </h4>
+                                  <div className={`w-[2.5px] self-stretch rounded-full shrink-0 ${theme.solidBg}`} />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-start justify-between gap-1">
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <h4 className={`text-[12px] font-medium leading-snug truncate ${isDone ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
+                                          {event.title}
+                                        </h4>
+                                        {isConflict && (
+                                          <span className="size-1.5 rounded-full bg-rose-500 shrink-0" title="Overlaps another event" />
+                                        )}
+                                      </div>
 
-                                    <div className="flex items-center gap-0.5 opacity-0 group-hover/card:opacity-100 transition-opacity">
-                                      <button
-                                        type="button"
-                                        onClick={e => handleExtendEvent(event, 30, e)}
-                                        className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-white/80 dark:bg-black/50 text-neutral-700 dark:text-neutral-300"
-                                        title="Extend +30m"
-                                      >
-                                        +30m
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={e => {
-                                          e.stopPropagation();
-                                          handleDuplicateEvent(event);
-                                        }}
-                                        className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-neutral-500"
-                                        title="Duplicate"
-                                      >
-                                        <Copy size={11} />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={e => handleToggleReminder(event, e)}
-                                        className={`p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 ${event.reminder ? "text-amber-600" : "text-neutral-500"}`}
-                                        title={event.reminder ? "Reminder set" : "Set reminder"}
-                                      >
-                                        <Bell size={11} />
-                                      </button>
+                                      <div className="flex items-center gap-0.5 opacity-0 group-hover/card:opacity-100 transition-opacity shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={e => handleExtendEvent(event, 30, e)}
+                                          className="px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-[var(--panel)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+                                          title="Extend +30m"
+                                        >
+                                          +30m
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={e => handleToggleReminder(event, e)}
+                                          className={`p-1 rounded hover:bg-[var(--hover)] ${event.reminder ? "text-amber-600" : "text-[var(--muted)]"}`}
+                                          title={event.reminder ? "Reminder set" : "Set reminder"}
+                                        >
+                                          <Bell size={10.5} />
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <div className="mt-0.5 flex items-center justify-between gap-1 text-[10.5px] text-[var(--muted)] tabular-nums">
+                                      <span className="truncate">{timeSpan}</span>
+                                      {event.reminder && <BellRing size={10} className="text-[var(--muted)] shrink-0" />}
                                     </div>
                                   </div>
-
-                                  <div className={`text-[10px] font-medium mt-0.5 opacity-75 ${theme.text}`}>
-                                    {timeSpan}
-                                  </div>
-
-                                  <div className="mt-2 flex items-center justify-between gap-1 flex-wrap">
-                                    {event.status === "confirmed" && (
-                                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/80 dark:bg-black/40 text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300 shadow-2xs">
-                                        <CheckCircle2 size={10} className="text-emerald-500" />
-                                        <span>Confirmed</span>
-                                      </div>
-                                    )}
-
-                                    {isConflict && (
-                                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-rose-500 text-white text-[9px] font-bold">
-                                        <AlertTriangle size={9} />
-                                        <span>Overlap</span>
-                                      </div>
-                                    )}
-
-                                    {event.reminder && (
-                                      <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-600 bg-amber-500/10 px-1.5 py-0.5 rounded-lg">
-                                        <BellRing size={9} />
-                                        <span>Alert</span>
-                                      </span>
-                                    )}
-                                  </div>
-                                </motion.div>
+                                </div>
                               );
                             })}
                           </div>
@@ -3726,10 +2129,10 @@ export function EventManager({
                       className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
                       style={{ top: `${topPercent}%` }}
                     >
-                      <div className="px-2 py-0.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-[10px] font-bold shadow-md">
+                      <div className="px-1.5 py-0.5 rounded-md bg-[var(--text)] text-[var(--surface)] text-[10px] font-semibold tabular-nums">
                         {timeFormatted}
                       </div>
-                      <div className="flex-1 h-[2px] bg-neutral-900/80 dark:bg-white/80 shadow-xs" />
+                      <div className="flex-1 h-[1.5px] bg-[var(--text)]/70" />
                     </div>
                   );
                 }
@@ -3742,10 +2145,10 @@ export function EventManager({
 
       {/* ── VIEW 3: BOARD VIEW ── */}
       {view === "board" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
           {(
             [
-              { id: "todo", label: "Todo list", color: "blue" },
+              { id: "todo", label: "Todo", color: "blue" },
               { id: "in-progress", label: "In Progress", color: "amber" },
               { id: "in-review", label: "In Review", color: "purple" },
               { id: "done", label: "Done", color: "green" }
@@ -3766,14 +2169,14 @@ export function EventManager({
                   e.dataTransfer.dropEffect = "move";
                 }}
                 onDrop={e => handleBoardDrop(col.id as any, e)}
-                className="rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#15171e]/80 backdrop-blur-md p-4 space-y-3.5 shadow-xs"
+                className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]/55 p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
-                      ▸ {col.label}
+                    <span className="text-[12.5px] font-semibold text-[var(--text)]">
+                      {col.label}
                     </span>
-                    <span className="px-2 py-0.2 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] text-[10.5px] font-semibold text-neutral-500">
+                    <span className="text-[11px] font-medium tabular-nums text-[var(--muted)]">
                       {colEvents.length}
                     </span>
                   </div>
@@ -3789,84 +2192,71 @@ export function EventManager({
                       setIsCreating(true);
                       setIsDialogOpen(true);
                     }}
-                    className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-neutral-400 hover:text-neutral-700 transition cursor-pointer"
+                    className="grid h-6 w-6 place-items-center rounded-lg hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                   >
-                    <Plus size={14} />
+                    <Plus size={13} />
                   </button>
                 </div>
 
-                <div className="space-y-3 min-h-[220px]">
+                <div className="space-y-2 min-h-[200px]">
                   {colEvents.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-neutral-400 border border-dashed border-black/[0.08] dark:border-white/[0.08] rounded-2xl">
-                      Drop tasks here
+                    <div className="py-8 text-center text-[11.5px] text-[var(--muted)] border border-dashed border-[var(--border)] rounded-xl">
+                      Drop items here
                     </div>
                   ) : (
                     colEvents.map(item => {
                       const theme = getEventTheme(item.color || item.category || col.color);
+                      const isDone = item.status === "done";
                       return (
-                        <motion.div
+                        <div
                           key={item.id}
                           draggable
                           onDragStart={e => handleDragStart(e as any, item.id)}
                           onDragEnd={handleDragEnd}
-                          layout
                           onClick={() => {
                             setSelectedEvent(item);
                             setIsDialogOpen(true);
                           }}
-                          className={`rounded-2xl p-4 border shadow-2xs hover:shadow-md transition-all cursor-grab active:cursor-grabbing group ${theme.bg} ${theme.border}`}
+                          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--text)]/45 p-3 shadow-2xs transition-colors cursor-grab active:cursor-grabbing group flex gap-2.5"
                         >
-                          <div className="flex items-center justify-between gap-1 mb-2">
-                            <div className="flex flex-wrap gap-1">
-                              {item.tags && item.tags.length > 0 ? (
-                                item.tags.map(t => (
-                                  <span
-                                    key={t}
-                                    className="px-2 py-0.5 rounded-lg bg-white/70 dark:bg-black/30 text-[10px] font-semibold text-neutral-700 dark:text-neutral-300"
-                                  >
-                                    #{t}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className="px-2 py-0.5 rounded-lg bg-white/70 dark:bg-black/30 text-[10px] font-semibold text-neutral-700 dark:text-neutral-300">
-                                  #{item.category || "workspace"}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className={`w-[2.5px] self-stretch rounded-full shrink-0 ${theme.solidBg}`} />
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[10.5px] font-medium text-[var(--muted)] truncate">
+                                {item.tags && item.tags.length > 0 ? item.tags.join(" · ") : (item.category || "Task")}
+                              </span>
                               <button
                                 type="button"
                                 onClick={e => {
                                   e.stopPropagation();
                                   handleDuplicateEvent(item);
                                 }}
-                                className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 text-neutral-500"
+                                className="p-1 rounded hover:bg-[var(--hover)] text-[var(--muted)] opacity-0 group-hover:opacity-100 transition-opacity"
                                 title="Duplicate"
                               >
-                                <Copy size={12} />
+                                <Copy size={11} />
                               </button>
                             </div>
+
+                            <h4 className={`text-[13px] font-medium leading-snug ${isDone ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
+                              {item.title}
+                            </h4>
+
+                            {item.description && (
+                              <p className="text-[11.5px] text-[var(--text-secondary)] line-clamp-2">
+                                {item.description}
+                              </p>
+                            )}
+
+                            <div className="pt-1.5 border-t border-[var(--border)]/60 flex items-center justify-between text-[10.5px] text-[var(--muted)] tabular-nums">
+                              <span className="flex items-center gap-1">
+                                <Clock size={10.5} />
+                                {new Date(item.startTime).toLocaleDateString([], { month: "short", day: "numeric" })}
+                              </span>
+                              <span className="capitalize">{item.status || "planned"}</span>
+                            </div>
                           </div>
-
-                          <h4 className={`text-sm font-bold leading-tight ${theme.text}`}>
-                            {item.title}
-                          </h4>
-
-                          {item.description && (
-                            <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-2">
-                              {item.description}
-                            </p>
-                          )}
-
-                          <div className="mt-3 pt-2 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
-                            <span className="flex items-center gap-1">
-                              <Clock size={11} />
-                              {new Date(item.startTime).toLocaleDateString([], { month: "short", day: "numeric" })}
-                            </span>
-                            <span className="font-semibold capitalize">{item.status || "Planned"}</span>
-                          </div>
-                        </motion.div>
+                        </div>
                       );
                     })
                   )}
@@ -3879,8 +2269,8 @@ export function EventManager({
 
       {/* ── VIEW 4: DAY VIEW ── */}
       {view === "day" && (
-        <div className="rounded-[28px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#14151a] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_12px_32px_-4px_rgba(0,0,0,0.45)]">
-          <div className="space-y-2">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs">
+          <div className="divide-y divide-[var(--border)]/45">
             {timetableHours.map(h => {
               const hourEvents = filteredEvents.filter(e => {
                 const ed = new Date(e.startTime);
@@ -3901,14 +2291,15 @@ export function EventManager({
                     e.dataTransfer.dropEffect = "move";
                   }}
                   onDrop={e => handleSlotDrop(currentDate, h, e)}
-                  className="flex items-start gap-4 p-3 rounded-2xl hover:bg-black/[0.02] dark:hover:bg-white/[0.02] border-b border-black/[0.04] dark:border-white/[0.06] cursor-pointer transition-colors min-h-[64px]"
+                  className="flex items-start gap-4 py-2.5 px-2 hover:bg-[var(--hover)]/35 cursor-pointer transition-colors min-h-[58px]"
                 >
-                  <div className="w-16 shrink-0 text-xs font-semibold text-neutral-400 pt-1">
+                  <div className="w-14 shrink-0 text-[11px] font-medium text-[var(--muted)] pt-1 tabular-nums">
                     {String(h).padStart(2, "0")}:00
                   </div>
-                  <div className="flex-1 space-y-2">
+                  <div className="flex-1 space-y-1.5">
                     {hourEvents.map(evt => {
                       const theme = getEventTheme(evt.color || evt.category || "");
+                      const isDone = evt.status === "done";
                       return (
                         <div
                           key={evt.id}
@@ -3920,17 +2311,22 @@ export function EventManager({
                             setSelectedEvent(evt);
                             setIsDialogOpen(true);
                           }}
-                          className={`rounded-2xl p-3 border shadow-2xs ${theme.bg} ${theme.border} flex items-center justify-between gap-4 cursor-grab`}
+                          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--text)]/45 p-2.5 shadow-2xs flex items-center justify-between gap-4 cursor-grab group"
                         >
-                          <div>
-                            <h4 className={`text-sm font-bold ${theme.text}`}>{evt.title}</h4>
-                            <p className="text-xs opacity-75 mt-0.5">{evt.description || "Scheduled event"}</p>
+                          <div className="flex items-stretch gap-2.5 min-w-0">
+                            <div className={`w-[2.5px] rounded-full shrink-0 ${theme.solidBg}`} />
+                            <div className="min-w-0">
+                              <h4 className={`text-[13px] font-medium truncate ${isDone ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>{evt.title}</h4>
+                              {evt.description && (
+                                <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">{evt.description}</p>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
                               onClick={e => handleExtendEvent(evt, 30, e)}
-                              className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/70 dark:bg-black/40 text-neutral-700 dark:text-neutral-300"
+                              className="px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-[var(--panel)] text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 transition-opacity"
                               title="Extend +30m"
                             >
                               +30m
@@ -3941,12 +2337,12 @@ export function EventManager({
                                 e.stopPropagation();
                                 handleDuplicateEvent(evt);
                               }}
-                              className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700"
+                              className="p-1 rounded text-[var(--muted)] hover:text-[var(--text)] opacity-0 group-hover:opacity-100 transition-opacity"
                               title="Duplicate"
                             >
-                              <Copy size={13} />
+                              <Copy size={12} />
                             </button>
-                            <span className="text-xs font-semibold opacity-75">
+                            <span className="text-[11px] text-[var(--muted)] tabular-nums">
                               {new Date(evt.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                             </span>
                           </div>
@@ -3961,12 +2357,12 @@ export function EventManager({
         </div>
       )}
 
-      {/* ── VIEW 5: MONTH VIEW (Matching User Image with Rich Day Modal & Page Spending Time) ── */}
+      {/* ── VIEW 5: MONTH VIEW ── */}
       {view === "month" && (
-        <div className="rounded-[28px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#14151a] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_12px_32px_-4px_rgba(0,0,0,0.45)]">
-          <div className="grid grid-cols-7 border-b border-black/[0.06] dark:border-white/[0.08] pb-3 mb-2">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs">
+          <div className="grid grid-cols-7 border-b border-[var(--border)] pb-2.5 mb-2">
             {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map(d => (
-              <div key={d} className="text-center text-xs font-bold uppercase tracking-wider text-neutral-400">
+              <div key={d} className="text-center text-[10.5px] font-medium uppercase tracking-wider text-[var(--muted)]">
                 {d}
               </div>
             ))}
@@ -4003,32 +2399,31 @@ export function EventManager({
                   return (
                     <div
                       key={i}
-                      onClick={() => {
-                        setSelectedDayDetails(day);
-                      }}
-                      className={`min-h-[105px] rounded-2xl p-2.5 border transition-all cursor-pointer hover:border-blue-400 hover:shadow-md flex flex-col justify-between ${isToday
-                        ? "border-neutral-900 bg-neutral-900/[0.03] dark:border-white dark:bg-white/[0.04] ring-2 ring-neutral-900/10 dark:ring-white/10"
-                        : isCurrentMonth
-                          ? "border-black/[0.04] dark:border-white/[0.06] bg-neutral-50/50 dark:bg-neutral-800/30"
-                          : "border-transparent opacity-25 bg-transparent"
-                        }`}
+                      onClick={() => setSelectedDayDetails(day)}
+                      className={`min-h-[104px] rounded-xl p-2 border transition-colors cursor-pointer flex flex-col justify-between ${
+                        isToday
+                          ? "border-[var(--text)] bg-[var(--surface-1)]"
+                          : isCurrentMonth
+                            ? "border-[var(--border)]/70 bg-[var(--surface)] hover:border-[var(--text)]/35 hover:bg-[var(--hover)]/35"
+                            : "border-transparent opacity-35 bg-transparent"
+                      }`}
                     >
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
                           <span
-                            className={`size-6 rounded-full flex items-center justify-center text-xs font-bold ${isToday ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs" : "text-neutral-600 dark:text-neutral-400"
-                              }`}
+                            className={`size-5 rounded-full flex items-center justify-center text-[11px] font-medium tabular-nums ${
+                              isToday ? "bg-[var(--text)] text-[var(--surface)] font-semibold" : "text-[var(--text-secondary)]"
+                            }`}
                           >
                             {day.getDate()}
                           </span>
                           {dayEvents.length > 0 && (
-                            <span className="text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-1.5 py-0.2 rounded-lg">
+                            <span className="text-[10px] font-medium tabular-nums text-[var(--muted)]">
                               {dayEvents.length}
                             </span>
                           )}
                         </div>
 
-                        {/* Event Pills inside Month Cell */}
                         <div className="space-y-1">
                           {dayEvents.slice(0, 2).map(ev => {
                             const theme = getEventTheme(ev.color || ev.category || "");
@@ -4040,24 +2435,24 @@ export function EventManager({
                                   setSelectedEvent(ev);
                                   setIsDialogOpen(true);
                                 }}
-                                className={`rounded-lg px-2 py-0.5 text-[10.5px] font-semibold truncate border shadow-2xs hover:scale-[1.02] transition ${theme.bg} ${theme.text} ${theme.border}`}
+                                className="rounded-md px-1.5 py-0.5 text-[11px] font-medium truncate border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] flex items-center gap-1.5 hover:border-[var(--text)]/40"
                               >
-                                {ev.title}
+                                <span className={`size-1.5 rounded-full shrink-0 ${theme.solidBg}`} />
+                                <span className="truncate">{ev.title}</span>
                               </div>
                             );
                           })}
                           {dayEvents.length > 2 && (
-                            <div className="text-[9.5px] font-bold text-neutral-400 pl-1">
+                            <div className="text-[10px] text-[var(--muted)] pl-1">
                               +{dayEvents.length - 2} more
                             </div>
                           )}
                         </div>
                       </div>
 
-                      {/* Day Load / Spending time footer */}
                       {load && load.totalHours > 0 && (
-                        <div className="pt-1 text-[9px] font-semibold text-neutral-400 border-t border-black/[0.03] dark:border-white/[0.04] flex items-center justify-between">
-                          <span>{load.totalHours.toFixed(1)}h work</span>
+                        <div className="pt-1 text-[10px] text-[var(--muted)] tabular-nums border-t border-[var(--border)]/45 flex items-center justify-between">
+                          <span>{load.totalHours.toFixed(1)}h</span>
                           {load.status === "busy" && <span className="text-rose-500">High</span>}
                         </div>
                       )}
@@ -4072,15 +2467,16 @@ export function EventManager({
 
       {/* ── VIEW 6: LIST VIEW ── */}
       {view === "list" && (
-        <div className="rounded-[28px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#14151a] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_12px_32px_-4px_rgba(0,0,0,0.45)]">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs">
           {filteredEvents.length === 0 ? (
-            <div className="py-12 text-center text-neutral-400 text-xs">
-              No events found. Click "+ Add Event" to schedule something new.
+            <div className="py-12 text-center text-[var(--muted)] text-xs">
+              No events found. Click &ldquo;+ Add Event&rdquo; to schedule something new.
             </div>
           ) : (
-            <div className="divide-y divide-black/[0.05] dark:divide-white/[0.08]">
+            <div className="divide-y divide-[var(--border)]/60">
               {filteredEvents.map(ev => {
                 const theme = getEventTheme(ev.color || ev.category || "");
+                const isDone = ev.status === "done";
                 return (
                   <div
                     key={ev.id}
@@ -4088,25 +2484,25 @@ export function EventManager({
                       setSelectedEvent(ev);
                       setIsDialogOpen(true);
                     }}
-                    className="py-3.5 px-2 flex items-center justify-between gap-4 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] rounded-xl transition cursor-pointer group"
+                    className="py-3 px-2.5 flex items-center justify-between gap-4 hover:bg-[var(--hover)]/45 rounded-xl transition-colors cursor-pointer group"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`size-3.5 rounded-full ${theme.solidBg}`} />
-                      <div>
-                        <h4 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                    <div className="flex items-stretch gap-3 min-w-0">
+                      <div className={`w-[2.5px] rounded-full shrink-0 ${theme.solidBg}`} />
+                      <div className="min-w-0">
+                        <h4 className={`text-[13px] font-medium truncate ${isDone ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
                           {ev.title}
                         </h4>
-                        <p className="text-xs text-neutral-400">
-                          {new Date(ev.startTime).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} at {new Date(ev.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                        <p className="text-[11px] text-[var(--muted)] tabular-nums mt-0.5">
+                          {new Date(ev.startTime).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · {new Date(ev.startTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={e => handleExtendEvent(ev, 30, e)}
-                        className="px-2 py-1 rounded-lg text-xs font-semibold bg-black/5 dark:bg-white/5 hover:bg-black/10 text-neutral-600 dark:text-neutral-300 opacity-0 group-hover:opacity-100 transition"
+                        className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--panel)] text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 transition-opacity"
                       >
                         +30m
                       </button>
@@ -4116,12 +2512,12 @@ export function EventManager({
                           e.stopPropagation();
                           handleDuplicateEvent(ev);
                         }}
-                        className="p-1.5 rounded-xl text-neutral-400 hover:text-neutral-700 opacity-0 group-hover:opacity-100 transition"
+                        className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--text)] opacity-0 group-hover:opacity-100 transition-opacity"
                         title="Duplicate"
                       >
-                        <Copy size={13} />
+                        <Copy size={12.5} />
                       </button>
-                      <span className={`px-3 py-1 rounded-lg text-xs font-semibold border ${theme.bg} ${theme.text} ${theme.border}`}>
+                      <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium border border-[var(--border)] bg-[var(--panel)] text-[var(--text-secondary)]">
                         {ev.category || "General"}
                       </span>
                     </div>
@@ -4239,7 +2635,7 @@ export function EventManager({
       </Dialog>
 
       {/* ── EVENT CREATE / EDIT MODAL ── */}
-      <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) setIsStudioBookingDraft(false); setIsDialogOpen(open); }}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-md rounded-3xl p-6 bg-white dark:bg-[#17181f] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-neutral-900 dark:text-neutral-100">
@@ -4435,32 +2831,6 @@ export function EventManager({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* ── Noska Manager Intelligence Panel ── */}
-      <NoskaIntelligencePanel
-        isOpen={nmiOpen}
-        onClose={() => setNmiOpen(false)}
-        events={events}
-        onEventCreate={(evt) => {
-          const item = { ...evt, id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` } as Event;
-          setEvents(prev => [...prev, item]);
-          onEventCreate?.(item);
-          showToast(`NMI created "${item.title}"`);
-        }}
-        onEventUpdate={(id, updates) => {
-          setEvents(prev => prev.map(e => e.id === id ? { ...e, ...updates } : e));
-          onEventUpdate?.(id, updates);
-        }}
-        onEventDelete={(id) => {
-          setEvents(prev => prev.filter(e => e.id !== id));
-          onEventDelete?.(id);
-        }}
-        currentDate={currentDate}
-        userName={workspaceStats?.userName}
-        onShowToast={showToast}
-        workspaceTracks={workspaceTracks}
-        workspaceStats={workspaceStats}
-      />
     </div>
   );
 }

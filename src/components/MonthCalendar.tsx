@@ -18,7 +18,10 @@ import {
   Edit3,
   Check,
   FileText,
+  Repeat,
+  Users,
 } from "lucide-react";
+import { CalendarQuickComposer } from "./CalendarQuickComposer";
 import type { Page } from "../lib/supabaseService";
 import type { Event } from "./ui/event-manager";
 import type { MeetingRecord } from "../lib/meetingStore";
@@ -188,10 +191,6 @@ export default function MonthCalendar({
 
   // Day-detail quick composer state
   const [composerKind, setComposerKind] = useState<"event" | "reminder" | null>(null);
-  const [draftTitle, setDraftTitle] = useState("");
-  const [draftTime, setDraftTime] = useState("10:00");
-  const [draftCategory, setDraftCategory] = useState("Tasks");
-  const [draftEmailNotify, setDraftEmailNotify] = useState(true);
 
   // Inline event editing inside day detail
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -381,38 +380,6 @@ export default function MonthCalendar({
 
   const monthKey = `${viewYear}-${viewMonth}`;
   const maxChipsPerCell = prefs.density === "compact" ? 2 : 3;
-
-  const handleCreateOnSelectedDay = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (selectedDay === null || !draftTitle.trim()) return;
-    const [hh, mm] = (draftTime || "10:00").split(":").map((n) => parseInt(n, 10) || 0);
-    const start = new Date(viewYear, viewMonth, selectedDay, hh, mm, 0);
-    const end = new Date(start.getTime() + 3600_000);
-
-    if (composerKind === "reminder" && onAddReminder) {
-      onAddReminder({
-        text: draftTitle.trim(),
-        date: start.toISOString(),
-        priority: "medium",
-        emailNotify: draftEmailNotify,
-      });
-    } else if (onCreateEvent) {
-      onCreateEvent({
-        title: draftTitle.trim(),
-        description: "",
-        startTime: start,
-        endTime: end,
-        color: draftCategory === "Meetings" ? "purple" : draftCategory === "Tasks" ? "blue" : "green",
-        category: draftCategory,
-        status: "confirmed",
-        reminder: true,
-        reminderMinutes: 15,
-      });
-    }
-
-    setDraftTitle("");
-    setComposerKind(null);
-  };
 
   if (compact) {
     return (
@@ -748,10 +715,7 @@ export default function MonthCalendar({
                 {onCreateEvent && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setComposerKind("event");
-                      setDraftCategory("Tasks");
-                    }}
+                    onClick={() => setComposerKind("event")}
                     className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel)] hover:bg-[var(--hover)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer"
                   >
                     <Plus size={12} />
@@ -781,58 +745,14 @@ export default function MonthCalendar({
 
             {/* Quick Add Form for Selected Date */}
             {composerKind && (
-              <form onSubmit={handleCreateOnSelectedDay} className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3 space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text)]">
-                  <span>{composerKind === "reminder" ? "New Reminder for this date" : "New Schedule / Event / Meeting"}</span>
-                  <button type="button" onClick={() => setComposerKind(null)} className="text-[var(--muted)] hover:text-[var(--text)] cursor-pointer">
-                    <X size={13} />
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={draftTitle}
-                    onChange={(e) => setDraftTitle(e.target.value)}
-                    placeholder={composerKind === "reminder" ? "Reminder text..." : "Event or meeting title..."}
-                    autoFocus
-                    className="flex-1 min-w-[180px] rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
-                  />
-                  <input
-                    type="time"
-                    value={draftTime}
-                    onChange={(e) => setDraftTime(e.target.value)}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
-                  />
-                  {composerKind === "event" ? (
-                    <select
-                      value={draftCategory}
-                      onChange={(e) => setDraftCategory(e.target.value)}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text)] outline-none"
-                    >
-                      <option value="Tasks">Task</option>
-                      <option value="Meetings">Meeting</option>
-                      <option value="Focus">Focus Block</option>
-                      <option value="Personal">Personal</option>
-                    </select>
-                  ) : (
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--secondary)] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={draftEmailNotify}
-                        onChange={(e) => setDraftEmailNotify(e.target.checked)}
-                      />
-                      <span>Email alert</span>
-                    </label>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={!draftTitle.trim()}
-                    className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
-                  >
-                    Save
-                  </button>
-                </div>
-              </form>
+              <CalendarQuickComposer
+                date={new Date(viewYear, viewMonth, selectedDay)}
+                mode={composerKind}
+                pages={pages}
+                onCreateEvent={onCreateEvent}
+                onAddReminder={onAddReminder}
+                onClose={() => setComposerKind(null)}
+              />
             )}
 
             {/* Day Items List */}
@@ -920,11 +840,25 @@ export default function MonthCalendar({
                         )}
 
                         <div className="min-w-0 flex-1">
-                          <div className={`truncate text-xs font-medium ${item.done ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
-                            {item.title}
+                          <div className="flex items-center gap-1.5">
+                            <span className={`truncate text-xs font-medium ${item.done ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
+                              {item.title}
+                            </span>
+                            {(ev?.recurring || ev?.recurrenceRule) && (
+                              <Repeat size={10} className="text-[var(--muted)] shrink-0" />
+                            )}
+                            {ev?.attendees && ev.attendees.length > 0 && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--muted)] shrink-0">
+                                <Users size={10} />
+                                <span>{ev.attendees.length}</span>
+                              </span>
+                            )}
                           </div>
                           {item.timeLabel && (
                             <div className="text-[10.5px] text-[var(--muted)] tabular-nums">{item.timeLabel}</div>
+                          )}
+                          {ev?.description && (
+                            <div className="truncate text-[10.5px] text-[var(--text-secondary)] mt-0.5">{ev.description}</div>
                           )}
                         </div>
                       </div>

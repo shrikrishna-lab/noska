@@ -89,6 +89,7 @@ export async function syncReminderToDb(reminder: InboxReminder): Promise<string 
           body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
           remind_at: remindAt.toISOString(),
           page_id: reminder.pageId ?? null,
+          priority: reminder.priority || "medium",
           email_notify: Boolean(reminder.emailNotify),
         })
         .eq("id", reminder.dbId);
@@ -107,6 +108,7 @@ export async function syncReminderToDb(reminder: InboxReminder): Promise<string 
             title: reminder.text.slice(0, 200),
             body: reminder.pageTitle ? `Page: ${reminder.pageTitle}` : "",
             remind_at: remindAt.toISOString(),
+            priority: reminder.priority || "medium",
             email_notify: Boolean(reminder.emailNotify),
           })
           .select("id")
@@ -176,12 +178,14 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
         const serverCancelled = row.status === "cancelled";
         const serverDismissed = serverCancelled || Boolean(item.dismissed);
         const serverEmailNotify = Boolean(row.email_notify);
+        const serverPriority = (row.priority === "high" || row.priority === "low" || row.priority === "medium") ? row.priority : item.priority;
         const serverSentAt = row.delivered_at ?? (row.status === "sent" ? (item.emailSentAt ?? new Date().toISOString()) : undefined);
         if (
           item.text !== row.title ||
           item.date !== row.remind_at ||
           Boolean(item.dismissed) !== serverDismissed ||
           Boolean(item.emailNotify) !== serverEmailNotify ||
+          item.priority !== serverPriority ||
           item.emailSentAt !== serverSentAt
         ) {
           changed = true;
@@ -190,6 +194,7 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
           ...item,
           text: row.title,
           date: row.remind_at,
+          priority: serverPriority,
           dismissed: serverDismissed,
           emailNotify: serverEmailNotify,
           emailSentAt: serverSentAt,
@@ -208,7 +213,7 @@ export async function fetchRemindersFromDb(): Promise<InboxReminder[]> {
           dbId: row.id,
           text: row.title,
           date: row.remind_at,
-          priority: "medium",
+          priority: (row.priority === "high" || row.priority === "low" || row.priority === "medium") ? row.priority : "medium",
           dismissed: row.status === "cancelled",
           pageId: row.page_id ?? undefined,
           createdAt: row.created_at,
