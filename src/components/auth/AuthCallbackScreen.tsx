@@ -9,6 +9,7 @@ import { setSentryUser } from "../../lib/sentry";
 import { clearOAuthIntent } from "../../lib/oauthIntent";
 import AuthBackground from "./AuthBackground";
 import { slugifyWorkspaceName } from "../../utils/helpers";
+import "../../index.css";
 
 type Stage = "signing_in" | "syncing" | "checking" | "redirecting" | "error";
 
@@ -40,7 +41,9 @@ export function AuthCallbackScreen() {
 
   useEffect(() => {
     if (session) {
-      setClerkSessionToken(() => session.getToken({ template: "supabase" }));
+      setClerkSessionToken((opts) =>
+        session.getToken({ template: "supabase", ...(opts?.skipCache ? { skipCache: true } : {}) }),
+      );
     }
   }, [session]);
 
@@ -107,7 +110,9 @@ export function AuthCallbackScreen() {
     (async () => {
       try {
         if (session) {
-          setClerkSessionToken(() => session.getToken({ template: "supabase" }));
+          setClerkSessionToken((opts) =>
+            session.getToken({ template: "supabase", ...(opts?.skipCache ? { skipCache: true } : {}) }),
+          );
         }
 
         const email = user.primaryEmailAddress?.emailAddress || "";
