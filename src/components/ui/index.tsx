@@ -52,9 +52,16 @@ export function IconButton({ icon: Icon, label, onClick, disabled, tone }: IconB
       whileHover={disabled ? {} : { scale: 1.05, y: -0.5 }}
       whileTap={disabled ? {} : { scale: 0.95 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
-      className="grid h-7 w-7 place-items-center rounded-md text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] disabled:opacity-35"
+      className="group/icon grid h-7 w-7 place-items-center rounded-md text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] disabled:opacity-35"
     >
-      <Icon size={16} />
+      <Icon
+        size={16}
+        className={
+          disabled
+            ? ""
+            : "transition-transform duration-200 ease-out group-hover/icon:scale-110 group-hover/icon:-rotate-6"
+        }
+      />
     </motion.button>
   );
 }

@@ -12,6 +12,8 @@ import {
   PagesListSkeleton,
 } from "./ui/NoskaSkeletons";
 import { usePrefersReducedMotion } from "./ui/loaderContract";
+import { NoskaAITwinkleIcon, TimeFinderIcon } from "./ui/customActionIcons";
+import { CalendarFilterChip, type CalendarFilterChipVariant } from "./calendar/CalendarFilterChip";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CalendarDays,
@@ -5803,21 +5805,21 @@ interface AIHomeViewProps {
 
 export function AIHomeView({ onAI, onPrompt, onSettings }: AIHomeViewProps) {
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col bg-[var(--bg)]">
+    <section className="relative flex min-h-0 flex-1 flex-col bg-[var(--surface)]">
       <div className="flex flex-1 flex-col items-center justify-center px-6">
         <div className="flex flex-col items-center text-center max-w-sm">
-          <div className="w-14 h-14 rounded-2xl bg-[var(--accent)]/10 flex items-center justify-center mb-4">
-            <Sparkles size={24} className="text-[var(--accent)]" />
+          <div className="w-14 h-14 rounded-2xl bg-[var(--accent-lavender)] flex items-center justify-center mb-4">
+            <NoskaAITwinkleIcon size={26} className="text-[var(--accent-lavender-ink)]" />
           </div>
-          <h2 className="text-xl font-semibold text-[var(--text)] mb-1">Welcome to Noska AI</h2>
+          <h2 className="font-serif text-[26px] font-normal text-[var(--text)] mb-1.5">Welcome to Noska AI</h2>
           <p className="text-sm text-[var(--muted)] mb-6 leading-relaxed">
             Ask anything, edit pages, generate content, analyze your workspace.
           </p>
           <button
             onClick={() => { onAI?.(); }}
-            className="flex items-center gap-2 rounded-xl bg-[var(--accent)] text-white px-5 py-2.5 text-sm font-medium hover:opacity-90 transition shadow-lg"
+            className="group/ai flex items-center gap-2 rounded-full bg-[var(--text)] text-[var(--surface)] px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
           >
-            <Sparkles size={14} />
+            <NoskaAITwinkleIcon size={15} />
             Open AI Workspace
           </button>
           <button
@@ -6587,11 +6589,10 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   return (
     <RouteShell
       title="Calendar"
-      subtitle="Month overview, daily pages, and scheduled events"
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs shadow-xs">
-            <Search size={12} className="text-[var(--muted)]" />
+          <div className="flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] px-3 text-xs">
+            <Search size={12.5} className="text-[var(--muted)] shrink-0" />
             <input
               type="text"
               value={calSearchQuery}
@@ -6606,7 +6607,7 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
                 }
               }}
               placeholder="Search title, attendee..."
-              className="w-36 sm:w-44 bg-transparent text-xs text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
+              className="w-36 sm:w-44 bg-transparent text-[12px] text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
             />
             {calSearchQuery && (
               <button type="button" onClick={() => setCalSearchQuery("")} className="text-[var(--muted)] hover:text-[var(--text)] cursor-pointer">
@@ -6615,45 +6616,46 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
             )}
           </div>
           {gcalConnected && (
-            <div className="relative flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowNewGcalModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer shadow-xs"
-              >
-                <Plus size={12} />
-                <span>New Google Event</span>
-              </button>
+            <div className="relative flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   setSuggestedSlots([]);
                   setShowFindTimeModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] cursor-pointer shadow-xs"
+                title="Find a Time"
+                aria-label="Find a Time"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
-                <Sparkles size={12} />
-                <span>Find a Time</span>
+                <TimeFinderIcon size={14} />
               </button>
               <button
                 type="button"
                 disabled={gcalSyncing}
                 onClick={() => void handleSyncGoogleCalendar()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] disabled:opacity-50 cursor-pointer shadow-xs"
-                title={gcalStatus.lastSyncedAt ? `Last synced ${new Date(gcalStatus.lastSyncedAt).toLocaleTimeString()}` : "Sync Google Calendar"}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] hover:bg-[var(--hover)] disabled:opacity-50 transition-colors cursor-pointer"
+                title={gcalStatus.lastSyncedAt ? `Sync Google · Last synced ${new Date(gcalStatus.lastSyncedAt).toLocaleTimeString()}` : "Sync Google Calendar"}
+                aria-label={gcalSyncing ? "Syncing Google Calendar" : "Sync Google Calendar"}
               >
-                <RefreshCw size={12} className={gcalSyncing ? "animate-spin" : ""} />
-                <span>{gcalSyncing ? "Syncing..." : "Sync Google"}</span>
+                <RefreshCw size={13.5} className={gcalSyncing ? "animate-spin" : ""} />
               </button>
               {gcalStatus.calendars.length > 1 && (
                 <button
                   type="button"
                   onClick={() => setShowGcalPicker((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer shadow-xs"
+                  className="inline-flex h-8 items-center gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                 >
                   <span>Calendars ({selectedGcalIds ? selectedGcalIds.length : gcalStatus.calendars.length})</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setShowNewGcalModal(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-[var(--text)] text-[var(--surface)] px-3.5 text-[12px] font-medium hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                <Plus size={13} />
+                <span>New Google Event</span>
+              </button>
               {showGcalPicker && gcalStatus.calendars.length > 0 && (
                 <div className="absolute right-0 top-10 z-30 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl space-y-2">
                   <div className="text-[11px] font-semibold text-[var(--text)]">Synced Google Calendars</div>
@@ -6684,47 +6686,75 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
               )}
             </div>
           )}
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
-          <button
-            type="button"
-            onClick={() => setCalendarView("month")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-              calendarView === "month"
-                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
-                : "text-[var(--secondary)] hover:text-[var(--text)]"
-            }`}
-          >
-            <CalendarDays size={13} />
-            <span>Month</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCalendarView("agenda")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-              calendarView === "agenda"
-                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
-                : "text-[var(--secondary)] hover:text-[var(--text)]"
-            }`}
-          >
-            <List size={13} />
-            <span>Agenda</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCalendarView("timeline")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-              calendarView === "timeline"
-                ? "bg-[var(--text)] text-[var(--bg)] shadow-xs"
-                : "text-[var(--secondary)] hover:text-[var(--text)]"
-            }`}
-          >
-            <Clock size={13} />
-            <span>Schedule & Events</span>
-          </button>
-          </div>
         </div>
       }
     >
+      {/* Underlined Wispr-style view tabs + connected calendar pills */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
+        <div className="flex items-center gap-6">
+          {(
+            [
+              { id: "month" as const, label: "Month" },
+              { id: "agenda" as const, label: "Agenda" },
+              { id: "timeline" as const, label: "Schedule & Events" },
+            ] as const
+          ).map((tab) => {
+            const active = calendarView === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCalendarView(tab.id)}
+                className={`relative pb-2.5 text-[13px] transition-colors cursor-pointer ${
+                  active
+                    ? "font-medium text-[var(--text)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {active && (
+                  <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[var(--text)]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {gcalConnected && (gcalStatus.calendars.length > 0 || nextGoogleMeetEvent) && (
+          <div className="flex flex-wrap items-center gap-1.5 pb-2">
+            {(() => {
+              let chipMode: CalendarFilterChipVariant | "none" = "icon-only";
+              try {
+                const param = new URLSearchParams(window.location.search).get("chipVariant");
+                if (param === "short-name" || param === "action-label" || param === "icon-only" || param === "none") {
+                  chipMode = param;
+                }
+              } catch { /* ignore */ }
+              if (chipMode === "none") return null;
+              return gcalStatus.calendars.map((cal) => (
+                <CalendarFilterChip
+                  key={cal.id}
+                  calendar={cal}
+                  visible={!hiddenGcalIds.includes(cal.id)}
+                  variant={chipMode}
+                  onToggle={() => toggleCalendarVisibility(cal.id)}
+                />
+              ));
+            })()}
+            {nextGoogleMeetEvent && (
+              <a
+                href={(nextGoogleMeetEvent as any).meetingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-[10px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
+              >
+                <span>Join Meet: {nextGoogleMeetEvent.title}</span>
+                <ArrowUpRight size={12} />
+              </a>
+            )}
+          </div>
+        )}
+      </div>
       {gcalStatus.lastError && gcalConnected && (
         <div className="mb-3 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
           <span>Google Calendar sync issue: {gcalStatus.lastError}</span>
@@ -6754,45 +6784,6 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
               {gcalStatus.needsReconnect ? "Reconnect Google Calendar" : "Retry"}
             </button>
           </div>
-        </div>
-      )}
-      {gcalConnected && (gcalStatus.calendars.length > 0 || nextGoogleMeetEvent) && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {gcalStatus.calendars.map((cal) => {
-              const visible = !hiddenGcalIds.includes(cal.id);
-              return (
-                <button
-                  key={cal.id}
-                  type="button"
-                  onClick={() => toggleCalendarVisibility(cal.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
-                    visible
-                      ? "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
-                      : "border-dashed border-[var(--border)] bg-transparent text-[var(--muted)] opacity-60"
-                  }`}
-                  title={visible ? "Click to hide in view (stays synced)" : "Click to show in view"}
-                >
-                  <span
-                    className="size-2 rounded-full shrink-0"
-                    style={{ backgroundColor: cal.backgroundColor || "#3b82f6" }}
-                  />
-                  <span>{cal.summary}</span>
-                </button>
-              );
-            })}
-          </div>
-          {nextGoogleMeetEvent && (
-            <a
-              href={(nextGoogleMeetEvent as any).meetingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
-            >
-              <span>Join Meet: {nextGoogleMeetEvent.title}</span>
-              <ArrowUpRight size={12} />
-            </a>
-          )}
         </div>
       )}
       <AnimatePresence mode="wait" initial={false}>

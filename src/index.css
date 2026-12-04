@@ -46,34 +46,34 @@
   --expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --expo-in: cubic-bezier(0.7, 0, 0.84, 0);
 
-  /* ─── Shadcn Theme Tokens (Dark) ─── */
-  --bg-color: #0F1117;
-  --foreground-color: #EDEBE5;
-  --card-color: #171A20;
-  --card-foreground-color: #EDEBE5;
-  --popover-color: #1E2128;
-  --popover-foreground-color: #EDEBE5;
-  --primary-color: #E3CFB3;
-  --primary-foreground-color: #0F1117;
-  --secondary-color: #262A33;
-  --secondary-foreground-color: #EDEBE5;
-  --muted-color: #262A33;
-  --muted-foreground-color: #9A9892;
-  --accent-color: #2E333C;
-  --accent-foreground-color: #EDEBE5;
+  /* ─── Shadcn Theme Tokens (Dark — Warm Charcoal Two-Tone) ─── */
+  --bg-color: #111110;
+  --foreground-color: #F5F4F0;
+  --card-color: #1D1D1B;
+  --card-foreground-color: #F5F4F0;
+  --popover-color: #1D1D1B;
+  --popover-foreground-color: #F5F4F0;
+  --primary-color: #FFFFFF;
+  --primary-foreground-color: #111110;
+  --secondary-color: #262623;
+  --secondary-foreground-color: #F5F4F0;
+  --muted-color: #262623;
+  --muted-foreground-color: #9A9891;
+  --accent-color: #2F2F2B;
+  --accent-foreground-color: #F5F4F0;
   --destructive-color: #F85149;
   --destructive-foreground-color: #FFFFFF;
-  --border-color: rgba(255, 255, 255, 0.09);
-  --input-color: #262A33;
-  --ring-color: #0066FF;
-  --sidebar-color: #12141A;
-  --sidebar-foreground-color: #EDEBE5;
-  --sidebar-primary-color: #E3CFB3;
-  --sidebar-primary-foreground-color: #0F1117;
-  --sidebar-accent-color: #1E2128;
-  --sidebar-accent-foreground-color: #EDEBE5;
-  --sidebar-border-color: rgba(255, 255, 255, 0.08);
-  --sidebar-ring-color: #0066FF;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --input-color: #262623;
+  --ring-color: #8B5CF6;
+  --sidebar-color: #111110;
+  --sidebar-foreground-color: #F5F4F0;
+  --sidebar-primary-color: #FFFFFF;
+  --sidebar-primary-foreground-color: #111110;
+  --sidebar-accent-color: #262623;
+  --sidebar-accent-foreground-color: #F5F4F0;
+  --sidebar-border-color: transparent;
+  --sidebar-ring-color: #8B5CF6;
 
   /* ─── Tetris Loader Variables ─── */
   --tetris-1: oklch(0.609 0.111 221.7);
@@ -84,17 +84,29 @@
   --tetris-6: oklch(0.546 0.215 262.9);
   --tetris-7: oklch(0.646 0.194 41.1);
 
-  /* ─── Dark Theme ─── */
-  --bg: #0F1117;
-  --surface-1: #171A20;
-  --surface-2: #1E2128;
-  --surface-3: #262A33;
-  --surface-4: #2E333C;
-  --border: rgba(255, 255, 255, 0.07);
-  --border-hover: rgba(255, 255, 255, 0.14);
-  --text: #EDEBE5;
-  --text-secondary: #9A9892;
-  --text-muted: #6B6A66;
+  /* ─── Dark Theme (Warm Charcoal Sheet) ─── */
+  --bg: #111110;
+  --surface-1: #262623;
+  --surface-2: #1D1D1B;
+  --surface-3: #2F2F2B;
+  --surface-4: #383834;
+  --sheet-frame: #2A2A26;
+  --sheet-outer-ring: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.15);
+  --text: #F5F4F0;
+  --text-secondary: #9A9891;
+  --text-muted: #76746E;
+
+  --accent-lavender: #5B2E91;
+  --accent-lavender-ink: #FFFFFF;
+  --trial-bg: #3B1E5C;
+  --trial-ink: #FFFFFF;
+  --trial-cta-bg: #FFFFFF;
+  --trial-cta-ink: #141413;
+  --shortcut-bg: #F59E0B;
+  --shortcut-ink: #141413;
+  --progress-fill: #8B5CF6;
 
   --accent: #E3CFB3;
   --accent-light: #EDE0CC;
@@ -166,8 +178,8 @@
 .light {
   color-scheme: light;
 
-  /* ─── Shadcn Theme Tokens (Light) ─── */
-  --bg-color: #F7F6F3;
+  /* ─── Shadcn Theme Tokens (Light — Warm Cream Shell + Pure White Sheet) ─── */
+  --bg-color: #F6F4EE;
   --foreground-color: #1A1A18;
   --card-color: #FFFFFF;
   --card-foreground-color: #1A1A18;
@@ -175,37 +187,49 @@
   --popover-foreground-color: #1A1A18;
   --primary-color: #1A1A18;
   --primary-foreground-color: #FFFFFF;
-  --secondary-color: #F2F0EB;
+  --secondary-color: #EFECE4;
   --secondary-foreground-color: #1A1A18;
-  --muted-color: #F2F0EB;
+  --muted-color: #EFECE4;
   --muted-foreground-color: #6B6963;
-  --accent-color: #EAE7E0;
+  --accent-color: #E7E3D9;
   --accent-foreground-color: #1A1A18;
   --destructive-color: #D93025;
   --destructive-foreground-color: #FFFFFF;
   --border-color: rgba(26, 26, 24, 0.08);
-  --input-color: #EAE7E0;
+  --input-color: #EFECE4;
   --ring-color: #1A1A18;
-  --sidebar-color: #F7F6F3;
+  --sidebar-color: #F6F4EE;
   --sidebar-foreground-color: #1A1A18;
   --sidebar-primary-color: #1A1A18;
   --sidebar-primary-foreground-color: #FFFFFF;
-  --sidebar-accent-color: #EFECE6;
+  --sidebar-accent-color: #EAE7DF;
   --sidebar-accent-foreground-color: #1A1A18;
-  --sidebar-border-color: rgba(26, 26, 24, 0.07);
+  --sidebar-border-color: transparent;
   --sidebar-ring-color: #1A1A18;
 
-  /* ─── Light Theme (Warm Editorial Sheet Palette) ─── */
-  --bg: #F7F6F3;
-  --surface-1: #F2F0EB;
+  /* ─── Light Theme (Warm Cream Shell + Pure White Sheet) ─── */
+  --bg: #F6F4EE;
+  --surface-1: #EFECE4;
   --surface-2: #FFFFFF;
-  --surface-3: #EAE7E0;
-  --surface-4: #E0DDD5;
+  --surface-3: #E7E3D9;
+  --surface-4: #DCD7CA;
+  --sheet-frame: #E8E4DA;
+  --sheet-outer-ring: rgba(26, 26, 24, 0.08);
   --border: rgba(26, 26, 24, 0.08);
   --border-hover: rgba(26, 26, 24, 0.14);
   --text: #1A1A18;
   --text-secondary: #5C5A54;
   --text-muted: #8A8780;
+
+  --accent-lavender: #EFE7FF;
+  --accent-lavender-ink: #6E46C9;
+  --trial-bg: #F6F0FF;
+  --trial-ink: #1A1A18;
+  --trial-cta-bg: #1A1A18;
+  --trial-cta-ink: #FFFFFF;
+  --shortcut-bg: #F2F0EB;
+  --shortcut-ink: #1A1A18;
+  --progress-fill: #7C3AED;
 
   --accent: #E3CFB3;
   --accent-light: #F0E6D6;

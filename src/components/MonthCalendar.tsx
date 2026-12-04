@@ -471,17 +471,17 @@ export default function MonthCalendar({
       {/* Header bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+          <div className="grid h-9 w-9 place-items-center rounded-[12px] border border-[var(--border)] bg-[var(--surface-1)]">
             <CalendarDays size={16} className="text-[var(--text)]" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-[var(--text)]">
+            <div className="flex items-baseline gap-2">
+              <h2 className="font-serif text-[22px] font-normal leading-none tracking-tight text-[var(--text)]">
                 {MONTHS[viewMonth]}
               </h2>
-              <span className="text-base font-normal text-[var(--muted)] tabular-nums">{viewYear}</span>
+              <span className="font-serif text-[20px] font-normal text-[var(--muted)] tabular-nums">{viewYear}</span>
             </div>
-            <div className="text-[11px] text-[var(--muted)]">
+            <div className="mt-0.5 text-[11px] text-[var(--muted)]">
               {MONTHS[liveNow.getMonth()]} {liveNow.getDate()}, {liveNow.getFullYear()}
             </div>
           </div>
@@ -491,29 +491,29 @@ export default function MonthCalendar({
           <button
             type="button"
             onClick={() => setShowCustomize((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-[10px] border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
               showCustomize
-                ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]"
-                : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--hover)]"
+                ? "border-[var(--text)] bg-[var(--text)] text-[var(--surface)]"
+                : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] hover:bg-[var(--hover)]"
             }`}
           >
             <SlidersHorizontal size={13} />
             <span>Customize</span>
           </button>
 
-          <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
+          <div className="flex h-8 items-center gap-0.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] px-1">
             <button
               type="button"
               onClick={prevMonth}
               aria-label="Previous month"
-              className="grid h-7 w-7 place-items-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
+              className="grid h-6 w-6 place-items-center rounded-[7px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
             >
               <ChevronLeft size={14} />
             </button>
             <button
               type="button"
               onClick={goToday}
-              className="rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
+              className="rounded-[7px] px-2.5 py-0.5 text-[12px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--hover)] cursor-pointer"
             >
               Today
             </button>
@@ -521,7 +521,7 @@ export default function MonthCalendar({
               type="button"
               onClick={nextMonth}
               aria-label="Next month"
-              className="grid h-7 w-7 place-items-center rounded-lg text-[var(--secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
+              className="grid h-6 w-6 place-items-center rounded-[7px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text)] cursor-pointer"
             >
               <ChevronRight size={14} />
             </button>
@@ -612,8 +612,8 @@ export default function MonthCalendar({
         )}
       </AnimatePresence>
 
-      {/* Stat strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      {/* Unified Editorial Stat Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] rounded-[16px] border border-[var(--border)] bg-[var(--surface-1)]/45 overflow-hidden">
         {[
           { label: "Scheduled this month", value: stats.scheduledCount, icon: CalendarDays },
           { label: "Pages this month", value: stats.pagesThisMonth, icon: FileText },
@@ -624,13 +624,13 @@ export default function MonthCalendar({
           return (
             <div
               key={item.label}
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5"
+              className="px-4 py-3"
             >
-              <div className="flex items-center justify-between gap-1.5 text-lg font-semibold tabular-nums text-[var(--text)]">
-                <span>{item.value}</span>
+              <div className="flex items-center justify-between gap-2 text-[var(--text)]">
+                <span className="font-serif text-[22px] leading-none tabular-nums">{item.value}</span>
                 <StatIcon size={14} className="text-[var(--muted)]" />
               </div>
-              <div className="mt-0.5 text-[11px] text-[var(--muted)]">{item.label}</div>
+              <div className="mt-1.5 text-[11px] text-[var(--muted)]">{item.label}</div>
             </div>
           );
         })}

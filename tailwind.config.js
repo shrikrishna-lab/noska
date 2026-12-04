@@ -6,22 +6,23 @@ export default {
     extend: {
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui"],
+        serif: ["Newsreader", "Georgia", "ui-serif", "serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular"]
       },
       colors: {
         noska: {
-          bg: "#F0FAFF",
-          surface: "#F0F0F0",
-          accent: "#E3CFB3",
-          "accent-deep": "#C9B090",
-          "accent-light": "#F0E6D6",
-          sidebar: "#F5F7FA",
-          hover: "#E8E8E8",
-          blue: "#0066FF",
-          blueGlow: "rgba(0, 102, 255, 0.25)",
-          blueSoft: "rgba(0, 102, 255, 0.08)",
-          blueLight: "#4791FF",
-          blueDark: "#0052CC"
+          bg: "#F7F6F3",
+          surface: "#FFFFFF",
+          accent: "#EFE7FF",
+          "accent-deep": "#6E46C9",
+          "accent-light": "#F6F0FF",
+          sidebar: "#F7F6F3",
+          hover: "#EAE7E0",
+          blue: "#1A1A18",
+          blueGlow: "rgba(26, 26, 24, 0.12)",
+          blueSoft: "rgba(26, 26, 24, 0.06)",
+          blueLight: "#5C5A54",
+          blueDark: "#141413"
         }
       }
     }

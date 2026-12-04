@@ -164,7 +164,7 @@ export default function PaneContainer({
       onClick={() => {
         if (!isActivePane) setActivePaneId(paneId);
       }}
-      className={`relative flex h-full flex-col bg-[var(--bg)] min-w-0 min-h-0 flex-1 overflow-hidden transition-all duration-150 ${
+      className={`relative flex h-full flex-col bg-[var(--surface)] min-w-0 min-h-0 flex-1 overflow-hidden transition-all duration-150 ${
         totalPanes > 1 && isActivePane
           ? "ring-1 ring-inset ring-[var(--accent)]/40 shadow-sm"
           : ""
@@ -299,7 +299,7 @@ export default function PaneContainer({
       )}
 
       {/* Main Content Area: Editor or View */}
-      <div className="flex-1 overflow-hidden flex relative bg-[var(--bg)] min-w-0 min-h-0">
+      <div className="flex-1 overflow-hidden flex relative bg-[var(--surface)] min-w-0 min-h-0">
         {activeTab?.type === "page" ? (
           activePage ? (
             <div className="flex-1 overflow-hidden flex flex-col relative min-w-0">

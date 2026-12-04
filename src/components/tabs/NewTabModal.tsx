@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { NoskaAITwinkleIcon } from "../ui/customActionIcons";
 import {
   Search,
   MessageSquare,
@@ -127,8 +128,8 @@ export function NewTabModal({
         title: "Start new chat",
         subtitle: "AI Assistant Workspace",
         icon: (
-          <div className="w-7 h-7 rounded-[9px] bg-gradient-to-b from-purple-500 to-indigo-600 text-white flex items-center justify-center shadow-[0_2px_6px_rgba(147,51,234,0.25),inset_0_1px_0_rgba(255,255,255,0.35)] shrink-0">
-            <Sparkles size={14} strokeWidth={2.2} />
+          <div className="w-7 h-7 rounded-[9px] bg-[var(--accent-lavender)] text-[var(--accent-lavender-ink)] flex items-center justify-center shrink-0">
+            <NoskaAITwinkleIcon size={15} />
           </div>
         ),
         group: "Quick Actions"
@@ -139,8 +140,8 @@ export function NewTabModal({
         title: "New page",
         subtitle: "Blank document or template",
         icon: (
-          <div className="w-7 h-7 rounded-[9px] bg-gradient-to-b from-sky-400 via-blue-500 to-blue-600 text-white flex items-center justify-center shadow-[0_2px_6px_rgba(37,99,235,0.25),inset_0_1px_0_rgba(255,255,255,0.35)] shrink-0">
-            <FilePlus size={14} strokeWidth={2.2} />
+          <div className="w-7 h-7 rounded-[9px] bg-[var(--surface-1)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shrink-0">
+            <FilePlus size={14} strokeWidth={1.8} />
           </div>
         ),
         group: "Quick Actions"
@@ -425,12 +426,12 @@ export function NewTabModal({
                         {item.type === "action" ? (
                           item.icon
                         ) : item.type === "view" ? (
-                          <div className="w-7 h-7 rounded-[8px] bg-black/[0.04] dark:bg-white/[0.07] flex items-center justify-center text-[13px] shrink-0 border border-black/[0.03] dark:border-white/[0.06]">
-                            <span>{item.icon}</span>
+                          <div className="w-7 h-7 rounded-[8px] bg-[var(--surface-1)] flex items-center justify-center text-[var(--text)] shrink-0 border border-[var(--border)]">
+                            <PageIcon icon={item.icon} size={14} fallback="Layers" />
                           </div>
                         ) : (
-                          <div className="w-7 h-7 rounded-[8px] bg-black/[0.03] dark:bg-white/[0.06] flex items-center justify-center text-[13px] shrink-0 border border-black/[0.03] dark:border-white/[0.06]">
-                            <PageIcon icon={item.page.icon} size={14} fallback={<span>📄</span>} />
+                          <div className="w-7 h-7 rounded-[8px] bg-[var(--surface-1)] flex items-center justify-center text-[var(--text)] shrink-0 border border-[var(--border)]">
+                            <PageIcon icon={item.page.icon} size={14} fallback="FileText" />
                           </div>
                         )}
 
@@ -529,9 +530,7 @@ export function NewTabModal({
                             : { backgroundImage: `url(${previewPage.cover})`, backgroundPosition: "center", backgroundSize: "cover", backgroundRepeat: "no-repeat" })
                         }}
                       />
-                    ) : (
-                      <div className="h-2 w-full bg-gradient-to-r from-sky-500/40 via-blue-500/30 to-purple-500/20 shrink-0" />
-                    )}
+                    ) : null}
 
                     {/* Page Content Body */}
                     <div className="p-4 overflow-y-auto flex-1 space-y-3.5 scrollbar-none">
@@ -593,7 +592,7 @@ export function NewTabModal({
                           onOpenViewInNewTab?.(selectedItem.id);
                           onClose();
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-medium bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-100 dark:text-neutral-900 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.12)] cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[11.5px] font-medium bg-[var(--text)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
                         title="Open in new tab"
                       >
                         <span>Open in tab</span>
@@ -602,19 +601,17 @@ export function NewTabModal({
                     </div>
                   </div>
 
-                  {/* Notion-Style View Card Container */}
-                  <div className="rounded-[18px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1e1e22] overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.04)] flex flex-col flex-1 min-h-0">
-                    <div className="h-2 w-full bg-gradient-to-r from-sky-500/40 via-indigo-500/30 to-purple-500/20 shrink-0" />
-
+                  {/* Clean Sheet View Card Container */}
+                  <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden flex flex-col flex-1 min-h-0">
                     {/* View Content Body */}
-                    <div className="p-4 overflow-y-auto flex-1 space-y-3.5 scrollbar-none">
+                    <div className="p-5 overflow-y-auto flex-1 space-y-4 scrollbar-none">
                       <div className="space-y-1.5">
-                        <div className="flex items-start gap-3">
-                          <span className="text-3xl shrink-0 flex items-center justify-center mt-0.5">
-                            <span>{selectedItem.icon}</span>
-                          </span>
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-[12px] bg-[var(--surface-1)] border border-[var(--border)] flex items-center justify-center text-[var(--text)] shrink-0">
+                            <PageIcon icon={selectedItem.icon} size={20} fallback="Layers" />
+                          </div>
                           <div className="min-w-0 flex-1">
-                            <h2 className="text-base font-bold text-neutral-900 dark:text-white leading-snug break-words">
+                            <h2 className="font-serif text-[20px] font-normal text-[var(--text)] leading-snug break-words">
                               {selectedItem.title}
                             </h2>
                             <div className="flex items-center flex-wrap gap-2 mt-1 text-[10.5px] text-neutral-400 dark:text-neutral-500">
@@ -719,22 +716,12 @@ export function NewTabModal({
                   transition={{ duration: 0.15 }}
                   className="flex flex-col h-full items-center justify-center text-center p-6 space-y-4 relative select-none"
                 >
-                  {/* Subtle Apple Ambient Aura */}
-                  <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-gradient-to-tr from-sky-500/20 via-blue-500/15 to-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
-
-                  {/* Hero Specular Glass Squircle */}
-                  <motion.div
-                    animate={{ y: [0, -3, 0] }}
-                    transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                    className="relative"
-                  >
-                    <div className="w-[72px] h-[72px] rounded-[24px] bg-gradient-to-b from-sky-400 via-blue-500 to-indigo-600 shadow-[0_20px_48px_-8px_rgba(14,165,233,0.45),inset_0_2px_1.5px_rgba(255,255,255,0.65),inset_0_-2px_4px_rgba(0,0,0,0.2)] ring-1 ring-white/30 flex items-center justify-center text-white">
-                      <FilePlus size={32} strokeWidth={2.2} />
-                    </div>
-                  </motion.div>
+                  <div className="w-14 h-14 rounded-[16px] bg-[var(--surface-1)] border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
+                    <FilePlus size={24} strokeWidth={1.75} />
+                  </div>
 
                   <div className="space-y-1">
-                    <h3 className="text-[19px] font-semibold tracking-tight text-neutral-900 dark:text-white">
+                    <h3 className="font-serif text-[24px] font-normal tracking-tight text-[var(--text)]">
                       Create New Page
                     </h3>
                     <p className="text-[13px] text-neutral-500 dark:text-neutral-400 max-w-[310px] leading-relaxed">
@@ -865,7 +852,7 @@ export function NewTabModal({
                       onNewPageInNewTab("blank");
                       onClose();
                     }}
-                    className="mt-3 flex items-center justify-center gap-2 px-7 py-2.5 rounded-lg bg-gradient-to-b from-sky-400 via-blue-500 to-indigo-600 text-white font-medium text-[13px] tracking-tight shadow-[0_8px_24px_rgba(14,165,233,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] hover:shadow-[0_12px_32px_rgba(14,165,233,0.48)] transition-all cursor-pointer"
+                    className="mt-3 flex items-center justify-center gap-2 px-5 py-2.5 rounded-[10px] bg-[var(--text)] text-[var(--surface)] font-medium text-[13px] tracking-tight hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     <Plus size={15} strokeWidth={2.4} />
                     <span>Create Blank Page</span>

@@ -2405,12 +2405,12 @@ export default function MeetingWorkspace({
                   >
                     <Plus size={12} />
                     <span>Insert timestamp</span>
-                    <kbd className="rounded border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+                    <kbd className="rounded bg-[var(--shortcut-bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--shortcut-ink)]">
                       Ctrl+Shift+T
                     </kbd>
                   </button>
                   <span className="inline-flex items-center gap-1.5">
-                    <kbd className="rounded border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+                    <kbd className="rounded bg-[var(--shortcut-bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--shortcut-ink)]">
                       Ctrl+S
                     </kbd>
                     <span>to save</span>
@@ -2425,11 +2425,15 @@ export default function MeetingWorkspace({
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="space-y-3"
+                className="space-y-4"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[var(--muted)]">AI Executive Summary</span>
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between rounded-xl bg-[var(--panel)] px-3.5 py-2 text-[11px] font-medium tracking-wider uppercase text-[var(--muted)]">
+                  <span>
+                    {summaryContent
+                      ? `${Math.max(1, Math.ceil(summaryContent.split(/\s+/).length / 200))} MIN READ`
+                      : "AI EXECUTIVE SUMMARY"}
+                  </span>
+                  <div className="flex items-center gap-1.5">
                     {summaryContent && (
                       <button
                         type="button"
@@ -2437,26 +2441,12 @@ export default function MeetingWorkspace({
                           navigator.clipboard.writeText(summaryContent);
                           onToast?.("Summary copied");
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--text)] cursor-pointer"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition cursor-pointer"
+                        title="Copy summary"
                       >
-                        <Copy size={11} />
-                        <span>Copy</span>
+                        <Copy size={12} />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={summaryLoading || !hasAiProviderKey}
-                      onClick={() => void handleGenerateSummary()}
-                      title={
-                        !hasAiProviderKey
-                          ? "Add an AI key in Settings to enable summaries"
-                          : undefined
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--text)] text-[var(--bg)] px-3 py-1 text-xs font-semibold cursor-pointer disabled:opacity-45"
-                    >
-                      <RefreshCw size={11} />
-                      <span>{summaryContent ? "Regenerate" : "Generate Summary"}</span>
-                    </button>
                   </div>
                 </div>
                 {!hasAiProviderKey && (
@@ -2465,14 +2455,30 @@ export default function MeetingWorkspace({
                   </div>
                 )}
                 {summaryContent ? (
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 text-xs sm:text-sm leading-relaxed text-[var(--text)] whitespace-pre-wrap">
+                  <div className="py-1 text-sm leading-relaxed text-[var(--text)] whitespace-pre-wrap">
                     {summaryContent}
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/50 p-8 text-center text-xs text-[var(--muted)]">
+                  <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/40 p-8 text-center text-xs text-[var(--muted)]">
                     Click "Generate Summary" to synthesize your notes and transcript into decisions and action items.
                   </div>
                 )}
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    disabled={summaryLoading || !hasAiProviderKey}
+                    onClick={() => void handleGenerateSummary()}
+                    title={
+                      !hasAiProviderKey
+                        ? "Add an AI key in Settings to enable summaries"
+                        : undefined
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--surface)] px-5 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer disabled:opacity-45"
+                  >
+                    <Sparkles size={12} />
+                    <span>{summaryContent ? "Update Summary" : "Generate Summary"}</span>
+                  </button>
+                </div>
               </motion.div>
             )}
 

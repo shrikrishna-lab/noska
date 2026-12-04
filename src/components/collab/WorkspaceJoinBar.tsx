@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { realtimeCollab } from '../../lib/realtimeCollab';
 import { fetchPageCollaborators } from '../../lib/share/access';
 import { Lock, Users, ScrollText } from 'lucide-react';
+import { CollabGroupIcon } from '../ui/customActionIcons';
 import PageActivityLogModal from './PageActivityLogModal';
 
 interface WorkspaceJoinBarProps {
@@ -153,14 +154,14 @@ export default function WorkspaceJoinBar({
             ? { x: [0, -5, 5, -4, 4, -2, 2, 0] }
             : { x: 0 }
         }
-        className={`group relative overflow-hidden flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11.5px] select-none cursor-pointer transition-colors duration-150 ${
+        className={`group relative overflow-hidden flex items-center gap-1.5 h-7 px-2.5 rounded-[10px] border text-[11.5px] font-medium select-none cursor-pointer transition-colors duration-150 ${
           isPrivate
-            ? "border-black/[0.07] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200"
+            ? "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)]"
             : isInvitee
               ? "bg-blue-500/[0.08] border-blue-500/20 text-blue-700 dark:text-blue-300 hover:bg-blue-500/[0.13]"
               : joined
                 ? "bg-emerald-500/[0.08] border-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/[0.13]"
-                : "border-black/[0.07] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
+                : "border-[var(--border)] bg-[var(--surface-1)] text-[var(--text)] hover:bg-[var(--hover)]"
         }`}
         title={tooltip}
       >
@@ -178,7 +179,7 @@ export default function WorkspaceJoinBar({
         {isPrivate ? (
           <Lock size={11} className="opacity-70 shrink-0" />
         ) : (
-          <Users size={11} className="opacity-75 shrink-0" />
+          <CollabGroupIcon size={13} className="opacity-85 shrink-0" />
         )}
         <span className="font-medium tracking-tight whitespace-nowrap">
           {isPrivate

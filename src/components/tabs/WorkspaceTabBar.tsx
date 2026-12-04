@@ -293,10 +293,10 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
 
   return (
     <div
-      className={`group/tabbar relative flex w-full select-none items-end px-3 overflow-hidden z-20 text-[12px] transition-colors ${
+      className={`group/tabbar relative -mb-[4px] flex w-full select-none items-end pl-7 pr-3 overflow-visible bg-transparent z-20 text-[12px] transition-colors ${
         isNotionMinimal
-          ? "h-[38px] pt-1.5 bg-[var(--bg)]"
-          : "h-[40px] pt-2 bg-[var(--bg)]"
+          ? "h-[42px] pt-1.5"
+          : "h-[44px] pt-2"
       }`}
       onWheel={handleWheel}
     >
@@ -310,7 +310,7 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
           axis="x"
           values={tabs}
           onReorder={reorderTabs}
-          className="flex flex-row flex-nowrap items-end gap-1 shrink-0"
+          className="flex flex-row flex-nowrap items-end gap-1.5 pl-4 pr-1 shrink-0"
         >
           <AnimatePresence mode="popLayout" initial={false}>
             {tabs.map((tab, idx) => {
@@ -379,10 +379,10 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
                     cancelPreview();
                   }}
                   title={meta.breadcrumb || meta.title}
-                  className={`group/tab relative flex flex-row flex-nowrap shrink-0 items-center gap-2 rounded-t-[10px] transition-all cursor-grab active:cursor-grabbing select-none outline-none ${
+                  className={`group/tab relative flex flex-row flex-nowrap shrink-0 items-center gap-2 h-[36px] pb-[4px] mx-1.5 rounded-t-[16px] transition-colors duration-200 cursor-grab active:cursor-grabbing select-none outline-none overflow-visible ${
                     isActive
-                      ? "h-[32px] bg-[var(--surface)] text-[var(--text)] font-semibold border-t border-x border-[var(--border)] shadow-[0_-2px_8px_rgba(0,0,0,0.03)] z-10 overflow-visible"
-                      : "h-[29px] text-[var(--text-secondary)] hover:bg-[var(--hover)]/80 hover:text-[var(--text)] border-t border-x border-transparent overflow-hidden"
+                      ? "text-[var(--text)] font-semibold z-10"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)] z-0"
                   } ${isPinned ? "justify-center" : "min-w-[104px]"}`}
                   onClick={() => {
                     if (!isActive) {
@@ -390,45 +390,59 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
                     }
                   }}
                 >
-                  {/* Active tab bottom cover + outward curved browser-style fillets */}
+                  {/* Inactive tab hover silhouette — matches new rounded-top tab UI with soft shadow */}
+                  {!isActive && (
+                    <div className="pointer-events-none absolute inset-x-0 top-[4px] bottom-[4px] rounded-t-[13px] rounded-b-[4px] bg-transparent transition-all duration-200 ease-out group-hover/tab:bg-white/65 dark:group-hover/tab:bg-white/[0.07] group-hover/tab:shadow-[0_-1px_6px_rgba(26,26,24,0.05),0_1px_3px_rgba(26,26,24,0.03)]" />
+                  )}
+
+                  {/* Active tab gliding shell + 4px-matched smooth outward curved fillets */}
                   {isActive && (
-                    <>
-                      <div className="absolute -bottom-[1px] left-0 right-0 h-[2px] bg-[var(--surface)] z-20 pointer-events-none" />
+                    <motion.div
+                      layoutId="workspace-active-tab-shell"
+                      transition={{
+                        type: "spring",
+                        stiffness: 420,
+                        damping: 32,
+                        mass: 0.75
+                      }}
+                      className="pointer-events-none absolute inset-0 rounded-t-[16px] bg-[var(--surface)] border-t-4 border-x-4 border-[var(--sheet-frame)] z-0"
+                    >
+                      <div className="absolute bottom-0 left-0 right-0 h-[4px] bg-[var(--surface)] z-20 pointer-events-none" />
                       <svg
-                        width="10"
-                        height="10"
-                        viewBox="0 0 10 10"
-                        className="absolute -left-[10px] bottom-0 z-20 pointer-events-none"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        className="absolute -left-[16px] bottom-0 z-20 pointer-events-none"
                         aria-hidden="true"
                       >
-                        <path d="M 10 0 L 10 10 L 0 10 A 10 10 0 0 0 10 0 Z" fill="var(--surface)" />
+                        <path d="M 14 0 L 16 0 L 16 16 L 0 16 L 0 14 A 14 14 0 0 0 14 0 Z" fill="var(--surface)" />
                         <path
-                          d="M 0 9.5 A 9.5 9.5 0 0 0 9.5 0"
+                          d="M 0 14 A 14 14 0 0 0 14 0"
                           fill="none"
-                          stroke="var(--border)"
-                          strokeWidth="1"
+                          stroke="var(--sheet-frame)"
+                          strokeWidth="4"
                         />
                       </svg>
                       <svg
-                        width="10"
-                        height="10"
-                        viewBox="0 0 10 10"
-                        className="absolute -right-[10px] bottom-0 z-20 pointer-events-none"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        className="absolute -right-[16px] bottom-0 z-20 pointer-events-none"
                         aria-hidden="true"
                       >
-                        <path d="M 0 0 L 0 10 L 10 10 A 10 10 0 0 1 0 0 Z" fill="var(--surface)" />
+                        <path d="M 2 0 L 0 0 L 0 16 L 16 16 L 16 14 A 14 14 0 0 1 2 0 Z" fill="var(--surface)" />
                         <path
-                          d="M 10 9.5 A 9.5 9.5 0 0 1 0.5 0"
+                          d="M 16 14 A 14 14 0 0 1 2 0"
                           fill="none"
-                          stroke="var(--border)"
-                          strokeWidth="1"
+                          stroke="var(--sheet-frame)"
+                          strokeWidth="4"
                         />
                       </svg>
-                    </>
+                    </motion.div>
                   )}
 
                   {/* Tab Icon */}
-                  <span className="shrink-0 flex items-center justify-center text-[13px] leading-none">
+                  <span className="relative z-10 shrink-0 flex items-center justify-center text-[13px] leading-none">
                     <PageIcon icon={meta.icon} size={13} fallback="FileText" />
                   </span>
 
@@ -437,7 +451,7 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
                     <HoverMarqueeText
                       text={meta.title}
                       isHovered={hoveredTabId === tab.id}
-                      className="flex-1 text-[12px] leading-tight font-medium pr-0.5"
+                      className="relative z-10 flex-1 text-[12px] leading-tight font-medium pr-0.5"
                     />
                   )}
 
@@ -446,7 +460,7 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
 
                   {/* Tab Actions (Split & Close buttons on Hover or Active) */}
                   {!tab.pinned && (
-                    <div className="flex items-center gap-0.5 ml-auto shrink-0 opacity-0 group-hover/tab:opacity-100 transition-opacity duration-150">
+                    <div className="relative z-10 flex items-center gap-0.5 ml-auto shrink-0 opacity-0 group-hover/tab:opacity-100 transition-opacity duration-150">
                       {tab.type === "page" && (
                         <button
                           onClick={(e) => handleSplitIconClick(e, tab)}
@@ -481,7 +495,7 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
         <button
           onClick={() => setNewTabModalOpen(true)}
           title="Open new tab (Ctrl+T)"
-          className="flex h-[26px] w-[26px] items-center justify-center rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition duration-150 shrink-0 mb-0.5 cursor-pointer"
+          className="flex h-[26px] w-[26px] items-center justify-center rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition duration-150 shrink-0 mb-[5px] cursor-pointer"
         >
           <Plus size={14} strokeWidth={2.2} />
         </button>
@@ -492,7 +506,7 @@ export const WorkspaceTabBar = memo(function WorkspaceTabBar({
             ref={overflowRef}
             onClick={(e) => { e.stopPropagation(); setOverflowOpen((v) => !v); }}
             title="All tabs (search)"
-            className="relative flex h-[26px] w-[26px] items-center justify-center rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition duration-150 shrink-0 mb-0.5 cursor-pointer"
+            className="relative flex h-[26px] w-[26px] items-center justify-center rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition duration-150 shrink-0 mb-[5px] cursor-pointer"
           >
             <ChevronDown size={13} strokeWidth={2.2} />
           </button>

@@ -25,6 +25,14 @@ import {
   AnimatedTheme,
   AnimatedSearch
 } from "./ui/icons";
+import {
+  CanvasEaselIcon,
+  ShareSendIcon,
+  FavoriteCardHeartIcon,
+  CopyLinkClickIcon,
+  ReadingBookIcon,
+  NoskaAITwinkleIcon,
+} from "./ui/customActionIcons";
 import { IconButton, PearlButton } from "./ui";
 import { OptionPicker } from "./ui/quick-option-picker";
 import { HoverMarqueeText } from "./ui/HoverMarqueeText";
@@ -107,7 +115,7 @@ const SPRING_TRANSITION = {
 
 const PAGE_MODES = [
   { id: "doc", label: "Document", icon: FileText },
-  { id: "canvas", label: "Canvas", icon: LayoutGrid },
+  { id: "canvas", label: "Canvas", icon: asLucideIcon(CanvasEaselIcon) },
   { id: "graph", label: "Graph", icon: Network },
 ] as const;
 
@@ -192,7 +200,7 @@ const Topbar = memo(function Topbar({
       className={`flex h-11 shrink-0 items-center gap-1 border-b px-3 transition-colors ${
         isNotionMinimal
           ? "border-black/[0.07] dark:border-white/[0.07] bg-white dark:bg-[#191919]"
-          : "border-[var(--border)] bg-[var(--bg)]"
+          : "border-[var(--border)] bg-[var(--surface)]"
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-[var(--text-secondary)]">
@@ -250,7 +258,9 @@ const Topbar = memo(function Topbar({
                     onMouseLeave={() => setHoveredMode(null)}
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.95 }}
-                    className={`relative px-2.5 py-1 text-[11.5px] h-full flex items-center gap-1.5 rounded-lg select-none transition-colors duration-150 outline-none cursor-pointer ${
+                    title={label}
+                    aria-label={label}
+                    className={`group/mode relative w-7 h-full flex items-center justify-center rounded-lg select-none transition-colors duration-150 outline-none cursor-pointer ${
                       active
                         ? "text-[var(--text)] font-semibold"
                         : "text-[var(--text-secondary)] hover:text-[var(--text)]"
@@ -270,8 +280,12 @@ const Topbar = memo(function Topbar({
                         className="absolute inset-0 bg-black/[0.04] dark:bg-white/[0.06] rounded-lg z-0"
                       />
                     )}
-                    <Icon size={12} className={`relative z-10 shrink-0 transition-opacity duration-150 ${active ? "opacity-90" : "opacity-55"}`} />
-                    <span className="relative z-10 tracking-tight">{label}</span>
+                    <Icon
+                      size={13}
+                      className={`relative z-10 shrink-0 transition-all duration-200 ease-out group-hover/mode:scale-115 group-hover/mode:-rotate-6 ${
+                        active ? "opacity-90" : "opacity-60 group-hover/mode:opacity-90"
+                      }`}
+                    />
                   </motion.button>
                 );
               })}
@@ -324,14 +338,17 @@ const Topbar = memo(function Topbar({
           <motion.button
             type="button"
             onClick={onShare}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.88 }}
             transition={SPRING_TRANSITION}
-            className="flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] border border-transparent hover:border-[var(--border)] transition-colors shrink-0 cursor-pointer shadow-2xs select-none"
+            title="Share"
+            aria-label="Share"
+            className="group/share grid h-7 w-7 place-items-center rounded-md text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors shrink-0 cursor-pointer select-none"
           >
-            <AnimatedLock size={13} />
-            <span>Share</span>
-            <ChevronDown size={11} className="opacity-60" />
+            <ShareSendIcon
+              size={14}
+              className="transition-transform duration-200 ease-out group-hover/share:translate-x-[1.5px] group-hover/share:-translate-y-[1.5px] group-hover/share:scale-110"
+            />
           </motion.button>
 
           {/* Published + fork mode, viewed by someone who does not own it:
@@ -359,7 +376,7 @@ const Topbar = memo(function Topbar({
             whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.88 }}
             transition={SPRING_TRANSITION}
-            className={`grid h-7 w-7 place-items-center rounded-md transition-colors duration-150 cursor-pointer select-none ${
+            className={`group/copylink grid h-7 w-7 place-items-center rounded-md transition-colors duration-150 cursor-pointer select-none ${
               visibility === "public"
                 ? "text-blue-600 dark:text-blue-400 hover:bg-blue-500/10"
                 : "text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)]"
@@ -367,7 +384,10 @@ const Topbar = memo(function Topbar({
             title={linkHint}
             aria-label={linkHint}
           >
-            <Link2 size={15} />
+            <Link2
+              size={15}
+              className="transition-transform duration-200 ease-out group-hover/copylink:-rotate-12 group-hover/copylink:scale-110"
+            />
           </motion.button>
 
           <motion.button
@@ -375,71 +395,52 @@ const Topbar = memo(function Topbar({
             onClick={onFavorite}
             whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.88 }}
-            className={`relative grid h-7 w-7 place-items-center rounded-md transition-colors duration-150 cursor-pointer select-none ${
+            className={`group/fav relative grid h-7 w-7 place-items-center rounded-md transition-colors duration-200 cursor-pointer select-none ${
               page.favorite
-                ? "text-amber-500 dark:text-amber-400 bg-amber-500/10 dark:bg-amber-400/10 hover:bg-amber-500/15"
+                ? "text-[var(--text)] hover:bg-[var(--hover)]"
                 : "text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)]"
             }`}
             title={page.favorite ? "Favorited · Click to remove" : "Add to favorites"}
             aria-label={page.favorite ? "Remove from favorites" : "Add to favorites"}
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {page.favorite ? (
-                <motion.div
-                  key="favorited"
-                  initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
-                  animate={{
-                    scale: [0.4, 1.35, 0.92, 1.06, 1],
-                    rotate: [-20, 8, -4, 2, 0],
-                    opacity: 1,
-                  }}
-                  exit={{ scale: 0.4, opacity: 0 }}
-                  transition={{ duration: 0.45, ease: [0.34, 1.56, 0.64, 1] }}
-                  className="relative flex items-center justify-center"
-                >
-                  <Bookmark
-                    size={16}
-                    className="fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400 drop-shadow-[0_2px_8px_rgba(245,158,11,0.45)]"
-                  />
-                  <motion.span
-                    initial={{ scale: 0.2, opacity: 0.8 }}
-                    animate={{ scale: 2.2, opacity: 0 }}
-                    transition={{ duration: 0.5, ease: "easeOut" }}
-                    className="absolute inset-0 rounded-full bg-amber-400/35 pointer-events-none"
-                  />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="unfavorited"
-                  initial={{ scale: 0.75, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.75, opacity: 0 }}
-                  transition={{ duration: 0.18 }}
-                  className="flex items-center justify-center"
-                >
-                  <Bookmark size={16} strokeWidth={2} />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <motion.div
+              animate={page.favorite ? { scale: [1, 1.16, 1] } : { scale: 1 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              className="flex items-center justify-center"
+            >
+              <FavoriteCardHeartIcon
+                size={16}
+                strokeWidth={1.85}
+                isFavorited={Boolean(page.favorite)}
+                className="transition-transform duration-200 ease-out group-hover/fav:scale-110 group-hover/fav:-rotate-6"
+              />
+            </motion.div>
           </motion.button>
         </>
       )}
 
-      <PearlButton
+      <motion.button
+        type="button"
         onClick={onAI}
-        label="AI"
-        icon1={<Sparkles size={13} className="text-[var(--accent)]" />}
-        icon2={<Sparkles size={13} className="text-[var(--accent)] fill-[var(--accent)]" />}
-        background="var(--panel)"
-        textColor="var(--text)"
-        className="mx-1"
-      />
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.95 }}
+        transition={SPRING_TRANSITION}
+        title="Open Noska AI"
+        aria-label="Open Noska AI"
+        className="group/ai mx-1 flex h-7 items-center gap-1.5 rounded-[10px] bg-[var(--accent-lavender)] px-2.5 text-[12px] font-medium text-[var(--accent-lavender-ink)] transition-opacity hover:opacity-90 cursor-pointer select-none shrink-0"
+      >
+        <NoskaAITwinkleIcon
+          size={15}
+          className="transition-transform duration-200 ease-out group-hover/ai:scale-110"
+        />
+        <span>AI</span>
+      </motion.button>
       <IconButton icon={asLucideIcon(AnimatedSettings)} label="Settings" onClick={onMore} />
       {isPageView && (
         <>
           <IconButton icon={asLucideIcon(AnimatedUndo)} label="Undo" disabled={!canUndo} onClick={onUndo} />
           <IconButton icon={asLucideIcon(AnimatedRedo)} label="Redo" disabled={!canRedo} onClick={onRedo} />
-          <IconButton icon={asLucideIcon(AnimatedCanvas)} label="Reading Mode" onClick={onReadingModeToggle} />
+          <IconButton icon={asLucideIcon(ReadingBookIcon)} label="Reading Mode" onClick={onReadingModeToggle} />
         </>
       )}
       <motion.button

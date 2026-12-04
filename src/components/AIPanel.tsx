@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import PageIcon from "./PageIcon";
 import { motion, AnimatePresence } from "framer-motion";
+import { NoskaAITwinkleIcon } from "./ui/customActionIcons";
 import {
   X, Loader2, PanelLeftClose, PanelLeft, PanelRightOpen, PanelRightClose,
   Key, Zap, MessageSquarePlus, Check, ExternalLink, Settings2,
@@ -1497,7 +1498,7 @@ export default function AIPanel({
                 whileTap={{ scale: 0.97 }}
                 className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-xl bg-[#faf8f4] hover:bg-[#f1ede4] dark:bg-white/[0.05] dark:hover:bg-white/[0.09] border border-[#e3dfd5] dark:border-white/[0.10] text-xs font-semibold text-foreground transition-colors cursor-pointer select-none"
               >
-                <Sparkles size={12.5} className="shrink-0 opacity-75" />
+                <NoskaAITwinkleIcon size={13.5} className="shrink-0 opacity-85" />
                 <span className="text-[11.5px] font-semibold tracking-tight">{currentAgent.name}</span>
                 <ChevronDown size={11} className={`text-muted-foreground opacity-55 transition-transform duration-200 ${agentMenuOpen ? "rotate-180" : ""}`} />
               </motion.button>

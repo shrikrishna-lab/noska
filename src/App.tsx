@@ -3705,6 +3705,11 @@ function AppContent() {
   };
 
   const handleToggleSidebar = useCallback(() => setSidebarOpen(prev => !prev), []);
+  useEffect(() => {
+    const onToggleSidebar = () => handleToggleSidebar();
+    window.addEventListener("noska:toggle-sidebar", onToggleSidebar);
+    return () => window.removeEventListener("noska:toggle-sidebar", onToggleSidebar);
+  }, [handleToggleSidebar]);
   const handleNewPage = useCallback((template?: string) => addPage(template || "blank"), [addPage]);
   const handleTrashPage = useCallback((id: string) => updatePage(id, { trashed: true }), [updatePage]);
   const handleTabNewPage = useCallback((template?: string) => {
@@ -4235,8 +4240,8 @@ function AppContent() {
               onNewPage={handleTabNewPage}
               onCopyLink={copyPageLink}
             />
-            <div className="flex-1 flex flex-col min-h-0 pr-2.5 pb-2.5">
-              <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <div className="flex-1 flex flex-col min-h-0 pr-3 pb-3">
+              <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-[26px] border-4 border-[var(--sheet-frame)] bg-[var(--surface)] shadow-none">
                 {appView === "page" && (
                   <Topbar
                 page={topPage}

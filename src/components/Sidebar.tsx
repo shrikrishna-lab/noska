@@ -7,6 +7,7 @@ import { useOpenSupportTicketCount } from "../features/support/api";
 import { isNoskaSpacesEnabled } from "../features/spaces/spacesClient";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { SPRING_PRESETS, StaggerContainer, StaggerItem } from "../features/motion/MotionSystem";
+import { InviteEnvelopeIcon, CollabGroupIcon, NoskaAITwinkleIcon } from "./ui/customActionIcons";
 import {
   ChevronDown,
   ChevronRight,
@@ -495,7 +496,7 @@ const Sidebar = memo(function Sidebar({
     {
       id: "chats",
       label: "AI Space",
-      icon: AnimatedAI,
+      icon: NoskaAITwinkleIcon as unknown as LucideIcon,
       active: appView === "chats",
       onClick: onAIFull
     },
@@ -516,7 +517,7 @@ const Sidebar = memo(function Sidebar({
     {
       id: "inbox",
       label: "Inbox",
-      icon: AnimatedBell,
+      icon: InviteEnvelopeIcon as unknown as LucideIcon,
       active: appView === "inbox",
       onClick: (e: React.MouseEvent) => onView("inbox", selectOptionsFromEvent(e)),
       badge: unreadCount
@@ -968,7 +969,7 @@ const Sidebar = memo(function Sidebar({
               )}
               {customConfig.itemVisibility?.collabHub !== false && (
                 <NoskaNavItem
-                  icon={Users}
+                  icon={CollabGroupIcon as unknown as LucideIcon}
                   label="Collaboration Hub"
                   active={appView === "shared"}
                   onClick={(e) => onView("shared", selectOptionsFromEvent(e))}
@@ -1110,29 +1111,13 @@ const Sidebar = memo(function Sidebar({
       transition={isResizing ? { duration: 0 } : SPRING_PRESETS.soft}
       className="relative flex h-full shrink-0 flex-col overflow-visible select-none z-30 pointer-events-auto font-sans p-0"
     >
-      {/* Docked Sidebar Shell */}
-      <div
-        className="relative flex h-full w-full flex-col rounded-none transition-all duration-200"
-        style={{
-          boxShadow: !isNotionMinimal && customConfig.glowEffect ? `0 0 30px ${customConfig.accentColor}28` : undefined
-        }}
-      >
-
-        {/* Inner Body with Warm Rail Background & Texture Overlay */}
+      {/* Docked Sidebar Shell — blends directly into --bg with no border, shadow, or card */}
+      <div className="relative flex h-full w-full flex-col rounded-none transition-all duration-200">
+        {/* Inner Body */}
         <div
-          className={`relative flex h-full w-full flex-col justify-between rounded-none shadow-none text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "px-3 py-3" : "p-2 items-center"}`}
-          style={{
-            background: (theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches))
-              ? (customConfig.customBgDark || "var(--bg)")
-              : (customConfig.customBgLight || "var(--bg)"),
-            ...densityStyles
-          }}
+          className={`relative flex h-full w-full flex-col justify-between rounded-none shadow-none bg-[var(--bg)] text-[var(--text)] overflow-hidden transition-all duration-200 ${open ? "px-3 py-3" : "p-2 items-center"}`}
+          style={densityStyles}
         >
-          {/* Genuine Physical Texture Overlay Layer */}
-          <div
-            className="absolute inset-0 pointer-events-none rounded-[inherit] z-0"
-            style={getTextureOverlayStyle(customConfig.texture)}
-          />
           {/* =========================================================================
             STATE 1: COLLAPSED MODE (Apple-Style Floating Pill Dock)
            ========================================================================= */}
@@ -1196,7 +1181,7 @@ const Sidebar = memo(function Sidebar({
                         }`}
                       title="AI Workspace"
                     >
-                      <AnimatedAI size={17} />
+                      <NoskaAITwinkleIcon size={17} />
                     </button>
                   )}
 
@@ -1238,7 +1223,7 @@ const Sidebar = memo(function Sidebar({
                         }`}
                       title="Inbox"
                     >
-                      <AnimatedBell size={17} />
+                      <InviteEnvelopeIcon size={17} />
                       {unreadCount > 0 && (
                         <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-black" />
                       )}
@@ -1594,10 +1579,10 @@ const Sidebar = memo(function Sidebar({
 
               {/* Scrollable Center Nav Sections with Apple Liquid Fade Effect */}
               <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col">
-                {/* Top Apple Liquid Gradient Fade Mask */}
-                <div className="pointer-events-none absolute top-0 left-0 right-0 h-4 z-20 bg-gradient-to-b from-[#F6F6FA] via-[#F6F6FA]/70 to-transparent dark:from-[#18191E] dark:via-[#18191E]/70 dark:to-transparent" />
+                {/* Top Fade Mask matching shell --bg */}
+                <div className="pointer-events-none absolute top-0 left-0 right-0 h-4 z-20 bg-gradient-to-b from-[var(--bg)] via-[var(--bg)]/70 to-transparent" />
 
-                <div className="flex-1 overflow-y-auto pr-0.5 space-y-3 pt-1.5 pb-3 scrollbar-thin scrollbar-thumb-black/10 dark:scrollbar-thumb-white/10 hover:scrollbar-thumb-black/20">
+                <div className="flex-1 overflow-y-auto no-scrollbar pr-0.5 space-y-3 pt-1.5 pb-3">
                   {/* Dynamic sections rendered according to user-configured order and visibility */}
                   {customConfig.sectionOrder.map((secKey) => {
                     if (customConfig.sectionVisibility && customConfig.sectionVisibility[secKey] === false) {
@@ -1632,7 +1617,7 @@ const Sidebar = memo(function Sidebar({
                           New Creation
                         </span>
                       </div>
-                      <kbd className="rounded bg-black/10 dark:bg-black/25 px-1.5 py-0.5 text-[9px] font-bold tracking-wider">
+                      <kbd className="rounded bg-[var(--shortcut-bg)] text-[var(--shortcut-ink)] px-1.5 py-0.5 text-[9px] font-bold tracking-wider">
                         CTRL+P
                       </kbd>
                     </button>
@@ -2267,7 +2252,7 @@ function NoskaNavItem({ icon: Icon, label, subtitle, active, muted, onClick, ari
         <motion.span
           layoutId="sidebar-active-pill"
           transition={{ type: "spring", stiffness: 460, damping: 36, mass: 0.65 }}
-          className="absolute inset-0 rounded-lg bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.03] dark:border-white/[0.06] pointer-events-none"
+          className="absolute inset-0 rounded-lg bg-[var(--hover)] pointer-events-none"
         />
       )}
       <Icon size={compact ? 12 : 13.5} className={`shrink-0 z-10 transition-colors duration-150 ${active ? "text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-neutral-400"}`} />

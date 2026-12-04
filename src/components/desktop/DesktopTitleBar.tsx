@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Minus, Square, Copy, X } from "lucide-react";
+import { Minus, Square, Copy, X, PanelLeft } from "lucide-react";
 import { isDesktop, isMobile, getPlatform } from "@/platform";
 
 export function DesktopTitleBar() {
@@ -67,32 +67,46 @@ export function DesktopTitleBar() {
     }
   }, []);
 
+  const handleToggleSidebar = useCallback(() => {
+    window.dispatchEvent(new CustomEvent("noska:toggle-sidebar"));
+  }, []);
+
   if (!isDesktop() || isMobile()) return null;
 
   return (
     <header
       data-tauri-drag-region
       onDoubleClick={handleToggleMaximize}
-      className="sticky top-0 z-[99999] flex h-7.5 w-full select-none items-center justify-between border-b border-black/[0.04] dark:border-white/[0.05] bg-[#F0FAFF] dark:bg-[#0F1117] px-3 transition-colors"
+      className="sticky top-0 z-[99999] flex h-9 w-full select-none items-center justify-between bg-[var(--bg)] px-3 text-[var(--text)] transition-colors"
     >
-      {/* Left: Brand logo & name */}
-      <div
-        data-tauri-drag-region
-        className="flex items-center gap-2 pointer-events-none"
-      >
-        <div className="flex size-4 items-center justify-center rounded-md bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.08] p-0.5 shadow-2xs">
+      {/* Left: Noska logo + name + sidebar toggle */}
+      <div className="flex items-center gap-2">
+        <div
+          data-tauri-drag-region
+          className="flex items-center gap-2 pr-1"
+        >
           <img
             src="/logo-256.webp"
             alt="Noska"
-            className="size-3 object-contain"
+            className="size-4 object-contain pointer-events-none"
             onError={(e) => {
               (e.target as HTMLElement).style.display = "none";
             }}
           />
+          <span className="text-[13px] font-semibold tracking-tight text-[var(--text)] pointer-events-none">
+            Noska
+          </span>
         </div>
-        <span className="text-[11.5px] font-medium tracking-tight text-neutral-500 dark:text-neutral-400">
-          Noska
-        </span>
+
+        <button
+          type="button"
+          onClick={handleToggleSidebar}
+          aria-label="Toggle sidebar"
+          title="Toggle sidebar (Ctrl+\)"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--hover)] hover:text-[var(--text)] transition-colors cursor-pointer"
+        >
+          <PanelLeft className="size-4 stroke-[1.75]" />
+        </button>
       </div>
 
       {/* Middle: Expanded Draggable Region */}
@@ -101,38 +115,41 @@ export function DesktopTitleBar() {
         className="flex-1 h-full cursor-default"
       />
 
-      {/* Right: Window Controls (Windows / Linux style) */}
+      {/* Right: Window Controls only (Minimize, Maximize/Full screen, Close) */}
       {platform !== "macos" && (
-        <div className="flex h-full items-center -mr-3">
+        <div className="flex items-center gap-0.5 -mr-1">
           <button
             type="button"
             aria-label="Minimize"
+            title="Minimize"
             onClick={handleMinimize}
-            className="flex h-full w-10 items-center justify-center text-neutral-400 hover:text-neutral-800 dark:text-neutral-500 dark:hover:text-neutral-200 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:bg-black/[0.08] dark:active:bg-white/[0.1]"
+            className="flex h-7 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <Minus className="size-3 stroke-[1.75]" />
+            <Minus className="size-3.5 stroke-[1.75]" />
           </button>
 
           <button
             type="button"
             aria-label={isMaximized ? "Restore" : "Maximize"}
+            title={isMaximized ? "Restore" : "Full screen"}
             onClick={handleToggleMaximize}
-            className="flex h-full w-10 items-center justify-center text-neutral-400 hover:text-neutral-800 dark:text-neutral-500 dark:hover:text-neutral-200 transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:bg-black/[0.08] dark:active:bg-white/[0.1]"
+            className="flex h-7 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             {isMaximized ? (
-              <Copy className="size-2.5 stroke-[1.75]" />
+              <Copy className="size-3 stroke-[1.75]" />
             ) : (
-              <Square className="size-2.5 stroke-[1.75]" />
+              <Square className="size-3 stroke-[1.75]" />
             )}
           </button>
 
           <button
             type="button"
             aria-label="Close"
+            title="Close"
             onClick={handleClose}
-            className="flex h-full w-10 items-center justify-center text-neutral-400 hover:text-white dark:text-neutral-500 dark:hover:text-white transition-colors hover:bg-[#E5484D] dark:hover:bg-[#E5484D] active:bg-[#D9383E]"
+            className="flex h-7 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-white hover:bg-[#E5484D] transition-colors cursor-pointer"
           >
-            <X className="size-3 stroke-[1.75]" />
+            <X className="size-3.5 stroke-[1.75]" />
           </button>
         </div>
       )}

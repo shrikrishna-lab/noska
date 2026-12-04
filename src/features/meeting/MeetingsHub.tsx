@@ -418,7 +418,7 @@ export default function MeetingsHub({
     <div className="space-y-6">
       {/* Wispr-inspired Clean Header + Aligned Tabs & Contextual Actions */}
       <div className="space-y-3">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[var(--text)] leading-tight">
+        <h1 className="font-serif text-[28px] font-normal tracking-tight text-[var(--text)] leading-tight">
           {tab === "notetaker"
             ? "Notetaker"
             : tab === "schedule"
@@ -498,7 +498,7 @@ export default function MeetingsHub({
                   <button
                     type="button"
                     onClick={() => setIsQuickAdding((v) => !v)}
-                    className="inline-flex h-[34px] items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                    className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-[var(--text)] text-[var(--surface)] px-4 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     <Plus size={13} />
                     <span>New Meeting</span>
@@ -804,9 +804,9 @@ export default function MeetingsHub({
                   )}
               </div>
 
-              {/* Segmented Filter Pills + Inline Search */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-1">
+              {/* Plain Text Underlined Filter Tabs + Inline Search */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-2">
+                <div className="inline-flex items-center gap-5">
                   {([
                     { id: "all" as const, label: `All (${meetings.length})` },
                     { id: "scheduled" as const, label: `Upcoming (${upcomingCount})` },
@@ -816,10 +816,10 @@ export default function MeetingsHub({
                       key={f.id}
                       type="button"
                       onClick={() => setStatusFilter(f.id)}
-                      className={`rounded-lg px-3 py-1 text-xs transition-colors cursor-pointer ${
+                      className={`relative pb-2 -mb-[9px] text-xs transition-colors cursor-pointer border-b-2 ${
                         statusFilter === f.id
-                          ? "bg-[var(--surface)] text-[var(--text)] font-semibold shadow-2xs"
-                          : "text-[var(--muted)] hover:text-[var(--text)] font-medium"
+                          ? "border-[var(--text)] text-[var(--text)] font-semibold"
+                          : "border-transparent text-[var(--muted)] hover:text-[var(--text)] font-medium"
                       }`}
                     >
                       {f.label}
