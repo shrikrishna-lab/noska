@@ -36,45 +36,60 @@ function parseJwt(token: string) {
   }
 }
 
-async function getClerkVerificationKey(kid: string, issuer: string): Promise<CryptoKey | null> {
+async function getClerkVerificationKey(kid: string, issuer: string): Promise<{ key: CryptoKey | null; networkError: boolean }> {
   const cached = jwksCache.get(kid);
-  if (cached && cached.expires > Date.now()) return cached.key;
+  if (cached && cached.expires > Date.now()) return { key: cached.key, networkError: false };
   const issuers = getClerkIssuers();
-  if (!issuers.includes(issuer)) return null;
+  if (!issuers.includes(issuer)) return { key: null, networkError: false };
 
-  for (const iss of issuers) {
+  let hadNetworkError = false;
+  // Fetch from the token's own allowlisted issuer (with 1 bounded retry on transient failure).
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(`${iss}/.well-known/jwks.json`, {
+      const res = await fetch(`${issuer}/.well-known/jwks.json`, {
         signal: AbortSignal.timeout(5_000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        hadNetworkError = true;
+        continue;
+      }
       const { keys } = await res.json() as { keys?: Array<JsonWebKey & { kid?: string; alg?: string }> };
       const jwk = (keys ?? []).find((k) => k.kid === kid && (k.alg === "RS256" || !k.alg));
-      if (!jwk) continue;
+      if (!jwk) return { key: null, networkError: false };
       const key = await crypto.subtle.importKey(
         "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"],
       );
       jwksCache.set(kid, { key, expires: Date.now() + JWKS_CACHE_TTL_MS });
-      return key;
+      return { key, networkError: false };
     } catch {
-      // unreachable issuer — try the next one
+      hadNetworkError = true;
     }
   }
-  return null;
+  return { key: null, networkError: hadNetworkError };
 }
 
 export interface ClerkJwtResult {
   sub: string | null;
   isClerk: boolean;
   reason?: string;
+  issuerHost?: string;
 }
 
 const CLOCK_SKEW_MS = 30_000;
 
+function extractIssuerHost(iss: string): string | undefined {
+  if (!iss) return undefined;
+  try {
+    return new URL(iss).host || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Verify a Clerk RS256 JWT (signature via allowlisted JWKS, issuer, expiry).
- * Returns `{ sub, isClerk, reason }` so callers can distinguish an invalid/expired
- * Clerk token from a non-Clerk (e.g. GoTrue) JWT.
+ * Returns `{ sub, isClerk, reason, issuerHost }` so callers can distinguish
+ * an expired/invalid Clerk token from a non-Clerk (e.g. GoTrue) JWT.
  */
 export async function verifyClerkJwtDetailed(token: string): Promise<ClerkJwtResult> {
   const parsed = parseJwt(token);
@@ -83,30 +98,35 @@ export async function verifyClerkJwtDetailed(token: string): Promise<ClerkJwtRes
 
   const sub = String(payload.sub ?? "").trim();
   const iss = typeof payload.iss === "string" ? payload.iss.replace(/\/$/, "") : "";
+  const issuerHost = extractIssuerHost(iss);
   const isClerk = Boolean(sub.startsWith("user_") || (iss && iss.includes("clerk")));
   if (!isClerk) return { sub: null, isClerk: false, reason: "not_clerk" };
 
-  if (!sub) return { sub: null, isClerk: true, reason: "missing_sub" };
+  if (!sub) return { sub: null, isClerk: true, reason: "missing_sub", issuerHost };
   if (typeof payload.exp === "number" && payload.exp * 1000 + CLOCK_SKEW_MS < Date.now()) {
-    return { sub: null, isClerk: true, reason: "expired" };
+    return { sub: null, isClerk: true, reason: "expired", issuerHost };
   }
-  if (header?.alg !== "RS256") return { sub: null, isClerk: true, reason: "unsupported_alg" };
+  if (header?.alg !== "RS256") return { sub: null, isClerk: true, reason: "unsupported_alg", issuerHost };
 
   const issuers = getClerkIssuers();
-  if (!iss || !issuers.includes(iss)) return { sub: null, isClerk: true, reason: "issuer_not_allowlisted" };
-  if (!header?.kid) return { sub: null, isClerk: true, reason: "missing_kid" };
+  if (!iss || !issuers.includes(iss)) return { sub: null, isClerk: true, reason: "issuer_not_allowlisted", issuerHost };
+  if (!header?.kid) return { sub: null, isClerk: true, reason: "missing_kid", issuerHost };
 
   try {
-    const key = await getClerkVerificationKey(String(header.kid), iss);
-    if (!key) return { sub: null, isClerk: true, reason: "jwks_key_not_found" };
+    const { key, networkError } = await getClerkVerificationKey(String(header.kid), iss);
+    if (!key) {
+      return { sub: null, isClerk: true, reason: networkError ? "jwks_error" : "jwks_key_not_found", issuerHost };
+    }
     const signature = base64UrlToBytes(parts[2]);
     const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
     const valid = await crypto.subtle.verify(
       "RSASSA-PKCS1-v1_5", key, signature as BufferSource, signed as BufferSource,
     );
-    return valid ? { sub, isClerk: true } : { sub: null, isClerk: true, reason: "invalid_signature" };
+    return valid
+      ? { sub, isClerk: true, issuerHost }
+      : { sub: null, isClerk: true, reason: "invalid_signature", issuerHost };
   } catch {
-    return { sub: null, isClerk: true, reason: "jwks_error" };
+    return { sub: null, isClerk: true, reason: "jwks_error", issuerHost };
   }
 }
 

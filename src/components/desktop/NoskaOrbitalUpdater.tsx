@@ -198,6 +198,8 @@ export interface NoskaOrbitalUpdaterProps {
   mode?: "installer" | "updater";
   currentVersion?: string;
   targetVersion?: string;
+  isInstalling?: boolean;
+  installError?: string | null;
   onComplete?: () => void;
   onClose?: () => void;
   autoStart?: boolean;
@@ -207,6 +209,8 @@ export default function NoskaOrbitalUpdater({
   mode = "installer",
   currentVersion = packageJson.version || "1.1.1",
   targetVersion = "1.2.0",
+  isInstalling = false,
+  installError = null,
   onComplete,
   onClose,
   autoStart = true,
@@ -229,43 +233,41 @@ export default function NoskaOrbitalUpdater({
   // Total modules
   const totalModules = NOSKA_MODULES.length;
 
-  // Ingestion loop
+  // Smooth 60fps ingestion loop via requestAnimationFrame
   useEffect(() => {
     if (!isProcessing || phase !== "ingesting") return;
 
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          handleDownloadFinished();
-          return 100;
-        }
+    const startVal = mode === "installer" ? 8 : 4;
+    const durationMs = 3800;
+    const startTime = performance.now();
+    let rafId = 0;
+    let finished = false;
 
-        const delta = Math.floor(Math.random() * 5) + 3;
-        const next = Math.min(prev + delta, 100);
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / durationMs, 1);
+      // Smooth cubic ease-out for silky progress & card cadence
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      const next = Math.min(Math.round(startVal + (100 - startVal) * eased), 100);
+      setProgress(next);
 
-        // Calculate which modules are currently absorbed into the folder
-        const count = Math.min(
-          Math.floor((next / 100) * totalModules),
-          totalModules
-        );
-        const indices = Array.from({ length: count }, (_, i) => i);
-        setIngestedIndices(indices);
+      const count = Math.min(Math.floor((next / 100) * totalModules), totalModules);
+      setIngestedIndices(Array.from({ length: count }, (_, i) => i));
+      setTransferSpeed(`${(36 + Math.sin(elapsed * 0.005) * 4.5).toFixed(1)} MB/s`);
 
-        // Fluctuate transfer speed for realism
-        const speed = (34 + Math.random() * 12).toFixed(1);
-        setTransferSpeed(`${speed} MB/s`);
-
-        if (next === 100) {
-          clearInterval(interval);
+      if (t >= 1) {
+        if (!finished) {
+          finished = true;
           handleDownloadFinished();
         }
-        return next;
-      });
-    }, 240);
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
 
-    return () => clearInterval(interval);
-  }, [isProcessing, phase]);
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isProcessing, phase, mode, totalModules]);
 
   // When 100% download completes -> Trigger Popout, then Zoom-in Welcome
   const handleDownloadFinished = () => {
@@ -378,7 +380,7 @@ export default function NoskaOrbitalUpdater({
             <div className="flex items-center p-1 rounded-xl bg-black/30 border border-white/10 backdrop-blur-xl">
               <button
                 onClick={() => setActiveTab("stream")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all ${
                   activeTab === "stream"
                     ? "bg-white/20 text-white shadow-sm"
                     : "text-white/60 hover:text-white"
@@ -389,7 +391,7 @@ export default function NoskaOrbitalUpdater({
               </button>
               <button
                 onClick={() => setActiveTab("chaos")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all ${
                   activeTab === "chaos"
                     ? "bg-white/20 text-white shadow-sm"
                     : "text-white/60 hover:text-white"
@@ -400,7 +402,7 @@ export default function NoskaOrbitalUpdater({
               </button>
               <button
                 onClick={() => setActiveTab("modules")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all ${
                   activeTab === "modules"
                     ? "bg-white/20 text-white shadow-sm"
                     : "text-white/60 hover:text-white"
@@ -411,7 +413,7 @@ export default function NoskaOrbitalUpdater({
               </button>
               <button
                 onClick={() => setActiveTab("changelog")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all ${
                   activeTab === "changelog"
                     ? "bg-white/20 text-white shadow-sm"
                     : "text-white/60 hover:text-white"
@@ -513,16 +515,32 @@ export default function NoskaOrbitalUpdater({
               >
                 <button
                   onClick={handleLaunch}
-                  className="group relative flex items-center justify-center gap-3 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-white via-[#FFEBE3] to-[#FFD1C1] text-neutral-950 font-bold text-sm tracking-tight shadow-[0_4px_30px_rgba(255,255,255,0.4),0_0_20px_rgba(255,87,34,0.3)] hover:shadow-[0_6px_40px_rgba(255,255,255,0.6),0_0_30px_rgba(255,87,34,0.5)] transition-all transform active:scale-95 cursor-pointer overflow-hidden"
+                  disabled={isInstalling}
+                  className="group relative flex items-center justify-center gap-3 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-white via-[#FFEBE3] to-[#FFD1C1] text-neutral-950 font-bold text-sm tracking-tight shadow-[0_4px_30px_rgba(255,255,255,0.4),0_0_20px_rgba(255,87,34,0.3)] hover:shadow-[0_6px_40px_rgba(255,255,255,0.6),0_0_30px_rgba(255,87,34,0.5)] transition-all transform active:scale-95 disabled:opacity-70 cursor-pointer overflow-hidden"
                 >
-                  <span className="relative z-10">Start Noska</span>
-                  <ArrowRight
-                    size={16}
-                    className="relative z-10 group-hover:translate-x-1 transition-transform"
-                  />
+                  <span className="relative z-10">
+                    {isInstalling
+                      ? "Installing & relaunching..."
+                      : mode === "updater"
+                      ? "Install & Relaunch"
+                      : "Start Noska"}
+                  </span>
+                  {isInstalling ? (
+                    <RefreshCw size={16} className="relative z-10 animate-spin" />
+                  ) : (
+                    <ArrowRight
+                      size={16}
+                      className="relative z-10 group-hover:translate-x-1 transition-transform"
+                    />
+                  )}
                   {/* Subtle specular sheen streak */}
                   <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/60 to-transparent pointer-events-none" />
                 </button>
+                {installError && (
+                  <p className="max-w-md rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                    {installError}
+                  </p>
+                )}
 
                 <button
                   onClick={handleReplay}

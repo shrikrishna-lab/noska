@@ -25,7 +25,7 @@ export function cors(req: Request): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": allowedOrigin(req),
     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info, baggage, traceparent, sentry-trace",
     "Content-Type": "application/json",
   };
 }

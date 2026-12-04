@@ -1,17 +1,23 @@
-import { supabase, currentAccessToken } from "./supabase"
+import { supabase, currentEdgeAccessToken } from "./supabase"
 
 const TEAMS_API = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/teams-api`
 
 async function call(method: string, path: string, body?: unknown) {
-  const token = await currentAccessToken()
-  const res = await fetch(`${TEAMS_API}/${path}`, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  let token = await currentEdgeAccessToken()
+  const send = (bearer: string | null) =>
+    fetch(`${TEAMS_API}/${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${bearer ?? ""}`,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  let res = await send(token)
+  if (res.status === 401) {
+    const fresh = await currentEdgeAccessToken({ forceRefresh: true }).catch(() => null)
+    if (fresh && fresh !== token) res = await send(fresh)
+  }
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || "Request failed")
   return data

@@ -130,7 +130,7 @@ if (typeof requestIdleCallback !== "undefined") {
 }
 
 import { useAuth, useUser, useClerk, useSession } from "@clerk/react";
-import { supabase, setClerkSessionToken, currentAccessToken } from "./lib/supabase";
+import { supabase, setClerkSessionToken, setClerkEdgeToken, currentAccessToken } from "./lib/supabase";
 import { NotificationPlatformProvider, NotificationNavigationBridge } from "./features/notifications/Provider";
 import SpacesHubBridge from "./features/spaces/SpacesHubBridge";
 import LoginGate from "./components/auth/LoginGate";
@@ -703,7 +703,7 @@ function AppContent() {
           parentId: null, favorite: false, trashed: false,
           tags: tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [],
           updatedAt: now(), blocks,
-          workspaceId: activeWorkspaceId ?? null,
+          workspaceId: activeWorkspaceId || workspaceRows[0]?.id || null,
           lineage: [{ action: "ai-created" as const, timestamp: now(), detail: `Created by AI: "${title}"` }]
         } as unknown as Page;
         commitPages([page, ...pages]);
@@ -823,6 +823,13 @@ function AppContent() {
           return null;
         }
       });
+      setClerkEdgeToken(async (opts?: { skipCache?: boolean }) => {
+        try {
+          return await session.getToken(opts?.skipCache ? { skipCache: true } : undefined);
+        } catch {
+          return null;
+        }
+      });
       // Realtime authorizes its connection once, at join time. Channels created
       // before this effect ran joined anonymously, and because RLS applies to
       // `postgres_changes`, every event for a private row was filtered out —
@@ -852,6 +859,7 @@ function AppContent() {
       };
     } else {
       setClerkSessionToken(() => Promise.resolve(null));
+      setClerkEdgeToken(() => Promise.resolve(null));
     }
   }, [session]);
 
@@ -1025,6 +1033,15 @@ function AppContent() {
           } catch {}
           try {
             return await withTimeout(session.getToken(skipCache ? { skipCache: true } : undefined), 2500);
+          } catch {
+            return null;
+          }
+        });
+        setClerkEdgeToken(async (opts?: { skipCache?: boolean }) => {
+          const withTimeout = <T,>(p: Promise<T>, ms = 3000): Promise<T | null> =>
+            Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+          try {
+            return await withTimeout(session.getToken(opts?.skipCache ? { skipCache: true } : undefined), 2500);
           } catch {
             return null;
           }
@@ -1748,7 +1765,7 @@ function AppContent() {
           if (matched) {
             const dbPages = await applyStarterKit(matched, {
               userId: currentUserId,
-              workspaceId: activeWorkspaceId ?? null,
+              workspaceId: activeWorkspaceId || workspaceRows[0]?.id || null,
             });
             if (dbPages.length > 0) {
               result.push(...dbPages);
@@ -2310,11 +2327,6 @@ function AppContent() {
     }
     auditEngine.log({ pageId, userId: realtimeCollab.getUser()?.userId || 'system', userName: realtimeCollab.getUser()?.userName || 'System', action: 'trashed', detail: 'Moved page subtree to trash' });
     commitPages(nextPages);
-    if (currentUserId) {
-      for (const delId of subtreeIds) {
-        void deletePage(delId).catch((e) => console.warn("App: deletePage failed", delId, e));
-      }
-    }
   };
 
   const restorePageSubtree = (pageId: string) => {
@@ -2352,11 +2364,6 @@ function AppContent() {
     setAppView("page");
     setStackedPageIds((prev) => prev.includes(pageId) ? prev : [pageId]);
     commitPages(nextPages);
-    if (currentUserId) {
-      for (const delId of subtreeIds) {
-        void deletePage(delId).catch((e) => console.warn("App: deletePage failed", delId, e));
-      }
-    }
   };
 
   const deletePageSubtreeForever = (pageId: string) => {
@@ -2858,7 +2865,7 @@ function AppContent() {
     });
     // New pages belong to the active workspace; subpages inherit the parent.
     const parentWs = parentId ? pages.find((p) => p.id === parentId)?.workspaceId : null;
-    next.workspaceId = parentWs || activeWorkspaceId || null;
+    next.workspaceId = parentWs || activeWorkspaceId || workspaceRows[0]?.id || null;
     if (template === "blank") capture("note_created", { creation_method: "blank" });
     let nextPages = [next, ...pages];
     // Method A & C: If parentId is given, append the new page's id to the parent's content array
@@ -3089,7 +3096,7 @@ function AppContent() {
     updatedAt: now(),
     lineage: [{ action: "created" as const, timestamp: now(), detail: "Page created" }],
     blocks: [{ id: uid(), type: "text", text: "" }],
-    workspaceId: activeWorkspaceId ?? null,
+    workspaceId: activeWorkspaceId || workspaceRows[0]?.id || null,
   });
 
   const commitNewPageDraft = (draft: Page, patch: Partial<Page> = {}): Page => {
@@ -3239,6 +3246,16 @@ function AppContent() {
     if (!draft) {
       setNewPageOpen(false);
       return;
+    }
+
+    if (action === "close") {
+      const hasTypedTitle = Boolean(draft.title && draft.title.trim() && draft.title.trim() !== "Untitled");
+      const hasBodyContent = Array.isArray(draft.blocks) && draft.blocks.some((b) => Boolean((b as { text?: string }).text?.trim()));
+      if (!hasTypedTitle && !hasBodyContent) {
+        setNewPageDraft(null);
+        setNewPageOpen(false);
+        return;
+      }
     }
 
     const commitAndClose = (patch: Partial<Page> = {}) => {

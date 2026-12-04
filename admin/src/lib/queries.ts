@@ -819,6 +819,30 @@ export function useApiKeys() {
   });
 }
 
+export interface UserApiKeyRow {
+  id: string;
+  user_id: string;
+  name: string;
+  key_prefix: string;
+  scopes: string[] | null;
+  read_only?: boolean | null;
+  created_at: string;
+  last_used_at?: string | null;
+  revoked_at?: string | null;
+  expires_at?: string | null;
+}
+
+export function useUserApiKeys() {
+  return useQuery({
+    queryKey: ["admin", "user-api-keys"],
+    queryFn: () => adminSelect<UserApiKeyRow>(
+      "user_api_keys",
+      "id, user_id, name, key_prefix, scopes, read_only, created_at, last_used_at, revoked_at, expires_at",
+      { order: "created_at desc" },
+    ),
+  });
+}
+
 // ── Notifications ──
 export function useNotifications() {
   return useQuery({

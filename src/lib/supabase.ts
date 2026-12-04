@@ -21,9 +21,14 @@ if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KE
 // Supabase's createClient accepts an accessToken callback that is called on every
 // request, injecting the Clerk session token into the Authorization header.
 let clerkGetToken: ((opts?: { skipCache?: boolean }) => Promise<string | null>) | null = null;
+let clerkGetEdgeToken: ((opts?: { skipCache?: boolean }) => Promise<string | null>) | null = null;
 
 export function setClerkSessionToken(getter: (opts?: { skipCache?: boolean }) => Promise<string | null>) {
   clerkGetToken = getter;
+}
+
+export function setClerkEdgeToken(getter: (opts?: { skipCache?: boolean }) => Promise<string | null>) {
+  clerkGetEdgeToken = getter;
 }
 
 /* ── Desktop pairing sessions ────────────────────────────────────────────
@@ -35,12 +40,27 @@ import { loadSession, refreshDesktopSession } from "./desktop/pairing";
 
 let refreshInFlight: Promise<string | null> | null = null;
 
-/** The access token the desktop app should present to Supabase/edge fns. */
+/** The access token the desktop app should present to Supabase PostgREST. */
 export async function currentAccessToken(opts?: { forceRefresh?: boolean }): Promise<string | null> {
   const forceRefresh = opts?.forceRefresh === true;
   if (isDesktop()) return getDesktopAccessToken(forceRefresh);
   if (clerkGetToken) return clerkGetToken(forceRefresh ? { skipCache: true } : undefined);
   return null;
+}
+
+/**
+ * Access token for Supabase Edge Functions (connector-gateway, billing, teams).
+ * Uses Clerk's standard RS256 session token on web (so JWKS verification
+ * succeeds without exposing symmetric JWT secrets), and GoTrue on desktop.
+ */
+export async function currentEdgeAccessToken(opts?: { forceRefresh?: boolean }): Promise<string | null> {
+  const forceRefresh = opts?.forceRefresh === true;
+  if (isDesktop()) {
+    const s = loadSession();
+    if (s) return getDesktopAccessToken(forceRefresh);
+  }
+  if (clerkGetEdgeToken) return clerkGetEdgeToken(forceRefresh ? { skipCache: true } : undefined);
+  return currentAccessToken(opts);
 }
 
 function getDesktopAccessToken(forceRefresh = false): Promise<string | null> {

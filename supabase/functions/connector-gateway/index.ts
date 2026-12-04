@@ -65,10 +65,15 @@ async function requireUserJwt(req: Request): Promise<string> {
   if (clerk.sub) return clerk.sub;
   if (clerk.isClerk) {
     console.warn(`[connector-gateway] Clerk JWT rejected: ${clerk.reason ?? "unknown"}`);
+    if (clerk.reason === "expired") {
+      throw errors.authRequired("Session expired — please refresh or sign in again.");
+    }
     throw errors.authRequired(
-      clerk.reason === "expired"
-        ? "Session expired — please refresh or sign in again."
-        : "Invalid Clerk session — please sign in again.",
+      "The connection service could not verify your login (signing in again will not resolve this). Please retry later or contact support.",
+      {
+        reason: clerk.reason ?? "unknown",
+        issuer_host: clerk.issuerHost ?? null,
+      },
     );
   }
 

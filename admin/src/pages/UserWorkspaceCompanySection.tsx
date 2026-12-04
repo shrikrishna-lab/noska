@@ -14,6 +14,7 @@ import {
   useTeams,
   useSupportTickets,
   useApiKeys,
+  useUserApiKeys,
   type DbWorkspace,
 } from "@/lib/queries";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,6 +59,7 @@ export function UserWorkspaceCompanySection({
   const { data: allTeams } = useTeams();
   const { data: allTickets } = useSupportTickets();
   const { data: allApiKeys } = useApiKeys();
+  const { data: allPersonalApiKeys } = useUserApiKeys();
 
   const createWs = useCreateWorkspace();
   const updateWs = useUpdateWorkspace();
@@ -94,11 +96,31 @@ export function UserWorkspaceCompanySection({
 
   const userApiKeys = useMemo(() => {
     const ids = new Set([clerkUserId, profileId].filter(Boolean) as string[]);
-    return (allApiKeys ?? []).filter((k) => {
-      const createdBy = (k as { created_by?: string | null }).created_by;
-      return createdBy && ids.has(createdBy);
-    });
-  }, [allApiKeys, clerkUserId, profileId]);
+    const personal = (allPersonalApiKeys ?? [])
+      .filter((k) => k.user_id && ids.has(k.user_id))
+      .map((k) => ({
+        id: k.id,
+        name: k.name,
+        prefix: k.key_prefix,
+        usage_this_month: 0,
+        revoked_at: k.revoked_at,
+        table: "user_api_keys" as const,
+      }));
+    const legacy = (allApiKeys ?? [])
+      .filter((k) => {
+        const createdBy = (k as { created_by?: string | null }).created_by;
+        return createdBy && ids.has(createdBy);
+      })
+      .map((k) => ({
+        id: k.id,
+        name: k.name,
+        prefix: k.prefix,
+        usage_this_month: (k as { usage_this_month?: number }).usage_this_month ?? 0,
+        revoked_at: null as string | null,
+        table: "api_keys" as const,
+      }));
+    return [...personal, ...legacy];
+  }, [allPersonalApiKeys, allApiKeys, clerkUserId, profileId]);
 
   const pageCountForWs = (wsId: string) =>
     pages.filter((p) => !p.trashed && p.workspace_id === wsId).length;

@@ -79,6 +79,7 @@ export default function MeetingsHub({
   const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
   const [isSyncingGoogle, setIsSyncingGoogle] = useState(false);
   const [googleSyncError, setGoogleSyncError] = useState<string | null>(null);
+  const [googleSyncDiagnostics, setGoogleSyncDiagnostics] = useState<{ reason?: string; issuerHost?: string } | null>(null);
   const [lastGoogleSyncCount, setLastGoogleSyncCount] = useState<number | null>(null);
 
   // Quick-create form inside Upcoming tab
@@ -199,6 +200,7 @@ export default function MeetingsHub({
 
   const handleConnectGoogleCalendar = async () => {
     setGoogleSyncError(null);
+    setGoogleSyncDiagnostics(null);
     setIsConnectingGoogle(true);
     try {
       await ecosystemManager.connectEcosystem("google-workspace", "oauth");
@@ -206,6 +208,9 @@ export default function MeetingsHub({
     } catch (err: any) {
       const msg = err?.message || "Could not start Google Calendar connection";
       setGoogleSyncError(msg);
+      if (err?.diagnostics && (err.diagnostics.reason || err.diagnostics.issuerHost)) {
+        setGoogleSyncDiagnostics(err.diagnostics);
+      }
       onToast?.(msg);
     } finally {
       setIsConnectingGoogle(false);
@@ -825,8 +830,25 @@ export default function MeetingsHub({
                   : "Connect your Google Calendar account via OAuth to pull upcoming meetings automatically."}
               </p>
               {googleSyncError && (
-                <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300">
-                  {googleSyncError}
+                <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-300 flex items-start justify-between gap-2">
+                  <span>{googleSyncError}</span>
+                  {googleSyncDiagnostics && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const payload = JSON.stringify({
+                          reason: googleSyncDiagnostics.reason ?? "unknown",
+                          issuer_host: googleSyncDiagnostics.issuerHost ?? "unknown",
+                        });
+                        void navigator.clipboard?.writeText(payload).then(() => {
+                          onToast?.("Diagnostics copied");
+                        }).catch(() => {});
+                      }}
+                      className="shrink-0 underline font-medium hover:opacity-80 cursor-pointer"
+                    >
+                      Copy diagnostics
+                    </button>
+                  )}
                 </div>
               )}
               {lastGoogleSyncCount !== null && (

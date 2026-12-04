@@ -1,12 +1,12 @@
 // Noska Billing API client — thin fetch layer over Edge Functions.
 // All pricing/coupon/entitlement decisions happen server-side.
-import { currentAccessToken } from "../supabase";
+import { currentEdgeAccessToken } from "../supabase";
 import type { BillingPlan, EntitlementSnapshot, InvoiceRow, PaymentRow } from "./types";
 
 const BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 
 async function callFn<T>(fn: string, init: RequestInit & { query?: string } = {}): Promise<T> {
-  const token = await currentAccessToken();
+  const token = await currentEdgeAccessToken();
   // An empty `Authorization: Bearer ` is guaranteed to fail the edge
   // function's auth check with 401. Omit the header entirely so the gateway
   // reports the real reason (missing/expired session) in logs instead of us
@@ -22,7 +22,7 @@ async function callFn<T>(fn: string, init: RequestInit & { query?: string } = {}
   try {
     res = await send(token);
     if (res.status === 401) {
-      const freshToken = await currentAccessToken({ forceRefresh: true }).catch(() => null);
+      const freshToken = await currentEdgeAccessToken({ forceRefresh: true }).catch(() => null);
       if (freshToken && freshToken !== token) {
         res = await send(freshToken);
       }

@@ -14,38 +14,46 @@ import { motion, AnimatePresence } from "framer-motion";
 export default function UpdatePrompt() {
   const [update, setUpdate] = useState<AppUpdate | null>(null);
   const [showOrbitalModal, setShowOrbitalModal] = useState(false);
+  const [isInstalling, setIsInstalling] = useState(false);
+  const [installError, setInstallError] = useState<string | null>(null);
   const location = useLocation();
   const currentVersion = packageJson.version || "1.1.1";
+
+  const refreshAvailableUpdate = async () => {
+    try {
+      const u = await checkForUpdate();
+      if (u) {
+        setUpdate(u);
+        return u;
+      }
+      const info = await getRealVersionInfo();
+      if (info?.isUpdateAvailable && info.version) {
+        const fallback: AppUpdate = {
+          version: info.version,
+          notes: info.description,
+          install: info.installUpdate || (async () => {
+            if (typeof window !== "undefined") {
+              window.open("https://noska.me/download", "_blank");
+            }
+          }),
+        };
+        setUpdate(fallback);
+        return fallback;
+      }
+    } catch {
+      // quiet fail on background update check
+    }
+    return null;
+  };
 
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
 
     const run = async () => {
-      try {
-        // 1. Check native Tauri updater first
-        const u = await checkForUpdate();
-        if (alive && u) {
-          setUpdate(u);
-          return;
-        }
-
-        // 2. Check live GitHub manifest if native updater did not return
-        const info = await getRealVersionInfo();
-        if (alive && info?.isUpdateAvailable && info.version) {
-          setUpdate({
-            version: info.version,
-            notes: info.description,
-            install: info.installUpdate || (async () => {
-              if (typeof window !== "undefined") {
-                window.open("https://noska.me/download", "_blank");
-              }
-            }),
-          });
-        }
-      } catch {
-        // quiet fail on background update check
-      }
+      const found = await refreshAvailableUpdate();
+      if (!alive || !found) return;
+      setUpdate(found);
     };
 
     // Quick initial check (500ms) so it shows promptly on launch & login screen
@@ -62,11 +70,15 @@ export default function UpdatePrompt() {
   // Support manual desktop trigger
   useEffect(() => {
     const handleManualCheck = () => {
+      setInstallError(null);
       setShowOrbitalModal(true);
+      if (!update) {
+        void refreshAvailableUpdate();
+      }
     };
     window.addEventListener("noska:open-desktop-updater", handleManualCheck);
     return () => window.removeEventListener("noska:open-desktop-updater", handleManualCheck);
-  }, []);
+  }, [update]);
 
   const formattedVer = update ? formatVersionTag(update.version) : "1.2.0";
 
@@ -103,20 +115,37 @@ export default function UpdatePrompt() {
                 mode="updater"
                 currentVersion={currentVersion}
                 targetVersion={update?.version || formattedVer}
-                onClose={() => setShowOrbitalModal(false)}
+                isInstalling={isInstalling}
+                installError={installError}
+                onClose={() => {
+                  if (!isInstalling) setShowOrbitalModal(false);
+                }}
                 onComplete={async () => {
-                  if (update?.notes) {
-                    try {
-                      localStorage.setItem("noska_pending_update_notes", update.notes);
-                    } catch {}
-                  }
-                  if (update?.version) {
-                    try {
-                      localStorage.setItem("noska_pending_update_version", update.version);
-                    } catch {}
-                  }
-                  if (update?.install) {
-                    await update.install();
+                  if (isInstalling) return;
+                  setInstallError(null);
+                  setIsInstalling(true);
+                  try {
+                    const activeUpdate = update ?? (await refreshAvailableUpdate());
+                    if (activeUpdate?.notes) {
+                      try {
+                        localStorage.setItem("noska_pending_update_notes", activeUpdate.notes);
+                      } catch {}
+                    }
+                    if (activeUpdate?.version) {
+                      try {
+                        localStorage.setItem("noska_pending_update_version", activeUpdate.version);
+                      } catch {}
+                    }
+                    if (activeUpdate?.install) {
+                      await activeUpdate.install();
+                    } else if (typeof window !== "undefined") {
+                      window.open("https://noska.me/download", "_blank");
+                      setShowOrbitalModal(false);
+                    }
+                  } catch (err) {
+                    setInstallError(err instanceof Error ? err.message : "Update installation failed. Try downloading from noska.me/download.");
+                  } finally {
+                    setIsInstalling(false);
                   }
                 }}
                 autoStart={true}

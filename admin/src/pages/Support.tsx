@@ -40,6 +40,7 @@ function ChatPanel({ ticket, adminNameById, onClose }: {
   const deleteTicket = useDeleteTicket();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [notifyUser, setNotifyUser] = useState(ticket.status === "open");
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Live updates: support_messages is relayed through admin_realtime_outbox.
@@ -61,8 +62,9 @@ function ChatPanel({ ticket, adminNameById, onClose }: {
         message: body,
       });
       setText("");
-      // Fire-and-forget user notification email (never blocks the chat).
-      if (ticket.email) {
+      // Only send email notification when explicitly enabled (defaults ON for first reply on open tickets,
+      // then OFF for follow-up chat messages so users aren't spammed on every message).
+      if (notifyUser && ticket.email) {
         const mail = buildAdminReplyEmail({
           ticket_number: ticket.ticket_number || ticket.id.slice(0, 8),
           user_name: ticket.user_name,
@@ -74,6 +76,7 @@ function ChatPanel({ ticket, adminNameById, onClose }: {
           if (r.error) toast.error(`Reply sent, but notification email failed: ${r.error}`);
         });
       }
+      setNotifyUser(false);
       if (ticket.status === "open") {
         await updateStatus.mutateAsync({ id: ticket.id, status: "in_progress", assignedTo: admin.id });
       }
@@ -296,7 +299,7 @@ function ChatPanel({ ticket, adminNameById, onClose }: {
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Input
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -305,6 +308,17 @@ function ChatPanel({ ticket, adminNameById, onClose }: {
               className="flex-1"
               disabled={sending}
             />
+            {ticket.email && (
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground whitespace-nowrap cursor-pointer select-none" title="Send email notification to user for this message">
+                <input
+                  type="checkbox"
+                  checked={notifyUser}
+                  onChange={(e) => setNotifyUser(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-border"
+                />
+                <span>Email user</span>
+              </label>
+            )}
             <Button size="icon" onClick={handleSend} disabled={!text.trim() || sending}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>

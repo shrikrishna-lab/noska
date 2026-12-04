@@ -40,7 +40,7 @@ async function requireUser(req: Request): Promise<string> {
     throw new Error(
       clerk.reason === "expired"
         ? "Session expired — please refresh or sign in again."
-        : "Invalid Clerk session — please sign in again.",
+        : `Invalid Clerk session (${clerk.reason ?? "unknown"}) — please sign in again.`,
     )
   }
   const { data: { user }, error } = await supabase.auth.getUser(token)

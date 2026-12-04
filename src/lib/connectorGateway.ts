@@ -10,7 +10,7 @@
  * the Supabase third-party-auth bridge.
  */
 
-import { supabase, currentAccessToken } from "./supabase";
+import { supabase, currentEdgeAccessToken } from "./supabase";
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? "https://yxgtmzksnyarlivgxujf.supabase.co").replace(/\/$/, "");
 const GATEWAY = `${SUPABASE_URL}/functions/v1/connector-gateway`;
@@ -68,8 +68,8 @@ export interface GatewayTool {
 
 /* ─── Transport ───────────────────────────────────────────────────────── */
 
-async function authedRequest(path: string, init: RequestInit = {}): Promise<any> {
-  let token = await currentAccessToken();
+export async function authedRequest(path: string, init: RequestInit = {}): Promise<any> {
+  let token = await currentEdgeAccessToken();
   if (!token) {
     const { data } = await supabase.auth.getSession();
     token = data?.session?.access_token ?? null;
@@ -87,13 +87,24 @@ async function authedRequest(path: string, init: RequestInit = {}): Promise<any>
   try {
     let res = await send(token);
     if (res.status === 401) {
-      const freshToken = await currentAccessToken({ forceRefresh: true }).catch(() => null);
+      const freshToken = await currentEdgeAccessToken({ forceRefresh: true }).catch(() => null);
       if (freshToken && freshToken !== token) {
         res = await send(freshToken);
       }
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(String(data?.message ?? data?.error ?? `Request failed (${res.status})`));
+    if (!res.ok) {
+      const err = new Error(String(data?.message ?? data?.error ?? `Request failed (${res.status})`)) as Error & {
+        diagnostics?: { reason?: string; issuerHost?: string };
+      };
+      if (data?.reason || data?.issuer_host) {
+        err.diagnostics = {
+          reason: typeof data.reason === "string" ? data.reason : undefined,
+          issuerHost: typeof data.issuer_host === "string" ? data.issuer_host : undefined,
+        };
+      }
+      throw err;
+    }
     return data;
   } catch (err: any) {
     if (err?.message?.includes("Failed to fetch")) {
