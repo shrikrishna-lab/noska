@@ -11,13 +11,22 @@ async function callFn<T>(fn: string, init: RequestInit & { query?: string } = {}
   // function's auth check with 401. Omit the header entirely so the gateway
   // reports the real reason (missing/expired session) in logs instead of us
   // shipping a request that can only ever 401.
-  const auth: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  let res: Response;
-  try {
-    res = await fetch(`${BASE}/${fn}${init.query ?? ""}`, {
+  const send = async (bearer: string | null) => {
+    const auth: Record<string, string> = bearer ? { Authorization: `Bearer ${bearer}` } : {};
+    return fetch(`${BASE}/${fn}${init.query ?? ""}`, {
       ...init,
       headers: { "Content-Type": "application/json", ...auth, ...(init.headers ?? {}) },
     });
+  };
+  let res: Response;
+  try {
+    res = await send(token);
+    if (res.status === 401) {
+      const freshToken = await currentAccessToken({ forceRefresh: true }).catch(() => null);
+      if (freshToken && freshToken !== token) {
+        res = await send(freshToken);
+      }
+    }
   } catch (networkErr) {
     // Network / CORS failure — wrap so callers get a consistent Error object
     // (not a plain TypeError) and can display a meaningful message.

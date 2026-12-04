@@ -2754,15 +2754,15 @@ export function UserDetail() {
       {/* Grant Benefits (admin only) */}
       {canManage && <GrantBenefitsCard profile={profile} />}
 
-      {/* Subscription */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <CreditCard className="h-4 w-4" /> Subscription
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {subscriptions && subscriptions.length > 0 ? (
+      {/* Legacy Subscription (only shown when legacy rows exist) */}
+      {subscriptions && subscriptions.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <CreditCard className="h-4 w-4" /> Subscription (legacy)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
             <div className="space-y-3">
               {subscriptions.map((sub) => (
                 <div key={sub.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3">
@@ -2796,11 +2796,9 @@ export function UserDetail() {
                 </div>
               ))}
             </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">No subscription found for this user.</p>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Live billing subscription (new entitlement platform) */}
       <UserBillingSection clerkUserId={profile?.user_id ?? undefined} />

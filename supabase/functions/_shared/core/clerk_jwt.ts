@@ -120,6 +120,32 @@ export async function verifyClerkJwt(token: string): Promise<string | null> {
 }
 
 /**
+ * Resolve an alias user id (e.g. a desktop GoTrue UUID) to its canonical
+ * user id via `identity_aliases`. Falls back to `rawUserId` if no alias row
+ * exists or the lookup fails.
+ */
+export async function resolveCanonicalUserId(
+  // deno-lint-ignore no-explicit-any
+  client: { from(table: string): any },
+  rawUserId: string,
+): Promise<string> {
+  const trimmed = String(rawUserId ?? "").trim();
+  if (!trimmed) return trimmed;
+  try {
+    const { data } = await client
+      .from("identity_aliases")
+      .select("canonical_user_id")
+      .eq("alias_user_id", trimmed)
+      .limit(1)
+      .maybeSingle();
+    if (data?.canonical_user_id) return String(data.canonical_user_id);
+  } catch {
+    // Non-fatal: fall back to rawUserId
+  }
+  return trimmed;
+}
+
+/**
  * Resolve an allowed CORS origin for Noska web/desktop apps.
  * Returns null if the origin is not allowlisted.
  */

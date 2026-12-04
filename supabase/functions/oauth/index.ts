@@ -14,7 +14,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { errors, PlatformError, sha256Hex } from "../_shared/core/pure.ts";
 import { db as dbClient } from "../_shared/core/runtime.ts";
-import { verifyClerkJwtDetailed, resolveNoskaCorsOrigin } from "../_shared/core/clerk_jwt.ts";
+import { verifyClerkJwtDetailed, resolveNoskaCorsOrigin, resolveCanonicalUserId } from "../_shared/core/clerk_jwt.ts";
 import { oauth as oauthCap } from "../_shared/capabilities/platform.ts";
 
 function corsHeaders(req: Request): Record<string, string> {
@@ -54,7 +54,7 @@ async function requireUserJwt(req: Request): Promise<string> {
   }
   const { data, error } = await dbClient().auth.getUser(token);
   if (error || !data?.user?.id) throw errors.authRequired("Invalid or expired session.");
-  return data.user.id;
+  return await resolveCanonicalUserId(dbClient(), data.user.id);
 }
 
 Deno.serve(async (req: Request) => {

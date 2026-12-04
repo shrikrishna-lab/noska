@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "jsr:@supabase/supabase-js"
-import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts"
+import { verifyClerkJwtDetailed, resolveCanonicalUserId } from "../_shared/core/clerk_jwt.ts"
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
@@ -45,7 +45,7 @@ async function requireUser(req: Request): Promise<string> {
   }
   const { data: { user }, error } = await supabase.auth.getUser(token)
   if (error || !user) throw new Error("Unauthorized")
-  return user.id
+  return await resolveCanonicalUserId(supabase, user.id)
 }
 
 interface TeamInput {

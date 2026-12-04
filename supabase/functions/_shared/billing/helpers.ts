@@ -34,32 +34,40 @@ export function json(req: Request, status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: cors(req) });
 }
 
-/** Gateway already verifies JWT (verify_jwt default true). Decode sub safely. */
+import { verifyClerkJwtDetailed, resolveCanonicalUserId } from "../core/clerk_jwt.ts";
+
+/** Verify Clerk or GoTrue JWT and resolve to canonical user id (via identity_aliases). */
 export async function requireBillingUser(req: Request): Promise<{ sub: string; email?: string }> {
   const auth = req.headers.get("Authorization") || "";
   const token = auth.replace(/^Bearer\s+/i, "").trim();
   if (!token) throw HttpError(401, "NOT_AUTHENTICATED", "Sign in to continue.");
-  // Try GoTrue resolution first (desktop + web Supabase-template tokens)
+
+  const clerk = await verifyClerkJwtDetailed(token);
+  if (clerk.sub) {
+    const canonical = await resolveCanonicalUserId(db(), clerk.sub);
+    return { sub: canonical };
+  }
+  if (clerk.isClerk) {
+    throw HttpError(
+      401,
+      "NOT_AUTHENTICATED",
+      clerk.reason === "expired" ? "Session expired — please refresh or sign in again." : "Sign in to continue.",
+    );
+  }
+
+  // GoTrue resolution (desktop paired sessions)
   try {
     const { data, error } = await db().auth.getUser(token);
     if (!error && data?.user) {
-      const sub = (data.user as unknown as Record<string, unknown>).id as string
+      const rawSub = (data.user as unknown as Record<string, unknown>).id as string
         || (data.user.user_metadata as Record<string, unknown> | undefined)?.sub as string
         || data.user.email as string;
-      if (sub) return { sub: String(sub), email: data.user.email ?? undefined };
+      if (rawSub) {
+        const canonical = await resolveCanonicalUserId(db(), String(rawSub));
+        return { sub: canonical, email: data.user.email ?? undefined };
+      }
     }
-  } catch { /* fall through to Clerk-sub decode */ }
-  // Clerk JWT (gateway-verified): sub claim is the canonical user id
-  try {
-    const parts = token.split(".");
-    if (parts.length >= 2) {
-      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-      const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-      const payload = JSON.parse(atob(padded));
-      const sub = payload.sub || payload.id || payload.user_id;
-      if (sub) return { sub: String(sub), email: payload.email };
-    }
-  } catch { /* ignore */ }
+  } catch { /* fall through */ }
   throw HttpError(401, "NOT_AUTHENTICATED", "Sign in to continue.");
 }
 

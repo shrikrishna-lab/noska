@@ -15,7 +15,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js";
-import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts";
+import { verifyClerkJwtDetailed, resolveCanonicalUserId } from "../_shared/core/clerk_jwt.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -77,7 +77,7 @@ async function requireUserJwt(req: Request): Promise<string> {
   }
   const { data, error } = await db.auth.getUser(token);
   if (error || !data?.user?.id) throw new HttpError(401, "invalid_token", "Invalid or expired session");
-  return data.user.id;
+  return await resolveCanonicalUserId(db, data.user.id);
 }
 
 class HttpError extends Error {

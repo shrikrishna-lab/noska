@@ -25,7 +25,7 @@ declare const Deno: {
 };
 
 import { db as dbClient, SITE } from "../_shared/core/runtime.ts";
-import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts";
+import { verifyClerkJwtDetailed, resolveCanonicalUserId } from "../_shared/core/clerk_jwt.ts";
 import { errors, PlatformError } from "../_shared/core/pure.ts";
 import { resolveCallbackBase } from "./callbackUrl.ts";
 import {
@@ -79,7 +79,7 @@ async function requireUserJwt(req: Request): Promise<string> {
     console.error("[connector-gateway] auth.getUser failed:", error?.message);
     throw errors.authRequired(`Invalid or expired session${error?.message ? ` — ${error.message}` : ""}.`);
   }
-  return data.user.id;
+  return await resolveCanonicalUserId(dbClient(), data.user.id);
 }
 
 /** Where providers must send users back after consent. Override with
