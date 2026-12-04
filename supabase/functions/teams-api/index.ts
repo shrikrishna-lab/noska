@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "jsr:@supabase/supabase-js"
+import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts"
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
@@ -32,7 +33,16 @@ function getOrigin(req: Request): string {
 async function requireUser(req: Request): Promise<string> {
   const auth = req.headers.get("Authorization")
   if (!auth) throw new Error("Missing Authorization header")
-  const token = auth.replace("Bearer ", "")
+  const token = auth.replace("Bearer ", "").trim()
+  const clerk = await verifyClerkJwtDetailed(token)
+  if (clerk.sub) return clerk.sub
+  if (clerk.isClerk) {
+    throw new Error(
+      clerk.reason === "expired"
+        ? "Session expired — please refresh or sign in again."
+        : "Invalid Clerk session — please sign in again.",
+    )
+  }
   const { data: { user }, error } = await supabase.auth.getUser(token)
   if (error || !user) throw new Error("Unauthorized")
   return user.id

@@ -25,6 +25,7 @@ declare const Deno: {
 };
 
 import { db as dbClient, SITE } from "../_shared/core/runtime.ts";
+import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts";
 import { errors, PlatformError } from "../_shared/core/pure.ts";
 import { resolveCallbackBase } from "./callbackUrl.ts";
 import {
@@ -59,10 +60,17 @@ async function requireUserJwt(req: Request): Promise<string> {
   // Web sessions are Clerk JWTs (template "supabase") whose sub is a raw
   // Clerk id — GoTrue's auth.getUser() rejects non-UUID subjects outright
   // ("sub claim must be a UUID"), so Clerk tokens are verified locally
-  // against the Clerk JWKS instead. Desktop paired sessions carry real
-  // GoTrue JWTs (UUID sub) and go through auth.getUser().
-  const clerkUserId = await verifyClerkJwt(token);
-  if (clerkUserId) return clerkUserId;
+  // against the Clerk JWKS instead and never fall through to GoTrue.
+  const clerk = await verifyClerkJwtDetailed(token);
+  if (clerk.sub) return clerk.sub;
+  if (clerk.isClerk) {
+    console.warn(`[connector-gateway] Clerk JWT rejected: ${clerk.reason ?? "unknown"}`);
+    throw errors.authRequired(
+      clerk.reason === "expired"
+        ? "Session expired — please refresh or sign in again."
+        : "Invalid Clerk session — please sign in again.",
+    );
+  }
 
   const { data, error } = await dbClient().auth.getUser(token);
   if (error || !data?.user?.id) {
@@ -72,120 +80,6 @@ async function requireUserJwt(req: Request): Promise<string> {
     throw errors.authRequired(`Invalid or expired session${error?.message ? ` — ${error.message}` : ""}.`);
   }
   return data.user.id;
-}
-
-/* ─── Clerk JWT verification (web sessions) ───────────────────────────── */
-
-const CLERK_ISSUERS: string[] = (Deno.env.get("CLERK_JWT_ISSUERS") ?? "https://clerk.noska.me,https://ruling-ladybird-3.clerk.accounts.dev")
-  .split(",").map((s: string) => s.trim().replace(/\/$/, "")).filter(Boolean);
-
-const JWKS_CACHE_TTL_MS = 60 * 60_000;
-const jwksCache = new Map<string, { key: CryptoKey; expires: number }>();
-
-interface JwtHeader { alg?: string; kid?: string }
-
-function base64UrlToBytes(s: string): Uint8Array {
-  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
-  const pad = (4 - (b64.length % 4)) % 4;
-  const bin = atob(b64 + "=".repeat(pad));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) {
-    bytes[i] = bin.charCodeAt(i);
-  }
-  return bytes;
-}
-
-function parseJwt(token: string) {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  try {
-    const headerStr = new TextDecoder().decode(base64UrlToBytes(parts[0]));
-    const payloadStr = new TextDecoder().decode(base64UrlToBytes(parts[1]));
-    const header = JSON.parse(headerStr);
-    const payload = JSON.parse(payloadStr);
-    return { header, payload, parts };
-  } catch {
-    return null;
-  }
-}
-
-/** Verify a Clerk RS256 JWT (signature via JWKS, issuer, expiry) and
- * return its sub (the raw Clerk user id, e.g. "user_2abc…"). Returns
- * null for anything that isn't a Clerk token or fails verification so
- * GoTrue auth stays the fallback path for desktop sessions.
- *
- * Verification is mandatory and the issuer must be allowlisted: the sub
- * and iss claims are attacker-controlled, so an unsigned token or a token
- * signed under an attacker's own JWKS must never grant access. */
-async function verifyClerkJwt(token: string): Promise<string | null> {
-  const parsed = parseJwt(token);
-  if (!parsed) return null;
-  const { header, payload, parts } = parsed;
-
-  const sub = String(payload.sub ?? "").trim();
-  if (!sub) return null;
-  if (typeof payload.exp === "number" && payload.exp * 1000 < Date.now()) return null;
-  if (header?.alg !== "RS256") return null;
-
-  const iss = typeof payload.iss === "string" ? payload.iss.replace(/\/$/, "") : "";
-  const isClerk = sub.startsWith("user_") || (iss && iss.includes("clerk"));
-  if (!isClerk) return null;
-
-  if (!iss || !CLERK_ISSUERS.includes(iss)) {
-    console.warn("[connector-gateway] Clerk JWT issuer not allowlisted; rejecting.");
-    return null;
-  }
-  if (!header?.kid) {
-    console.warn("[connector-gateway] Clerk JWT missing kid; rejecting.");
-    return null;
-  }
-
-  try {
-    const key = await getClerkVerificationKey(header.kid, iss);
-    if (!key) {
-      console.warn("[connector-gateway] No JWKS key found for kid; rejecting Clerk token.");
-      return null;
-    }
-    const signature = base64UrlToBytes(parts[2]);
-    const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
-    const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature as BufferSource, signed as BufferSource);
-    if (valid) return sub;
-    console.warn("[connector-gateway] Clerk JWT signature verification failed; rejecting.");
-    return null;
-  } catch (e) {
-    console.warn("[connector-gateway] JWKS verification error:", e);
-    return null;
-  }
-}
-
-async function getClerkVerificationKey(kid: string, issuer?: string): Promise<CryptoKey | null> {
-  const cached = jwksCache.get(kid);
-  if (cached && cached.expires > Date.now()) return cached.key;
-  // Never fetch JWKS from an issuer the token merely claims — only the
-  // configured allowlist. An attacker-hosted JWKS would otherwise verify
-  // their own forged tokens.
-  const issuers = CLERK_ISSUERS;
-  if (issuer && !issuers.includes(issuer)) return null;
-
-  for (const iss of issuers) {
-    try {
-      const res = await fetch(`${iss}/.well-known/jwks.json`, {
-        signal: AbortSignal.timeout(5_000),
-      });
-      if (!res.ok) continue;
-      const { keys } = await res.json() as { keys?: Array<JsonWebKey & { kid?: string; alg?: string }> };
-      const jwk = (keys ?? []).find((k) => k.kid === kid && (k.alg === "RS256" || !k.alg));
-      if (!jwk) continue;
-      const key = await crypto.subtle.importKey(
-        "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"],
-      );
-      jwksCache.set(kid, { key, expires: Date.now() + JWKS_CACHE_TTL_MS });
-      return key;
-    } catch {
-      // unreachable issuer — try the next one
-    }
-  }
-  return null;
 }
 
 /** Where providers must send users back after consent. Override with

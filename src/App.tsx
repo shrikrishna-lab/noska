@@ -811,13 +811,14 @@ function AppContent() {
       // Supabase verifies the Clerk JWT template named `supabase` (issuer,
       // audience, and claims configured for the database/RLS policies).
       // Fall back to default Clerk token if template is not configured.
-      setClerkSessionToken(async () => {
+      setClerkSessionToken(async (opts?: { skipCache?: boolean }) => {
+        const skipCache = opts?.skipCache === true;
         try {
-          const token = await session.getToken({ template: "supabase" });
+          const token = await session.getToken({ template: "supabase", ...(skipCache ? { skipCache: true } : {}) });
           if (token) return token;
         } catch {}
         try {
-          return await session.getToken();
+          return await session.getToken(skipCache ? { skipCache: true } : undefined);
         } catch {
           return null;
         }
@@ -1011,15 +1012,19 @@ function AppContent() {
       const effectiveUserId = localIdentity?.userId ?? userId;
 
       if (session && !localIdentity) {
-        setClerkSessionToken(async () => {
+        setClerkSessionToken(async (opts?: { skipCache?: boolean }) => {
+          const skipCache = opts?.skipCache === true;
           const withTimeout = <T,>(p: Promise<T>, ms = 3000): Promise<T | null> =>
             Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
           try {
-            const token = await withTimeout(session.getToken({ template: "supabase" }), 3000);
+            const token = await withTimeout(
+              session.getToken({ template: "supabase", ...(skipCache ? { skipCache: true } : {}) }),
+              3000,
+            );
             if (token) return token;
           } catch {}
           try {
-            return await withTimeout(session.getToken(), 2500);
+            return await withTimeout(session.getToken(skipCache ? { skipCache: true } : undefined), 2500);
           } catch {
             return null;
           }

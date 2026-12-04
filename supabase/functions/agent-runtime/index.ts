@@ -15,6 +15,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js";
+import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -63,6 +64,17 @@ async function requireUserJwt(req: Request): Promise<string> {
   const auth = req.headers.get("Authorization") ?? "";
   const token = auth.replace(/^Bearer /, "").trim();
   if (!token) throw new HttpError(401, "no_token", "Missing Authorization bearer token");
+  const clerk = await verifyClerkJwtDetailed(token);
+  if (clerk.sub) return clerk.sub;
+  if (clerk.isClerk) {
+    throw new HttpError(
+      401,
+      "invalid_token",
+      clerk.reason === "expired"
+        ? "Session expired — please refresh or sign in again."
+        : "Invalid Clerk session — please sign in again.",
+    );
+  }
   const { data, error } = await db.auth.getUser(token);
   if (error || !data?.user?.id) throw new HttpError(401, "invalid_token", "Invalid or expired session");
   return data.user.id;

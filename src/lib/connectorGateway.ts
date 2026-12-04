@@ -75,15 +75,23 @@ async function authedRequest(path: string, init: RequestInit = {}): Promise<any>
     token = data?.session?.access_token ?? null;
   }
   if (!token) throw new Error("Sign in to Noska to manage platform connections.");
-  try {
-    const res = await fetch(`${GATEWAY}/${path}`, {
+  const send = (bearer: string) =>
+    fetch(`${GATEWAY}/${path}`, {
       ...init,
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${bearer}`,
         ...(init.headers ?? {}),
       },
     });
+  try {
+    let res = await send(token);
+    if (res.status === 401) {
+      const freshToken = await currentAccessToken({ forceRefresh: true }).catch(() => null);
+      if (freshToken && freshToken !== token) {
+        res = await send(freshToken);
+      }
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(String(data?.message ?? data?.error ?? `Request failed (${res.status})`));
     return data;

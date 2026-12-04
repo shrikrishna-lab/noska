@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js";
 import { renderEmailShell, escEmail } from "../_shared/email/system.ts";
-import { verifyClerkJwt } from "../_shared/core/clerk_jwt.ts";
+import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts";
 import {
   MAX_REMINDER_EMAILS_PER_DAY,
   MAX_REMINDER_EMAILS_PER_HOUR,
@@ -44,19 +44,19 @@ Deno.serve(async (req: Request) => {
   let callerUserId: string | null = null;
   let callerEmail: string | null = null;
 
-  const userClient = createClient(supabaseUrl, anonKey || serviceKey, {
-    global: { headers: { Authorization: authHeader } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: userData } = await userClient.auth.getUser().catch(() => ({ data: { user: null } }));
-  if (userData?.user?.id) {
-    callerUserId = userData.user.id;
-    callerEmail = userData.user.email ?? null;
-  } else {
-    const clerkPayload = await verifyClerkJwt(bearerToken);
-    if (clerkPayload?.sub) {
-      const { data: resolvedUuid } = await serviceClient.rpc("resolve_user" as any, { p_sub: clerkPayload.sub }).catch(() => ({ data: null }));
-      callerUserId = typeof resolvedUuid === "string" ? resolvedUuid : clerkPayload.sub;
+  const clerk = await verifyClerkJwtDetailed(bearerToken);
+  if (clerk.sub) {
+    const { data: resolvedUuid } = await serviceClient.rpc("resolve_user" as any, { p_sub: clerk.sub }).catch(() => ({ data: null }));
+    callerUserId = typeof resolvedUuid === "string" ? resolvedUuid : clerk.sub;
+  } else if (!clerk.isClerk) {
+    const userClient = createClient(supabaseUrl, anonKey || serviceKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: userData } = await userClient.auth.getUser().catch(() => ({ data: { user: null } }));
+    if (userData?.user?.id) {
+      callerUserId = userData.user.id;
+      callerEmail = userData.user.email ?? null;
     }
   }
 

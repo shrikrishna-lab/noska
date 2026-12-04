@@ -63,39 +63,60 @@ async function getClerkVerificationKey(kid: string, issuer: string): Promise<Cry
   return null;
 }
 
+export interface ClerkJwtResult {
+  sub: string | null;
+  isClerk: boolean;
+  reason?: string;
+}
+
+const CLOCK_SKEW_MS = 30_000;
+
 /**
  * Verify a Clerk RS256 JWT (signature via allowlisted JWKS, issuer, expiry).
- * Returns the `sub` claim if valid, or `null` otherwise.
+ * Returns `{ sub, isClerk, reason }` so callers can distinguish an invalid/expired
+ * Clerk token from a non-Clerk (e.g. GoTrue) JWT.
  */
-export async function verifyClerkJwt(token: string): Promise<string | null> {
+export async function verifyClerkJwtDetailed(token: string): Promise<ClerkJwtResult> {
   const parsed = parseJwt(token);
-  if (!parsed) return null;
+  if (!parsed) return { sub: null, isClerk: false, reason: "malformed_jwt" };
   const { header, payload, parts } = parsed;
 
   const sub = String(payload.sub ?? "").trim();
-  if (!sub) return null;
-  if (typeof payload.exp === "number" && payload.exp * 1000 < Date.now()) return null;
-  if (header?.alg !== "RS256") return null;
-
   const iss = typeof payload.iss === "string" ? payload.iss.replace(/\/$/, "") : "";
-  const isClerk = sub.startsWith("user_") || (iss && iss.includes("clerk"));
-  if (!isClerk) return null;
+  const isClerk = Boolean(sub.startsWith("user_") || (iss && iss.includes("clerk")));
+  if (!isClerk) return { sub: null, isClerk: false, reason: "not_clerk" };
+
+  if (!sub) return { sub: null, isClerk: true, reason: "missing_sub" };
+  if (typeof payload.exp === "number" && payload.exp * 1000 + CLOCK_SKEW_MS < Date.now()) {
+    return { sub: null, isClerk: true, reason: "expired" };
+  }
+  if (header?.alg !== "RS256") return { sub: null, isClerk: true, reason: "unsupported_alg" };
 
   const issuers = getClerkIssuers();
-  if (!iss || !issuers.includes(iss) || !header?.kid) return null;
+  if (!iss || !issuers.includes(iss)) return { sub: null, isClerk: true, reason: "issuer_not_allowlisted" };
+  if (!header?.kid) return { sub: null, isClerk: true, reason: "missing_kid" };
 
   try {
     const key = await getClerkVerificationKey(String(header.kid), iss);
-    if (!key) return null;
+    if (!key) return { sub: null, isClerk: true, reason: "jwks_key_not_found" };
     const signature = base64UrlToBytes(parts[2]);
     const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
     const valid = await crypto.subtle.verify(
       "RSASSA-PKCS1-v1_5", key, signature as BufferSource, signed as BufferSource,
     );
-    return valid ? sub : null;
+    return valid ? { sub, isClerk: true } : { sub: null, isClerk: true, reason: "invalid_signature" };
   } catch {
-    return null;
+    return { sub: null, isClerk: true, reason: "jwks_error" };
   }
+}
+
+/**
+ * Verify a Clerk RS256 JWT (signature via allowlisted JWKS, issuer, expiry).
+ * Returns the `sub` claim if valid, or `null` otherwise.
+ */
+export async function verifyClerkJwt(token: string): Promise<string | null> {
+  const result = await verifyClerkJwtDetailed(token);
+  return result.sub;
 }
 
 /**

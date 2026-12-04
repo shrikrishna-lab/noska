@@ -20,13 +20,13 @@ if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KE
 // Module-level getter set once from App.tsx when the Clerk session is available.
 // Supabase's createClient accepts an accessToken callback that is called on every
 // request, injecting the Clerk session token into the Authorization header.
-let clerkGetToken: (() => Promise<string | null>) | null = null;
+let clerkGetToken: ((opts?: { skipCache?: boolean }) => Promise<string | null>) | null = null;
 
-export function setClerkSessionToken(getter: () => Promise<string | null>) {
+export function setClerkSessionToken(getter: (opts?: { skipCache?: boolean }) => Promise<string | null>) {
   clerkGetToken = getter;
 }
 
-/* â”€â”€ Desktop pairing sessions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+/* ── Desktop pairing sessions ────────────────────────────────────────────
    On desktop, auth comes from browser-pairing (see lib/desktop/pairing.ts):
    a real GoTrue session is stored locally and refreshed here via the
    refresh_token grant, so RLS sees the same user identity as the web. */
@@ -36,17 +36,18 @@ import { loadSession, refreshDesktopSession } from "./desktop/pairing";
 let refreshInFlight: Promise<string | null> | null = null;
 
 /** The access token the desktop app should present to Supabase/edge fns. */
-export async function currentAccessToken(): Promise<string | null> {
-  if (isDesktop()) return getDesktopAccessToken();
-  if (clerkGetToken) return clerkGetToken();
+export async function currentAccessToken(opts?: { forceRefresh?: boolean }): Promise<string | null> {
+  const forceRefresh = opts?.forceRefresh === true;
+  if (isDesktop()) return getDesktopAccessToken(forceRefresh);
+  if (clerkGetToken) return clerkGetToken(forceRefresh ? { skipCache: true } : undefined);
   return null;
 }
 
-function getDesktopAccessToken(): Promise<string | null> {
+function getDesktopAccessToken(forceRefresh = false): Promise<string | null> {
   const s = loadSession();
   if (s) {
     const freshForMs = 120 * 1000;
-    if (s.expires_at - Date.now() > freshForMs) return Promise.resolve(s.access_token);
+    if (!forceRefresh && s.expires_at - Date.now() > freshForMs) return Promise.resolve(s.access_token);
     if (refreshInFlight) return refreshInFlight;
     refreshInFlight = refreshDesktopSession().finally(() => {
       refreshInFlight = null;
@@ -55,7 +56,7 @@ function getDesktopAccessToken(): Promise<string | null> {
   }
   // No paired session: fall back to a Clerk session in the webview if one
   // exists, instead of reporting "signed out" while the user is logged in.
-  if (clerkGetToken) return clerkGetToken();
+  if (clerkGetToken) return clerkGetToken(forceRefresh ? { skipCache: true } : undefined);
   return Promise.resolve(null);
 }
 

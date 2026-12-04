@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { verifyClerkJwtDetailed } from "../_shared/core/clerk_jwt.ts";
 import { renderEmailShell, renderDataRows, escEmail } from "../_shared/email/system.ts";
 
 const CORS = {
@@ -37,9 +38,21 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: userRes, error: userErr } = await db.auth.getUser(jwt);
-  if (userErr || !userRes?.user) {
-    return Response.json({ error: "Invalid session" }, { status: 401, headers: CORS });
+  let callerEmailFallback: string | null = null;
+  const clerk = await verifyClerkJwtDetailed(jwt);
+  if (clerk.isClerk) {
+    if (!clerk.sub) {
+      return Response.json(
+        { error: clerk.reason === "expired" ? "Session expired" : "Invalid session" },
+        { status: 401, headers: CORS },
+      );
+    }
+  } else {
+    const { data: userRes, error: userErr } = await db.auth.getUser(jwt);
+    if (userErr || !userRes?.user) {
+      return Response.json({ error: "Invalid session" }, { status: 401, headers: CORS });
+    }
+    callerEmailFallback = userRes.user.email ?? null;
   }
 
   if (!resendKey) {
@@ -62,7 +75,7 @@ Deno.serve(async (req: Request) => {
     return Response.json({ error: "Missing invite_token or recipient_email" }, { status: 400, headers: CORS });
   }
 
-  const inviterName = String(body.inviter_name ?? userRes.user.email ?? "A teammate").trim();
+  const inviterName = String(body.inviter_name ?? callerEmailFallback ?? "A teammate").trim();
   const targetName = String(body.target_name ?? (kind === "org" ? "a workspace" : "a page")).trim();
   const role = String(body.role ?? "editor").trim();
   const acceptUrl = `${appOrigin}/accept-invite?token=${encodeURIComponent(token)}&kind=${kind}`;

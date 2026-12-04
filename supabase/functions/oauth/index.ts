@@ -14,7 +14,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { errors, PlatformError, sha256Hex } from "../_shared/core/pure.ts";
 import { db as dbClient } from "../_shared/core/runtime.ts";
-import { verifyClerkJwt, resolveNoskaCorsOrigin } from "../_shared/core/clerk_jwt.ts";
+import { verifyClerkJwtDetailed, resolveNoskaCorsOrigin } from "../_shared/core/clerk_jwt.ts";
 import { oauth as oauthCap } from "../_shared/capabilities/platform.ts";
 
 function corsHeaders(req: Request): Record<string, string> {
@@ -42,8 +42,16 @@ function fail(err: unknown, req?: Request): Response {
 async function requireUserJwt(req: Request): Promise<string> {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "").trim();
   if (!token) throw errors.authRequired("Missing Authorization bearer token.");
-  const clerkSub = await verifyClerkJwt(token);
-  if (clerkSub) return clerkSub;
+  const clerk = await verifyClerkJwtDetailed(token);
+  if (clerk.sub) return clerk.sub;
+  if (clerk.isClerk) {
+    console.warn(`[oauth] Clerk JWT rejected: ${clerk.reason ?? "unknown"}`);
+    throw errors.authRequired(
+      clerk.reason === "expired"
+        ? "Session expired — please refresh or sign in again."
+        : "Invalid Clerk session — please sign in again.",
+    );
+  }
   const { data, error } = await dbClient().auth.getUser(token);
   if (error || !data?.user?.id) throw errors.authRequired("Invalid or expired session.");
   return data.user.id;
