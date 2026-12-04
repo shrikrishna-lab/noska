@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   Copy,
+  Download,
   ExternalLink,
   FileText,
   Mail,
@@ -412,11 +413,29 @@ export default function MeetingsHub({
         <div className="flex items-center gap-2 pb-2">
           <button
             type="button"
-            onClick={() => setTab("sync")}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary)] hover:text-[var(--text)] transition cursor-pointer"
-            title="Calendar sync settings"
+            onClick={() => setTab("notetaker")}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--panel)] transition cursor-pointer"
+            title="Import meeting notes from Wispr Flow"
           >
-            <CalendarDays size={14} />
+            <Download size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (isGoogleConnected) {
+                void handleSyncGoogleEvents();
+              } else {
+                setTab("sync");
+              }
+            }}
+            disabled={isSyncingGoogle}
+            className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--panel)] transition cursor-pointer disabled:opacity-60"
+            title={isGoogleConnected ? "Google Calendar connected — click to sync now" : "Calendar sync settings"}
+          >
+            {isSyncingGoogle ? <RefreshCw size={14} className="animate-spin" /> : <CalendarDays size={14} />}
+            {isGoogleConnected && !isSyncingGoogle && (
+              <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[var(--bg)]" />
+            )}
           </button>
           <button
             type="button"
@@ -447,87 +466,32 @@ export default function MeetingsHub({
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px] items-start"
+            className={
+              filteredMeetings.length > 0
+                ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px] items-start"
+                : "space-y-5"
+            }
           >
             {/* Left Feed */}
             <div className="min-w-0 space-y-5">
-              {!hideImportBanner && (
-                <div className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)]">
-                      <FileText size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-[var(--text)] truncate">
-                        Import your meeting notes
-                      </div>
-                      <p className="text-xs text-[var(--muted)] truncate">
-                        Bring over past meeting notes, summaries, and transcripts from Wispr Flow
-                      </p>
-                    </div>
+              {!isGoogleConnected && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 text-xs">
+                    <CalendarDays size={14} className="text-[var(--muted)] shrink-0" />
+                    <span className="text-[var(--secondary)] truncate">
+                      Connect Google Calendar for two-way sync and automatic Meet links
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setHideImportBanner(true)}
-                      className="px-2.5 py-1 text-xs font-medium text-[var(--muted)] hover:text-[var(--text)] transition cursor-pointer"
-                    >
-                      Skip
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTab("notetaker")}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] transition cursor-pointer"
-                    >
-                      Import
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleConnectGoogleCalendar}
+                    disabled={isGoogleConnecting}
+                    className="rounded-full bg-[var(--text)] text-[var(--bg)] px-3.5 py-1 text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer shrink-0"
+                  >
+                    {isGoogleConnecting ? "Connecting..." : "Connect"}
+                  </button>
                 </div>
               )}
-
-              {/* Compact Upcoming Calendar Card */}
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
-                <div className="text-[10px] font-semibold tracking-wider uppercase text-[var(--muted)]">
-                  Upcoming
-                </div>
-                <div className="flex items-center justify-between gap-4 flex-wrap">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--text)]">
-                      <CalendarDays size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-[var(--text)]">
-                        {isGoogleConnected ? "Google Calendar connected" : "Connect your calendar"}
-                      </div>
-                      <p className="text-xs text-[var(--muted)]">
-                        {isGoogleConnected
-                          ? "Sync upcoming events or share new meetings directly to Google Calendar"
-                          : "Get richer summaries, two-way sync, and on-time meeting reminders"}
-                      </p>
-                    </div>
-                  </div>
-                  {isGoogleConnected ? (
-                    <button
-                      type="button"
-                      onClick={handleSyncGoogleEvents}
-                      disabled={isSyncingGoogle}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] disabled:opacity-60 transition cursor-pointer"
-                    >
-                      <RefreshCw size={12} className={isSyncingGoogle ? "animate-spin" : ""} />
-                      <span>{isSyncingGoogle ? "Syncing..." : "Sync now"}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleConnectGoogleCalendar}
-                      disabled={isGoogleConnecting}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer"
-                    >
-                      <span>{isGoogleConnecting ? "Connecting..." : "Connect"}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
 
               {/* Filter Tabs + Inline Search */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-2">
@@ -568,83 +532,113 @@ export default function MeetingsHub({
             {isQuickAdding && (
               <form
                 onSubmit={handleQuickCreate}
-                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-3 shadow-xs"
+                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4 shadow-xs"
               >
-                <div className="text-xs font-semibold text-[var(--text)]">Schedule New Meeting</div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <input
-                    type="text"
-                    value={qTitle}
-                    onChange={(e) => setQTitle(e.target.value)}
-                    placeholder="Meeting title (e.g. Sprint Planning)"
-                    autoFocus
-                    className="sm:col-span-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
-                  />
-                  <input
-                    type="datetime-local"
-                    value={qDate}
-                    onChange={(e) => setQDate(e.target.value)}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
-                  />
-                  <div className="flex gap-2">
-                    <select
-                      value={qDuration}
-                      onChange={(e) => setQDuration(Number(e.target.value))}
-                      className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-2 text-xs text-[var(--text)] outline-none"
-                    >
-                      <option value={15}>15 min</option>
-                      <option value={30}>30 min</option>
-                      <option value={45}>45 min</option>
-                      <option value={60}>60 min</option>
-                    </select>
-                    <select
-                      value={qPlatform}
-                      onChange={(e) => setQPlatform(e.target.value as MeetingPlatform)}
-                      className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-2 text-xs text-[var(--text)] outline-none"
-                    >
-                      {Object.entries(PLATFORM_LABELS).map(([k, label]) => (
-                        <option key={k} value={k}>{label}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={qAttendees}
-                    onChange={(e) => setQAttendees(e.target.value)}
-                    placeholder="Attendees (comma-separated emails or names)"
-                    className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
-                  />
-                  <input
-                    type="url"
-                    value={qUrl}
-                    onChange={(e) => setQUrl(e.target.value)}
-                    placeholder="Meeting link (https://meet.google.com/...)"
-                    className="rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
-                  />
-                </div>
-                <textarea
-                  rows={2}
-                  value={qAgenda}
-                  onChange={(e) => setQAgenda(e.target.value)}
-                  placeholder="Agenda points (one per line)"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none"
-                />
-                <div className="flex justify-end gap-2">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-semibold text-[var(--text)]">Schedule New Meeting</div>
                   <button
                     type="button"
                     onClick={() => setIsQuickAdding(false)}
-                    className="rounded-xl px-3 py-1.5 text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                    className="text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="min-w-0 sm:col-span-2 space-y-1">
+                    <label className="block text-[11px] font-medium text-[var(--muted)]">Title</label>
+                    <input
+                      type="text"
+                      value={qTitle}
+                      onChange={(e) => setQTitle(e.target.value)}
+                      placeholder="Meeting title (e.g. Sprint Planning)"
+                      autoFocus
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <label className="block text-[11px] font-medium text-[var(--muted)]">Date &amp; time</label>
+                    <input
+                      type="datetime-local"
+                      value={qDate}
+                      onChange={(e) => setQDate(e.target.value)}
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]"
+                    />
+                  </div>
+                  <div className="min-w-0 grid grid-cols-2 gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <label className="block text-[11px] font-medium text-[var(--muted)]">Duration</label>
+                      <select
+                        value={qDuration}
+                        onChange={(e) => setQDuration(Number(e.target.value))}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]"
+                      >
+                        <option value={15}>15 min</option>
+                        <option value={30}>30 min</option>
+                        <option value={45}>45 min</option>
+                        <option value={60}>60 min</option>
+                      </select>
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <label className="block text-[11px] font-medium text-[var(--muted)]">Platform</label>
+                      <select
+                        value={qPlatform}
+                        onChange={(e) => setQPlatform(e.target.value as MeetingPlatform)}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]"
+                      >
+                        {Object.entries(PLATFORM_LABELS).map(([k, label]) => (
+                          <option key={k} value={k}>{label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <label className="block text-[11px] font-medium text-[var(--muted)]">Attendees</label>
+                    <input
+                      type="text"
+                      value={qAttendees}
+                      onChange={(e) => setQAttendees(e.target.value)}
+                      placeholder="Comma-separated emails or names"
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <label className="block text-[11px] font-medium text-[var(--muted)]">Meeting link</label>
+                    <input
+                      type="url"
+                      value={qUrl}
+                      onChange={(e) => setQUrl(e.target.value)}
+                      placeholder="https://meet.google.com/..."
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]"
+                    />
+                  </div>
+                  <div className="min-w-0 sm:col-span-2 space-y-1">
+                    <label className="block text-[11px] font-medium text-[var(--muted)]">Agenda</label>
+                    <textarea
+                      rows={2}
+                      value={qAgenda}
+                      onChange={(e) => setQAgenda(e.target.value)}
+                      placeholder="Agenda points (one per line)"
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--text)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickAdding(false)}
+                    className="rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={!qTitle.trim()}
-                    className="rounded-xl bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                    className="rounded-full bg-[var(--text)] text-[var(--bg)] px-4 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer"
                   >
-                    Save & Sync to Calendar
+                    {isGoogleConnected ? "Save & Sync to Google" : "Save Meeting"}
                   </button>
                 </div>
               </form>
@@ -685,6 +679,7 @@ export default function MeetingsHub({
                     <div className="space-y-1.5">
                       {group.items.map((m) => {
                         const start = new Date(m.startTime);
+                        const end = new Date(m.endTime);
                         const isDone = m.status === "completed";
                         const isSelected = selectedMeeting?.id === m.id;
                         const isMenuOpen = openMenuId === m.id;
@@ -695,17 +690,17 @@ export default function MeetingsHub({
                               setSelectedMeetingId(m.id);
                               if (openMenuId && openMenuId !== m.id) setOpenMenuId(null);
                             }}
-                            className={`group relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 transition cursor-pointer ${
+                            className={`group relative flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition cursor-pointer ${
                               isSelected
-                                ? "bg-[var(--surface)] ring-1 ring-[var(--border)] shadow-xs"
-                                : "hover:bg-[var(--surface)]/70"
+                                ? "border-[var(--text)]/30 bg-[var(--surface)] shadow-xs"
+                                : "border-transparent hover:border-[var(--border)] hover:bg-[var(--surface)]/80"
                             }`}
                           >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)]">
-                                <FileText size={14} />
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--panel)] text-[var(--secondary)]">
+                                <Video size={14} />
                               </div>
-                              <div className="min-w-0">
+                              <div className="min-w-0 space-y-0.5">
                                 <div className="flex items-center gap-2">
                                   <span className={`text-sm font-medium truncate ${isDone ? "line-through text-[var(--muted)]" : "text-[var(--text)]"}`}>
                                     {m.title}
@@ -718,8 +713,8 @@ export default function MeetingsHub({
                                 </div>
                                 <div className="text-xs text-[var(--muted)] tabular-nums truncate">
                                   {start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                                  {" · "}
-                                  {m.durationMinutes}m
+                                  {" – "}
+                                  {end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                                   {" · "}
                                   {PLATFORM_LABELS[m.platform] || "Meeting"}
                                   {m.attendees.length > 0 ? ` · ${m.attendees.length} guest${m.attendees.length > 1 ? "s" : ""}` : ""}
@@ -850,9 +845,8 @@ export default function MeetingsHub({
             </div>
 
             {/* Right Inspector Panel */}
-            <aside className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-5 space-y-5 lg:sticky lg:top-4">
-              {selectedMeeting ? (
-                <>
+            {filteredMeetings.length > 0 && selectedMeeting && (
+              <aside className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-5 space-y-5 lg:sticky lg:top-4">
                   <div className="space-y-1">
                     <h3 className="text-base font-semibold text-[var(--text)] leading-snug">
                       {selectedMeeting.title}
@@ -1010,17 +1004,8 @@ export default function MeetingsHub({
                       </ul>
                     </div>
                   )}
-                </>
-              ) : (
-                <div className="py-8 text-center space-y-2">
-                  <FileText size={20} className="mx-auto text-[var(--muted)]" />
-                  <div className="text-xs font-medium text-[var(--text)]">No meeting selected</div>
-                  <p className="text-xs text-[var(--muted)]">
-                    Select a meeting from the list to inspect its overview, attendees, and quick actions.
-                  </p>
-                </div>
-              )}
-            </aside>
+              </aside>
+            )}
           </motion.div>
         )}
 
