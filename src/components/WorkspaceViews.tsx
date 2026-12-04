@@ -17,6 +17,7 @@ import {
   CalendarDays,
   Calendar,
   List,
+  RefreshCw,
   ChevronDown,
   ChevronRight,
   ListChecks,
@@ -151,6 +152,16 @@ import {
   subscribeCalendarEvents,
   subscribeCalendarRealtime,
 } from "../lib/calendarStore";
+import { ecosystemManager } from "../lib/connections/ecosystemManager";
+import {
+  getSelectedGoogleCalendarIds,
+  isGoogleCalendarSyncStale,
+  loadGoogleCalendarSyncStatus,
+  setSelectedGoogleCalendarIds,
+  subscribeGoogleCalendarSync,
+  syncGoogleCalendarEvents,
+  type GoogleCalendarSyncStatus,
+} from "../lib/connections/googleCalendarSync";
 import {
   loadMeetings,
   fetchMeetingsFromDb,
@@ -6116,6 +6127,59 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
   const [storedEvents, setStoredEvents] = useState<Event[]>(() => loadCalendarEvents(calendarStorageKey));
   const [meetings, setMeetings] = useState<MeetingRecord[]>(() => loadMeetings(activeWorkspaceId));
   const [reminders, setReminders] = useState<InboxReminder[]>(() => loadReminders() as InboxReminder[]);
+  const [gcalConnected, setGcalConnected] = useState<boolean>(
+    () => ecosystemManager.getGatewayConnection("google-calendar")?.status === "connected"
+  );
+  const [gcalSyncing, setGcalSyncing] = useState(false);
+  const [gcalStatus, setGcalStatus] = useState<GoogleCalendarSyncStatus>(() => loadGoogleCalendarSyncStatus());
+  const [selectedGcalIds, setSelectedGcalIds] = useState<string[] | null>(() => getSelectedGoogleCalendarIds());
+  const [showGcalPicker, setShowGcalPicker] = useState(false);
+
+  const handleSyncGoogleCalendar = React.useCallback(
+    async (overrideCalIds?: string[]) => {
+      setGcalSyncing(true);
+      try {
+        const res = await syncGoogleCalendarEvents({
+          workspaceId: activeWorkspaceId,
+          calendarIds: overrideCalIds ?? selectedGcalIds ?? undefined,
+        });
+        const rows = await fetchCalendarEventsFromDb(activeWorkspaceId);
+        setStoredEvents(rows);
+        onToast?.(
+          res.syncedCount > 0
+            ? `Synced ${res.syncedCount} Google Calendar event${res.syncedCount === 1 ? "" : "s"}`
+            : "Google Calendar is up to date"
+        );
+      } catch (err: any) {
+        onToast?.(err?.message || "Google Calendar sync failed");
+      } finally {
+        setGcalSyncing(false);
+      }
+    },
+    [activeWorkspaceId, onToast, selectedGcalIds]
+  );
+
+  useEffect(() => {
+    const updateConn = () => {
+      const conn = ecosystemManager.getGatewayConnection("google-calendar");
+      const connected = conn?.status === "connected";
+      setGcalConnected(connected);
+      if (connected && isGoogleCalendarSyncStale()) {
+        void handleSyncGoogleCalendar();
+      }
+    };
+    updateConn();
+    void ecosystemManager.refreshConnections().then(updateConn);
+    const unsubEco = ecosystemManager.subscribe(updateConn);
+    const unsubSync = subscribeGoogleCalendarSync(() => {
+      setGcalStatus(loadGoogleCalendarSyncStatus());
+      setSelectedGcalIds(getSelectedGoogleCalendarIds());
+    });
+    return () => {
+      unsubEco();
+      unsubSync();
+    };
+  }, [handleSyncGoogleCalendar]);
 
   useEffect(() => {
     let cancelled = false;
@@ -6329,7 +6393,59 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
       title="Calendar"
       subtitle="Month overview, daily pages, and scheduled events"
       actions={
-        <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {gcalConnected && (
+            <div className="relative flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={gcalSyncing}
+                onClick={() => void handleSyncGoogleCalendar()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--hover)] disabled:opacity-50 cursor-pointer shadow-xs"
+                title={gcalStatus.lastSyncedAt ? `Last synced ${new Date(gcalStatus.lastSyncedAt).toLocaleTimeString()}` : "Sync Google Calendar"}
+              >
+                <RefreshCw size={12} className={gcalSyncing ? "animate-spin" : ""} />
+                <span>{gcalSyncing ? "Syncing..." : "Sync Google"}</span>
+              </button>
+              {gcalStatus.calendars.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setShowGcalPicker((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--secondary)] hover:text-[var(--text)] cursor-pointer shadow-xs"
+                >
+                  <span>Calendars ({selectedGcalIds ? selectedGcalIds.length : gcalStatus.calendars.length})</span>
+                </button>
+              )}
+              {showGcalPicker && gcalStatus.calendars.length > 0 && (
+                <div className="absolute right-0 top-10 z-30 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl space-y-2">
+                  <div className="text-[11px] font-semibold text-[var(--text)]">Synced Google Calendars</div>
+                  <div className="max-h-48 overflow-y-auto space-y-1">
+                    {gcalStatus.calendars.map((cal) => {
+                      const activeList = selectedGcalIds ?? gcalStatus.calendars.map((c) => c.id);
+                      const checked = activeList.includes(cal.id);
+                      return (
+                        <label key={cal.id} className="flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer py-1">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const next = e.target.checked
+                                ? [...activeList, cal.id]
+                                : activeList.filter((id) => id !== cal.id);
+                              setSelectedGoogleCalendarIds(next);
+                              setSelectedGcalIds(next);
+                              void handleSyncGoogleCalendar(next);
+                            }}
+                          />
+                          <span className="truncate">{cal.summary}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xs">
           <button
             type="button"
             onClick={() => setCalendarView("month")}
@@ -6366,9 +6482,26 @@ function CalendarRoute({ pages, onSelect, onNew, onToast, activeWorkspaceId = nu
             <Clock size={13} />
             <span>Schedule & Events</span>
           </button>
+          </div>
         </div>
       }
     >
+      {gcalStatus.lastError && gcalConnected && (
+        <div className="mb-3 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+          <span>Google Calendar sync issue: {gcalStatus.lastError}</span>
+          <button
+            type="button"
+            onClick={() =>
+              gcalStatus.needsReconnect
+                ? void ecosystemManager.connectEcosystem("google-workspace", "oauth", { gatewaySlug: "google-calendar" })
+                : void handleSyncGoogleCalendar()
+            }
+            className="underline font-semibold shrink-0 cursor-pointer"
+          >
+            {gcalStatus.needsReconnect ? "Reconnect Google Calendar" : "Retry"}
+          </button>
+        </div>
+      )}
       <AnimatePresence mode="wait" initial={false}>
         {calendarView === "month" ? (
           <motion.div

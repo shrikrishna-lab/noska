@@ -185,6 +185,16 @@ const METADATA_KEYS = [
   "wordCount",
   "isCreatedPage",
   "stressScore",
+  "location",
+  "meetingUrl",
+  "etag",
+  "googleUpdatedAt",
+  "calendarColor",
+  "calendarSummary",
+  "lastSyncedAt",
+  "allDay",
+  "attendeeDetails",
+  "googleStatus",
 ] as const;
 
 function mapEventToDbRow(ev: Event, userId: string, workspaceId?: string | null) {
@@ -370,6 +380,65 @@ export async function batchUpsertCalendarEvents(
   } catch {
     return false;
   }
+}
+
+/**
+ * Reconcile external calendar events (e.g. source='google') for a synced
+ * time window and calendar list: upserts active events and removes any
+ * previously-synced events in that window that were deleted or cancelled.
+ */
+export async function reconcileExternalCalendarSource(opts: {
+  source: CalendarEventSource;
+  events: Event[];
+  windowStart: Date;
+  windowEnd: Date;
+  calendarIds?: string[];
+  workspaceId?: string | null;
+}): Promise<{ upserted: number; removed: number }> {
+  const storageKey = calendarKeyFor(opts.workspaceId);
+  const existing = loadCalendarEvents(storageKey);
+  const activeIds = new Set(opts.events.map((e) => e.id));
+  const calSet = opts.calendarIds ? new Set(opts.calendarIds) : null;
+  const winStartMs = opts.windowStart.getTime();
+  const winEndMs = opts.windowEnd.getTime();
+
+  const toRemove: string[] = [];
+  for (const ev of existing) {
+    const anyEv = ev as any;
+    if (anyEv.source !== opts.source) continue;
+    if (calSet && anyEv.sourceCalendarId && !calSet.has(String(anyEv.sourceCalendarId))) continue;
+    const evStartMs = new Date(ev.startTime).getTime();
+    if (!Number.isFinite(evStartMs) || evStartMs < winStartMs || evStartMs > winEndMs) continue;
+    if (!activeIds.has(ev.id)) toRemove.push(ev.id);
+  }
+
+  if (opts.events.length > 0) {
+    await batchUpsertCalendarEvents(opts.events, storageKey, opts.workspaceId);
+  }
+
+  if (toRemove.length > 0) {
+    const removeSet = new Set(toRemove);
+    const next = loadCalendarEvents(storageKey).filter((e) => !removeSet.has(e.id));
+    for (const id of toRemove) markPendingDelete(storageKey, id);
+    writeCalendarEventsLocal(next, storageKey);
+    const userId = await getAuthUserId();
+    if (userId) {
+      try {
+        let delQ = (supabase.from("calendar_events" as any) as any)
+          .delete()
+          .in("id", toRemove);
+        if (isUuid(userId)) delQ = delQ.eq("user_id", userId);
+        if (opts.workspaceId) delQ = delQ.eq("workspace_id", opts.workspaceId);
+        else delQ = delQ.is("workspace_id", null);
+        const { error } = await delQ;
+        if (!error) {
+          for (const id of toRemove) markDeleteAcked(storageKey, id);
+        }
+      } catch { /* retry on next fetch */ }
+    }
+  }
+
+  return { upserted: opts.events.length, removed: toRemove.length };
 }
 
 export function deleteCalendarEvent(

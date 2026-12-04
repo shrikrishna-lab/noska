@@ -358,9 +358,15 @@ async function invokeFirstMatchingTool(
   connectorSlugs: string[],
   patterns: RegExp[],
   args: Record<string, unknown> = {},
+  forceToolsRefresh = false,
 ): Promise<unknown> {
-  const tools = await listGatewayTools();
-  const toolName = findToolName(tools, connectorSlugs, patterns);
+  let tools = await listGatewayTools(forceToolsRefresh);
+  let toolName = findToolName(tools, connectorSlugs, patterns);
+  if (!toolName && !forceToolsRefresh) {
+    // Cache may predate a newly connected OAuth integration — retry once with force=true.
+    tools = await listGatewayTools(true);
+    toolName = findToolName(tools, connectorSlugs, patterns);
+  }
   if (!toolName) throw noToolError();
   const tool = tools.find((t) => String(t.name) === toolName)!;
   const slug = String(tool.connector_slug);
@@ -435,13 +441,25 @@ export async function fetchGitHubIssues(): Promise<ListItemData[]> {
   return rows.map(mapIssue);
 }
 
+function toLocalIsoNoZ(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 export async function fetchCalendarEvents(): Promise<ListItemData[]> {
   await connectedOrThrow("google");
+  const now = new Date();
+  const end = new Date(now.getTime() + 14 * 86_400_000);
   const rows = await callFirstMatchingTool(
     ["google-calendar", "gmail"],
     [/list.*event|event.*list|get.*event|calendar.*event|listevents/i],
     ["events", "items", "results"],
-    { max_results: 10, time_min: new Date().toISOString() },
+    {
+      pageSize: 25,
+      startTime: toLocalIsoNoZ(now),
+      endTime: toLocalIsoNoZ(end),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    },
   );
   return rows.map(mapCalendarEvent);
 }

@@ -29,7 +29,12 @@ import { MeetingScheduler } from "../../components/ui/meeting-scheduler";
 import MeetingWorkspace from "./MeetingWorkspace";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
 import type { EcosystemConnection } from "../../lib/connections/types";
-import { createCalendarEvent, fetchCalendarEvents } from "../../platform/widgets/providers/gatewayData";
+import { createCalendarEvent } from "../../platform/widgets/providers/gatewayData";
+import {
+  loadGoogleCalendarSyncStatus,
+  subscribeGoogleCalendarSync,
+  syncGoogleCalendarEvents,
+} from "../../lib/connections/googleCalendarSync";
 import { classifyWisprError, getUpcomingMeetings as fetchWisprUpcomingMeetings } from "../../lib/connections/wisprFlowMcp";
 import { supabase } from "../../lib/supabase";
 
@@ -234,35 +239,13 @@ export default function MeetingsHub({
     setGoogleSyncError(null);
     setIsSyncingGoogle(true);
     try {
-      const remoteEvents = await fetchCalendarEvents();
-      let imported = 0;
-      const existingTitles = new Set(meetings.map((m) => `${m.title}|${m.startTime.slice(0, 16)}`));
-      for (const ev of remoteEvents) {
-        const parsedDue = ev.dueDate ? Date.parse(ev.dueDate) : NaN;
-        const startIso = Number.isFinite(parsedDue) ? new Date(parsedDue).toISOString() : new Date().toISOString();
-        const key = `${ev.title}|${startIso.slice(0, 16)}`;
-        if (existingTitles.has(key)) continue;
-        const endIso = new Date(new Date(startIso).getTime() + 30 * 60_000).toISOString();
-        createMeeting(
-          {
-            title: ev.title,
-            description: ev.subtitle || "Synced from Google Calendar",
-            startTime: startIso,
-            endTime: endIso,
-            durationMinutes: 30,
-            platform: "google_meet",
-            meetingUrl: ev.url || "",
-            status: "scheduled",
-            attendees: [],
-            agenda: [],
-            notes: "",
-          },
-          activeWorkspaceId
-        );
-        imported++;
-      }
-      setLastGoogleSyncCount(imported);
-      onToast?.(imported > 0 ? `Synced ${imported} Google Calendar event${imported > 1 ? "s" : ""}` : "Google Calendar is up to date");
+      const res = await syncGoogleCalendarEvents({ workspaceId: activeWorkspaceId });
+      setLastGoogleSyncCount(res.syncedCount);
+      onToast?.(
+        res.syncedCount > 0
+          ? `Synced ${res.syncedCount} Google Calendar event${res.syncedCount === 1 ? "" : "s"} into Calendar`
+          : "Google Calendar is up to date"
+      );
     } catch (err: any) {
       const msg = err?.message || "Failed to fetch Google Calendar events";
       setGoogleSyncError(msg);

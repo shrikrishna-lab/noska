@@ -38,11 +38,15 @@ import type { Page } from "../../lib/supabaseService";
 import { ecosystemManager } from "../../lib/connections/ecosystemManager";
 import {
   classifyWisprError,
+  evaluateWisprCaptureRequirements,
   findWisprFlowMcpConnection,
   getMeeting as fetchWisprMeeting,
   getScratchpadNotes,
+  getUpcomingMeetings as fetchWisprUpcomingMeetings,
   listMeetingSeries,
+  listWisprTools,
   searchMeetings as searchWisprMeetings,
+  type WisprCalendarEventItem,
   type WisprMeetingDetail,
   type WisprMeetingSeries,
   type WisprMeetingSummaryItem,
@@ -93,6 +97,17 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+type CaptureMode = "wispr" | "noska";
+const CAPTURE_MODE_STORAGE_KEY = "noska_notetaker_capture_mode_v1";
+
+function loadSavedCaptureMode(): CaptureMode {
+  try {
+    const raw = localStorage.getItem(CAPTURE_MODE_STORAGE_KEY);
+    return raw === "noska" ? "noska" : "wispr";
+  } catch {
+    return "wispr";
+  }
+}
 function cleanWisprFlowText(raw: string): string {
   const cleaned = raw
     .replace(/\b(um+|uh+|er+|ah+|you know|basically|literally|i mean|sort of|kind of)\b/gi, "")
@@ -154,6 +169,20 @@ export default function MeetingWorkspace({
   const [isFlowPaused, setIsFlowPaused] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Capture option picker: Wispr Flow (Recommended) vs Noska (built-in)
+  const [captureMode, setCaptureModeState] = useState<CaptureMode>(loadSavedCaptureMode);
+  const setCaptureMode = useCallback((mode: CaptureMode) => {
+    setCaptureModeState(mode);
+    try {
+      localStorage.setItem(CAPTURE_MODE_STORAGE_KEY, mode);
+    } catch { /* ignore */ }
+  }, []);
+  const [wisprToolNames, setWisprToolNames] = useState<string[] | undefined>(undefined);
+  const [wisprRequirementsError, setWisprRequirementsError] = useState<string | null>(null);
+  const [wisprCheckLoading, setWisprCheckLoading] = useState(false);
+  const [wisprUpcoming, setWisprUpcoming] = useState<WisprCalendarEventItem[]>([]);
+  const [wisprUpcomingLoading, setWisprUpcomingLoading] = useState(false);
 
   // Wispr Notetaker MCP Library & Scratchpad state
   const [workspaceMode, setWorkspaceMode] = useState<"live" | "wispr_library" | "scratchpad">("live");
@@ -262,21 +291,77 @@ export default function MeetingWorkspace({
     ]);
   }, []);
 
-  const handleStartWisprFlow = async () => {
+  const recheckWisprCaptureReadiness = useCallback(async () => {
+    setWisprCheckLoading(true);
+    setWisprRequirementsError(null);
+    try {
+      const conn = await findWisprFlowMcpConnection();
+      const connected = Boolean(conn);
+      setWisprConnected(connected);
+      if (!connected) {
+        setWisprToolNames(undefined);
+        setWisprUpcoming([]);
+        return;
+      }
+      const tools = await listWisprTools();
+      setWisprToolNames(tools.map((t) => t.name));
+      setWisprUpcomingLoading(true);
+      const upcoming = await fetchWisprUpcomingMeetings().catch(() => []);
+      setWisprUpcoming(upcoming);
+    } catch (err) {
+      const classified = classifyWisprError(err);
+      setWisprRequirementsError(classified.message);
+      if (classified.code === "not_connected" || classified.code === "auth_expired") {
+        setWisprConnected(false);
+      }
+    } finally {
+      setWisprCheckLoading(false);
+      setWisprUpcomingLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (workspaceMode === "live" && captureMode === "wispr") {
+      void recheckWisprCaptureReadiness();
+    }
+  }, [workspaceMode, captureMode, recheckWisprCaptureReadiness]);
+
+  const wisprReadiness = useMemo(
+    () =>
+      evaluateWisprCaptureRequirements({
+        connected: wisprConnected,
+        error: wisprRequirementsError || wisprError,
+        toolNames: wisprToolNames,
+      }),
+    [wisprConnected, wisprRequirementsError, wisprError, wisprToolNames]
+  );
+
+  const handleStartNoskaCapture = async () => {
+    setCaptureMode("noska");
     setIsFlowPaused(false);
     setElapsedSeconds(0);
     await globalVoiceController.start({
-      onError: (err) => onToast?.(err.message || "Microphone permission needed for Wispr Flow"),
+      onError: (err) => onToast?.(err.message || "Microphone permission needed for Noska built-in capture"),
     });
-    pushTimeline("Wispr Flow capture started");
-    onToast?.("Wispr Flow connected & listening");
+    pushTimeline("Noska built-in speech capture started");
+    onToast?.("Noska built-in mic active");
   };
 
-  const handleStopWisprFlow = () => {
+  const handleStopNoskaCapture = () => {
     globalVoiceController.stop();
     setIsFlowPaused(false);
-    pushTimeline("Wispr Flow capture stopped");
+    pushTimeline("Noska built-in speech capture stopped");
     onToast?.("Recording stopped");
+  };
+
+  const handlePrepareUpcomingWisprMeeting = (ev: WisprCalendarEventItem) => {
+    setMeetingName(ev.title);
+    if (ev.attendees.length > 0) setParticipants(ev.attendees);
+    if (ev.preRead) {
+      setLiveNotes((prev) => (prev.trim() ? prev : `Pre-read:\n${ev.preRead}`));
+    }
+    pushTimeline(`Prepared note for "${ev.title}" (record in Wispr Flow app)`);
+    onToast?.(`Prepared "${ev.title}" — record in Wispr Flow, then import when it ends.`);
   };
 
   const handleGenerateSummary = async () => {
@@ -947,14 +1032,25 @@ export default function MeetingWorkspace({
           )}
 
           {!voice.isListening ? (
-            <button
-              type="button"
-              onClick={() => void handleStartWisprFlow()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-            >
-              <Mic size={13} />
-              <span>Start Live Capture</span>
-            </button>
+            captureMode === "noska" ? (
+              <button
+                type="button"
+                onClick={() => void handleStartNoskaCapture()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
+              >
+                <Mic size={13} />
+                <span>Start Built-in Capture</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setWorkspaceMode("wispr_library")}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text)] text-[var(--bg)] px-3.5 py-2 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
+              >
+                <Download size={13} />
+                <span>Import from Wispr</span>
+              </button>
+            )
           ) : (
             <>
               <button
@@ -967,7 +1063,7 @@ export default function MeetingWorkspace({
               </button>
               <button
                 type="button"
-                onClick={handleStopWisprFlow}
+                onClick={handleStopNoskaCapture}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3 py-2 text-xs font-semibold cursor-pointer"
               >
                 <Square size={12} />
@@ -1007,7 +1103,189 @@ export default function MeetingWorkspace({
         </div>
       </div>
 
-      {/* Live Wispr Flow Waveform & Interim Caption Ribbon */}
+      {/* Two Capture Options Picker (Wispr Flow Recommended vs Noska Built-in) */}
+      {!voice.isListening && (
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] bg-[var(--bg)]/40 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              Capture Method
+            </span>
+            <span className="text-[11px] text-[var(--muted)]">
+              Last choice remembered · Wispr records in its desktop app and imports here when ended
+            </span>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {/* Option 1: Use Wispr Flow (Recommended) */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setCaptureMode("wispr")}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setCaptureMode("wispr");
+                }
+              }}
+              className={`rounded-2xl border p-3.5 text-left transition cursor-pointer space-y-2 ${
+                captureMode === "wispr"
+                  ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
+                  : "border-[var(--border)] bg-[var(--panel)]/50 hover:border-[var(--text)]/40"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-[var(--text)]">Use Wispr Flow</span>
+                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Recommended
+                  </span>
+                </div>
+                <span className={`size-2 rounded-full mt-1 shrink-0 ${wisprReadiness.ready ? "bg-emerald-500" : "bg-amber-500"}`} />
+              </div>
+              <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
+                Better transcription, speaker detection, and full meeting record. Record in Wispr (Mac/Windows, Cloud Sync on), then import transcript, summary, tasks &amp; attendees here.
+              </p>
+
+              {captureMode === "wispr" && (
+                <div className="pt-2 border-t border-[var(--border)]/60 space-y-2" onClick={(e) => e.stopPropagation()}>
+                  {!wisprReadiness.ready ? (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-1.5 text-[11px]">
+                      {wisprReadiness.issues.map((issue) => (
+                        <div key={issue.id} className="space-y-0.5">
+                          <div className="font-semibold text-amber-800 dark:text-amber-200">{issue.title}</div>
+                          <div className="text-amber-700 dark:text-amber-300">{issue.fix}</div>
+                        </div>
+                      ))}
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {!wisprConnected && (
+                          <button
+                            type="button"
+                            onClick={() => void ecosystemManager.connectEcosystem("wispr-flow", "oauth")}
+                            className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Connect Wispr Flow (SSO)
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={wisprCheckLoading}
+                          onClick={() => void recheckWisprCaptureReadiness()}
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] cursor-pointer disabled:opacity-50"
+                        >
+                          {wisprCheckLoading ? "Checking..." : "Recheck"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                          Wispr MCP ready · Record in Wispr app, then import
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={wisprCheckLoading}
+                            onClick={() => void recheckWisprCaptureReadiness()}
+                            className="rounded-lg border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-[11px] text-[var(--text)] cursor-pointer"
+                          >
+                            {wisprCheckLoading ? "Refreshing..." : "Refresh"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWorkspaceMode("wispr_library")}
+                            className="rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Import Completed Meeting
+                          </button>
+                        </div>
+                      </div>
+
+                      {wisprUpcomingLoading ? (
+                        <div className="text-[11px] text-[var(--muted)] flex items-center gap-1.5">
+                          <Loader2 size={11} className="animate-spin" />
+                          <span>Loading upcoming Wispr calendar meetings...</span>
+                        </div>
+                      ) : wisprUpcoming.length > 0 ? (
+                        <div className="space-y-1.5">
+                          <div className="text-[10.5px] font-semibold text-[var(--muted)] uppercase tracking-wider flex items-center gap-1">
+                            <CalendarDays size={11} />
+                            <span>Upcoming from Wispr Calendar</span>
+                          </div>
+                          {wisprUpcoming.slice(0, 3).map((ev) => (
+                            <div
+                              key={ev.id}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1.5 text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-medium text-[var(--text)] truncate">{ev.title}</div>
+                                <div className="text-[10px] text-[var(--muted)] truncate">
+                                  {new Date(ev.startTime).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                  {ev.attendees.length > 0 ? ` · ${ev.attendees.slice(0, 2).join(", ")}` : ""}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handlePrepareUpcomingWisprMeeting(ev)}
+                                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[10.5px] font-medium text-[var(--text)] hover:bg-[var(--hover)] shrink-0 cursor-pointer"
+                              >
+                                Prepare Note
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Option 2: Noska (built-in) */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setCaptureMode("noska")}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setCaptureMode("noska");
+                }
+              }}
+              className={`rounded-2xl border p-3.5 text-left transition cursor-pointer space-y-2 ${
+                captureMode === "noska"
+                  ? "border-[var(--text)] bg-[var(--surface)] shadow-xs"
+                  : "border-[var(--border)] bg-[var(--panel)]/50 hover:border-[var(--text)]/40"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text)]">Noska (built-in)</span>
+                <span className="rounded-full bg-[var(--surface)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--secondary)]">
+                  In-browser
+                </span>
+              </div>
+              <p className="text-[11px] text-[var(--secondary)] leading-relaxed">
+                Direct browser speech capture (Web Speech API). Works anywhere including phone &amp; browser — no Wispr app required.
+              </p>
+              {captureMode === "noska" && (
+                <div className="pt-2 border-t border-[var(--border)]/60 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+                  <span className="text-[11px] text-[var(--muted)]">Streams speech directly into this note.</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleStartNoskaCapture()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] text-[var(--bg)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Mic size={11} />
+                    <span>Start Built-in Capture</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Speech Waveform & Interim Caption Ribbon (Noska Built-in Capture) */}
       {voice.isListening && (
         <div className="px-4 sm:px-5 py-2.5 border-b border-[var(--border)] bg-emerald-500/[0.06] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1021,7 +1299,7 @@ export default function MeetingWorkspace({
               ))}
             </div>
             <span className="text-xs text-[var(--text)] truncate">
-              {voice.interimText ? voice.interimText : isFlowPaused ? "Wispr Flow paused..." : "Listening for speech (Wispr Flow auto-cleanup active)..."}
+              {voice.interimText ? voice.interimText : isFlowPaused ? "Built-in capture paused..." : "Listening via browser speech recognition (auto-cleanup active)..."}
             </span>
           </div>
 
@@ -1083,7 +1361,7 @@ export default function MeetingWorkspace({
                 className="space-y-3"
               >
                 <div className="flex items-center justify-between text-xs text-[var(--muted)]">
-                  <span>Live Meeting Notes (editable & synced with Wispr Flow)</span>
+                  <span>Live Meeting Notes (editable in Noska; Wispr imports are read-only on Wispr)</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -1101,7 +1379,7 @@ export default function MeetingWorkspace({
                   rows={12}
                   value={liveNotes}
                   onChange={(e) => setLiveNotes(e.target.value)}
-                  placeholder="Start Wispr Flow above or type your meeting notes, decisions, and action items here..."
+                  placeholder="Start built-in capture above, import a Wispr meeting, or type your notes, decisions, and action items here..."
                   className="w-full rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-4 text-xs sm:text-sm leading-relaxed text-[var(--text)] outline-none focus:border-[var(--text)] resize-y"
                 />
               </motion.div>
@@ -1148,7 +1426,7 @@ export default function MeetingWorkspace({
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/50 p-8 text-center text-xs text-[var(--muted)]">
-                    Click "Generate Summary" to synthesize your live notes and Wispr Flow transcript into decisions and action items.
+                    Click "Generate Summary" to synthesize your notes and transcript into decisions and action items.
                   </div>
                 )}
               </motion.div>
@@ -1223,7 +1501,7 @@ export default function MeetingWorkspace({
 
                 {filteredTranscript.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)]/50 p-8 text-center text-xs text-[var(--muted)]">
-                    No transcript lines yet. Start Wispr Flow to stream live speech here.
+                    No transcript lines yet. Start Noska built-in capture or import a completed meeting from Wispr Library.
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-80 overflow-y-auto pr-1">

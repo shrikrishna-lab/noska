@@ -439,6 +439,88 @@ export async function getUpcomingMeetings(
   return rows.map(mapCalendarEvent);
 }
 
+export async function getUpcomingMeeting(
+  gw: WisprFlowGateway = defaultGateway
+): Promise<WisprCalendarEventItem | null> {
+  try {
+    const payload = await callWisprTool("get_upcoming_meeting", {}, gw);
+    if (!payload) return null;
+    if (Array.isArray(payload)) return payload[0] ? mapCalendarEvent(payload[0]) : null;
+    const r = asRecord(payload);
+    if (r.meeting || r.event) return mapCalendarEvent(r.meeting ?? r.event);
+    if (r.id || r.title || r.start_time || r.startTime) return mapCalendarEvent(r);
+    return null;
+  } catch {
+    const list = await getUpcomingMeetings(gw).catch(() => []);
+    return list[0] ?? null;
+  }
+}
+
+export interface WisprCaptureRequirementIssue {
+  id: "not_connected" | "auth_expired" | "sso_required" | "hipaa_blocked" | "cloud_sync_off" | "mcp_unavailable";
+  title: string;
+  detail: string;
+  fix: string;
+}
+
+export function evaluateWisprCaptureRequirements(opts: {
+  connected: boolean;
+  error?: string | null;
+  toolNames?: string[];
+}): { ready: boolean; issues: WisprCaptureRequirementIssue[] } {
+  const issues: WisprCaptureRequirementIssue[] = [];
+  const errLower = (opts.error || "").toLowerCase();
+
+  if (!opts.connected) {
+    issues.push({
+      id: "not_connected",
+      title: "Wispr Flow is not connected",
+      detail: "Noska needs an authorized Wispr Flow MCP connection to import meetings and transcripts.",
+      fix: "Click Connect Wispr Flow (SSO) using Google, Apple, Microsoft, or Enterprise SSO — email+password accounts cannot authorize MCP.",
+    });
+    return { ready: false, issues };
+  }
+
+  if (errLower.includes("expired") || errLower.includes("401") || errLower.includes("unauthorized")) {
+    issues.push({
+      id: "auth_expired",
+      title: "Wispr Flow session expired",
+      detail: "Your OAuth session could not be refreshed automatically.",
+      fix: "Reconnect Wispr Flow with SSO in Settings → Integrations or using the button below.",
+    });
+  } else if (errLower.includes("sso")) {
+    issues.push({
+      id: "sso_required",
+      title: "SSO account required",
+      detail: "Wispr MCP authorization only supports SSO accounts (Google, Apple, Microsoft, or Enterprise SSO).",
+      fix: "Sign in to Wispr with SSO and reconnect.",
+    });
+  } else if (errLower.includes("hipaa")) {
+    issues.push({
+      id: "hipaa_blocked",
+      title: "HIPAA BAA blocks MCP access",
+      detail: "Accounts with an active HIPAA Business Associate Agreement have MCP tools disabled by Wispr.",
+      fix: "Use Noska (built-in) capture for this workspace, or use a non-HIPAA Wispr account.",
+    });
+  } else if (errLower.includes("cloud sync")) {
+    issues.push({
+      id: "cloud_sync_off",
+      title: "Cloud Sync is turned off",
+      detail: "Meetings recorded with Cloud Sync off are invisible to Wispr MCP.",
+      fix: "Open Wispr Flow on Mac/Windows → Settings → enable Cloud Sync and MCP.",
+    });
+  } else if (opts.toolNames && opts.toolNames.length === 0) {
+    issues.push({
+      id: "mcp_unavailable",
+      title: "No Wispr MCP tools exposed",
+      detail: "The connection is active, but Wispr returned 0 MCP tools.",
+      fix: "Enable MCP in the Wispr desktop app (Mac/Windows) with Cloud Sync on, then click Recheck.",
+    });
+  }
+
+  return { ready: issues.length === 0, issues };
+}
+
 export async function searchCalendarEvents(
   params: { query?: string; startDate?: string; endDate?: string } = {},
   gw: WisprFlowGateway = defaultGateway

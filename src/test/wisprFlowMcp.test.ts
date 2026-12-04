@@ -4,9 +4,11 @@ import { IntegrationRegistry } from "../lib/connections/registry";
 import { EcosystemRegistry } from "../lib/connections/ecosystemRegistry";
 import {
   classifyWisprError,
+  evaluateWisprCaptureRequirements,
   findWisprFlowMcpConnection,
   getMeeting,
   getScratchpadNotes,
+  getUpcomingMeeting,
   getUpcomingMeetings,
   searchMeetings,
   WISPR_FLOW_CONNECTOR_SLUG,
@@ -165,5 +167,52 @@ describe("Wispr Flow MCP Connector & Note Taker Persistence", () => {
     const addedSecond = syncActionItemsToNoskaTasks("m1", "Product Sync", [{ id: "a1", text: "Publish spec" }]);
     expect(addedFirst).toBe(1);
     expect(addedSecond).toBe(0);
+  });
+
+  it("evaluates Wispr capture requirements with exact missing reason and fix", () => {
+    const disconnected = evaluateWisprCaptureRequirements({ connected: false });
+    expect(disconnected.ready).toBe(false);
+    expect(disconnected.issues[0].id).toBe("not_connected");
+    expect(disconnected.issues[0].fix).toContain("SSO");
+
+    const cloudOff = evaluateWisprCaptureRequirements({
+      connected: true,
+      error: "Cloud Sync is disabled",
+    });
+    expect(cloudOff.ready).toBe(false);
+    expect(cloudOff.issues[0].id).toBe("cloud_sync_off");
+
+    const ready = evaluateWisprCaptureRequirements({
+      connected: true,
+      toolNames: ["search_meetings", "get_meeting"],
+    });
+    expect(ready.ready).toBe(true);
+    expect(ready.issues).toEqual([]);
+  });
+
+  it("fetches getUpcomingMeeting with fallback to list_upcoming_meetings", async () => {
+    const gw: WisprFlowGateway = {
+      listConnections: vi.fn().mockResolvedValue([{ id: "c1", status: "connected", connectors: { slug: "wispr-flow" } }]),
+      listTools: vi.fn().mockResolvedValue({ tools: [], unavailable: [] }),
+      startConnect: vi.fn(),
+      disconnect: vi.fn(),
+      callTool: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("get_upcoming_meeting not found"))
+        .mockResolvedValueOnce({
+          result: {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  meetings: [{ id: "cal-1", title: "Weekly Design", start_time: "2026-12-04T16:00:00Z" }],
+                }),
+              },
+            ],
+          },
+        }),
+    };
+    const next = await getUpcomingMeeting(gw);
+    expect(next?.title).toBe("Weekly Design");
   });
 });
