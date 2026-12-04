@@ -21,14 +21,15 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     type: "logo",
     label: "Logo",
     icon: "🖼",
-    defaultContent: { image_url: "", alt_text: "Logo", max_width: 160, alignment: "center" },
+    defaultContent: { image_url: "https://www.noska.me/logo.png", alt_text: "Noska", max_width: 28, alignment: "left", eyebrow: "Noska" },
     fields: [
-      { key: "image_url", label: "Image URL", type: "url" },
-      { key: "alt_text", label: "Alt Text", type: "text", defaultValue: "Logo" },
-      { key: "max_width", label: "Max Width (px)", type: "number", defaultValue: 160 },
+      { key: "image_url", label: "Image URL", type: "url", defaultValue: "https://www.noska.me/logo.png" },
+      { key: "alt_text", label: "Alt Text", type: "text", defaultValue: "Noska" },
+      { key: "eyebrow", label: "Eyebrow Label", type: "text", defaultValue: "Noska" },
+      { key: "max_width", label: "Max Width (px)", type: "number", defaultValue: 28 },
       { key: "alignment", label: "Alignment", type: "select", options: [
         { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
-      ], defaultValue: "center" },
+      ], defaultValue: "left" },
     ],
   },
   {
@@ -46,13 +47,13 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     type: "heading",
     label: "Heading",
     icon: "H",
-    defaultContent: { text: "Your heading here", level: "h2", color: "#1a1a2e", align: "left" },
+    defaultContent: { text: "Your heading here", level: "h1", color: "#111110", align: "left" },
     fields: [
       { key: "text", label: "Text", type: "text" },
       { key: "level", label: "Size", type: "select", options: [
         { value: "h1", label: "H1" }, { value: "h2", label: "H2" }, { value: "h3", label: "H3" },
-      ], defaultValue: "h2" },
-      { key: "color", label: "Color", type: "color", defaultValue: "#1a1a2e" },
+      ], defaultValue: "h1" },
+      { key: "color", label: "Color", type: "color", defaultValue: "#111110" },
       { key: "align", label: "Alignment", type: "select", options: [
         { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
       ], defaultValue: "left" },
@@ -62,24 +63,24 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     type: "paragraph",
     label: "Paragraph",
     icon: "¶",
-    defaultContent: { text: "Your paragraph text here.", color: "#555", font_size: 16 },
+    defaultContent: { text: "Your paragraph text here.", color: "#3d3c38", font_size: 15 },
     fields: [
       { key: "text", label: "Text", type: "textarea" },
-      { key: "color", label: "Color", type: "color", defaultValue: "#555" },
-      { key: "font_size", label: "Font Size (px)", type: "number", defaultValue: 16 },
+      { key: "color", label: "Color", type: "color", defaultValue: "#3d3c38" },
+      { key: "font_size", label: "Font Size (px)", type: "number", defaultValue: 15 },
     ],
   },
   {
     type: "button",
     label: "Button",
     icon: "🔘",
-    defaultContent: { text: "Click Here", url: "https://noska.me", bg_color: "#6366f1", text_color: "#ffffff", border_radius: 6, full_width: false },
+    defaultContent: { text: "Open Noska", url: "https://noska.me", bg_color: "#111110", text_color: "#ffffff", border_radius: 9999, full_width: false },
     fields: [
       { key: "text", label: "Button Text", type: "text" },
       { key: "url", label: "Link URL", type: "url" },
-      { key: "bg_color", label: "Background Color", type: "color", defaultValue: "#6366f1" },
+      { key: "bg_color", label: "Background Color", type: "color", defaultValue: "#111110" },
       { key: "text_color", label: "Text Color", type: "color", defaultValue: "#ffffff" },
-      { key: "border_radius", label: "Border Radius", type: "number", defaultValue: 6 },
+      { key: "border_radius", label: "Border Radius", type: "number", defaultValue: 9999 },
       { key: "full_width", label: "Full Width", type: "boolean", defaultValue: false },
     ],
   },
@@ -87,11 +88,11 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     type: "divider",
     label: "Divider",
     icon: "—",
-    defaultContent: { color: "#e5e7eb", thickness: 1, spacing: 20 },
+    defaultContent: { color: "#e5e3dc", thickness: 1, spacing: 24 },
     fields: [
-      { key: "color", label: "Color", type: "color", defaultValue: "#e5e7eb" },
+      { key: "color", label: "Color", type: "color", defaultValue: "#e5e3dc" },
       { key: "thickness", label: "Thickness (px)", type: "number", defaultValue: 1 },
-      { key: "spacing", label: "Spacing (px)", type: "number", defaultValue: 20 },
+      { key: "spacing", label: "Spacing (px)", type: "number", defaultValue: 24 },
     ],
   },
   {
@@ -215,87 +216,143 @@ export function getBlockDefinition(type: EmailBlockType): BlockDefinition | unde
 }
 
 export function blocksToHtml(blocks: Array<{ type: EmailBlockType; content: Record<string, unknown> }>, branding?: { primary_color?: string; secondary_color?: string; accent_color?: string; company_name?: string; footer_text?: string; logo_url?: string }): string {
-  const primary = branding?.primary_color ?? "#6366f1";
-  const secondary = branding?.secondary_color ?? "#8b5cf6";
-  const accent = branding?.accent_color ?? "#06b6d4";
+  const primary = branding?.primary_color && branding.primary_color !== "#6366f1" ? branding.primary_color : "#111110";
+  const secondary = branding?.secondary_color ?? "#6b6963";
+  const accent = branding?.accent_color ?? "#111110";
   const company = branding?.company_name ?? "Noska";
-  const footer = branding?.footer_text ?? "© 2026 Noska. All rights reserved.";
-  const logoUrl = branding?.logo_url;
+  const footer = branding?.footer_text ?? "Noska — Sent from your workspace.";
+  const logoUrl = branding?.logo_url || "https://www.noska.me/logo.png";
 
   const renderedBlocks = blocks.map((block) => renderBlock(block, { primary, secondary, accent, company, footer, logoUrl })).join("\n");
 
-  return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${company}</title></head>
-<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5;"><tr><td align="center" style="padding:20px 10px;">
-    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;">
-      ${renderedBlocks}
-    </table>
-  </td></tr></table>
-</body></html>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>${esc(company)}</title>
+  <style>
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    @media (prefers-color-scheme: dark) {
+      body, .noska-body { background-color: #111110 !important; color: #f4f3ef !important; }
+      .noska-card { background-color: #191917 !important; border-color: #2c2b28 !important; }
+      .noska-ink { color: #f4f3ef !important; }
+      .noska-muted { color: #a3a098 !important; }
+      .noska-surface-alt { background-color: #20201d !important; border-color: #2c2b28 !important; }
+      .noska-hr { border-color: #2c2b28 !important; }
+      .noska-pill { background-color: #f4f3ef !important; color: #111110 !important; }
+    }
+    @media only screen and (max-width: 480px) {
+      .noska-container { padding: 16px 12px !important; }
+      .noska-card-pad { padding: 24px 20px !important; }
+    }
+  </style>
+</head>
+<body class="noska-body" style="margin:0;padding:0;background-color:#f7f6f2;color:#111110;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="noska-body" style="background-color:#f7f6f2;">
+    <tr>
+      <td align="center" class="noska-container" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="noska-card" style="max-width:540px;background-color:#ffffff;border:1px solid #e5e3dc;border-radius:16px;">
+          <tr>
+            <td class="noska-card-pad" style="padding:36px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                ${renderedBlocks}
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 function renderBlock(block: { type: EmailBlockType; content: Record<string, unknown> }, theme: Record<string, string | undefined>): string {
   const c = block.content;
   switch (block.type) {
     case "logo": {
-      const src = c.image_url as string || theme.logoUrl;
-      if (!src) return '<tr><td style="padding:20px;text-align:center;font-size:24px;font-weight:700;color:' + theme.primary + '">' + theme.company + '</td></tr>';
-      return '<tr><td style="padding:20px;text-align:' + (c.alignment || "center") + '"><img src="' + src + '" alt="' + (c.alt_text || "Logo") + '" style="max-width:' + (c.max_width || 160) + 'px;height:auto;border:0;" /></td></tr>';
+      const src = (c.image_url as string) || theme.logoUrl || "https://www.noska.me/logo.png";
+      const eyebrow = (c.eyebrow as string) || theme.company || "Noska";
+      const width = Number(c.max_width) > 0 && Number(c.max_width) <= 64 ? Number(c.max_width) : 28;
+      return `<tr><td style="padding:0 0 24px 0;">
+        <table cellpadding="0" cellspacing="0" border="0" style="${c.alignment === "center" ? "margin:0 auto;" : ""}">
+          <tr>
+            <td style="width:${width + 8}px;vertical-align:middle;">
+              <img src="${esc(src)}" alt="${esc((c.alt_text as string) || "Noska")}" width="${width}" height="${width}" style="display:block;border-radius:6px;border:0;" />
+            </td>
+            <td style="vertical-align:middle;">
+              <span class="noska-muted" style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#6b6963;">${esc(eyebrow)}</span>
+            </td>
+          </tr>
+        </table>
+      </td></tr>`;
     }
     case "hero":
       if (!c.image_url) return "";
-      return '<tr><td style="padding:0;"><img src="' + c.image_url + '" alt="' + (c.alt_text || "Hero") + '" style="width:100%;max-width:600px;height:auto;display:block;border:0;" /></td></tr>';
+      return `<tr><td style="padding:0 0 18px 0;"><img src="${esc(c.image_url as string)}" alt="${esc((c.alt_text as string) || "Hero")}" style="width:100%;max-width:540px;height:auto;display:block;border-radius:12px;border:1px solid #e5e3dc;" /></td></tr>`;
     case "heading": {
-      const level = c.level as string || "h2";
-      const sizes: Record<string, string> = { h1: "28px", h2: "22px", h3: "18px" };
-      return '<tr><td style="padding:10px 24px 0;text-align:' + (c.align || "left") + '"><' + level + ' style="margin:0;color:' + (c.color || "#1a1a2e") + ";font-size:" + (sizes[level] || "22px") + ';font-weight:600;">' + esc(c.text as string) + "</" + level + "></td></tr>";
+      const level = (c.level as string) || "h1";
+      const sizes: Record<string, string> = { h1: "24px", h2: "20px", h3: "16px" };
+      const rawColor = (c.color as string) || "#111110";
+      const ink = rawColor === "#1a1a2e" ? "#111110" : rawColor;
+      return `<tr><td style="padding:0 0 12px 0;text-align:${(c.align as string) || "left"};"><${level} class="noska-ink" style="margin:0;color:${ink};font-size:${sizes[level] || "24px"};font-weight:600;line-height:1.25;letter-spacing:-0.02em;">${esc(c.text as string)}</${level}></td></tr>`;
     }
-    case "paragraph":
-      return '<tr><td style="padding:8px 24px;text-align:left;"><p style="margin:0;color:' + (c.color || "#555") + ";font-size:" + (c.font_size || 16) + 'px;line-height:1.6;">' + esc(c.text as string) + "</p></td></tr>";
+    case "paragraph": {
+      const rawColor = (c.color as string) || "#3d3c38";
+      const bodyColor = rawColor === "#555" ? "#3d3c38" : rawColor;
+      return `<tr><td style="padding:0 0 14px 0;text-align:left;"><p class="noska-ink" style="margin:0;color:${bodyColor};font-size:${c.font_size || 15}px;line-height:1.6;">${esc(c.text as string)}</p></td></tr>`;
+    }
     case "button": {
-      const full = c.full_width ? "width:100%;box-sizing:border-box;" : "";
-      return '<tr><td style="padding:12px 24px;text-align:center;"><a href="' + (c.url || "#") + '" style="display:inline-block;padding:12px 32px;background-color:' + (c.bg_color as string || theme.primary) + ";color:" + (c.text_color || "#fff") + ";text-decoration:none;border-radius:" + (c.border_radius || 6) + "px;font-size:14px;font-weight:500;" + full + '">' + esc(c.text as string) + "</a></td></tr>";
+      const rawBg = (c.bg_color as string) || theme.primary || "#111110";
+      const bg = rawBg === "#6366f1" ? "#111110" : rawBg;
+      const radius = Number(c.border_radius) === 6 ? 9999 : (c.border_radius ?? 9999);
+      const full = c.full_width ? "width:100%;box-sizing:border-box;text-align:center;" : "";
+      return `<tr><td style="padding:10px 0 18px 0;text-align:left;"><a href="${esc((c.url as string) || "#")}" class="noska-pill" style="display:inline-block;padding:12px 24px;background-color:${bg};color:${(c.text_color as string) || "#ffffff"};text-decoration:none;border-radius:${radius}px;font-size:14px;font-weight:600;${full}">${esc(c.text as string)}</a></td></tr>`;
     }
-    case "divider":
-      return '<tr><td style="padding:' + (c.spacing || 20) + 'px 24px;"><hr style="border:0;border-top:' + (c.thickness || 1) + "px solid " + (c.color || "#e5e7eb") + ';" /></td></tr>';
+    case "divider": {
+      const rawColor = (c.color as string) || "#e5e3dc";
+      const borderColor = rawColor === "#e5e7eb" ? "#e5e3dc" : rawColor;
+      return `<tr><td style="padding:${c.spacing || 20}px 0;"><div class="noska-hr" style="border-top:${c.thickness || 1}px solid ${borderColor};"></div></td></tr>`;
+    }
     case "spacer":
-      return '<tr><td style="padding:0;height:' + (c.height || 20) + 'px;font-size:1px;">&nbsp;</td></tr>';
+      return `<tr><td style="padding:0;height:${c.height || 20}px;font-size:1px;">&nbsp;</td></tr>`;
     case "feature_grid": {
-      const items = c.items as Array<{ icon: string; title: string; desc: string }> || [];
+      const items = (c.items as Array<{ icon: string; title: string; desc: string }>) || [];
       const cols = Math.min(+(c.columns || 2), 3);
       const rows: string[] = [];
       for (let i = 0; i < items.length; i += cols) {
         const rowItems = items.slice(i, i + cols).map((item) =>
-          '<td width="' + Math.floor(600 / cols) + '" style="padding:12px;vertical-align:top;text-align:center;"><div style="font-size:24px;margin-bottom:4px;">' + (item.icon || "✨") + '</div><p style="margin:0;font-weight:600;font-size:14px;">' + esc(item.title) + '</p><p style="margin:4px 0 0;font-size:12px;color:#666;">' + esc(item.desc) + "</p></td>"
+          `<td width="${Math.floor(476 / cols)}" style="padding:10px;vertical-align:top;text-align:left;"><p class="noska-ink" style="margin:0;font-weight:600;font-size:13px;color:#111110;">${esc(item.title)}</p><p class="noska-muted" style="margin:4px 0 0;font-size:12px;line-height:1.5;color:#6b6963;">${esc(item.desc)}</p></td>`
         ).join("");
-        rows.push('<tr>' + rowItems + '</tr>');
+        rows.push(`<tr>${rowItems}</tr>`);
       }
-      return '<tr><td style="padding:16px 12px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + rows.join("") + '</table></td></tr>';
+      return `<tr><td style="padding:12px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="noska-surface-alt" style="background-color:#faf9f5;border:1px solid #e5e3dc;border-radius:12px;padding:8px;">${rows.join("")}</table></td></tr>`;
     }
     case "card":
-      return '<tr><td style="padding:12px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;"><tr><td style="padding:16px;">' + (c.image_url ? '<img src="' + c.image_url + '" style="width:100%;max-height:200px;object-fit:cover;border-radius:4px;" /><br/>' : "") + '<h3 style="margin:0 0 4px;font-size:16px;">' + esc(c.title as string) + '</h3><p style="margin:0;font-size:13px;color:#666;">' + esc(c.description as string) + '</p>' + (c.button_text ? '<a href="' + (c.button_url || "#") + '" style="display:inline-block;margin-top:8px;padding:8px 16px;background-color:' + theme.primary + ';color:#fff;text-decoration:none;border-radius:4px;font-size:12px;">' + esc(c.button_text as string) + "</a>" : "") + "</td></tr></table></td></tr>";
+      return `<tr><td style="padding:12px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="noska-surface-alt" style="background-color:#faf9f5;border:1px solid #e5e3dc;border-radius:12px;"><tr><td style="padding:16px 18px;">${c.image_url ? `<img src="${esc(c.image_url as string)}" style="width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-bottom:10px;" />` : ""}<p class="noska-ink" style="margin:0 0 4px;font-size:14px;font-weight:600;color:#111110;">${esc(c.title as string)}</p><p class="noska-muted" style="margin:0;font-size:13px;line-height:1.5;color:#6b6963;">${esc(c.description as string)}</p>${c.button_text ? `<a href="${esc((c.button_url as string) || "#")}" class="noska-ink" style="display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:#111110;text-decoration:underline;">${esc(c.button_text as string)}</a>` : ""}</td></tr></table></td></tr>`;
     case "testimonial":
-      return '<tr><td style="padding:20px 24px;background-color:#f9fafb;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>' + (c.avatar_url ? '<td width="48" style="padding-right:12px;"><img src="' + c.avatar_url + '" style="width:48px;height:48px;border-radius:50%;" /></td>' : "") + '<td><p style="margin:0;font-style:italic;font-size:14px;color:#555;">"' + esc(c.quote as string) + '"</p><p style="margin:4px 0 0;font-size:12px;color:#888;">— ' + esc(c.author as string) + (c.role ? ", " + esc(c.role as string) : "") + "</p></td></tr></table></td></tr>";
+      return `<tr><td style="padding:12px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="noska-surface-alt" style="background-color:#faf9f5;border:1px solid #e5e3dc;border-radius:12px;"><tr><td style="padding:16px 18px;"><p class="noska-ink" style="margin:0;font-size:14px;line-height:1.5;color:#111110;">"${esc(c.quote as string)}"</p><p class="noska-muted" style="margin:6px 0 0;font-size:12px;color:#6b6963;">— ${esc(c.author as string)}${c.role ? `, ${esc(c.role as string)}` : ""}</p></td></tr></table></td></tr>`;
     case "faq":
-      return '<tr><td style="padding:8px 24px;"><p style="margin:0;font-weight:600;font-size:14px;">❓ ' + esc(c.question as string) + '</p><p style="margin:4px 0 0;font-size:13px;color:#666;">' + esc(c.answer as string) + "</p></td></tr>";
+      return `<tr><td style="padding:8px 0;"><p class="noska-ink" style="margin:0;font-weight:600;font-size:14px;color:#111110;">${esc(c.question as string)}</p><p class="noska-muted" style="margin:4px 0 0;font-size:13px;line-height:1.5;color:#6b6963;">${esc(c.answer as string)}</p></td></tr>`;
     case "countdown":
-      return '<tr><td style="padding:20px 24px;background-color:' + (c.bg_color as string || "#f3f4f6") + ';text-align:center;"><p style="margin:0;font-size:14px;color:' + (c.text_color as string || "#1f2937") + ';">' + esc(c.label as string) + '</p><p style="margin:4px 0 0;font-size:28px;font-weight:700;color:' + (c.text_color as string || "#1f2937") + ';">' + (c.target_date ? new Date(c.target_date as string).toLocaleDateString() : "TBD") + "</p></td></tr>";
+      return `<tr><td style="padding:12px 0;"><div class="noska-surface-alt" style="background-color:#faf9f5;border:1px solid #e5e3dc;border-radius:12px;padding:18px;text-align:center;"><p class="noska-muted" style="margin:0 0 6px 0;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6b6963;">${esc(c.label as string)}</p><p class="noska-ink" style="margin:0;font-size:24px;font-weight:600;color:#111110;font-variant-numeric:tabular-nums;">${c.target_date ? new Date(c.target_date as string).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "TBD"}</p></div></td></tr>`;
     case "referral_card":
-      return '<tr><td style="padding:20px 24px;background-color:' + (c.bg_color as string || "#fef3c7") + ';text-align:center;border-radius:8px;"><p style="margin:0;font-size:16px;font-weight:600;">🔗 ' + esc(c.headline as string) + '</p><p style="margin:4px 0;font-size:13px;color:#666;">' + esc(c.body as string) + '</p><span style="display:inline-block;padding:8px 16px;background-color:' + theme.primary + ';color:#fff;border-radius:4px;font-size:12px;">' + esc(c.link_label as string) + "</span></td></tr>";
+      return `<tr><td style="padding:12px 0;"><div class="noska-surface-alt" style="background-color:#faf9f5;border:1px solid #e5e3dc;border-radius:12px;padding:16px 18px;"><p class="noska-ink" style="margin:0 0 4px 0;font-size:14px;font-weight:600;color:#111110;">${esc(c.headline as string)}</p><p class="noska-muted" style="margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#6b6963;">${esc(c.body as string)}</p><a href="{{referral.link}}" class="noska-ink" style="font-size:13px;font-weight:600;color:#111110;text-decoration:underline;">${esc(c.link_label as string)}</a></div></td></tr>`;
     case "social_links": {
       const links: string[] = [];
-      if (c.show_twitter) links.push('<a href="{{company.website}}" style="text-decoration:none;color:#555;font-size:13px;margin:0 6px;">𝕏</a>');
-      if (c.show_github) links.push('<a href="{{company.website}}" style="text-decoration:none;color:#555;font-size:13px;margin:0 6px;">GH</a>');
-      if (c.show_discord) links.push('<a href="{{company.website}}" style="text-decoration:none;color:#555;font-size:13px;margin:0 6px;">DC</a>');
-      if (c.show_linkedin) links.push('<a href="{{company.website}}" style="text-decoration:none;color:#555;font-size:13px;margin:0 6px;">LI</a>');
-      return '<tr><td style="padding:16px 24px;text-align:center;font-size:13px;">' + links.join("") + "</td></tr>";
+      if (c.show_twitter) links.push('<a href="{{company.website}}" class="noska-muted" style="text-decoration:underline;color:#6b6963;font-size:12px;margin-right:12px;">X</a>');
+      if (c.show_github) links.push('<a href="{{company.website}}" class="noska-muted" style="text-decoration:underline;color:#6b6963;font-size:12px;margin-right:12px;">GitHub</a>');
+      if (c.show_discord) links.push('<a href="{{company.website}}" class="noska-muted" style="text-decoration:underline;color:#6b6963;font-size:12px;margin-right:12px;">Discord</a>');
+      if (c.show_linkedin) links.push('<a href="{{company.website}}" class="noska-muted" style="text-decoration:underline;color:#6b6963;font-size:12px;">LinkedIn</a>');
+      return `<tr><td style="padding:8px 0;text-align:left;font-size:12px;">${links.join("")}</td></tr>`;
     }
     case "footer":
-      return '<tr><td style="padding:20px 24px;background-color:' + (c.bg_color as string || "#f9fafb") + ';text-align:center;font-size:12px;color:#999;">' + esc(c.text as string || theme.footer || "") + (c.show_unsubscribe ? '<br/><a href="#" style="color:#999;text-decoration:underline;font-size:11px;">Unsubscribe</a>' : "") + "</td></tr>";
+      return `<tr><td style="padding:18px 0 0 0;border-top:1px solid #e5e3dc;" class="noska-hr"><p class="noska-muted" style="margin:0;font-size:12px;line-height:1.5;color:#6b6963;">${esc((c.text as string) || theme.footer || "")}${c.show_unsubscribe ? ' <a href="#" class="noska-muted" style="color:#6b6963;text-decoration:underline;">Unsubscribe</a>' : ""}</p></td></tr>`;
     case "signature":
-      return '<tr><td style="padding:16px 24px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>' + (c.avatar_url ? '<td width="40" style="padding-right:10px;"><img src="' + c.avatar_url + '" style="width:40px;height:40px;border-radius:50%;" /></td>' : "") + '<td><p style="margin:0;font-weight:600;font-size:14px;">' + esc(c.name as string) + '</p>' + (c.title ? '<p style="margin:0;font-size:12px;color:#666;">' + esc(c.title as string) + "</p>" : "") + (c.email ? '<p style="margin:0;font-size:12px;color:' + theme.primary + ';">' + esc(c.email as string) + "</p>" : "") + "</td></tr></table></td></tr>";
+      return `<tr><td style="padding:12px 0;"><p class="noska-ink" style="margin:0;font-weight:600;font-size:13px;color:#111110;">${esc(c.name as string)}</p>${c.title ? `<p class="noska-muted" style="margin:2px 0 0;font-size:12px;color:#6b6963;">${esc(c.title as string)}</p>` : ""}${c.email ? `<p class="noska-muted" style="margin:2px 0 0;font-size:12px;color:#6b6963;">${esc(c.email as string)}</p>` : ""}</td></tr>`;
     default:
       return "";
   }

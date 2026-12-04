@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   useDeletedAccounts, useRestoreAccount, usePermanentDeleteAccount,
-  useTrashedPages, useRestoreTrashedPage, usePermanentDeletePage,
+  useTrashedPages, useRestoreTrashedPage, usePermanentDeletePage, usePurgeExpiredTrashedPages,
   useDeletedWorkspaces, useRestoreWorkspace, usePermanentDeleteWorkspace,
   useArchivedChats, useRestoreArchivedChat, usePermanentDeleteChat,
   useArchivedAssets, useRestoreArchivedAsset, usePermanentDeleteArchivedAsset,
@@ -92,6 +92,17 @@ export function Trash() {
   const { data: trashedPages, isLoading: pagesLoading, refetch: refetchPages } = useTrashedPages();
   const restorePage = useRestoreTrashedPage();
   const permanentDeletePage = usePermanentDeletePage();
+  const purgeExpiredPages = usePurgeExpiredTrashedPages();
+
+  const expiredPageIds = useMemo(() => {
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return (trashedPages ?? [])
+      .filter((p) => {
+        const ts = p.deleted_at || p.updated_at || p.created_at;
+        return ts ? new Date(ts).getTime() < cutoff : false;
+      })
+      .map((p) => p.id);
+  }, [trashedPages]);
 
   const { data: deletedWorkspaces, isLoading: workspacesLoading, refetch: refetchWorkspaces } = useDeletedWorkspaces();
   const restoreWorkspace = useRestoreWorkspace();
@@ -175,7 +186,7 @@ export function Trash() {
         title: `${p.icon || "📄"} ${p.title || "Untitled"}`,
         subtitle: p.user_id ? `Owner: ${p.user_id}` : p.id.slice(0, 8),
         deletedBy: "User / Admin",
-        deletedAt: p.updated_at || p.created_at,
+        deletedAt: p.deleted_at || p.updated_at || p.created_at,
         restoredAt: null,
         raw: p,
       });
@@ -450,9 +461,19 @@ export function Trash() {
       key: "restoredAt",
       label: "Status",
       sortable: true,
-      render: (row) => row.restoredAt
-        ? <Badge variant="success">Restored {formatRelativeTime(row.restoredAt)}</Badge>
-        : <Badge variant="destructive">In Trash</Badge>,
+      render: (row) => {
+        if (row.restoredAt) {
+          return <Badge variant="success">Restored {formatRelativeTime(row.restoredAt)}</Badge>;
+        }
+        if (row.category === "pages" && row.deletedAt) {
+          const msLeft = new Date(row.deletedAt).getTime() + 30 * 24 * 60 * 60 * 1000 - Date.now();
+          const daysLeft = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
+          return daysLeft <= 0
+            ? <Badge variant="destructive">Expired (30d+)</Badge>
+            : <Badge variant="outline">Auto-deletes in {daysLeft}d</Badge>;
+        }
+        return <Badge variant="destructive">In Trash</Badge>;
+      },
     },
     {
       key: "uid",
@@ -617,10 +638,37 @@ export function Trash() {
             {categoryCounts.all} item{categoryCounts.all === 1 ? "" : "s"} across {categoryTabs.filter((t) => t.id !== "all" && t.count > 0).length} active categories — restore or permanently erase
           </p>
         </div>
-        <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={handleRefreshAll} disabled={accountsFetching}>
-          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${accountsFetching ? "animate-spin" : ""}`} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          {expiredPageIds.length > 0 && (
+            <Button
+              variant="destructive"
+              size="sm"
+              className="h-9 rounded-full px-4 text-xs"
+              disabled={purgeExpiredPages.isPending}
+              onClick={async () => {
+                if (!await confirm({
+                  title: "Purge Expired Trashed Pages",
+                  description: `Permanently delete ${expiredPageIds.length} page${expiredPageIds.length === 1 ? "" : "s"} that have been in trash for 30+ days?`,
+                  variant: "delete",
+                  confirmText: "Purge Expired",
+                })) return;
+                try {
+                  const count = await purgeExpiredPages.mutateAsync(expiredPageIds);
+                  toast.success(`Purged ${count} expired page${count === 1 ? "" : "s"}`);
+                } catch {
+                  toast.error("Failed to purge expired pages");
+                }
+              }}
+            >
+              {purgeExpiredPages.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1.5 h-3.5 w-3.5" />}
+              Purge Expired ({expiredPageIds.length})
+            </Button>
+          )}
+          <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-xs" onClick={handleRefreshAll} disabled={accountsFetching}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${accountsFetching ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Category Tabs */}

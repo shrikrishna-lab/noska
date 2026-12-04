@@ -22,7 +22,7 @@ import {
 import toast from "react-hot-toast";
 import type { TemplateCategory, TemplateStatus, TemplateLocale, EmailBlock } from "@/lib/types";
 import { SUPPORTED_LOCALES } from "@/lib/types";
-import { getBlockDefinition } from "@/lib/emailBlocks";
+import { getBlockDefinition, blocksToHtml } from "@/lib/emailBlocks";
 
 const CATEGORIES: { value: TemplateCategory; label: string }[] = [
   { value: "waitlist_confirmation", label: "Waitlist Confirmation" },
@@ -66,34 +66,27 @@ function buildStarterBlocks(templateType: string): EmailBlock[] {
   switch (templateType) {
     case "welcome":
       return [
-        makeBlock("logo", { alignment: "center" }),
-        makeBlock("hero", { image_url: "https://placehold.co/600x300/6366f1/ffffff?text=Welcome" }),
-        makeBlock("heading", { text: "Welcome aboard!", level: "h1", align: "center" }),
-        makeBlock("paragraph", { text: "We're thrilled to have you with us. Here's what you can expect next." }),
-        makeBlock("button", { text: "Get Started", url: "https://noska.me" }),
-        makeBlock("divider", {}),
-        makeBlock("signature", {}),
-        makeBlock("footer", {}),
+        makeBlock("logo", { alignment: "left", eyebrow: "Welcome" }),
+        makeBlock("heading", { text: "Welcome to Noska", level: "h1", align: "left" }),
+        makeBlock("paragraph", { text: "Your workspace is ready. Create your first page or connect your tools to get started." }),
+        makeBlock("button", { text: "Open workspace", url: "https://app.noska.me" }),
+        makeBlock("footer", { text: "Noska — Sent when your account was created." }),
       ];
     case "waitlist_confirmation":
       return [
-        makeBlock("logo", { alignment: "center" }),
-        makeBlock("heading", { text: "You're on the list!", level: "h1", align: "center" }),
-        makeBlock("paragraph", { text: "Thanks for joining the waitlist. We'll keep you posted on our progress and let you know as soon as we launch." }),
+        makeBlock("logo", { alignment: "left", eyebrow: "Waitlist" }),
+        makeBlock("heading", { text: "You're on the waitlist", level: "h1", align: "left" }),
+        makeBlock("paragraph", { text: "Thanks for joining the Noska waitlist. We'll email you as soon as your invite is ready." }),
         makeBlock("referral_card", {}),
-        makeBlock("divider", {}),
-        makeBlock("social_links", {}),
-        makeBlock("footer", {}),
+        makeBlock("footer", { text: "Noska — You requested early access on noska.me." }),
       ];
     case "waitlist_approved":
       return [
-        makeBlock("logo", { alignment: "center" }),
-        makeBlock("heading", { text: "You're in! 🎉", level: "h1", align: "center" }),
-        makeBlock("paragraph", { text: "Great news — you've been approved for early access! Click the button below to create your account and get started." }),
-        makeBlock("button", { text: "Create Account", url: "{{invite.link}}" }),
-        makeBlock("divider", {}),
-        makeBlock("signature", {}),
-        makeBlock("footer", {}),
+        makeBlock("logo", { alignment: "left", eyebrow: "Early access" }),
+        makeBlock("heading", { text: "Your Noska invite is ready", level: "h1", align: "left" }),
+        makeBlock("paragraph", { text: "You've been approved for early access. Use the link below to set up your workspace." }),
+        makeBlock("button", { text: "Accept invite", url: "{{invite.link}}" }),
+        makeBlock("footer", { text: "Noska — Sent for your approved waitlist request." }),
       ];
     case "password_reset":
       return [
@@ -146,10 +139,11 @@ function CreateTemplateDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     if (!name) { toast.error("Template name is required"); return; }
     if (!user) return;
     const blocks = starterType !== "none" ? buildStarterBlocks(starterType) : [];
+    const renderedHtml = blocks.length > 0 ? blocksToHtml(blocks) : "";
     await create.mutateAsync({
       name, subject: subject || "{{subject}}", description: description || undefined,
       category, locale,
-      html_content: "", plain_text: plainText || "",
+      html_content: renderedHtml, plain_text: plainText || "",
       blocks: JSON.stringify(blocks), variables: "{}",
       translations: JSON.stringify({}),
       status: "draft", version: 1, created_by: user.id,
@@ -317,8 +311,9 @@ function PasteHtmlDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   );
 }
 
-function PreviewDialog({ html, subject }: { html?: string; subject?: string }) {
+function PreviewDialog({ html, blocks, subject }: { html?: string; blocks?: EmailBlock[]; subject?: string }) {
   const [open, setOpen] = useState(false);
+  const resolvedHtml = html || (blocks && blocks.length > 0 ? blocksToHtml(blocks) : "");
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -326,8 +321,8 @@ function PreviewDialog({ html, subject }: { html?: string; subject?: string }) {
       </DialogTrigger>
       <DialogContent className="max-w-3xl max-h-[90vh]">
         <DialogHeader><DialogTitle>Preview: {subject || "Email"}</DialogTitle></DialogHeader>
-        {html ? (
-          <iframe className="w-full h-[70vh] rounded border" srcDoc={html} title="Preview" />
+        {resolvedHtml ? (
+          <iframe className="w-full h-[70vh] rounded border" srcDoc={resolvedHtml} title="Preview" />
         ) : (
           <div className="h-64 flex items-center justify-center text-muted-foreground">No content</div>
         )}
@@ -555,7 +550,7 @@ export function EmailTemplates() {
                 <Link to={`/email-templates/${t.id}/edit`}>
                   <Button variant="ghost" size="sm"><Edit className="h-3.5 w-3.5" /></Button>
                 </Link>
-                <PreviewDialog html={t.html_content} subject={t.subject} />
+                <PreviewDialog html={t.html_content} blocks={Array.isArray(t.blocks) ? t.blocks : undefined} subject={t.subject} />
                 <Button variant="ghost" size="sm" onClick={() => handleDuplicate(t)}><Copy className="h-3.5 w-3.5" /></Button>
                 <Button variant="ghost" size="sm" onClick={() => handleCreateVersion(t)}><RotateCcw className="h-3.5 w-3.5" /></Button>
                 {t.status === "draft" && (

@@ -1311,6 +1311,7 @@ export interface TrashedPageRow {
   user_id: string | null;
   created_at: string | null;
   updated_at: string | null;
+  deleted_at: string | null;
   trashed: boolean;
 }
 
@@ -1319,8 +1320,8 @@ export function useTrashedPages() {
     queryKey: ["admin", "trashed-pages"],
     queryFn: () => adminSelect<TrashedPageRow>(
       "pages",
-      "id, title, icon, user_id, created_at, updated_at, trashed",
-      { order: "updated_at desc", eq: ["trashed", true] }
+      "id, title, icon, user_id, created_at, updated_at, deleted_at, trashed",
+      { order: "deleted_at desc", eq: ["trashed", true] }
     ),
     refetchInterval: 30000,
   });
@@ -1333,7 +1334,7 @@ export function useRestoreTrashedPage() {
       if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
       const { error } = await supabase.rpc("admin_update", {
         p_session_token: token(), p_table: "pages", p_id: pageId,
-        p_data: { trashed: false, updated_at: new Date().toISOString() }, p_min_role: "admin",
+        p_data: { trashed: false, deleted_at: null, updated_at: new Date().toISOString() }, p_min_role: "admin",
       });
       if (error) throw error;
     },
@@ -1350,6 +1351,25 @@ export function usePermanentDeletePage() {
         p_session_token: token(), p_table: "pages", p_id: pageId, p_min_role: "admin",
       });
       if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "trashed-pages"] }); },
+  });
+}
+
+export function usePurgeExpiredTrashedPages() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (expiredPageIds: string[]) => {
+      if (!SUPABASE_ENABLED || !supabase) throw new Error("Supabase not available");
+      let deleted = 0;
+      for (const pageId of expiredPageIds) {
+        const { error } = await supabase.rpc("admin_delete", {
+          p_session_token: token(), p_table: "pages", p_id: pageId, p_min_role: "admin",
+        });
+        if (error) throw error;
+        deleted += 1;
+      }
+      return deleted;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "trashed-pages"] }); },
   });

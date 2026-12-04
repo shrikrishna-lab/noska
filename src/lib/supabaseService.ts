@@ -216,7 +216,7 @@ export type PageInput = Partial<Page> & { id: string };
 
 // Optimized: Select only columns actually used by the app to reduce egress.
 // Large JSON fields (blocks, lineage) are the main egress consumers.
-const PAGE_COLUMNS = "id, title, icon, cover, parent_id, favorite, trashed, tags, hidden_from_recents, offline, is_encrypted, encrypted_blocks, iv, salt, is_locked, blocks, lineage, updated_at, created_at, user_id, visibility, workspace_id, link_access" as const;
+const PAGE_COLUMNS = "id, title, icon, cover, parent_id, favorite, trashed, deleted_at, tags, hidden_from_recents, offline, is_encrypted, encrypted_blocks, iv, salt, is_locked, blocks, lineage, updated_at, created_at, user_id, visibility, workspace_id, link_access" as const;
 const PAGE_MANIFEST_BATCH_SIZE = 500;
 const PAGE_BODY_BATCH_SIZE = 20;
 const PAGE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
